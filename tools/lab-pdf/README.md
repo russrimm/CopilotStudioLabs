@@ -10,11 +10,24 @@ Generates print-ready PDF walkthroughs (`<lab-id>-walkthrough.pdf`) from the 40 
 
 For `GET /api/labs/:id/pdf` (and the `GET /api/labs/:id/pdf/status` check that decides whether the Lab Preview button shows), the portal uses, in this order:
 
-1. A PDF made by this tool in `dist/lab-pdfs/` (or the folder in `PORTAL_LAB_PDF_DIR`), only while it is newer than the lab's `index.md` and pictures.
-2. A PDF the portal built earlier and kept, named for a fingerprint of the lab's text and pictures, so a changed lab is built again.
-3. A new PDF built now in the export worker (one at a time, with a time limit and a per-visitor limit), unless `PORTAL_LAB_PDF_BUILD=off`.
+1. A **designed PDF committed in the lab's folder** (for example a Word guide with screenshots), only if it is recorded in [`portal/lib/lab-pdfs.json`](../../portal/lib/lab-pdfs.json) against the hash of the lab's *current* `index.md`. `status` then reports `source: "committed"` and the download keeps the file's own name. Nothing is recorded by default.
+2. A PDF made by this tool in `dist/lab-pdfs/` (or the folder in `PORTAL_LAB_PDF_DIR`), only while it is newer than the lab's `index.md` and pictures.
+3. A PDF the portal built earlier and kept, named for a fingerprint of the lab's text and pictures, so a changed lab is built again.
+4. A new PDF built now in the export worker (one at a time, with a time limit and a per-visitor limit), unless `PORTAL_LAB_PDF_BUILD=off`. It holds the whole of `index.md`: every heading, table, code block and callout. Screenshots are embedded when the lab refers to them on a line of their own as `assets/<name>.png` or `.jpg`; any other picture, and any placeholder picture, shows as a "Figure" caption. It has no cover page, bookmarks or branding.
 
-The PDFs committed beside two labs (`labs/01-intro-workshop/` and `labs/06-energy-weather-agent/`) are separate, hand-made lab guides (a Word file and its PDF) that are older than the current lab text, so this route does not serve them.
+### Why committed PDFs are recorded, not detected
+
+A committed PDF's file time says nothing reliable once the repository is cloned, copied into the Docker image, or pulled, so the portal does not compare it with the lab's file time. Instead you record which text a PDF was made from, and the portal serves the PDF only while the lab's text still matches. A lab that changes afterward goes back to the generated PDF (the portal logs a line at start-up for each recorded PDF that no longer matches).
+
+After you refresh a committed PDF from the current lab:
+
+```powershell
+node tools\lab-pdf\record-committed.mjs 01-intro-workshop Copilot-Studio-Intro-Lab-Workshop.pdf
+node tools\lab-pdf\record-committed.mjs --list
+node tools\lab-pdf\record-committed.mjs --remove 01-intro-workshop
+```
+
+Commit `portal/lib/lab-pdfs.json` with the PDF. Do not record a PDF that was not refreshed: it would make a stale guide look current. The PDFs now committed beside `labs/01-intro-workshop/` and `labs/06-energy-weather-agent/` are older than their labs (the labs have changed since, including the November Microsoft Learn audit, and the Lab 06 guide is still numbered Lab 04), so neither is recorded and the generated PDF is served for both.
 
 If none of the three applies, the Lab Preview shows no download button and one sentence: "A ready-made PDF is not available for this lab yet. Use Print / Save PDF to make one from your browser."
 

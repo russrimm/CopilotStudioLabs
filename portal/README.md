@@ -167,7 +167,7 @@ All configuration is provided through environment variables (see `.env.template`
 | `PORTAL_TRUST_PROXY` | No | Proxy hops to believe about the caller's address (default: `1`, the Container Apps ingress; `false` when reached directly) |
 | `PORTAL_EXPORT_WORKERS` | No | Worker threads that build Word, PowerPoint, PDF, and ZIP files (default: `1`; `0` builds them on the main thread). Also `PORTAL_EXPORT_TIMEOUT_MS` (`120000`), `PORTAL_EXPORT_MAX_QUEUED` (`200`), `PORTAL_EXPORT_WORKER_IDLE_MS` (`60000`), `PORTAL_EXPORT_WORKER_HEAP_MB` (`384`) |
 | `PORTAL_LAB_PDF_BUILD` | No | `off` stops the portal from building walkthrough PDFs for the built-in labs on demand; only PDFs made ahead of time are offered (default: on) |
-| `PORTAL_LAB_PDF_DIR`, `PORTAL_LAB_PDF_CACHE_DIR` | No | Where PDFs made ahead of time are read (default: `dist/lab-pdfs/`) and where on-demand PDFs are kept (default: a folder under the system temp folder, so nothing is mirrored to storage) |
+| `PORTAL_LAB_PDF_DIR`, `PORTAL_LAB_PDF_CACHE_DIR`, `PORTAL_LAB_PDF_REGISTRY` | No | Where PDFs made ahead of time are read (default: `dist/lab-pdfs/`), where on-demand PDFs are kept (default: a folder under the system temp folder, so nothing is mirrored to storage), and the file that records designed PDFs committed in lab folders (default: `lib/lab-pdfs.json`, empty) |
 | `PORTAL_LAB_PDF_RATE_MAX`, `PORTAL_LAB_PDF_RATE_WINDOW_MS` | No | PDFs one visitor may have built in a window (default: `60` per `600000` ms; each of the 40 labs is built once and then kept). A PDF that is already built never counts |
 | `PORTAL_HEADERS_TIMEOUT_MS`, `PORTAL_REQUEST_TIMEOUT_MS`, `PORTAL_KEEPALIVE_TIMEOUT_MS` | No | Connection limits (default: `30000`, `300000`, `65000`) |
 | `LAB_BUILDER_LEARN_MAX_CONCURRENT`, `LAB_BUILDER_LEARN_CACHE_MAX` | No | Microsoft Learn calls in flight at once (default: `6`) and cached answers kept (default: `500`) |
@@ -223,8 +223,8 @@ All `/api/*` routes pass through `requireAuth()` unless `PORTAL_AUTH_DISABLED=tr
 |--------|------|-------------|
 | `GET` | `/api/labs` | List all labs with metadata |
 | `GET` | `/api/labs/:id` | Get rendered lab HTML and branded markdown |
-| `GET` | `/api/labs/:id/pdf` | Download the lab's walkthrough PDF: a PDF made ahead of time in `dist/lab-pdfs/` while it is newer than the lab, else one the portal builds on demand in the export worker and caches (`404` with a plain sentence when the lab has none, `429` over the per-visitor build limit, `503` with `Retry-After` when builds are busy or slow) |
-| `GET` | `/api/labs/:id/pdf/status` | Whether a walkthrough PDF is ready or can be made (`{ available, ready, source, fileName, message }`); never builds one. The Lab Preview button uses it to decide whether to show |
+| `GET` | `/api/labs/:id/pdf` | Download the lab's walkthrough PDF: a designed PDF committed in the lab's folder while it is recorded against the lab's current text (`portal/lib/lab-pdfs.json`), else a PDF made ahead of time in `dist/lab-pdfs/` while it is newer than the lab, else one the portal builds on demand in the export worker and caches (`404` with a plain sentence when the lab has none, `429` over the per-visitor build limit, `503` with `Retry-After` when builds are busy or slow) |
+| `GET` | `/api/labs/:id/pdf/status` | Whether a walkthrough PDF is ready or can be made (`{ available, ready, source, fileName, message }`, `source` is `committed`, `made-ahead`, `cache`, or `on-demand`); never builds one. The Lab Preview button uses it to decide whether to show |
 
 ### Feedback
 

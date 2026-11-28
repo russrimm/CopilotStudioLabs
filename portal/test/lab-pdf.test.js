@@ -9,6 +9,7 @@
 
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -21,6 +22,9 @@ import {
   PDF_TOO_SLOW,
   createLabPdfService,
   inspectLab,
+  labSourceHash,
+  loadCommittedRegistry,
+  recordCommittedPdf,
   renderBuiltInLabPdf,
 } from "../lib/lab-pdf.js";
 import { makeTmp, runCleanups, startPortal } from "./fixtures/headless-portal.js";
@@ -249,12 +253,171 @@ test("every message a person can read is plain: no command, folder, or backtick"
   assert.equal(PDF_NOT_AVAILABLE, "A ready-made PDF is not available for this lab yet. Use Print / Save PDF to make one from your browser.");
 });
 
+// ── Designed PDFs committed in a lab's folder ────────────────────────────────────────────────────────────────────────
+
+const GUIDE = Buffer.from("%PDF-1.4\n% a designed guide with screenshots\n%%EOF\n");
+
+/** Lab B with a designed guide beside it, recorded (or not) against the lab's current text. */
+function labWithGuide({ record = true, fileName = "Lab B Guide.pdf" } = {}) {
+  const labsRoot = sampleLabs();
+  writeFileSync(join(labsRoot, "lab-b", fileName), GUIDE);
+  const registryFile = join(tmp("lab-pdf-registry-"), "lab-pdfs.json");
+  if (record) recordCommittedPdf({ labsRoot, registryFile, labId: "lab-b", file: fileName });
+  return { labsRoot, registryFile, committed: loadCommittedRegistry(registryFile) };
+}
+
+test("a designed PDF recorded against the lab's current text is served as it is, under its own name, ahead of any build", async () => {
+  const { labsRoot, committed } = labWithGuide();
+  const pdfRoot = tmp("lab-pdf-committed-ahead-");
+  writeFileSync(join(pdfRoot, "lab-b-walkthrough.pdf"), "%PDF-1.4\nmade ahead\n");
+  const later = new Date(Date.now() + 3600 * 1000);
+  utimesSync(join(pdfRoot, "lab-b-walkthrough.pdf"), later, later);
+  const { service, builds } = makeService({ labsRoot, committed, pdfRoot });
+
+  assert.deepEqual(service.status("lab-b"), { status: 200, available: true, ready: true, source: "committed", fileName: "Lab B Guide.pdf" });
+  const got = await service.get("lab-b");
+  assert.equal(got.source, "committed");
+  assert.deepEqual(readFileSync(got.file), GUIDE);
+  assert.equal(got.fileName, "Lab B Guide.pdf");
+  assert.equal(got.disposition, `attachment; filename="Lab B Guide.pdf"; filename*=UTF-8''Lab%20B%20Guide.pdf`);
+  assert.deepEqual(builds, [], "nothing is built");
+  assert.deepEqual(service.committedReport(), [{ labId: "lab-b", file: "Lab B Guide.pdf", state: "current" }]);
+  assert.equal(service.status("lab-a").source, "on-demand", "a lab with no recorded guide is built as before");
+});
+
+test("a lab that changed after its designed PDF was recorded is served the generated PDF, until it is recorded again", async () => {
+  const { labsRoot, registryFile, committed } = labWithGuide();
+  const { service, builds } = makeService({ labsRoot, committed });
+  writeFileSync(join(labsRoot, "lab-b", "index.md"), "# Lab B\n\n## Steps\n\n- One\n- Two\n- Three, added after the guide was made\n");
+
+  assert.equal(service.status("lab-b").source, "on-demand");
+  assert.deepEqual(service.committedReport(), [{ labId: "lab-b", file: "Lab B Guide.pdf", state: "stale" }]);
+  const got = await service.get("lab-b");
+  assert.equal(got.source, "on-demand");
+  assert.deepEqual(builds, ["lab-b"]);
+
+  recordCommittedPdf({ labsRoot, registryFile, labId: "lab-b", file: "Lab B Guide.pdf" });
+  const again = makeService({ labsRoot, committed: loadCommittedRegistry(registryFile) });
+  assert.equal(again.service.status("lab-b").source, "committed");
+});
+
+test("the recorded hash ignores line endings, so a Windows checkout and the image agree", () => {
+  assert.equal(labSourceHash("# Lab\r\n\r\nText\r\n"), labSourceHash("# Lab\n\nText\n"));
+  assert.equal(labSourceHash("\uFEFF# Lab\n"), labSourceHash("# Lab\n"));
+  assert.notEqual(labSourceHash("# Lab\n"), labSourceHash("# Lab 2\n"));
+});
+
+test("a registry entry that points anywhere but a PDF in the lab's own folder is ignored", () => {
+  const labsRoot = sampleLabs();
+  writeFileSync(join(labsRoot, "lab-b", "notes.txt"), "x");
+  writeFileSync(join(labsRoot, "..", "outside.pdf"), GUIDE);
+  const hash = inspectLab(labsRoot, "lab-b").sourceHash;
+  for (const file of ["../outside.pdf", "..\\outside.pdf", "sub/a.pdf", "/etc/a.pdf", "C:\\a.pdf", "notes.txt", "missing.pdf", "", null, 7]) {
+    const { service } = makeService({ labsRoot, committed: { "lab-b": { file, sourceSha256: hash } } });
+    assert.equal(service.status("lab-b").source, "on-demand", JSON.stringify(file));
+    assert.equal(service.committedReport()[0].state, "missing", JSON.stringify(file));
+  }
+  const { service } = makeService({ labsRoot, committed: { "lab-b": { file: "../outside.pdf", sourceSha256: hash }, "no-such-lab": { file: "a.pdf", sourceSha256: hash } } });
+  assert.deepEqual(service.committedReport().map((r) => r.state), ["missing", "missing"]);
+});
+
+test("recording a designed PDF writes a sorted, reviewable entry, refuses what is not a PDF in the lab, and can remove it", () => {
+  const labsRoot = sampleLabs();
+  writeFileSync(join(labsRoot, "lab-a", "guide.pdf"), GUIDE);
+  writeFileSync(join(labsRoot, "lab-b", "guide.pdf"), GUIDE);
+  writeFileSync(join(labsRoot, "lab-b", "guide.docx"), "x");
+  const registryFile = join(tmp("lab-pdf-record-"), "lab-pdfs.json");
+
+  assert.deepEqual(loadCommittedRegistry(join(tmp("lab-pdf-none-"), "missing.json")), {});
+  writeFileSync(registryFile, "{ not json");
+  assert.deepEqual(loadCommittedRegistry(registryFile), {}, "a damaged file means none, not a crash");
+
+  recordCommittedPdf({ labsRoot, registryFile, labId: "lab-b", file: "guide.pdf" });
+  recordCommittedPdf({ labsRoot, registryFile, labId: "lab-a", file: "guide.pdf" });
+  const saved = JSON.parse(readFileSync(registryFile, "utf8"));
+  assert.deepEqual(Object.keys(saved.labs), ["lab-a", "lab-b"]);
+  assert.equal(saved.labs["lab-b"].sourceSha256, labSourceHash(readFileSync(join(labsRoot, "lab-b", "index.md"), "utf8")));
+  assert.match(saved.$comment, /sourceSha256 matches the lab's current index\.md/);
+  assert.match(readFileSync(registryFile, "utf8"), /\n$/);
+
+  for (const [labId, file] of [["lab-b", "guide.docx"], ["lab-b", "../lab-a/guide.pdf"], ["lab-b", "nope.pdf"], ["lab-empty", "guide.pdf"], ["no-such-lab", "guide.pdf"], ["../x", "guide.pdf"]]) {
+    assert.throws(() => recordCommittedPdf({ labsRoot, registryFile, labId, file }), Error, `${labId} ${file}`);
+  }
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(registryFile, "utf8")).labs), ["lab-a", "lab-b"], "a refused record changes nothing");
+
+  recordCommittedPdf({ labsRoot, registryFile, labId: "lab-a", remove: true });
+  assert.deepEqual(Object.keys(loadCommittedRegistry(registryFile)), ["lab-b"]);
+});
+
+test("the shipped registry is well formed", () => {
+  const raw = JSON.parse(readFileSync(join(import.meta.dirname, "..", "lib", "lab-pdfs.json"), "utf8"));
+  assert.equal(typeof raw.labs, "object");
+  for (const [labId, entry] of Object.entries(raw.labs)) {
+    assert.match(labId, /^[a-z0-9-]+$/i);
+    assert.match(entry.file, /\.pdf$/i);
+    assert.match(entry.sourceSha256, /^[0-9a-f]{64}$/);
+  }
+});
+
+test("the record tool lists, refuses, and explains without changing anything it should not", () => {
+  const tool = join(import.meta.dirname, "..", "..", "tools", "lab-pdf", "record-committed.mjs");
+  const before = readFileSync(join(import.meta.dirname, "..", "lib", "lab-pdfs.json"), "utf8");
+  const run = (...args) => spawnSync(process.execPath, [tool, ...args], { encoding: "utf8" });
+
+  const listed = run("--list");
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.match(listed.stdout, /^(No designed PDF is recorded\.|[\w-]+: .+ \((?:current|stale|missing)\))/m);
+  const usage = run();
+  assert.equal(usage.status, 2);
+  assert.match(usage.stderr, /^Usage: node record-committed\.mjs /);
+  const unknown = run("no-such-lab", "guide.pdf");
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /There is no lab named "no-such-lab"\./);
+  const notPdf = run("01-intro-workshop", "index.md");
+  assert.equal(notPdf.status, 1);
+  assert.match(notPdf.stderr, /is not a PDF in the folder of lab/);
+  assert.equal(readFileSync(join(import.meta.dirname, "..", "lib", "lab-pdfs.json"), "utf8"), before, "the registry is untouched");
+});
+
 // ── The real routes ────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function startWith(env) {
   const storageRoot = join(tmp("lab-pdf-portal-"), "storage");
   return startPortal({ storageRoot, tmp, cleanups, env });
 }
+
+test("route: a designed PDF recorded for the lab's current text is served with its own name; a stale or unrecorded one is not", async () => {
+  const labs = join(import.meta.dirname, "..", "..", "labs");
+  const guide = join(labs, "01-intro-workshop", "Copilot-Studio-Intro-Lab-Workshop.pdf");
+  const guide06 = join(labs, "06-energy-weather-agent", "Lab-04-Energy-Operations-Weather-Agent.pdf");
+  const registryFile = join(tmp("lab-pdf-route-registry-"), "lab-pdfs.json");
+  writeFileSync(
+    registryFile,
+    JSON.stringify({
+      labs: {
+        "01-intro-workshop": { file: "Copilot-Studio-Intro-Lab-Workshop.pdf", sourceSha256: labSourceHash(readFileSync(join(labs, "01-intro-workshop", "index.md"), "utf8")) },
+        "06-energy-weather-agent": { file: "Lab-04-Energy-Operations-Weather-Agent.pdf", sourceSha256: "0".repeat(64) },
+      },
+    }),
+  );
+  assert.ok(existsSync(guide) && existsSync(guide06), "the committed guides are in the labs folder, which the image copies whole");
+  const { base } = await startWith({ PORTAL_LAB_PDF_REGISTRY: registryFile, PORTAL_LAB_PDF_DIR: tmp("lab-pdf-route-reg-none-"), PORTAL_LAB_PDF_CACHE_DIR: tmp("lab-pdf-route-reg-cache-") });
+
+  const status = await (await fetch(`${base}/api/labs/01-intro-workshop/pdf/status`)).json();
+  assert.deepEqual([status.available, status.ready, status.source, status.fileName], [true, true, "committed", "Copilot-Studio-Intro-Lab-Workshop.pdf"]);
+  const res = await fetch(`${base}/api/labs/01-intro-workshop/pdf`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "application/pdf");
+  assert.match(res.headers.get("content-disposition"), /^attachment; filename="Copilot-Studio-Intro-Lab-Workshop\.pdf"/);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  assert.equal(bytes.length, readFileSync(guide).length);
+  assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+
+  const stale = await (await fetch(`${base}/api/labs/06-energy-weather-agent/pdf/status`)).json();
+  assert.deepEqual([stale.available, stale.source], [true, "on-demand"], "recorded for an older text: the generated PDF is offered instead");
+  const other = await (await fetch(`${base}/api/labs/03-prompt-assistant/pdf/status`)).json();
+  assert.equal(other.source, "on-demand");
+});
 
 test("route: a PDF made ahead of time is served with the right headers; a lab without one gets a plain 404", async () => {
   const pdfRoot = tmp("lab-pdf-route-ahead-");
