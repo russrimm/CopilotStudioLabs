@@ -1209,11 +1209,9 @@ async function selectLab(labId) {
 
   try {
     const printButton = document.getElementById("preview-print-button");
-    const pdfButton = document.getElementById("pdf-download-button");
-    const pdfStatus = document.getElementById("pdf-download-status");
     if (printButton) printButton.style.display = "inline-flex";
-    if (pdfButton) pdfButton.style.display = "inline-flex";
-    if (pdfStatus) pdfStatus.textContent = "";
+    // The walkthrough PDF button waits for the server's answer: it shows only for a lab that has a PDF (lab-pdf-download.js).
+    if (typeof refreshLabPdfAvailability === "function") refreshLabPdfAvailability(labId);
 
     const res = await fetch(`/api/labs/${labId}`);
     const data = await res.json();
@@ -1461,44 +1459,6 @@ function printSelectedLabPreview() {
   }
   document.body.removeAttribute("data-print-target");
   window.print();
-}
-
-async function downloadCurrentPdf() {
-  if (!selectedLabId) return;
-
-  const status = document.getElementById("pdf-download-status");
-  const button = document.getElementById("pdf-download-button");
-  if (status) status.textContent = "Preparing PDF...";
-  if (button) button.disabled = true;
-
-  try {
-    const res = await fetch(`/api/labs/${encodeURIComponent(selectedLabId)}/pdf`);
-    if (!res.ok) {
-      let message = `PDF download failed (${res.status}).`;
-      try {
-        const body = await res.json();
-        if (body.error) message = body.error;
-      } catch {
-        // Keep the status-code message when the response is not JSON.
-      }
-      throw new Error(message);
-    }
-
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${selectedLabId}-walkthrough.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    if (status) status.textContent = "PDF download started.";
-  } catch (err) {
-    if (status) status.textContent = err.message;
-  } finally {
-    if (button) button.disabled = false;
-  }
 }
 
 function enhanceLabImages(container) {

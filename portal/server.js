@@ -6,8 +6,9 @@ import "dotenv/config";
 import express from "express";
 import { randomUUID } from "crypto";
 import { existsSync, createReadStream, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "fs";
+import { tmpdir } from "os";
 import multer from "multer";
-import { extname, join, resolve } from "path";
+import { basename, dirname, extname, join, resolve } from "path";
 import { discoverLabs, getLabContent, isValidLabId } from "./lib/labs.js";
 import { validateLab, validateAllLabs, validateGeneratedLab } from "./lib/validator.js";
 import { scanLabDirectory } from "./lib/lab-builder/lab-gate.js";
@@ -84,6 +85,7 @@ import { registerAiRoutes } from "./lib/ai/routes.js";
 import { AiError } from "./lib/ai/errors.js";
 import { writeFileAtomic } from "./lib/concurrency/atomic-file.js";
 import { createExportService } from "./lib/exports/export-service.js";
+import { PDF_FAILED, createLabPdfService } from "./lib/lab-pdf.js";
 import { sweepLabLibrary } from "./lib/lab-builder/lab-state.js";
 import {
   deleteGeneratedLab,
@@ -163,7 +165,8 @@ const HOST = process.env.HOST || "127.0.0.1";
 const PROVISION_JOB_RETENTION_MS = 60 * 60 * 1000;
 const LABS_ROUTE = "/labs";
 const labsRoot = resolve(import.meta.dirname, "..", "labs");
-const pdfRoot = resolve(import.meta.dirname, "..", "dist", "lab-pdfs");
+// Walkthrough PDFs made ahead of time (tools/lab-pdf writes here); PORTAL_LAB_PDF_DIR points tests or another machine elsewhere.
+const pdfRoot = process.env.PORTAL_LAB_PDF_DIR ? resolve(process.env.PORTAL_LAB_PDF_DIR) : resolve(import.meta.dirname, "..", "dist", "lab-pdfs");
 const dataRoot = resolvePortalDataDir();
 const feedbackFilePath = resolve(dataRoot, "feedback.json");
 const provisionJobs = new Map();
@@ -243,28 +246,6 @@ function rewriteLabHtmlAssetUrls(html, labId) {
       return `<${tag}${before} ${attribute}=${quote}${rewrittenUrl}${quote}${after}>`;
     },
   );
-}
-
-function collectPngFiles(dir) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const entryPath = join(dir, entry.name);
-    if (entry.isDirectory()) return collectPngFiles(entryPath);
-    return entry.isFile() && entry.name.toLowerCase().endsWith(".png") ? [entryPath] : [];
-  });
-}
-
-function isLabPdfFresh(labId, pdfPath) {
-  if (!existsSync(pdfPath)) return false;
-
-  const indexPath = join(labsRoot, labId, "index.md");
-  if (!existsSync(indexPath)) return false;
-
-  const pdfMtime = statSync(pdfPath).mtimeMs;
-  if (statSync(indexPath).mtimeMs > pdfMtime) return false;
-
-  return collectPngFiles(join(labsRoot, labId, "assets"))
-    .every((assetPath) => statSync(assetPath).mtimeMs <= pdfMtime);
 }
 
 function getBrandingLogoExtension(file) {
@@ -598,6 +579,16 @@ registerAiRoutes(app, {
 // Where generated labs live. The override exists so tests and persistent volumes stay isolated.
 const GENERATED_LABS_DIR = resolveGeneratedLabsDir();
 const exportService = createExportService({ generatedRoot: GENERATED_LABS_DIR, tempDir: resolve(dataRoot, "tmp") });
+// Walkthrough PDFs of the built-in labs (GET /api/labs/:id/pdf): a PDF made ahead of time into pdfRoot is served while it is
+// newer than the lab; otherwise one is built in the export pool and kept in PORTAL_LAB_PDF_CACHE_DIR (a folder under the
+// system temp folder by default, so nothing is mirrored to storage). PORTAL_LAB_PDF_BUILD=off turns the building off.
+const labPdfs = createLabPdfService({
+  labsRoot,
+  pdfRoot,
+  cacheDir: process.env.PORTAL_LAB_PDF_CACHE_DIR ? resolve(process.env.PORTAL_LAB_PDF_CACHE_DIR) : join(tmpdir(), "copilot-studio-labs-lab-pdfs"),
+  render: (name, args) => exportService.render(name, args),
+  generate: String(process.env.PORTAL_LAB_PDF_BUILD ?? "").trim().toLowerCase() !== "off",
+});
 // Deleting and renaming generated labs is cheap but destructive, so it has its own, looser window.
 const labBuilderManageRateCheck = createVisitorLimiter({
   windowMs: positiveIntFromEnv(process.env.LAB_BUILDER_MANAGE_RATE_WINDOW_MS, 3600000),
@@ -1599,23 +1590,52 @@ app.get("/api/labs", (_req, res) => {
   }
 });
 
-/** GET /api/labs/:id/pdf — Download a pre-generated lab walkthrough PDF */
-app.get("/api/labs/:id/pdf", (req, res) => {
-  const { id } = req.params;
-  if (!isValidLabId(id)) return res.status(400).json({ error: "Invalid lab id" });
-  const content = getLabContent(id);
-  if (!content) return res.status(404).json({ error: "Lab not found" });
+/** A visitor may have this many PDFs built in a window; a PDF that is ready never counts (see lib/lab-pdf.js). There are 40 labs and each is built once, so the default leaves room to open every one. */
+const labPdfRateCheck = createVisitorLimiter({
+  windowMs: positiveIntFromEnv(process.env.PORTAL_LAB_PDF_RATE_WINDOW_MS, 10 * 60 * 1000),
+  max: positiveIntFromEnv(process.env.PORTAL_LAB_PDF_RATE_MAX, 60),
+});
 
-  const pdfPath = join(pdfRoot, `${id}-walkthrough.pdf`);
-  if (!isLabPdfFresh(id, pdfPath)) {
-    return res.status(503).json({
-      error: `PDF not generated yet. Run \`npm run generate -- --lab=${id}\` in tools/lab-pdf/.`,
+/** GET /api/labs/:id/pdf/status — Is there a walkthrough PDF for this lab, or can one be built now? Never builds one. */
+app.get("/api/labs/:id/pdf/status", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const { status, error, ...body } = labPdfs.status(req.params.id);
+    return status === 200 ? res.json(body) : res.status(status).json({ error });
+  } catch {
+    return res.status(500).json({ error: PDF_FAILED });
+  }
+});
+
+/** GET /api/labs/:id/pdf — Download the lab's walkthrough PDF (made ahead of time, cached, or built on demand) */
+app.get("/api/labs/:id/pdf", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  let result;
+  try {
+    result = await labPdfs.get(req.params.id, {
+      allowBuild: () => {
+        const rate = labPdfRateCheck(req);
+        return rate.allowed
+          ? null
+          : { status: 429, error: `Too many PDFs were requested in a short time. Try again in ${rate.retryAfterSec} seconds.`, retryAfterSec: rate.retryAfterSec };
+      },
     });
+  } catch {
+    result = { status: 500, error: PDF_FAILED };
+  }
+  if (result.status !== 200) {
+    if (result.retryAfterSec) res.setHeader("Retry-After", String(result.retryAfterSec));
+    return res.status(result.status).json({ error: result.error });
   }
 
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `attachment; filename="${id}-walkthrough.pdf"`);
-  res.sendFile(pdfPath);
+  res.setHeader("Content-Disposition", result.disposition);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (result.buffer) return res.send(result.buffer);
+  // The folder is the root so a hidden folder in the path (a user profile, a cache) never makes the file "not found".
+  return res.sendFile(basename(result.file), { root: dirname(result.file), dotfiles: "allow", headers: { "Cache-Control": "private, no-cache" } }, (err) => {
+    if (err && !res.headersSent) res.status(404).json({ error: PDF_FAILED });
+  });
 });
 
 /** GET /api/labs/:id — Get a single lab's full content as HTML */

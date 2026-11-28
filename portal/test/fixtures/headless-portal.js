@@ -71,8 +71,8 @@ export async function buildSampleLab(generatedRoot) {
   return built.labId;
 }
 
-/** The portal on a free port, using only throwaway storage. Stopped when the test file finishes. */
-export async function startPortal({ storageRoot, tmp, cleanups }) {
+/** The portal on a free port, using only throwaway storage. `env` adds or replaces environment variables. Stopped when the test file finishes. */
+export async function startPortal({ storageRoot, tmp, cleanups, env: extraEnv = {} }) {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   let output = "";
@@ -90,6 +90,7 @@ export async function startPortal({ storageRoot, tmp, cleanups }) {
       LAB_BUILDER_LLM: "off",
       CAPTURE_STARTUP_SCAN: "off",
       LOCALAPPDATA: tmp("headless-portal-localappdata-"),
+      ...extraEnv,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
