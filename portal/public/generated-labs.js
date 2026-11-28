@@ -1170,7 +1170,7 @@ function lbRenderLabHealthHtml(health) {
   const row = (item) =>
     `<li><strong>${escapeHtml(LB_GATE_SEVERITY[item.severity] || item.severity)}.</strong> ${escapeHtml(item.message)} <span class="lb-learn-status">${escapeHtml(item.fix || "")}</span></li>`;
   const shown = important.slice(0, 10).map(row).join("");
-  const more = important.length > 10 ? `<li>${important.length - 10} more items. Run <code>npm run lab-gate</code> for the full list.</li>` : "";
+  const more = important.length > 10 ? `<li>${important.length - 10} more items are not shown yet. Fix the ones above and the next ones will appear.</li>` : "";
   const noteList = notes.length
     ? `<details style="margin-top: 8px;"><summary>${notes.length} passage${notes.length === 1 ? " is" : "s are"} flagged as not confirmed</summary><ul style="padding-left: 20px;">${notes.map(row).join("")}</ul></details>`
     : "";
