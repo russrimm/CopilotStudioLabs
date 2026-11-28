@@ -171,10 +171,11 @@ test("the wizard builds exactly what the topic list shows and never adds hidden 
   assert.doesNotMatch(builderPanel, /lb-include-core/);
 });
 
-test("the review outline is a table with a caption, headers, and a total", () => {
-  assert.match(wizard, /<caption>Lab outline with estimated time per module<\/caption>/);
+test("the review outline is a table with a caption and headers, in groups, and says the total once", () => {
+  assert.match(wizard, /<caption class="sr-only">Lab outline with estimated time per module<\/caption>/);
   assert.match(wizard, /<th scope="col">Estimated time<\/th>/);
-  assert.match(wizard, /<tfoot>/);
+  assert.match(wizard, /<details class="lb-outline-group"/);
+  assert.doesNotMatch(wizard, /<tfoot>/, "the total is in the facts line, not repeated in a footer row");
 });
 
 test("the wizard script loads after app.js, and app.js no longer carries the old feature picker", () => {

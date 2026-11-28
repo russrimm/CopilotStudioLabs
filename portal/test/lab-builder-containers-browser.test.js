@@ -22,6 +22,12 @@ const PORTAL_ROOT = resolve(here, "..");
 const PLAYWRIGHT = resolve(PORTAL_ROOT, "..", "tools", "screenshot-capture", "node_modules", "playwright", "index.mjs");
 /** The most top-level containers the tab may show at once: one step, one status message, and a finished lab. */
 const TOP_LEVEL_LIMIT = 3;
+/**
+ * Review and build is plain rows told apart by hairlines. Besides its frame it may show, in the default state, one group of topics,
+ * the AI writing line, the SharePoint site row, and More options; editing a lab adds the save choice. Nothing in it is boxed.
+ */
+const STEP4_BLOCK_LIMIT = 4;
+const STEP4_BLOCK_LIMIT_EDITING = 5;
 const cleanups = [];
 const ctx = {};
 
@@ -166,6 +172,7 @@ function inspectContainers() {
     nested,
     library: visible(".lb-generated-section").filter(isContainer).map(label),
     panels: visible(".panel").map(label),
+    step4Blocks: visible("#lb-pane-4 fieldset, #lb-pane-4 details, #lb-pane-4 section").map(label),
     status: visible("#lb-status-slot > .lb-status").map((node) => node.id),
     banner: visible("#rh-banner").length,
     frame: visible("#lb-wizard-sticky").length,
@@ -227,7 +234,7 @@ async function toStep(page, step) {
   if (step >= 4 && current < 4) {
     await page.click("#lb-pane-3 .lb-nav-next");
     await page.waitForSelector("#lb-pane-4", { state: "visible" });
-    await page.waitForSelector("#lb-preview table.lb-outline");
+    await page.waitForSelector("#lb-preview .lb-outline-group");
   }
 }
 
@@ -246,9 +253,11 @@ for (const [name, viewport, theme] of [
         await page.waitForTimeout(150);
         const report = await page.evaluate(inspectContainers);
         assertCalm(report, `step ${step}, ${name}`);
+        if (step === 4) assert.ok(report.step4Blocks.length <= STEP4_BLOCK_LIMIT, `step 4, ${name}: ${report.step4Blocks.length} blocks (${report.step4Blocks.join(", ")}); the limit is ${STEP4_BLOCK_LIMIT}`);
         if (step === 1) assert.equal(report.banner, 1, "the first-run banner is a slim line on a fresh install and is not boxed");
       }
       // The optional choices on Review and build open in place; none of them adds a box.
+      await page.click("#lb-more-options > summary");
       await page.click("#lb-brand-change");
       await page.waitForSelector("#lb-customize-card", { state: "visible" });
       await page.evaluate(() => document.querySelectorAll("#lb-pane-4 details").forEach((d) => (d.open = true)));
@@ -341,7 +350,9 @@ test("start over, editing a lab, and a build in progress or finished each stay w
       document.getElementById("lb-use-learn").checked = false;
       document.getElementById("lb-use-llm").checked = false;
     });
-    assertCalm(await page.evaluate(inspectContainers), "editing, on Review and build");
+    const editing = await page.evaluate(inspectContainers);
+    assertCalm(editing, "editing, on Review and build");
+    assert.ok(editing.step4Blocks.length <= STEP4_BLOCK_LIMIT_EDITING, `editing, step 4: ${editing.step4Blocks.length} blocks (${editing.step4Blocks.join(", ")}); the limit is ${STEP4_BLOCK_LIMIT_EDITING}`);
     assert.equal(await page.isVisible("#lb-save-mode"), true, "the save choice is still there while editing");
     await page.evaluate(() => lbStopEditing(true));
 

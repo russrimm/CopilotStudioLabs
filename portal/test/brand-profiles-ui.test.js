@@ -61,7 +61,7 @@ test("the Brand profiles manager groups every field, labels every control, and a
 });
 
 test("the Review and build Customize card and brand line are labeled, and the card is a disclosure opened by Change", () => {
-  const card = sectionBetween('id="lb-customize-card"', '<details class="lb-advanced">');
+  const card = sectionBetween('id="lb-customize-card"', '<div class="form-grid lb-more-fields">');
   assert.match(card, /aria-labelledby="lb-customize-heading"/);
   const inputs = idsOf(card, /<(?:input|select)\b[^>]*\bid="(lb-[A-Za-z0-9-]+)"/g);
   assert.ok(inputs.length >= 8);

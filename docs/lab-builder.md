@@ -317,31 +317,42 @@ arrow, Home, and End keys move among the tabs of the current area.
       chose in Step 1 at every level, whatever the search, filter, level, or selection. See
       [Export All Topics](#export-all-topics). A product that is not listed is added in Step 1,
       under **Add another Microsoft product**, because it joins the product list.
-   4. **Review and build**: one screen with the outline, the optional extras, and the
-      build. The outline names the lab and says, in one line, how many modules and
-      refreshers it has and about how long it takes, then lists every planned module
-      with the estimated time for each and a total. Every planned module—including both
-      chosen modules and lower-level
+   4. **Review and build**: a short, linear review. It opens with one line (*Everything is set. Uncheck
+      any module you do not want. Then build.*), and everything after it is a plain row or a thin rule,
+      never a box. The outline names the lab and says, in one line, how many modules and refreshers it
+      has and about how long it takes (the level is already in **Your lab so far**, and the page says
+      once that times are estimates). The modules are grouped by product, and each group is closed to
+      one line with its name, how many of its topics are in the lab, and their time, for example
+      *Copilot Studio 8 of 8 topics · about 2 h 20 min*. Open a group (click it, or press **Enter** or
+      **Space**) to see its modules. A lab with one product and six modules or fewer starts with that
+      group open; every other lab starts with its groups closed, and a group stays as you leave it while
+      you change things. A lab that covers both harnesses is grouped by part (*Part 1: ...*) instead.
+      Every planned module—including both chosen modules and lower-level
       prerequisite refreshers—has an **Include** checkbox so you can uncheck anything
       you do not want right in the outline. Rows show only the checkbox, the title, and
-      the time. **Edit order** reveals the rest: the move up and move down buttons, the
+      the time. **Edit order** shows the one order the lab follows as a single list (an order cannot
+      be moved inside a group) and reveals the rest: the move up and move down buttons, the
       step numbers, each module's description, and the direct **Microsoft Learn**
       reference links (on included rows and on excluded **Removed from
-      curriculum** items too); **Done** hides them again. Unchecking a module immediately removes
+      curriculum** items too); **Done** hides them again and the groups come back as they were. Unchecking a module immediately removes
       it from the curriculum, renumbers the remaining steps, updates **Your lab so
-      far** and the Topics step's checkboxes, and moves the removed module into a **Removed
+      far** and the Topics step's checkboxes, lowers its group's count ("6 of 7 topics"), and moves the removed module into a **Removed
       from curriculum** section below the outline where you can re-check individual
       modules or **Restore all** without leaving the step. If every module is
       unchecked, the step stays open with a recovery prompt and disables **Build my
       lab** until at least one module is included. Under a module that has
       sub-topics, the outline lists each one as an indented row with its own checkbox,
       so you can leave one out (or bring it back) here as well; it is the same
-      choice the Topics step holds, and the header says "2 of 3 sub-topics included". The
-      same screen also holds:
+      choice the Topics step holds, and the header says "2 of 3 sub-topics included". Below the
+      outline come a few plain rows, each shown only when it applies and each with one line of
+      explanation:
       - **Per-lesson Knowledge Check mini-quizzes (`includeKnowledgeCheck`)** — an
         opt-in toggle (unchecked by default on a fresh wizard start) that adds
         1–3 multiple-choice questions (`A`–`D`) per lesson with instant grading and
         Microsoft Learn reference links.
+      - **AI writing** — shown only when it is available (or one calm line when the server has
+        it off); see [AI writing](#ai-writing-optional). Its model, what it writes, and the estimate open
+        in place once it is turned on.
       - **SharePoint site (optional)** — when the planned lab includes SharePoint AI
         capabilities or SharePoint knowledge sources, you can enter a SharePoint site name
         and `https://` address so generated instructions, grounding blocks, and
@@ -350,12 +361,6 @@ arrow, Home, and End keys move among the tabs of the current area.
         placeholder instructions (one calm line under the fields says so, and you can add
         the site to the lab later). Only an address you typed that cannot be used stops the
         build, with an inline message and the field focused.
-      - **Brand: Default [Change]** — one line naming the brand profile the lab uses.
-        **Change** opens the brand card (profile, per-lab overrides, cover preview) and
-        **Hide** closes it. The lab keeps its own copy of the profile.
-      - **Advanced options** — folded away for custom lab title, agent name,
-        Microsoft Learn checks, optional LLM narrative, and a preferred length
-        that only suggests split points.
       - **Screenshots** — a choice between **Take the screenshots right after the build** and
         **Build now, take the screenshots later** (the default). Either way the lab is built, and
         pictures that already exist for its screens are used. A picture the lab does not have yet
@@ -366,9 +371,21 @@ arrow, Home, and End keys move among the tabs of the current area.
         the lab is saved; the pictures are taken on your computer, never by the portal. With no
         computer connected (or if the check failed), the choice is hidden and one short paragraph says
         the same, with a **Set up screenshot capture** button to connect one in about two minutes.
-      - **Build my lab** — the one primary button, with the progress card and **Cancel** while
-        the build runs. A lab opened with **Edit selections** also asks here whether to save a
-        new lab or replace the original.
+      - **More options** — one closed disclosure for everything else, with a plain summary that says what is
+        inside (*Brand, lab title, length, agent name, and how the lab is researched*) and, once you change
+        something in it, says what (*Changed: lab title, length*), so nothing set there is out of sight when
+        you build. Inside it: **Brand: Default [Change]**, one line naming the brand profile the lab uses
+        (**Change** opens the brand card with the profile, per-lab overrides, and the cover preview, and
+        **Hide** closes it; the lab keeps its own copy of the profile); the preferred length (it only
+        suggests split points), the agent name, and the lab title; and the Microsoft Learn checks and the
+        optional language model narrative.
+      - **How should this be saved?** — only while a lab opened with **Edit selections** is being
+        changed, directly above **Build my lab** because it changes what the button does: **Save as a
+        new lab** (the default) or **Replace** the original.
+      - **Build my lab** — the one primary button, in the step footer, with **Cancel** while the build
+        runs. While it runs, a plain list of the four stages (a number while waiting, a spinner while
+        under way, a check mark when done) and the elapsed time take the place of the topics and options,
+        and they come back when the build ends.
 
    The step list and the navigation make up the wizard header. It stays pinned at the top of
    every wizard step on a large screen. **Your lab so far** sits right under it, in the page itself, so a
@@ -402,7 +419,7 @@ arrow, Home, and End keys move among the tabs of the current area.
 
    The **Previously generated labs** panel starts collapsed by default with a live
    count badge so the wizard stays focused on your current lab. While a lab is
-   building in Review and build, an animated stage-by-stage progress card tracks the build.
+   building in Review and build, a plain stage-by-stage progress list takes the place of the review and its options.
    Finished labs are generated in both Markdown (`index.md`) and standalone
    multi-page HTML (`index.html`), and both the generated-lab viewer and the
    **Preview** tab paginate labs section by section with **Previous** and **Next**
@@ -454,14 +471,39 @@ The **Build a Lab** tab keeps to one frame, so there is always one obvious place
    and space, not by boxes. A box stays only where it groups a real choice (a product, a level, a harness, a module
    to tick) or has to stand out (an error, a warning, a question the build needs answered). Optional and rarely used
    choices sit behind a native disclosure that is closed by default (*Add another Microsoft product*, *How suggestions
-   work*, *More ways to add topics*, *Advanced options*).
+   work*, *More ways to add topics*, *More options* on Review and build).
 5. **Two quiet rows.** **Saved drafts** and **Previously generated labs** are collapsed rows under the wizard, not cards.
    After a build, the finished lab opens in its own card under the step.
 
 `portal/test/lab-builder-containers-browser.test.js` counts the boxes a person can see in every step, in both themes,
 at 1440 and 360 wide, and in the common states (first visit, start over, editing a lab, unsaved work, a resumed
 draft, a build running, a build finished). It fails when the page shows more than one step card, more than one status
-message, any other top-level box, or a box inside the step that is not a choice or a warning.
+message, any other top-level box, a box inside the step that is not a choice or a warning, or, on Review and build, more
+than four groups, rows, and disclosures at once (five while a lab is being edited).
+
+**Review and build is short.** It was the longest step: a stack of sections that had to be scrolled through to reach
+**Build my lab**. Measured in headless Chromium at 1440x900 and 390x844 (the step's own height, in windows):
+
+| State | 1440 wide, before | after | 390 wide, before | after |
+|---|---|---|---|---|
+| One built-in product, defaults | 1.45 | 0.89 | 2.03 | 1.43 |
+| Three products, about 12 topics | 1.63 | 0.99 | 2.53 | 1.62 |
+| AI writing available | 1.48 | 0.91 | 2.10 | 1.51 |
+| A product that needs a SharePoint site | 1.27 | 1.07 | 1.89 | 1.76 |
+| A connected computer | 1.56 | 1.04 | 2.15 | 1.56 |
+| Editing an existing lab | 1.58 | 1.03 | 2.31 | 1.68 |
+| A long product name and 17 topics | 1.96 | 1.10 | 3.00 | 1.90 |
+
+The things to look at on the default step dropped from 17 controls to 9. **Build my lab** is always in reach: the step
+footer stays at the bottom of the window, and the header's own button shows while the footer is out of view.
+`portal/test/lab-builder-review-step-browser.test.js` keeps it that way. For each state above it checks the step's height
+against a limit about 10 percent over what it measures now, in light and dark at both sizes, and that nothing in the step is
+boxed or cut off, that every piece of text has 4.5:1 contrast, and that Build is in reach. It also checks that the topics are
+grouped by product with the right counts and stay open or closed as the person left them, that every option is still there
+(the rows that matter, and the rest inside **More options**), the keyboard order and **Enter** and **Space** on groups, the
+progress list in place of the review during a build, and the save choice while editing. The same file pins the request that
+**Build my lab** sends (`portal/test/fixtures/review-step-requests.json`): the same choices send the same body, key order
+included, as before the redesign.
 
 ### Save your progress and resume later
 
@@ -5298,7 +5340,8 @@ model, no Microsoft Learn), saves, reloads, resumes, checks every choice, and bu
 missing; set `DRAFTS_DEMO_DIR` to also save screenshots of each moment).
 `portal/test/lab-builder-containers-browser.test.js` keeps the Build a Lab tab to one frame: it counts the visible boxes in every
 step and state in headless Chromium (light and dark, 1440 and 360 wide) and checks that the status area shows one message at a time
-(it skips itself when Playwright or Chromium is missing).
+(it skips itself when Playwright or Chromium is missing). `portal/test/lab-builder-review-step-browser.test.js` keeps Review and
+build short and calm and pins the request its **Build my lab** button sends (also skipped without Playwright or Chromium).
 
 The monthly catalog check is tested with the rest of the accuracy tooling:
 

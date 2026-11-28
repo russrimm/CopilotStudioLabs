@@ -174,7 +174,7 @@ test("a default lab for one product builds in five clicks, with every default vi
     await click("#lb-pane-3 .lb-nav-next");
     await page.waitForSelector("#lb-pane-4", { state: "visible" });
     assert.match(await page.textContent("#lb-heading-4"), /^Step 4 of 4: Review and build/);
-    await page.waitForSelector("#lb-preview table.lb-outline");
+    await page.waitForSelector("#lb-preview .lb-outline-group");
     assert.equal(await page.$$eval("#lb-pane-4 .btn-primary", (els) => els.filter((el) => el.offsetParent !== null).length), 1);
     assert.equal(await page.textContent("#lb-generate-btn"), "Build my lab");
     assert.equal(await visible("#lb-customize-card"), false, "the brand card stays closed until it is asked for");
