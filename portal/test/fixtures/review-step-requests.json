@@ -1,0 +1,228 @@
+{
+  "default": {
+    "roles": [],
+    "products": [
+      "copilot-studio"
+    ],
+    "level": 100,
+    "features": "<topics>",
+    "excluded": "<excluded>",
+    "includeCore": false,
+    "useLearnMcp": true,
+    "useLlm": true,
+    "includeKnowledgeCheck": false,
+    "harness": "standard",
+    "differencesFor": [
+      "microsoft-copilot"
+    ],
+    "brandProfileId": "default",
+    "overrides": {},
+    "captureScreenshots": false,
+    "decisions": {}
+  },
+  "three-products": {
+    "roles": [],
+    "products": [
+      "copilot-studio",
+      "m365-copilot-agent-builder",
+      "ai-foundry"
+    ],
+    "level": 100,
+    "features": "<topics>",
+    "excluded": "<excluded>",
+    "includeCore": false,
+    "useLearnMcp": true,
+    "useLlm": true,
+    "includeKnowledgeCheck": false,
+    "harness": "standard",
+    "differencesFor": [
+      "microsoft-copilot"
+    ],
+    "brandProfileId": "default",
+    "overrides": {},
+    "captureScreenshots": false,
+    "decisions": {}
+  },
+  "typed-options": {
+    "roles": [],
+    "products": [
+      "copilot-studio"
+    ],
+    "level": 100,
+    "features": "<topics>",
+    "excluded": "<excluded>",
+    "includeCore": false,
+    "targetMinutes": 180,
+    "title": "Contoso onboarding lab",
+    "agentName": "Ada",
+    "sharepointSiteName": "Contoso Operations Hub",
+    "sharepointSiteUrl": "https://contoso.sharepoint.com/sites/OperationsHub",
+    "useLearnMcp": false,
+    "useLlm": false,
+    "includeKnowledgeCheck": true,
+    "harness": "standard",
+    "differencesFor": [
+      "microsoft-copilot"
+    ],
+    "brandProfileId": "default",
+    "overrides": {
+      "companyName": "Contoso",
+      "tagline": "Learn by doing"
+    },
+    "captureScreenshots": false,
+    "decisions": {}
+  },
+  "one-module-unchecked": {
+    "roles": [],
+    "products": [
+      "copilot-studio"
+    ],
+    "level": 100,
+    "features": "<topics>",
+    "excluded": "<excluded>",
+    "includeCore": false,
+    "useLearnMcp": true,
+    "useLlm": true,
+    "includeKnowledgeCheck": false,
+    "harness": "standard",
+    "differencesFor": [
+      "microsoft-copilot"
+    ],
+    "brandProfileId": "default",
+    "overrides": {},
+    "captureScreenshots": false,
+    "decisions": {}
+  },
+  "ai-writing": {
+    "roles": [],
+    "products": [
+      "copilot-studio"
+    ],
+    "level": 100,
+    "features": "<topics>",
+    "excluded": "<excluded>",
+    "includeCore": false,
+    "useLearnMcp": true,
+    "useLlm": true,
+    "includeKnowledgeCheck": false,
+    "ai": {
+      "enabled": true,
+      "provider": "github-copilot",
+      "model": "gpt-smart",
+      "scope": [
+        "lab",
+        "training"
+      ]
+    },
+    "harness": "standard",
+    "differencesFor": [
+      "microsoft-copilot"
+    ],
+    "brandProfileId": "default",
+    "overrides": {},
+    "captureScreenshots": false,
+    "decisions": {}
+  },
+  "capture-after-build": {
+    "roles": [],
+    "products": [
+      "copilot-studio"
+    ],
+    "level": 100,
+    "features": "<topics>",
+    "excluded": "<excluded>",
+    "includeCore": false,
+    "useLearnMcp": true,
+    "useLlm": true,
+    "includeKnowledgeCheck": false,
+    "harness": "standard",
+    "differencesFor": [
+      "microsoft-copilot"
+    ],
+    "brandProfileId": "default",
+    "overrides": {},
+    "captureScreenshots": true,
+    "decisions": {}
+  },
+  "capture-later": {
+    "roles": [],
+    "products": [
+      "copilot-studio"
+    ],
+    "level": 100,
+    "features": "<topics>",
+    "excluded": "<excluded>",
+    "includeCore": false,
+    "useLearnMcp": true,
+    "useLlm": true,
+    "includeKnowledgeCheck": false,
+    "harness": "standard",
+    "differencesFor": [
+      "microsoft-copilot"
+    ],
+    "brandProfileId": "default",
+    "overrides": {},
+    "captureScreenshots": false,
+    "decisions": {}
+  },
+  "replace-lab": {
+    "roles": [],
+    "products": [
+      "copilot-studio"
+    ],
+    "level": 100,
+    "features": "<topics>",
+    "excluded": "<excluded>",
+    "includeCore": false,
+    "useLearnMcp": true,
+    "useLlm": true,
+    "includeKnowledgeCheck": false,
+    "harness": "standard",
+    "differencesFor": [
+      "microsoft-copilot"
+    ],
+    "brandProfileId": "default",
+    "overrides": {},
+    "replaceLabId": "demo-lab",
+    "captureScreenshots": false,
+    "decisions": {}
+  },
+  "edit-save-as-new": {
+    "roles": [],
+    "products": [
+      "copilot-studio"
+    ],
+    "level": 100,
+    "features": "<topics>",
+    "excluded": "<excluded>",
+    "includeCore": false,
+    "useLearnMcp": true,
+    "useLlm": true,
+    "includeKnowledgeCheck": false,
+    "harness": "standard",
+    "differencesFor": [
+      "microsoft-copilot"
+    ],
+    "brandProfileId": "default",
+    "overrides": {},
+    "captureScreenshots": false,
+    "decisions": {}
+  },
+  "sharepoint-product": {
+    "roles": [],
+    "products": [
+      "sharepoint-ai"
+    ],
+    "level": 100,
+    "features": "<topics>",
+    "excluded": "<excluded>",
+    "includeCore": false,
+    "useLearnMcp": true,
+    "useLlm": true,
+    "includeKnowledgeCheck": false,
+    "brandProfileId": "default",
+    "overrides": {},
+    "captureScreenshots": false,
+    "decisions": {}
+  }
+}
