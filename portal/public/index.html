@@ -2127,7 +2127,8 @@
     .lb-pane .lb-review-options > * { margin: 0; padding: 14px 0; border: 0; border-radius: 0; background: none; }
     .lb-pane .lb-review-options > * + *:not([hidden]) { border-top: 1px solid var(--border); }
     .lb-review-options > .lb-capture-on-build-opt { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; padding-bottom: 14px; }
-    .lb-review-options > .lb-capture-on-build-opt > .lb-capture-on-build-choice { flex: 1 1 100%; }
+    .lb-review-options > .lb-capture-on-build-opt > .lb-capture-on-build-choice { flex: 0 0 100%; max-width: none; }
+    .lb-review-options > .lb-capture-on-build-opt > .lb-capture-on-build-choice > .lb-capture-on-build-label { max-width: 80ch; }
     .lb-review-options > .lb-capture-on-build-opt > .lb-capture-on-build-status { flex: 1 1 24rem; margin: 0; }
     .lb-review-options > .lb-capture-on-build-opt > #lb-capture-on-build-setup { flex: 0 0 auto; margin: 0; }
     .lb-review-options > .lb-capture-on-build-opt > #lb-capture-on-build-pairing { flex: 1 1 100%; }
