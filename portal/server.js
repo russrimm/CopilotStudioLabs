@@ -85,7 +85,7 @@ import { registerAiRoutes } from "./lib/ai/routes.js";
 import { AiError } from "./lib/ai/errors.js";
 import { writeFileAtomic } from "./lib/concurrency/atomic-file.js";
 import { createExportService } from "./lib/exports/export-service.js";
-import { PDF_FAILED, createLabPdfService } from "./lib/lab-pdf.js";
+import { PDF_FAILED, createLabPdfService, loadCommittedRegistry } from "./lib/lab-pdf.js";
 import { sweepLabLibrary } from "./lib/lab-builder/lab-state.js";
 import {
   deleteGeneratedLab,
@@ -579,16 +579,23 @@ registerAiRoutes(app, {
 // Where generated labs live. The override exists so tests and persistent volumes stay isolated.
 const GENERATED_LABS_DIR = resolveGeneratedLabsDir();
 const exportService = createExportService({ generatedRoot: GENERATED_LABS_DIR, tempDir: resolve(dataRoot, "tmp") });
-// Walkthrough PDFs of the built-in labs (GET /api/labs/:id/pdf): a PDF made ahead of time into pdfRoot is served while it is
-// newer than the lab; otherwise one is built in the export pool and kept in PORTAL_LAB_PDF_CACHE_DIR (a folder under the
-// system temp folder by default, so nothing is mirrored to storage). PORTAL_LAB_PDF_BUILD=off turns the building off.
+// Walkthrough PDFs of the built-in labs (GET /api/labs/:id/pdf): a designed PDF committed in a lab's folder is served while it is
+// recorded against the lab's current text (lib/lab-pdfs.json; none by default); else a PDF made ahead of time into pdfRoot while it is
+// newer than the lab; else one built in the export pool and kept in PORTAL_LAB_PDF_CACHE_DIR (a folder under the system temp folder
+// by default, so nothing is mirrored to storage). PORTAL_LAB_PDF_BUILD=off turns the building off.
 const labPdfs = createLabPdfService({
   labsRoot,
   pdfRoot,
   cacheDir: process.env.PORTAL_LAB_PDF_CACHE_DIR ? resolve(process.env.PORTAL_LAB_PDF_CACHE_DIR) : join(tmpdir(), "copilot-studio-labs-lab-pdfs"),
   render: (name, args) => exportService.render(name, args),
   generate: String(process.env.PORTAL_LAB_PDF_BUILD ?? "").trim().toLowerCase() !== "off",
+  committed: loadCommittedRegistry(process.env.PORTAL_LAB_PDF_REGISTRY ? resolve(process.env.PORTAL_LAB_PDF_REGISTRY) : resolve(import.meta.dirname, "lib", "lab-pdfs.json")),
 });
+for (const entry of labPdfs.committedReport()) {
+  if (entry.state !== "current") {
+    console.warn(`[lab-pdf] The designed PDF recorded for ${entry.labId} (${entry.file}) is ${entry.state === "stale" ? "older than the lab" : "missing"}, so the generated PDF is served instead.`);
+  }
+}
 // Deleting and renaming generated labs is cheap but destructive, so it has its own, looser window.
 const labBuilderManageRateCheck = createVisitorLimiter({
   windowMs: positiveIntFromEnv(process.env.LAB_BUILDER_MANAGE_RATE_WINDOW_MS, 3600000),

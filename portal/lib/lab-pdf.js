@@ -1,12 +1,19 @@
 /**
  * Walkthrough PDFs for the built-in labs (`labs/<id>/index.md`), behind `GET /api/labs/:id/pdf`.
  *
- * A PDF comes from one of two places, tried in this order:
- *   1. a PDF made ahead of time into the PDF folder (`dist/lab-pdfs/<id>-walkthrough.pdf`, see tools/lab-pdf), when it is
+ * A PDF comes from one of four places, tried in this order:
+ *   1. a designed PDF committed in the lab's folder (a Word guide with screenshots, say), but only when it is recorded in
+ *      `lab-pdfs.json` against the SHA-256 of the lab's current `index.md`. A lab that changed after the PDF was recorded
+ *      falls through, because a committed file's change time says nothing reliable once it is cloned, copied into an image, or
+ *      pulled. Nothing is recorded by default;
+ *   2. a PDF made ahead of time into the PDF folder (`dist/lab-pdfs/<id>-walkthrough.pdf`, see tools/lab-pdf), when it is
  *      newer than the lab's text and pictures;
- *   2. a PDF the portal builds on demand with its own zero-dependency PDF builder (the one that makes a generated lab's
- *      PDF) and keeps in a cache folder. The cache name carries a fingerprint of the lab's text and pictures, so a lab that
- *      changes is built again and an unchanged lab is built once. No browser is needed, so this works in the deployed image.
+ *   3. a PDF the portal built earlier and kept in a cache folder. The cache name carries a fingerprint of the lab's text and
+ *      pictures, so a lab that changes is built again and an unchanged lab is built once;
+ *   4. a PDF the portal builds now with its own zero-dependency PDF builder (the one that makes a generated lab's PDF). No
+ *      browser is needed, so this works in the deployed image. It holds the whole of `index.md` (every heading, table, code
+ *      block and callout), with the screenshots the lab refers to as `assets/<name>.png` or `.jpg` on a line of their own;
+ *      any other picture, and any placeholder, is shown as a "Figure" caption.
  *
  * Building runs in the export worker pool (one at a time, with a time limit and a waiting-line limit), is rate limited per
  * visitor, and is shared: many people asking for the same lab at once cause one build. Every message a person can read is
@@ -70,6 +77,55 @@ function labTitle(markdown, labId) {
 }
 
 /**
+ * What a committed PDF is recorded against: the SHA-256 of the lab's `index.md` with line endings made the same, so the same
+ * text gives the same hash on a Windows checkout (CRLF) and in the image (LF).
+ */
+export function labSourceHash(markdown) {
+  return createHash("sha256").update(String(markdown).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")).digest("hex");
+}
+
+const COMMITTED_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._()-]*\.pdf$/i;
+const REGISTRY_NOTE =
+  "Designed PDFs committed in a lab's folder that may be served instead of the generated one. An entry counts only while sourceSha256 matches the lab's current index.md; otherwise the generated PDF is served. The lab PDF README says how to record one.";
+
+/** The committed-PDF registry (`{ "<lab id>": { file, sourceSha256 } }`) from `lab-pdfs.json`. A missing or unreadable file means none. */
+export function loadCommittedRegistry(registryFile) {
+  try {
+    const parsed = JSON.parse(readFileSync(registryFile, "utf8"));
+    return parsed && parsed.labs && typeof parsed.labs === "object" && !Array.isArray(parsed.labs) ? parsed.labs : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Record that the designed PDF `file`, in the lab's folder, was made from the lab's current text (or, with `remove`, forget
+ * the lab's entry). Returns the entry. Only for whoever refreshed the PDF: recording a PDF that was not refreshed makes a
+ * stale guide look current.
+ */
+export function recordCommittedPdf({ labsRoot, registryFile, labId, file, remove = false }) {
+  let labs = {};
+  try {
+    labs = { ...JSON.parse(readFileSync(registryFile, "utf8")).labs };
+  } catch {
+    labs = {};
+  }
+  if (remove) {
+    delete labs[labId];
+  } else {
+    const lab = inspectLab(labsRoot, labId);
+    if (!lab || lab.empty) throw new Error(`There is no lab named "${labId}".`);
+    if (!COMMITTED_FILE_NAME.test(String(file || "")) || !isFile(join(lab.labDir, file))) {
+      throw new Error(`"${file}" is not a PDF in the folder of lab "${labId}".`);
+    }
+    labs[labId] = { file, sourceSha256: lab.sourceHash };
+  }
+  const sorted = Object.fromEntries(Object.entries(labs).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  writeFileSync(registryFile, `${JSON.stringify({ $comment: REGISTRY_NOTE, labs: sorted }, null, 2)}\n`);
+  return labs[labId] ?? null;
+}
+
+/**
  * What the PDF is made from: the lab's text, its title, and a fingerprint of the text plus every picture's name, size, and
  * change time. Returns null when the lab does not exist and `{ empty: true }` when it has no text.
  */
@@ -91,6 +147,7 @@ export function inspectLab(labsRoot, labId) {
     markdown,
     title: labTitle(markdown, labId),
     empty: !markdown.trim(),
+    sourceHash: labSourceHash(markdown),
     fingerprint: hash.digest("hex").slice(0, 24),
   };
 }
@@ -173,10 +230,11 @@ function freshMadeAheadPdf(pdfRoot, lab) {
  * @param {string} [options.pdfRoot] the folder of PDFs made ahead of time
  * @param {string} options.cacheDir where PDFs built on demand are kept
  * @param {(name: string, args: unknown[]) => Promise<any>} [options.render] runs a named renderer (the export service)
- * @param {boolean} [options.generate] false turns on-demand building off; only made-ahead PDFs are offered
+ * @param {boolean} [options.generate] false turns on-demand building off; only PDFs that already exist are offered
+ * @param {Record<string, {file: string, sourceSha256: string}>} [options.committed] designed PDFs committed in lab folders (see loadCommittedRegistry)
  * @param {() => number} [options.now] clock, injectable for tests
  */
-export function createLabPdfService({ labsRoot, pdfRoot = null, cacheDir, render, generate = true, now = Date.now }) {
+export function createLabPdfService({ labsRoot, pdfRoot = null, cacheDir, render, generate = true, committed = {}, now = Date.now }) {
   const building = new Map();
   const failures = new Map();
 
@@ -194,8 +252,20 @@ export function createLabPdfService({ labsRoot, pdfRoot = null, cacheDir, render
     return join(cacheDir, `${lab.labId}-${lab.fingerprint}.pdf`);
   }
 
-  /** Where the PDF is now without building anything: `{ file, source }`, or null. */
+  /** The state of a lab's recorded designed PDF: "current" (recorded against today's text), "stale", or "missing"; null when none is recorded. */
+  function committedState(lab) {
+    const entry = committed?.[lab.labId];
+    if (!entry || typeof entry !== "object") return null;
+    if (!COMMITTED_FILE_NAME.test(String(entry.file || "")) || !isFile(join(lab.labDir, entry.file))) return "missing";
+    return entry.sourceSha256 === lab.sourceHash ? "current" : "stale";
+  }
+
+  /** Where the PDF is now without building anything: `{ file, source, fileName? }`, or null. */
   function locate(lab) {
+    if (committedState(lab) === "current") {
+      const entry = committed[lab.labId];
+      return { file: join(lab.labDir, entry.file), source: "committed", fileName: entry.file };
+    }
     const madeAhead = freshMadeAheadPdf(pdfRoot, lab);
     if (madeAhead) return { file: madeAhead, source: "made-ahead" };
     const cached = cachePath(lab);
@@ -203,15 +273,22 @@ export function createLabPdfService({ labsRoot, pdfRoot = null, cacheDir, render
     return null;
   }
 
+  /** Every recorded designed PDF and whether it is still current, for the start-up log. */
+  function committedReport() {
+    return Object.entries(committed || {}).map(([labId, entry]) => {
+      const lab = inspectLab(labsRoot, labId);
+      return { labId, file: entry?.file ?? null, state: lab ? committedState(lab) || "missing" : "missing" };
+    });
+  }
+
   /** Is there a PDF for this lab, or can one be built now? Fast: it never builds. */
   function status(labId) {
     const lab = inspectLab(labsRoot, labId);
     if (!lab) return { status: isValidLabId(labId) ? 404 : 400, error: isValidLabId(labId) ? LAB_NOT_FOUND : LAB_ID_INVALID };
-    const fileName = fileNameFor(lab.title, lab.labId);
     if (lab.empty) return { status: 200, available: false, ready: false, fileName: null, message: PDF_NOT_AVAILABLE };
     const found = locate(lab);
-    if (found) return { status: 200, available: true, ready: true, source: found.source, fileName };
-    if (canBuild && !failedRecently(lab)) return { status: 200, available: true, ready: false, source: "on-demand", fileName };
+    if (found) return { status: 200, available: true, ready: true, source: found.source, fileName: found.fileName || fileNameFor(lab.title, lab.labId) };
+    if (canBuild && !failedRecently(lab)) return { status: 200, available: true, ready: false, source: "on-demand", fileName: fileNameFor(lab.title, lab.labId) };
     return { status: 200, available: false, ready: false, fileName: null, message: PDF_NOT_AVAILABLE };
   }
 
@@ -242,12 +319,15 @@ export function createLabPdfService({ labsRoot, pdfRoot = null, cacheDir, render
     const lab = inspectLab(labsRoot, labId);
     if (!lab) return { status: isValidLabId(labId) ? 404 : 400, error: isValidLabId(labId) ? LAB_NOT_FOUND : LAB_ID_INVALID };
     if (lab.empty) return { status: 404, error: PDF_NOT_AVAILABLE };
-    const fileName = fileNameFor(lab.title, lab.labId);
-    const disposition = contentDisposition(fileName);
 
     const found = locate(lab);
-    if (found) return { status: 200, file: found.file, fileName, disposition, source: found.source };
+    if (found) {
+      const name = found.fileName || fileNameFor(lab.title, lab.labId);
+      return { status: 200, file: found.file, fileName: name, disposition: contentDisposition(name), source: found.source };
+    }
     if (!canBuild || failedRecently(lab)) return { status: 404, error: PDF_NOT_AVAILABLE };
+    const fileName = fileNameFor(lab.title, lab.labId);
+    const disposition = contentDisposition(fileName);
 
     let pending = building.get(lab.fingerprint);
     if (!pending) {
@@ -284,5 +364,5 @@ export function createLabPdfService({ labsRoot, pdfRoot = null, cacheDir, render
     }
   }
 
-  return { status, get };
+  return { status, get, committedReport };
 }

@@ -1,0 +1,4 @@
+{
+  "$comment": "Designed PDFs committed in a lab's folder that may be served instead of the generated one. An entry counts only while sourceSha256 matches the lab's current index.md; otherwise the generated PDF is served. The lab PDF README says how to record one.",
+  "labs": {}
+}
