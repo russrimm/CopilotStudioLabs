@@ -154,7 +154,7 @@ async function driveToReview(page, { industry, title }) {
   await page.waitForSelector("#lb-topic-groups details.lb-concept");
   await next(page, 3);
   await stepIs(page, 4);
-  await page.waitForSelector("#lb-preview table");
+  await page.waitForSelector("#lb-preview .lb-outline-head");
   await page.evaluate(() => document.querySelectorAll("#lb-pane-4 details").forEach((d) => (d.open = true)));
   await page.fill("#lb-title", title);
   await page.uncheck("#lb-use-learn");

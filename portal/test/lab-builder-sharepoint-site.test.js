@@ -400,15 +400,15 @@ test("SharePoint URL validation normalizes bare hostnames, derives labels, escap
 });
 
 test("Review and build SharePoint site card is optional: visibility, no prompt, a typed bad URL still blocks, and the site is passed through and persisted end to end", async () => {
-  // 1. Static HTML structure: card is inside #lb-pane-4 directly BEFORE <details class="lb-advanced"> (not hidden inside <details>).
+  // 1. Static HTML structure: the card is inside #lb-pane-4 directly BEFORE the closed "More options" (not hidden inside <details>).
   const pane4Start = INDEX_HTML.indexOf('id="lb-pane-4"');
   const resultStart = INDEX_HTML.indexOf('id="lb-result-panel"');
   assert.ok(pane4Start > 0 && resultStart > pane4Start);
   const pane4Html = INDEX_HTML.slice(pane4Start, resultStart);
   const spCardIdx = pane4Html.indexOf('id="lb-sharepoint-site-card"');
-  const advancedIdx = pane4Html.indexOf('<details class="lb-advanced">');
+  const advancedIdx = pane4Html.indexOf('<details class="lb-advanced lb-more-options" id="lb-more-options">');
   assert.ok(spCardIdx > 0, "Expected #lb-sharepoint-site-card inside #lb-pane-4");
-  assert.ok(spCardIdx < advancedIdx, "Expected #lb-sharepoint-site-card above <details class=\"lb-advanced\">");
+  assert.ok(spCardIdx < advancedIdx, "Expected #lb-sharepoint-site-card above the More options details");
   assert.match(pane4Html, /SharePoint site \(optional\)/);
   assert.match(pane4Html, /id="lb-sharepoint-site-hint"/);
   for (const removed of ["lb-sharepoint-site-prompt", "lb-sharepoint-site-skip", "lb-step8-sharepoint-summary", "lb-step8-customize-summary"]) {

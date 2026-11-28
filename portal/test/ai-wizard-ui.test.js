@@ -272,7 +272,9 @@ test("the control is plain: US English, no emoji, labelled, keyboard reachable, 
   assert.match(css, /\.lb-ai-signin \{[^}]*min-height: 44px/);
   assert.doesNotMatch(css, /border-(left|right)\s*:\s*([2-9]|\d{2,})px/, "no side stripe");
   assert.doesNotMatch(css, /border-(left|right)-width\s*:\s*([2-9]|\d{2,})px/);
-  assert.match(css, /var\(--border-strong\)/, "uses the theme variables, so light and dark both work");
+  assert.match(css, /var\(--text-muted\)/, "uses the theme variables, so light and dark both work");
+  assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/, "no fixed colors");
+  assert.doesNotMatch(css, /\.lb-ai-card \{[^}]*(border|background)/, "it is a row on the step, not a box");
 });
 
 test("the recommended model is listed first with a marker and its plain reason, and is ready to use; a saved choice is never replaced", async () => {

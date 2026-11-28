@@ -234,7 +234,8 @@ function loadReviewHarness() {
 }
 
 function activeOutlineModuleIds(previewHtml) {
-  const tableHtml = previewHtml.match(/<table class="lb-outline">[\s\S]*?<\/table>/)?.[0] || "";
+  // Several tables when the review is grouped (one per group), one when Edit order is on.
+  const tableHtml = [...previewHtml.matchAll(/<table class="lb-outline">[\s\S]*?<\/table>/g)].map((m) => m[0]).join("");
   return [...tableHtml.matchAll(/<input\b[^>]*data-outline-module="([^"]+)"/g)].map((m) => m[1]);
 }
 
@@ -304,7 +305,7 @@ test("deselecting modules and prerequisite recaps on Review and build removes th
   const stepCellsAfterFirst = [...previewHtml.matchAll(/<\/td><td>([^<]+)<\/td><th scope="row">/g)].map((m) => m[1]);
   assert.deepEqual(stepCellsAfterFirst, ["Refresher 1", "Refresher 2", "Part 1"]);
   assert.match(previewHtml, /1 module \+ 2 refreshers, about 35 minutes/);
-  assert.match(previewHtml, /Total \(estimate\)<\/th><td>about 35 minutes<\/td>/);
+  assert.doesNotMatch(previewHtml, /Total \(estimate\)/, "the total is said once, in the facts line");
   assert.deepEqual(removedSectionModuleIds(previewHtml), ["generative-orchestration"]);
   assert.equal(element("lb-preview").lastFocused, "generative-orchestration", "keyboard focus stays on the toggled module");
 
@@ -328,7 +329,7 @@ test("deselecting modules and prerequisite recaps on Review and build removes th
   const stepCellsAfterSecond = [...previewHtml.matchAll(/<\/td><td>([^<]+)<\/td><th scope="row">/g)].map((m) => m[1]);
   assert.deepEqual(stepCellsAfterSecond, ["Refresher 1", "Part 1"]);
   assert.match(previewHtml, /1 module \+ 1 refresher, about 30 minutes/);
-  assert.match(previewHtml, /Total \(estimate\)<\/th><td>about 30 minutes<\/td>/);
+  assert.doesNotMatch(previewHtml, /Total \(estimate\)/, "the total is said once, in the facts line");
   assert.doesNotMatch(previewHtml, /Optional session 2:/, "30 min now fits the 30 min target without split parts");
   assert.deepEqual(removedSectionModuleIds(previewHtml), ["generative-orchestration", "agent-instructions"]);
   run("labBuilder.step = LB_STEP.tailor; lbRenderSummary()");
@@ -476,7 +477,7 @@ test("deselecting prerequisite refreshers on Review and build preserves Part 1..
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const escaped = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const headerTexts = (previewHtml) =>
-  [...(previewHtml.match(/<thead>[\s\S]*?<\/thead>/)?.[0] || "").matchAll(/<th\b[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
+  [...(previewHtml.match(/<thead\b[^>]*>[\s\S]*?<\/thead>/)?.[0] || "").matchAll(/<th\b[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
 
 test("Review rows show only Include, the title, and the time; Edit order adds order, part, description, and Learn links, and Done hides them again with focus on the toggle", async () => {
   const { run, context, element } = loadReviewHarness();
@@ -498,7 +499,12 @@ test("Review rows show only Include, the title, and the time; Edit order adds or
   assert.doesNotMatch(previewHtml, /lb-feature-summary|lb-outline-desc-/, "no description");
   assert.ok(!previewHtml.includes(escaped(summary)), "the module description is not in the row");
   assert.match(previewHtml, /<td>about \d+ min<\/td>/);
-  assert.match(previewHtml, /<th scope="row" colspan="2">Total \(estimate\)<\/th>/);
+  // The rows come in a group named for the product, with its count; the column titles are for a screen reader only.
+  assert.match(previewHtml, /<details class="lb-outline-group" data-outline-group="product:[^"]+" data-outline-default="open" open>/, "one small group starts open");
+  assert.match(previewHtml, /<span class="lb-outline-group-count">\d+ of \d+ topics? · about \d+ min<\/span>/);
+  assert.match(previewHtml, /<thead class="sr-only">/);
+  assert.match(previewHtml, /<caption class="sr-only">Lab outline with estimated time per module<\/caption>/);
+  assert.doesNotMatch(previewHtml, /Total \(estimate\)/, "the total is said once, in the facts line");
   assert.match(previewHtml, /data-outline-action="toggle-edit" aria-expanded="false">Edit order<\/button>/);
 
   // Edit order brings back the Order and Part columns, each module's description, and its Microsoft Learn links.
@@ -515,7 +521,8 @@ test("Review rows show only Include, the title, and the time; Edit order adds or
   assert.match(previewHtml, /id="lb-outline-desc-connector-tools" class="lb-feature-summary"/);
   assert.ok(previewHtml.includes(escaped(summary)), "the module description is shown");
   assert.match(previewHtml, /class="lb-learn-source"/, "Microsoft Learn links are shown");
-  assert.match(previewHtml, /<th scope="row" colspan="4">Total \(estimate\)<\/th>/);
+  assert.doesNotMatch(previewHtml, /lb-outline-group/, "Edit order shows the one order the lab follows, not groups");
+  assert.doesNotMatch(previewHtml, /<thead class="sr-only">/, "the Order and Part titles are shown while the controls are");
   assert.match(previewHtml, /data-outline-action="toggle-edit" aria-expanded="true">Done<\/button>/);
   assert.equal(preview.lastFocused, "toggle-edit", "focus stays on the toggle after the table changes");
 
@@ -579,7 +586,8 @@ test("the outline is a title and one facts line, without the old pills or the sc
   assert.match(previewHtml, /<div class="lb-outline-title">[^<]+<\/div>/);
   assert.match(
     previewHtml,
-    /<p class="lb-outline-facts">\d+ modules?(?: \+ \d+ refreshers?)?, about [^<·]+ · Level 100 \(Beginner\)\. Times are estimates, not limits\.<\/p>/,
+    /<p class="lb-outline-facts">\d+ modules?(?: \+ \d+ refreshers?)?, about [^<·]+\.<\/p>/,
+    "the facts are the count and the time; the level is in Your lab so far, and the page says once that times are estimates",
   );
   assert.doesNotMatch(previewHtml, /scenario-pill/, "no pills");
   assert.doesNotMatch(previewHtml, /Agent: |mini-quizzes|SharePoint site:|estimate, not a limit/);

@@ -275,7 +275,7 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   // Step 4: take a module out, move one, and set the lab's name, agent, and time.
   await next(page, 3);
   await stepIs(page, 4);
-  await page.waitForSelector("#lb-preview table");
+  await page.waitForSelector("#lb-preview .lb-outline-head");
   assert.equal(await page.locator("#lb-preview button[data-outline-move]").count(), 0, "the move buttons wait for Edit order");
   await page.click('#lb-preview button[data-outline-action="toggle-edit"]');
   await page.uncheck(`#lb-preview input[data-outline-module="${picks.catalog[1]}"]`);
@@ -324,7 +324,7 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   // Resume.
   await page.click('#lb-drafts-list button[aria-label="Resume Contoso e2e draft"]');
   await stepIs(page, 4);
-  await page.waitForSelector("#lb-preview table");
+  await page.waitForSelector("#lb-preview .lb-outline-head");
   await shot(page, "05-after-resume");
   const after = await page.evaluate(() => JSON.parse(JSON.stringify(lbDraftContent())));
   assert.deepEqual(after.selections, before.selections, "every choice is the same");

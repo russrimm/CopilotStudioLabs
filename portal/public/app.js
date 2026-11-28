@@ -4685,7 +4685,7 @@ function lbUpdateGeneratingAnimation(elapsedSec) {
       item.classList?.toggle("active", idx === activeStage);
       item.classList?.toggle("done", idx < activeStage);
       const dot = item.querySelector?.(".lb-gen-stage-dot");
-      if (dot) dot.textContent = String(idx + 1);
+      if (dot) dot.textContent = idx < activeStage ? "\u2713" : String(idx + 1);
     });
   }
 }

@@ -894,11 +894,8 @@
     }
     .bp-pv-footer:empty { display: none; }
     .lb-customize-card {
-      margin: 16px 0 14px;
-      padding: 16px 18px;
-      border-radius: 10px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg);
+      margin: 0;
+      padding: 0;
     }
     .lb-customize-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
     .lb-customize-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
@@ -2101,7 +2098,7 @@
     .lb-check-list { display: flex; flex-direction: column; gap: 6px; }
     .lb-check-option { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
     .lb-check-option input { margin: 0; accent-color: var(--accent); }
-    .lb-brand-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 20px 0 0; padding: 14px 0 0; border-top: 1px solid var(--border); }
+    .lb-brand-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; padding: 0; border: 0; }
     .lb-brand-summary { margin: 0; font-size: 14px; }
     .lb-capture-on-build-label { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
     .lb-capture-on-build-label[hidden], .lb-capture-on-build-status:empty { display: none; }
@@ -2120,13 +2117,42 @@
     .lb-pane .lb-topic-help { margin: 0 0 8px; border: 0; border-radius: 0; background: none; }
     .lb-pane .lb-topic-help > summary { padding: 4px 0; color: var(--link-color); }
     .lb-pane .lb-topic-help-body { padding: 4px 0 8px; }
-    .lb-pane .lb-quiz-optin-card { margin: 20px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
-    .lb-pane .lb-ai-card { margin: 0; padding: 12px 0 0; border: 0; border-radius: 0; background: none; }
-    .lb-pane .lb-sharepoint-site-card { margin: 20px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
-    .lb-pane .lb-sharepoint-site-preview { padding: 0; border: 0; border-radius: 0; background: none; }
-    .lb-pane .lb-customize-card { margin: 0; padding: 16px 0 0; border: 0; border-radius: 0; background: none; }
-    .lb-pane .lb-capture-on-build-opt { margin: 16px 0 0; padding: 0; border: 0; background: none; }
-    .lb-pane .lb-advanced { margin-top: 16px; }
+    /* ── Review and build ──
+       The topics by product, then a few plain rows (knowledge checks, AI writing, the SharePoint site, screenshots; each only when
+       it applies), one closed "More options", the save choice while a lab is being edited, and Build. Rows are told apart by a
+       hairline and space, never by a box. While a build runs, the progress list takes the place of all of it. */
+    .lb-review-body { display: flex; flex-direction: column; }
+    .lb-review-options { margin: 0; }
+    .lb-pane .lb-review-options > * { margin: 0; padding: 14px 0; border: 0; border-radius: 0; background: none; }
+    .lb-pane .lb-review-options > * + *:not([hidden]) { border-top: 1px solid var(--border); }
+    .lb-review-options > .lb-capture-on-build-opt { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; padding-bottom: 14px; }
+    .lb-review-options > .lb-capture-on-build-opt > .lb-capture-on-build-choice { flex: 1 1 100%; }
+    .lb-review-options > .lb-capture-on-build-opt > .lb-capture-on-build-status { flex: 1 1 24rem; margin: 0; }
+    .lb-review-options > .lb-capture-on-build-opt > #lb-capture-on-build-setup { flex: 0 0 auto; margin: 0; }
+    .lb-review-options > .lb-capture-on-build-opt > #lb-capture-on-build-pairing { flex: 1 1 100%; }
+    .lb-review-options .lb-sharepoint-site-preview { padding: 0; border: 0; border-radius: 0; background: none; margin-top: 8px; }
+    .lb-pane .lb-more-options { margin: 0; border-top: 1px solid var(--border); }
+    .lb-pane .lb-more-options > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 14px 2px; font-size: 14px; font-weight: 400; list-style: none; }
+    .lb-pane .lb-more-options > summary::-webkit-details-marker { display: none; }
+    .lb-more-options-title { font-weight: 600; }
+    .lb-more-options-note { color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }
+    .lb-more-options-body { display: grid; gap: 16px; padding: 2px 0 16px; }
+    .lb-more-options-body .lb-customize-card { padding: 0; }
+    .lb-more-options-body .lb-more-fields { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
+    .lb-more-checks { display: grid; gap: 8px; font-size: 14px; }
+    .lb-more-checks label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+    .lb-more-checks input { margin-top: 3px; flex: 0 0 auto; accent-color: var(--accent); }
+    .lb-pane .lb-save-mode { margin: 0; padding: 16px 0; border-top: 1px solid var(--border); }
+    .lb-save-mode .lb-legend { margin-bottom: 10px; font-size: 15px; }
+    .lb-save-mode-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; }
+    .lb-save-mode-choice { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+    .lb-save-mode-choice input { margin-top: 3px; flex: 0 0 auto; accent-color: var(--accent); }
+    .lb-save-mode-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+    .lb-save-mode-help { display: block; font-size: 13px; color: var(--text-muted); }
+    @media (max-width: 720px) {
+      .lb-save-mode-choices { grid-template-columns: minmax(0, 1fr); }
+    }
+    .lb-pane.lb-building > .lb-review-intro, .lb-pane.lb-building > .lb-review-body { display: none; }
     /* The numbers on a product card read as one quiet line, not as boxes inside the card. */
     .lb-product-stats { gap: 2px; }
     .lb-product-stats .lb-stat-chip,
@@ -2447,9 +2473,16 @@
     .lb-more .lb-mine { margin: 0; border: 0; background: none; }
     .lb-more .lb-mine-body { padding: 0; }
     .lb-more .lb-learn-bar { margin: 0; padding: 0; border: 0; background: none; }
-    .lb-outline-title { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
-    .lb-outline-facts { margin: 0 0 6px; font-size: 13px; color: var(--text-muted); }
-    .lb-outline-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+    /* The review: a title and one facts line, the topics grouped by product, and the order controls only when asked for. */
+    .lb-outline-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 16px; margin: 0 0 12px; }
+    .lb-outline-title { grid-column: 1; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+    .lb-outline-facts { grid-column: 1; margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+    .lb-outline-tools { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; }
+    .lb-outline-tools:not(:has(*)) { display: none; }
+    @media (max-width: 560px) {
+      .lb-outline-head { grid-template-columns: minmax(0, 1fr); }
+      .lb-outline-tools { grid-column: 1; grid-row: auto; justify-content: flex-start; margin-top: 4px; }
+    }
     .lb-outline-subtag { font-weight: 400; color: var(--text-muted); }
     .lb-learn-links {
       display: flex;
@@ -2484,11 +2517,34 @@
     .btn[aria-busy="true"] { cursor: progress; opacity: 0.8; }
     .lb-error { color: var(--danger-text); font-size: 13px; margin: 0 0 10px; min-height: 0; }
     .lb-error:empty { display: none; }
-    .lb-outline { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
+    .lb-outline { width: 100%; border-collapse: collapse; margin: 0; font-size: 13px; }
     .lb-outline caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
-    .lb-outline th, .lb-outline td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .lb-outline th, .lb-outline td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .lb-outline tbody tr:last-child th, .lb-outline tbody tr:last-child td { border-bottom: 0; }
     .lb-outline th.lb-outline-include-col, .lb-outline td.lb-outline-include-cell { width: 44px; text-align: center; }
     .lb-outline th.lb-outline-order-col, .lb-outline td.lb-outline-order-cell { width: 72px; text-align: center; white-space: nowrap; }
+    /* A group is a heading with its count that opens to the topics. Closed, it is one line. */
+    .lb-outline-groups { border-bottom: 1px solid var(--border); }
+    .lb-outline-group { border-top: 1px solid var(--border); }
+    .lb-outline-group > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 12px 2px; cursor: pointer; list-style: none; font-size: 14px; }
+    .lb-outline-group > summary::-webkit-details-marker { display: none; }
+    .lb-outline-group > summary::before, .lb-pane .lb-more-options > summary::before {
+      content: "";
+      flex: 0 0 auto;
+      align-self: center;
+      width: 7px;
+      height: 7px;
+      margin-right: 2px;
+      border-right: 2px solid var(--text-muted);
+      border-bottom: 2px solid var(--text-muted);
+      transform: rotate(-45deg);
+      transition: transform var(--dur-fast) ease;
+    }
+    .lb-outline-group[open] > summary::before, .lb-pane .lb-more-options[open] > summary::before { transform: rotate(45deg); }
+    .lb-outline-group > summary:hover .lb-outline-group-name { color: var(--accent-hover); }
+    .lb-outline-group-name { font-weight: 600; overflow-wrap: anywhere; }
+    .lb-outline-group-count { color: var(--text-muted); font-size: 13px; }
+    .lb-outline-group > .lb-outline { margin: 0 0 8px; }
     .lb-outline-order-controls { display: inline-flex; align-items: center; gap: 4px; }
     .lb-outline-move-btn {
       min-width: 28px;
@@ -2514,15 +2570,10 @@
     .lb-outline-order-bar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-end;
       gap: 10px;
       flex-wrap: wrap;
-      margin-top: 12px;
-      padding: 8px 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--bg);
-      font-size: 12px;
+      font-size: 13px;
     }
     .lb-outline-order-status { color: var(--text-muted); font-weight: 600; }
     .lb-outline thead th { color: var(--text-muted); font-size: 12px; }
@@ -2530,13 +2581,13 @@
     .lb-outline-check { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; margin-top: 2px; }
     .lb-outline-module-label { cursor: pointer; font-weight: 600; }
     .lb-outline-module-label:hover { color: var(--accent-hover); }
-    .lb-removed-section { margin-top: 16px; padding: 12px 14px; border: 1px dashed var(--border); border-radius: 10px; background: var(--bg); }
+    .lb-removed-section { margin-top: 16px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
     .lb-removed-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
     .lb-removed-title { font-size: 13px; font-weight: 600; margin: 0; }
     .lb-removed-desc { color: var(--text-muted); font-size: 12px; margin: 0 0 10px; }
     .lb-removed-list { display: flex; flex-direction: column; gap: 6px; }
-    .lb-removed-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 13px; cursor: pointer; }
-    .lb-removed-item:hover { border-color: var(--accent); }
+    .lb-removed-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; font-size: 13px; cursor: pointer; }
+    .lb-removed-item:hover .lb-feature-name { color: var(--accent-hover); }
     .lb-removed-item.lb-removed-disabled { opacity: 0.75; cursor: default; }
     .lb-removed-item.lb-removed-disabled .lb-learn-source { cursor: pointer; }
     .lb-removed-item input { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; }
@@ -2597,100 +2648,39 @@
     @keyframes lb-orbit-spin {
       to { transform: rotate(360deg); }
     }
-    @keyframes lb-core-pulse {
-      0%, 100% { transform: scale(1); opacity: 0.92; }
-      50% { transform: scale(1.12); opacity: 1; }
-    }
-    @keyframes lb-progress-slide {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(260%); }
-    }
     .lb-generating-card {
-      margin-top: 20px;
+      margin-top: 16px;
       padding: 16px 0 0;
       border-top: 1px solid var(--border);
     }
     .lb-generating-card[hidden] { display: none; }
-    .lb-generating-header {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-    .lb-generating-orb {
-      position: relative;
-      width: 44px;
-      height: 44px;
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .lb-generating-ring {
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-      border: 3px solid color-mix(in srgb, var(--accent) 22%, transparent);
-      border-top-color: var(--accent);
-      border-right-color: var(--accent-hover);
-      animation: lb-orbit-spin 1.1s linear infinite;
-    }
-    .lb-generating-core {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--accent);
-      animation: lb-core-pulse 1.8s ease-in-out infinite;
-    }
-    .lb-generating-copy { flex: 1; min-width: 0; }
     .lb-generating-title-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
-      font-size: 14px;
+      font-size: 15px;
     }
     .lb-generating-sub {
-      margin: 2px 0 0;
-      font-size: 12px;
+      margin: 4px 0 12px;
+      font-size: 13px;
       color: var(--text-muted);
     }
-    .lb-generating-bar {
-      position: relative;
-      height: 6px;
-      margin: 14px 0;
-      border-radius: 999px;
-      background: color-mix(in srgb, var(--border) 75%, transparent);
-      overflow: hidden;
-    }
-    .lb-generating-bar-fill {
-      width: 38%;
-      height: 100%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, transparent, var(--accent), var(--accent-hover), transparent);
-      animation: lb-progress-slide 1.6s ease-in-out infinite;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .lb-generating-bar-fill {
-        width: 100%;
-        transform: none !important;
-        background: var(--accent);
-      }
-    }
+    /* One line per stage: a number waiting, a spinner while it runs, a check mark when it is done. */
     .lb-generating-stages {
       list-style: none;
       margin: 0;
       padding: 0;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 4px 16px;
-      font-size: 13px;
+      gap: 2px;
+      font-size: 14px;
     }
     .lb-gen-stage {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 4px 0;
+      gap: 10px;
+      padding: 5px 0;
       color: var(--text-muted);
     }
     .lb-gen-stage.active {
@@ -2701,26 +2691,36 @@
       color: var(--text);
     }
     .lb-gen-stage-dot {
-      width: 20px;
-      height: 20px;
+      width: 22px;
+      height: 22px;
+      box-sizing: border-box;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       font-size: 11px;
       font-weight: 700;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       flex-shrink: 0;
     }
     .lb-gen-stage.active .lb-gen-stage-dot {
+      border: 3px solid color-mix(in srgb, var(--accent) 22%, transparent);
+      border-top-color: var(--accent);
+      color: transparent;
+      font-size: 0;
+      animation: lb-orbit-spin 1.1s linear infinite;
+    }
+    .lb-gen-stage.done .lb-gen-stage-dot {
       background: var(--accent);
       border-color: var(--accent);
       color: var(--accent-contrast);
     }
-    .lb-gen-stage.done .lb-gen-stage-dot {
-      background: color-mix(in srgb, var(--accent) 24%, var(--surface));
-      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-      color: var(--text);
+    @media (prefers-reduced-motion: reduce) {
+      .lb-gen-stage.active .lb-gen-stage-dot {
+        animation: none;
+        border-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 22%, transparent);
+      }
     }
 
     /* ── Interactive multi-page lab pagination (portal viewers) ── */
@@ -3365,8 +3365,6 @@
     .lb-admin-note { margin: 0; font-size: 13px; color: var(--text-muted); }
     .lb-prereq-dialog { max-width: min(980px, calc(100vw - 32px)); }
     .lb-prereq-frame { display: block; width: 100%; height: min(62vh, 680px); border: 1px solid var(--border); border-radius: 8px; background: #fff; }
-    .lb-save-mode { margin: 16px 0 0; }
-    .lb-capture-on-build-opt { margin: 16px 0 0; }
 
     /* ── Lab builder: the status slot ──
        Start over, unsaved work, editing a lab, a resumed draft, and the draft status share one place above the step.
@@ -4418,11 +4416,8 @@
 
     /* ── Interactive Checklists & Lesson Mini-Quizzes ────────────────────── */
     .lb-quiz-optin-card {
-      margin: 16px 0 14px;
-      padding: 14px 16px;
-      border-radius: 10px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg);
+      margin: 0;
+      padding: 0;
     }
     .lb-quiz-optin-label {
       display: flex;
@@ -4455,11 +4450,8 @@
 
     /* ── AI writing (optional, Review and build) ─────────────────────────── */
     .lb-ai-card {
-      margin: 16px 0 14px;
-      padding: 14px 16px;
-      border-radius: 10px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg);
+      margin: 0;
+      padding: 0;
     }
     .lb-ai-card .lb-ai-label {
       display: flex;
@@ -4566,11 +4558,8 @@
       display: none;
     }
     .lb-sharepoint-site-card {
-      margin: 16px 0 14px;
-      padding: 16px 18px;
-      border-radius: 10px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg);
+      margin: 0;
+      padding: 0;
     }
     .lb-sharepoint-site-card[hidden],
     .lb-sharepoint-site-preview[hidden] {
@@ -6613,10 +6602,13 @@
             <div class="panel lb-pane" id="lb-pane-4" style="display: none;">
               <h3 id="lb-heading-4" tabindex="-1">Step 4 of 4: Review and build your lab</h3>
               <p class="lb-review-intro lb-step-lead">
-                Uncheck any module you do not want. Then build.
+                Everything is set. Uncheck any module you do not want. Then build.
               </p>
               <p id="lb-review-error" class="lb-error" role="alert"></p>
+              <!-- The review and its options. While a build runs they give way to the progress list below. -->
+              <div id="lb-review-body" class="lb-review-body">
               <div id="lb-preview" class="scenario-empty">Choose topics to see the outline.</div>
+              <div class="lb-review-options">
               <div class="lb-quiz-optin-card">
                 <label class="lb-quiz-optin-label" for="lb-include-knowledge-check">
                   <input type="checkbox" id="lb-include-knowledge-check" autocomplete="off">
@@ -6682,6 +6674,33 @@
                   <a id="lb-sharepoint-site-preview-link" href="https://contoso.sharepoint.com" target="_blank" rel="noopener noreferrer">Contoso Operations Hub</a>
                 </div>
               </section>
+              <div class="lb-capture-on-build-opt" id="lb-capture-on-build-wrap">
+                <fieldset class="lb-fieldset lb-capture-on-build-choice" id="lb-capture-on-build-choice" hidden>
+                  <legend class="lb-legend">Screenshots</legend>
+                  <label class="lb-capture-on-build-label" for="lb-capture-on-build" id="lb-capture-on-build-label">
+                    <input type="radio" name="lb-capture-when" id="lb-capture-on-build" autocomplete="off" disabled aria-describedby="lb-capture-on-build-help lb-capture-on-build-status">
+                    <span>
+                      <span class="lb-capture-on-build-title">Take the screenshots right after the build</span>
+                      <span class="lb-capture-on-build-help" id="lb-capture-on-build-help">Your connected computer opens each screen in the product and takes the pictures. A screen it cannot take on its own waits for you in the Screenshot Center.</span>
+                    </span>
+                  </label>
+                  <label class="lb-capture-on-build-label" for="lb-capture-later" id="lb-capture-later-label">
+                    <input type="radio" name="lb-capture-when" id="lb-capture-later" autocomplete="off" checked aria-describedby="lb-capture-later-help lb-capture-on-build-status">
+                    <span>
+                      <span class="lb-capture-on-build-title">Build now, take the screenshots later</span>
+                      <span class="lb-capture-on-build-help" id="lb-capture-later-help">Your lab is ready right away. Each missing picture shows a "Screenshot to add" note until you take it in the lab's Screenshot Center.</span>
+                    </span>
+                  </label>
+                </fieldset>
+                <p id="lb-capture-on-build-status" class="lb-capture-on-build-status" role="status" aria-live="polite"></p>
+                <button type="button" class="btn btn-sm" id="lb-capture-on-build-setup" hidden>Set up screenshot capture</button>
+                <div id="lb-capture-on-build-pairing" data-sc-pairing-host="build"></div>
+              </div>
+              </div>
+              <!-- Everything else, closed until it is wanted. The note changes to say what is different from the usual. -->
+              <details class="lb-advanced lb-more-options" id="lb-more-options">
+                <summary><span class="lb-more-options-title">More options</span> <span class="lb-more-options-note" id="lb-more-options-note">Brand, lab title, length, agent name, and how the lab is researched</span></summary>
+                <div class="lb-more-options-body">
               <div class="lb-brand-row" id="lb-brand-row">
                 <p id="lb-brand-summary" class="lb-brand-summary" role="status" aria-live="polite">Brand: Default</p>
                 <button type="button" class="btn btn-sm" id="lb-brand-change" aria-expanded="false" aria-controls="lb-customize-card">Change</button>
@@ -6745,9 +6764,7 @@
                   </div>
                 </div>
               </section>
-              <details class="lb-advanced">
-                <summary>Advanced options</summary>
-                <div class="form-grid">
+              <div class="form-grid lb-more-fields">
                   <div class="form-group">
                     <label for="lb-time">Preferred length per lab (minutes, optional)</label>
                     <input type="number" id="lb-time" min="1" step="15" autocomplete="off" placeholder="About 240">
@@ -6762,57 +6779,37 @@
                     <input type="text" id="lb-title" autocomplete="off" placeholder="Generated from your selections">
                   </div>
                 </div>
-                <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px;">
-                  <label style="display: flex; gap: 8px; align-items: center;">
+                <div class="lb-more-checks">
+                  <label>
                     <input type="checkbox" id="lb-use-learn" autocomplete="off" checked>
                     Ground every module against Microsoft Learn and read the vendor specifications it cites (recommended)
                   </label>
-                  <label style="display: flex; gap: 8px; align-items: center;">
+                  <label>
                     <input type="checkbox" id="lb-use-llm" autocomplete="off" checked>
                     Use a language model for scenario narrative when one is configured
                   </label>
                 </div>
+                </div>
               </details>
               <fieldset id="lb-save-mode" class="lb-fieldset lb-save-mode" hidden>
                 <legend class="lb-legend" id="lb-save-mode-legend">How should this be saved?</legend>
-                <div class="scenario-role-list">
-                  <label class="scenario-role">
+                <div class="lb-save-mode-choices">
+                  <label class="lb-save-mode-choice">
                     <input type="radio" autocomplete="off" name="lb-save-mode" value="new" checked>
                     <span>
-                      <span style="font-weight: 600;">Save as a new lab</span>
-                      <div class="scenario-card-desc">Keeps the original lab as it is. This is the default.</div>
+                      <span class="lb-save-mode-name">Save as a new lab</span>
+                      <span class="lb-save-mode-help">Keeps the original lab as it is. This is the default.</span>
                     </span>
                   </label>
-                  <label class="scenario-role">
+                  <label class="lb-save-mode-choice">
                     <input type="radio" autocomplete="off" name="lb-save-mode" value="replace">
                     <span>
-                      <span style="font-weight: 600;">Replace <span id="lb-save-mode-title"></span></span>
-                      <div class="scenario-card-desc">Deletes the original after the new lab is built. If the build fails or is canceled, the original stays. Notes carry over.</div>
+                      <span class="lb-save-mode-name">Replace <span id="lb-save-mode-title"></span></span>
+                      <span class="lb-save-mode-help">Deletes the original after the new lab is built. If the build fails or is canceled, the original stays. Notes carry over.</span>
                     </span>
                   </label>
                 </div>
               </fieldset>
-              <div class="lb-capture-on-build-opt" id="lb-capture-on-build-wrap">
-                <fieldset class="lb-fieldset lb-capture-on-build-choice" id="lb-capture-on-build-choice" hidden>
-                  <legend class="lb-legend">Screenshots</legend>
-                  <label class="lb-capture-on-build-label" for="lb-capture-on-build" id="lb-capture-on-build-label">
-                    <input type="radio" name="lb-capture-when" id="lb-capture-on-build" autocomplete="off" disabled aria-describedby="lb-capture-on-build-help lb-capture-on-build-status">
-                    <span>
-                      <span class="lb-capture-on-build-title">Take the screenshots right after the build</span>
-                      <span class="lb-capture-on-build-help" id="lb-capture-on-build-help">Your connected computer opens each screen in the product and takes the pictures. A screen it cannot take on its own waits for you in the Screenshot Center.</span>
-                    </span>
-                  </label>
-                  <label class="lb-capture-on-build-label" for="lb-capture-later" id="lb-capture-later-label">
-                    <input type="radio" name="lb-capture-when" id="lb-capture-later" autocomplete="off" checked aria-describedby="lb-capture-later-help lb-capture-on-build-status">
-                    <span>
-                      <span class="lb-capture-on-build-title">Build now, take the screenshots later</span>
-                      <span class="lb-capture-on-build-help" id="lb-capture-later-help">Your lab is ready right away. Each missing picture shows a "Screenshot to add" note until you take it in the lab's Screenshot Center.</span>
-                    </span>
-                  </label>
-                </fieldset>
-                <p id="lb-capture-on-build-status" class="lb-capture-on-build-status" role="status" aria-live="polite"></p>
-                <button type="button" class="btn btn-sm" id="lb-capture-on-build-setup" hidden>Set up screenshot capture</button>
-                <div id="lb-capture-on-build-pairing" data-sc-pairing-host="build"></div>
               </div>
               <div class="lb-step-footer" data-lb-step-footer>
                 <div class="lb-step-footer-secondary">
@@ -6825,22 +6822,11 @@
                 </div>
               </div>
               <div id="lb-generating-card" class="lb-generating-card" hidden>
-                <div class="lb-generating-header">
-                  <div class="lb-generating-orb" aria-hidden="true">
-                    <span class="lb-generating-ring"></span>
-                    <span class="lb-generating-core" aria-hidden="true"></span>
-                  </div>
-                  <div class="lb-generating-copy">
-                    <div class="lb-generating-title-row">
-                      <strong id="lb-generating-phase">Planning lab structure &amp; prerequisites...</strong>
-                      <span id="lb-generating-elapsed" class="tag lb-generating-elapsed" aria-label="Elapsed build time">0:00</span>
-                    </div>
-                    <p id="lb-generating-sub" class="lb-generating-sub">Ground-truthing steps against Microsoft Learn and assembling interactive multi-page lab content.</p>
-                  </div>
+                <div class="lb-generating-title-row">
+                  <strong id="lb-generating-phase">Planning lab structure &amp; prerequisites...</strong>
+                  <span id="lb-generating-elapsed" class="tag lb-generating-elapsed" aria-label="Elapsed build time">0:00</span>
                 </div>
-                <div class="lb-generating-bar" aria-hidden="true">
-                  <div class="lb-generating-bar-fill"></div>
-                </div>
+                <p id="lb-generating-sub" class="lb-generating-sub">Ground-truthing steps against Microsoft Learn and assembling interactive multi-page lab content.</p>
                 <ol class="lb-generating-stages" id="lb-generating-stages" aria-label="Lab generation stages">
                   <li class="lb-gen-stage active" data-gen-stage="0"><span class="lb-gen-stage-dot" aria-hidden="true">1</span><span>Planning lab structure &amp; prerequisites</span></li>
                   <li class="lb-gen-stage" data-gen-stage="1"><span class="lb-gen-stage-dot" aria-hidden="true">2</span><span>Querying live Microsoft Learn documentation</span></li>

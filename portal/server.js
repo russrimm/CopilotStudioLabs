@@ -702,6 +702,7 @@ app.post("/api/lab-builder/preview", (req, res) => {
       },
       modules: plan.features.map((f) => ({
         id: f.id,
+        product: productOf(f),
         order: f.order,
         stepOrder: f.stepOrder ?? null,
         recapOrder: f.recapOrder ?? null,

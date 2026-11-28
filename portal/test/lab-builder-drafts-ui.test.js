@@ -1284,11 +1284,17 @@ test("the review outline groups a combined lab into parts, and the preview reque
   await h.run("lbPreview()");
   await h.until(() => h.previewCalls.length > 0, "the preview");
   assert.equal(h.previewCalls.at(-1).harnessMode, "both");
-  await h.until(() => /lb-outline-part-row/.test(h.byId("lb-preview").innerHTML), "the outline");
+  await h.until(() => /lb-outline-group-name/.test(h.byId("lb-preview").innerHTML), "the outline");
   const html = h.byId("lb-preview").innerHTML;
+  assert.match(html, /data-outline-group="part:/, "a lab that covers both harnesses is grouped by part, not by product");
   assert.match(html, /Part 1: Shared foundations \(works in either harness\)/);
   assert.match(html, /Part 2: Standard \(Classic\) harness/);
   assert.match(html, /Part 3: Microsoft Copilot harness/);
+  // Edit order shows the one order the lab follows, with a heading row where each part starts.
+  h.run("labBuilder.editOrder = true");
+  await h.run("lbPreview()");
+  await h.until(() => /lb-outline-part-row/.test(h.byId("lb-preview").innerHTML), "the ordered list");
+  assert.match(h.byId("lb-preview").innerHTML, /Part 3: Microsoft Copilot harness/);
 });
 
 test("a draft keeps 'Both, one after another' and its order through Save and finish later and Resume", async (t) => {

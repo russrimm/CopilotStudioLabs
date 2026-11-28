@@ -292,7 +292,7 @@ async function walkScreens(env, visit) {
   await visit("wizard step 3");
   await page.evaluate(() => lbNextStep());
   await page.waitForSelector("#lb-pane-4", { state: "visible" });
-  await page.waitForSelector("#lb-preview table.lb-outline");
+  await page.waitForSelector("#lb-preview .lb-outline-group");
   await page.evaluate(() => document.querySelectorAll("#lb-pane-4 details").forEach((d) => (d.open = true)));
   await visit("wizard step 4");
   await page.evaluate(() => document.getElementById("lb-save-draft").click());

@@ -53,6 +53,8 @@ const labBuilder = {
   openRows: new Set(),
   // Review and build: whether the order controls, step numbers, and Microsoft Learn links are shown on the outline.
   editOrder: false,
+  // Review and build: the groups of the outline a person opened (true) or closed (false); a group not listed here follows lbOutlineOpenByDefault.
+  outlineGroups: new Map(),
   // True while the picks are the suggestion and have not been touched (see lbIsSuggestedSelection).
   pickedAuto: false,
   // Export All Topics: the full dataset for the chosen products, keyed by the answers it was built for.
@@ -3342,6 +3344,8 @@ function lbSyncNavControls() {
     stickyNext.textContent = lbNextActionLabel(step);
     stickyNext.disabled = Boolean(labBuilder.busy) || (step === LB_STEP.review && empty);
   }
+  // While a build runs, the build progress takes the place of the review and its options.
+  document.getElementById("lb-pane-4")?.classList?.toggle?.("lb-building", Boolean(labBuilder.busy));
   lbObserveStepFooter();
 }
 
@@ -3577,6 +3581,7 @@ function lbResetAnswers() {
   labBuilder.openGroups = new Set();
   labBuilder.openRows = new Set();
   labBuilder.editOrder = false;
+  labBuilder.outlineGroups = new Map();
   labBuilder.step7Removed = new Map();
   labBuilder.moduleOrder = [];
   labBuilder.previewModules = [];
@@ -4123,6 +4128,16 @@ async function lbResetModuleOrder() {
   }
 }
 
+function lbFocusOutlineNode(node) {
+  // A control inside a closed group cannot take focus, so the group opens first (and stays open).
+  const group = node?.closest?.("details[data-outline-group]");
+  if (group && !group.open) {
+    group.open = true;
+    labBuilder.outlineGroups.set(group.dataset.outlineGroup, true);
+  }
+  node?.focus?.();
+}
+
 function lbFocusOutlineAfterPreview(el, options = {}) {
   if (!el || typeof el.querySelector !== "function") return;
   const cssEscape =
@@ -4153,13 +4168,13 @@ function lbFocusOutlineAfterPreview(el, options = {}) {
     }
   }
   if (options.focusSubtopicId) {
-    el.querySelector(`input[data-outline-subtopic="${cssEscape(options.focusSubtopicId)}"]`)?.focus?.();
+    lbFocusOutlineNode(el.querySelector(`input[data-outline-subtopic="${cssEscape(options.focusSubtopicId)}"]`));
     return;
   }
   if (options.focusModuleId) {
-    el.querySelector(`input[data-outline-module="${cssEscape(options.focusModuleId)}"]`)?.focus?.();
+    lbFocusOutlineNode(el.querySelector(`input[data-outline-module="${cssEscape(options.focusModuleId)}"]`));
   } else if (options.focusFirstModule) {
-    el.querySelector("input[data-outline-module]")?.focus?.();
+    lbFocusOutlineNode(el.querySelector("input[data-outline-module]"));
   }
 }
 
@@ -4167,6 +4182,18 @@ function lbEnsurePreviewEvents(el) {
   if (!el || el._lbOutlineBound || typeof el.addEventListener !== "function") return;
   el._lbOutlineBound = true;
   lbBindLearnLinkGuard(el);
+  // `toggle` does not bubble, so it is heard on the way down. Only a group left different from how it starts is remembered.
+  el.addEventListener(
+    "toggle",
+    (event) => {
+      const group = event.target?.closest?.("details[data-outline-group]");
+      if (!group) return;
+      const byDefault = group.dataset.outlineDefault === "open";
+      if (Boolean(group.open) === byDefault) labBuilder.outlineGroups.delete(group.dataset.outlineGroup);
+      else labBuilder.outlineGroups.set(group.dataset.outlineGroup, Boolean(group.open));
+    },
+    true,
+  );
   el.addEventListener("change", (event) => {
     const sub = event.target?.closest?.("input[data-outline-subtopic]");
     if (sub) return lbSetOutlineSubtopic(sub.dataset.outlineSubtopic, Boolean(sub.checked));
@@ -4288,6 +4315,50 @@ async function lbRestoreRemovedModules() {
   }
 }
 
+/** The most modules one group may hold and still start open. Several groups, or one longer group, start closed so the step stays short; a person's own choice is kept (labBuilder.outlineGroups). */
+const LB_OUTLINE_OPEN_MAX = 6;
+
+function lbOutlineOpenByDefault(groupCount, moduleCount) {
+  return groupCount === 1 && moduleCount <= LB_OUTLINE_OPEN_MAX;
+}
+
+/** The product a planned (or removed) module belongs to: the plan says so, else the catalog, else Copilot Studio. */
+function lbModuleProductId(module) {
+  if (module.product) return module.product;
+  const topics = (labBuilder.rec?.concepts || []).flatMap((c) => c.topics);
+  return topics.find((t) => t.id === module.id)?.product || lbFeatureList().find((f) => f.id === module.id)?.product || LB_DEFAULT_PRODUCT;
+}
+
+/**
+ * The groups the review shows, in the order the plan lists them: one per harness part for a lab that covers both harnesses,
+ * otherwise one per product. `removed` counts the group's modules that were unchecked, so "6 of 7 topics" says what is left out.
+ */
+function lbOutlineGroups(data, rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const m = row.module;
+    const part = m.harnessPart ? data.harnessParts?.parts?.find((p) => p.id === m.harnessPart) : null;
+    let key;
+    let name;
+    if (part) {
+      key = `part:${part.id}`;
+      name = `Part ${part.n}: ${part.label}${part.harness ? "" : " (works in either harness)"}`;
+    } else {
+      const id = lbModuleProductId(m);
+      const product = lbProduct(id);
+      key = `product:${id}`;
+      name = product ? lbProductName(product) : "Topics";
+    }
+    if (!groups.has(key)) groups.set(key, { key, name, rows: [], removed: 0 });
+    groups.get(key).rows.push(row);
+  }
+  for (const item of lbRemovedCurriculumItems()) {
+    const group = groups.get(`product:${lbModuleProductId(item)}`);
+    if (group) group.removed += 1;
+  }
+  return [...groups.values()];
+}
+
 async function lbPreview(options = {}) {
   const el = document.getElementById("lb-preview");
   if (!el) return;
@@ -4333,54 +4404,83 @@ async function lbPreview(options = {}) {
     const edit = Boolean(labBuilder.editOrder);
     let recapCount = 0;
     let stepCount = 0;
-    let lastPart = null;
-    const moduleRowsHtml = data.modules
-      .map((m, idx) => {
-        const isRecap = m.role === "prerequisite";
-        if (isRecap) recapCount += 1;
-        else stepCount += 1;
-        // A lab that covers both harnesses starts each part with a heading row, so the order reads as parts.
-        const part = m.harnessPart && m.harnessPart !== lastPart ? data.harnessParts?.parts?.find((p) => p.id === m.harnessPart) : null;
-        if (m.harnessPart) lastPart = m.harnessPart;
-        const partRow = part
-          ? `<tr class="lb-outline-part-row"><th scope="colgroup" colspan="${edit ? 5 : 3}">Part ${escapeHtml(part.n)}: ${escapeHtml(part.label)}${part.harness ? "" : " (works in either harness)"}</th></tr>`
-          : "";
-        const stepLabel = lbModuleLabel(
-          m.stepLabel ||
-            (isRecap ? `Recap ${m.recapOrder ?? recapCount}` : `Step ${m.stepOrder ?? stepCount}`),
-        );
-        // Rows are the checkbox, the title, and the time. The order controls, step numbers, descriptions, and Microsoft Learn links come with Edit order.
-        const orderCells = edit ? `${lbRenderOutlineOrderControls(m, idx, data.modules.length)}<td>${escapeHtml(stepLabel)}</td>` : "";
-        const detail = edit ? `<div id="lb-outline-desc-${escapeHtml(m.id)}" class="lb-feature-summary">${escapeHtml(m.summary)}</div>${lbRenderLearnLinks(m)}` : "";
-        const describedBy = edit ? ` aria-describedby="lb-outline-desc-${escapeHtml(m.id)}"` : "";
-        return `${partRow}<tr><td class="lb-outline-include-cell"><input type="checkbox" class="lb-outline-check" id="lb-outline-mod-${escapeHtml(m.id)}" data-outline-module="${escapeHtml(m.id)}" data-outline-role="${escapeHtml(m.role)}" autocomplete="off" checked${describedBy}></td>${orderCells}<th scope="row"><label class="lb-outline-module-label" for="lb-outline-mod-${escapeHtml(m.id)}">${isRecap ? "Refresher: " : ""}${escapeHtml(m.name)}</label>${detail}</th><td>about ${m.minutes} min</td></tr>${(m.subtopics || []).map((sub) => lbRenderOutlineSubtopic(m, sub)).join("")}`;
-      })
-      .join("");
+    const total = data.modules.length;
+    // One table row for a module and its sub-topics. `idx` is its place in the whole plan, which the order controls move.
+    const rowHtml = (m, idx) => {
+      const isRecap = m.role === "prerequisite";
+      if (isRecap) recapCount += 1;
+      else stepCount += 1;
+      const stepLabel = lbModuleLabel(
+        m.stepLabel ||
+          (isRecap ? `Recap ${m.recapOrder ?? recapCount}` : `Step ${m.stepOrder ?? stepCount}`),
+      );
+      // Rows are the checkbox, the title, and the time. The order controls, step numbers, descriptions, and Microsoft Learn links come with Edit order.
+      const orderCells = edit ? `${lbRenderOutlineOrderControls(m, idx, total)}<td>${escapeHtml(stepLabel)}</td>` : "";
+      const detail = edit ? `<div id="lb-outline-desc-${escapeHtml(m.id)}" class="lb-feature-summary">${escapeHtml(m.summary)}</div>${lbRenderLearnLinks(m)}` : "";
+      const describedBy = edit ? ` aria-describedby="lb-outline-desc-${escapeHtml(m.id)}"` : "";
+      return `<tr><td class="lb-outline-include-cell"><input type="checkbox" class="lb-outline-check" id="lb-outline-mod-${escapeHtml(m.id)}" data-outline-module="${escapeHtml(m.id)}" data-outline-role="${escapeHtml(m.role)}" autocomplete="off" checked${describedBy}></td>${orderCells}<th scope="row"><label class="lb-outline-module-label" for="lb-outline-mod-${escapeHtml(m.id)}">${isRecap ? "Refresher: " : ""}${escapeHtml(m.name)}</label>${detail}</th><td>about ${m.minutes} min</td></tr>${(m.subtopics || []).map((sub) => lbRenderOutlineSubtopic(m, sub)).join("")}`;
+    };
+    const rows = data.modules.map((m, idx) => ({ module: m, html: rowHtml(m, idx) }));
+    // The column titles and the caption stay for a screen reader; a sighted person sees the rows, which say it all.
+    const tableHtml = (bodyHtml) => `
+      <table class="lb-outline">
+        <caption class="sr-only">Lab outline with estimated time per module</caption>
+        <thead${edit ? "" : ' class="sr-only"'}><tr><th scope="col" class="lb-outline-include-col">Include</th>${edit ? '<th scope="col" class="lb-outline-order-col">Order</th><th scope="col">Part</th>' : ""}<th scope="col">Module</th><th scope="col">Estimated time</th></tr></thead>
+        <tbody>
+          ${bodyHtml}
+        </tbody>
+      </table>`;
+    let outlineHtml;
+    if (edit) {
+      // Moving a module changes its place in the one order the lab follows, so Edit order shows that order as a single list. A lab that covers both harnesses starts each part with a heading row.
+      let lastPart = null;
+      outlineHtml = `<div class="lb-outline-groups">${tableHtml(
+        rows
+          .map(({ module: m, html }) => {
+            const part = m.harnessPart && m.harnessPart !== lastPart ? data.harnessParts?.parts?.find((p) => p.id === m.harnessPart) : null;
+            if (m.harnessPart) lastPart = m.harnessPart;
+            const partRow = part
+              ? `<tr class="lb-outline-part-row"><th scope="colgroup" colspan="5">Part ${escapeHtml(part.n)}: ${escapeHtml(part.label)}${part.harness ? "" : " (works in either harness)"}</th></tr>`
+              : "";
+            return `${partRow}${html}`;
+          })
+          .join(""),
+      )}</div>`;
+    } else {
+      const groups = lbOutlineGroups(data, rows);
+      outlineHtml = `<div class="lb-outline-groups">${groups
+        .map((group) => {
+          const minutes = group.rows.reduce((sum, row) => sum + (Number(row.module.minutes) || 0), 0);
+          const topics = group.rows.length;
+          const of = topics + group.removed;
+          const byDefault = lbOutlineOpenByDefault(groups.length, topics);
+          const open = labBuilder.outlineGroups.has(group.key) ? labBuilder.outlineGroups.get(group.key) : byDefault;
+          return `<details class="lb-outline-group" data-outline-group="${escapeHtml(group.key)}" data-outline-default="${byDefault ? "open" : "closed"}"${open ? " open" : ""}>
+        <summary><span class="lb-outline-group-name">${escapeHtml(group.name)}</span><span class="lb-outline-group-count">${topics} of ${of} ${of === 1 ? "topic" : "topics"}${minutes ? ` · about ${escapeHtml(lbFormatMinutes(minutes))}` : ""}</span></summary>${tableHtml(group.rows.map((row) => row.html).join(""))}
+      </details>`;
+        })
+        .join("")}</div>`;
+    }
     const subtopicTotal = data.modules.reduce((sum, m) => sum + (m.subtopics || []).length, 0);
     const subtopicIncluded = data.modules.reduce((sum, m) => sum + (m.subtopics || []).filter((s) => s.included).length, 0);
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    // The level is already in "Your lab so far" above, and the page says once that times are estimates, so neither is repeated here.
     const facts = [
       `${plural(own, "module", "modules")}${recaps ? ` + ${plural(recaps, "refresher", "refreshers")}` : ""}, about ${data.duration}`,
-      lbLevelName(data.level),
       ...(subtopicTotal ? [`${subtopicIncluded} of ${plural(subtopicTotal, "sub-topic", "sub-topics")} included`] : []),
     ];
     // The AI choice changes without the outline being rebuilt, so it sits in a span of its own that ai-writing.js keeps current.
     const aiFact = typeof lbAiFactText === "function" ? `<span id="lb-outline-ai-fact">${escapeHtml(lbAiFactText() ? ` · ${lbAiFactText()}` : "")}</span>` : "";
     el.innerHTML = `
-      <div class="lb-outline-title">${escapeHtml(data.title)}</div>
-      <p class="lb-outline-facts">${escapeHtml(facts.join(" · "))}${aiFact}. Times are estimates, not limits.</p>
-      <div class="lb-outline-tools">
-        ${lbRenderOutlineOrderToolbar()}
-        <button type="button" class="lb-link-btn" data-outline-action="toggle-edit" aria-expanded="${edit}">${edit ? "Done" : "Edit order"}</button>
+      <div class="lb-outline-head">
+        <div class="lb-outline-title">${escapeHtml(data.title)}</div>
+        <p class="lb-outline-facts">${escapeHtml(facts.join(" · "))}${aiFact}.</p>
+        <div class="lb-outline-tools">
+          ${lbRenderOutlineOrderToolbar()}
+          <button type="button" class="lb-link-btn" data-outline-action="toggle-edit" aria-expanded="${edit}">${edit ? "Done" : "Edit order"}</button>
+        </div>
       </div>
-      <table class="lb-outline">
-        <caption>Lab outline with estimated time per module</caption>
-        <thead><tr><th scope="col" class="lb-outline-include-col">Include</th>${edit ? '<th scope="col" class="lb-outline-order-col">Order</th><th scope="col">Part</th>' : ""}<th scope="col">Module</th><th scope="col">Estimated time</th></tr></thead>
-        <tbody>
-          ${moduleRowsHtml}
-        </tbody>
-        <tfoot><tr><th scope="row" colspan="${edit ? 4 : 2}">Total (estimate)</th><td>about ${escapeHtml(data.duration)}</td></tr></tfoot>
-      </table>
+      ${outlineHtml}
       ${(data.estimate?.suggestedParts || [])
         .map((part) => `<div class="lb-feature-note">Optional session ${part.part}: ${part.ids.length} module${part.ids.length === 1 ? "" : "s"}, about ${escapeHtml(part.duration)}</div>`)
         .join("")}
@@ -4473,6 +4573,7 @@ function lbPrefillSharepointFromProfile(profile) {
 }
 
 function lbSyncCustomizeSummary() {
+  lbSyncMoreOptionsNote();
   const el = document.getElementById("lb-brand-summary");
   if (!el) return;
   const profile = lbBrandProfile();
@@ -4484,6 +4585,26 @@ function lbSyncCustomizeSummary() {
   el.textContent = overrideNames.length
     ? `Brand: ${profile.name} (changed for this lab: ${overrideNames.join(", ")})`
     : `Brand: ${profile.name}`;
+}
+
+const LB_MORE_OPTIONS_NOTE = "Brand, lab title, length, agent name, and how the lab is researched";
+
+/** The closed "More options" says what is different from the usual inside it, so nothing set there is out of sight when you build. */
+function lbSyncMoreOptionsNote() {
+  const note = document.getElementById("lb-more-options-note");
+  if (!note) return;
+  const value = (id) => String(document.getElementById(id)?.value || "").trim();
+  const store = lbBrandStore();
+  const changed = [];
+  const otherProfile = Boolean(store && labBuilder.brand.profileId && labBuilder.brand.profileId !== store.activeProfileId);
+  if (otherProfile || Object.keys(lbBrandOverrides()).length) changed.push("brand");
+  if (value("lb-title")) changed.push("lab title");
+  if (Number(value("lb-time")) > 0) changed.push("length");
+  if (value("lb-agent-name")) changed.push("agent name");
+  if (document.getElementById("lb-use-learn")?.checked === false) changed.push("Microsoft Learn research");
+  if (document.getElementById("lb-use-llm")?.checked === false) changed.push("language model");
+  const text = changed.length ? `Changed: ${changed.join(", ")}` : LB_MORE_OPTIONS_NOTE;
+  if (note.textContent !== text) note.textContent = text;
 }
 
 function lbSyncCustomizeSite() {
@@ -4508,6 +4629,13 @@ function lbRenderCustomizePreview() {
 
 /** "Brand: Default [Change]" opens and closes the brand card; it works even before the brand profiles have loaded. */
 function lbBindBrandToggle() {
+  // Anything typed or ticked inside More options updates its closed summary.
+  const more = document.getElementById("lb-more-options");
+  if (more && !more._lbNoteBound && typeof more.addEventListener === "function") {
+    more._lbNoteBound = true;
+    more.addEventListener("input", lbSyncMoreOptionsNote);
+    more.addEventListener("change", lbSyncMoreOptionsNote);
+  }
   const button = document.getElementById("lb-brand-change");
   if (!button || button._lbBound) return;
   button._lbBound = true;
