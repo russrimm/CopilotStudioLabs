@@ -2713,9 +2713,21 @@
       animation: lb-orbit-spin 1.1s linear infinite;
     }
     .lb-gen-stage.done .lb-gen-stage-dot {
+      position: relative;
       background: var(--accent);
       border-color: var(--accent);
-      color: var(--accent-contrast);
+      color: transparent;
+      font-size: 0;
+    }
+    /* The check mark is drawn, so it needs no character. */
+    .lb-gen-stage.done .lb-gen-stage-dot::after {
+      content: "";
+      width: 4px;
+      height: 8px;
+      margin-top: -2px;
+      border-right: 2px solid var(--accent-contrast);
+      border-bottom: 2px solid var(--accent-contrast);
+      transform: rotate(45deg);
     }
     @media (prefers-reduced-motion: reduce) {
       .lb-gen-stage.active .lb-gen-stage-dot {

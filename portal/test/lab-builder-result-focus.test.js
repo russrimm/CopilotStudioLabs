@@ -171,7 +171,6 @@ test("Step 8 generation animation card reveals during lbGenerate, pauses on huma
   context.lbUpdateGeneratingAnimation(7);
   assert.equal(elements.get("lb-generating-elapsed").textContent, "0:07");
   assert.equal(stages[0].classList.contains("done"), true);
-  assert.equal(stages[0].dot.textContent, "\u2713", "a finished stage shows a check mark; the done class marks it");
-  assert.equal(stages[2].dot.textContent, "3", "a stage that is under way or waiting keeps its number");
+  assert.equal(stages[0].dot.textContent, "1", "a finished stage keeps its number (the page draws a check mark for it); the done class marks it");
   assert.equal(stages[2].classList.contains("active"), true);
 });

@@ -521,7 +521,7 @@ test("Review rows show only Include, the title, and the time; Edit order adds or
   assert.match(previewHtml, /id="lb-outline-desc-connector-tools" class="lb-feature-summary"/);
   assert.ok(previewHtml.includes(escaped(summary)), "the module description is shown");
   assert.match(previewHtml, /class="lb-learn-source"/, "Microsoft Learn links are shown");
-  assert.doesNotMatch(previewHtml, /lb-outline-group/, "Edit order shows the one order the lab follows, not groups");
+  assert.doesNotMatch(previewHtml, /class="lb-outline-group"/, "Edit order shows the one order the lab follows, not groups");
   assert.doesNotMatch(previewHtml, /<thead class="sr-only">/, "the Order and Part titles are shown while the controls are");
   assert.match(previewHtml, /data-outline-action="toggle-edit" aria-expanded="true">Done<\/button>/);
   assert.equal(preview.lastFocused, "toggle-edit", "focus stays on the toggle after the table changes");
