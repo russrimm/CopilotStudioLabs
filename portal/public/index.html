@@ -1548,6 +1548,7 @@
     .uc-toolbar .form-group { flex: 1 1 150px; min-width: 0; }
     .uc-toolbar .form-group.uc-search { flex: 2 1 220px; }
     .uc-toolbar-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .uc-toolbar[hidden], .uc-inline-check[hidden] { display: none; }
     .uc-notes { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
     .uc-note {
       margin: 0;
@@ -2835,6 +2836,7 @@
       background: var(--complete-bg);
       border: 1px solid var(--complete-border);
     }
+    .lab-complete-badge[hidden] { display: none; }
     .lb-gen-drift-dashboard {
       margin: 0 0 14px;
       padding: 12px 14px;

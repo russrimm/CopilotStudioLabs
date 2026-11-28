@@ -253,6 +253,8 @@ export function sanitizeLabHtml(html) {
       return false;
     },
     allowedSchemes: ["http", "https", "mailto", "tel"],
+    // sanitize-html 2.18 drops an empty `hidden`, which showed each quiz answer before the question was answered.
+    allowedEmptyAttributes: ["alt", "hidden"],
     allowProtocolRelative: false,
     allowedStyles: {
       "*": SAFE_STYLE_PROPERTIES,
