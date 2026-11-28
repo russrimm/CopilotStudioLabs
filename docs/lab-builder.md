@@ -3421,7 +3421,24 @@ the portal's in-browser preview:
   exist) with **Previous** / **Next** navigation buttons, a chapter-jumper dropdown,
   TOC deep-linking that switches to the target page automatically, a **Show all
   pages** toggle, light/dark theme toggle, and `@media print` CSS that expands every
-  page when printing.
+  page when printing. The green **Final page reached** badge in the bottom bar
+  appears on the last page only: never on an earlier page, never in **Show all
+  pages**, and never in a one-page lab (which has no page controls). The portal's
+  own preview (`app.js` and the CSS in `index.html`) behaves the same way.
+- **Anything marked `hidden` is really hidden** — a class that sets `display` beats the
+  browser's own `[hidden]` rule, so every such class needs a `.thing[hidden] { display: none; }`
+  rule (the badge above is the case that showed on every page without one).
+  `portal/test/hidden-attribute-browser.test.js` loads each generated page and the portal in headless
+  Chromium and checks that every element with the `hidden` attribute computes to `display: none`.
+  The lab sanitizer (`sanitizeLabHtml`) lists `hidden` in `allowedEmptyAttributes`, because
+  sanitize-html 2.18 otherwise drops an empty `hidden` and a quiz answer would show before the question is checked.
+- **Where the HTML comes from** — the portal preview and every download (`?format=html`, the ZIP,
+  the per-module `.html`) render the page again from `index.md` on each request, so a change to
+  `html-lab.js`, `app.js` or `index.html` reaches every lab as soon as the portal restarts. The
+  `index.html` file in a lab's own folder is a copy written at build time (and again by
+  `refreshGeneratedLabOutputs` after a picture is captured or kept, a Learn step is updated, or the
+  lab is renamed); nothing serves it. It has no version stamp, so an older lab's copy keeps the
+  CSS it was built with until one of those refreshes runs.
 - **Persistent checkable task lists** — upgrades Markdown `- [ ]` task lists (in
   **Check your work**, **Validation / Success Criteria**, and **Prerequisites**) into
   accessible checkboxes with a live `X / Y completed` progress header and **Clear

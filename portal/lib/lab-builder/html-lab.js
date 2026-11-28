@@ -982,6 +982,8 @@ ${page.html}
       border: 1px solid var(--success-border);
       color: var(--success-text);
     }
+    /* The class above sets display, which beats the browser's own [hidden] rule: without this the badge never hides. */
+    .lab-complete-badge[hidden] { display: none; }
     .lab-article h1 { font-size: 28px; line-height: 1.25; margin: 0 0 18px; border-bottom: 2px solid var(--border); padding-bottom: 12px; color: var(--text); }
     .lab-article h2 { font-size: 21px; line-height: 1.3; margin: 32px 0 14px; padding-top: 18px; border-top: 1px solid var(--border); color: var(--text); }
     .lab-article .lab-page > h2:first-child,
