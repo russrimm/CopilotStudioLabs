@@ -12,6 +12,7 @@ import path from "node:path";
 import { createWorkerPool } from "../concurrency/worker-pool.js";
 import * as exporter from "../exporter.js";
 import { readGeneratedLabTopicDocument, resolveGeneratedAsset } from "../lab-builder/generated-labs.js";
+import { renderBuiltInLabPdf } from "../lab-pdf.js";
 
 function intFromEnv(name, fallback, { min = 0, max = 64 } = {}) {
   const parsed = Number.parseInt(String(process.env[name] ?? ""), 10);
@@ -41,6 +42,7 @@ const inline = {
   renderGeneratedLabAdminGuide: exporter.renderGeneratedLabAdminGuide,
   renderGeneratedLabPrerequisites: exporter.renderGeneratedLabPrerequisites,
   readGeneratedLabTopicDocument,
+  renderBuiltInLabPdf,
 };
 
 /**

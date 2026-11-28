@@ -216,7 +216,7 @@ A static GitHub Pages site shows a screenshot and an explanation for every capab
 The repository includes a full **Dynamic Microsoft Training and Lab Generator portal** ([`portal/README.md`](./portal/README.md), default port `3005`) for building, delivering, and operating labs:
 
 - 🧬 **Lab builder** 8-step wizard across 6 Microsoft AI products (`200` capabilities), grounded on Microsoft Learn, with exports to `.md`, standalone paged `.html`, `.docx`, `.pdf`, `.pptx`, per-topic `.docx`/`.pptx` files, and multi-format `.zip` bundles
-- 👁️ **Interactive paged lab viewer** with chapter navigation, Mermaid flow diagrams, TOC, image lightbox, `localStorage` checkable task lists, opt-in multiple-choice Knowledge Check mini-quizzes, print/PDF support, and pre-built walkthrough PDFs ([`tools/lab-pdf`](./tools/lab-pdf/README.md))
+- 👁️ **Interactive paged lab viewer** with chapter navigation, Mermaid flow diagrams, TOC, image lightbox, `localStorage` checkable task lists, opt-in multiple-choice Knowledge Check mini-quizzes, print/PDF support, and a walkthrough PDF download for every lab (built on demand by the portal; [`tools/lab-pdf`](./tools/lab-pdf/README.md) can make richer ones ahead of time)
 - 🛡️ **Dynamic admin prerequisites** generating `Required By` connector, DLP/ACP, environment, and tenant role checklists tailored to the exact modules in a lab
 - 🧪 **Validation** running instant structural smoke tests plus live step-level Microsoft Learn accuracy checks ([`docs/step-validation.md`](./docs/step-validation.md))
 - 🤖 Embedded Copilot Studio **Agent Chat** for real-time learner support

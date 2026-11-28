@@ -12,7 +12,7 @@ A web-based lab operations portal for building, customizing, validating, preview
 - **Lab Dependency Map** — View a structured dependency and sequence map showing recommended lab order and independent tracks
 - **Customization** — Replace organization names, industry context, compliance terms, agent names, end-user roles, and branding
 - **Use Case Builder** — Pick an industry, departments, goals, the data you already have, a platform, and a skill level, and get a live, ranked list of Copilot Studio and Agent Builder use cases (each with starter instructions, knowledge, tools, a product-fit rationale, lab topics, and Microsoft Learn links). Shortlist them, export Markdown or CSV, or pre-fill the lab builder wizard from your shortlist. The scenario setup for the provisioning labs is kept in a secondary section ([`docs/lab-builder.md`](../docs/lab-builder.md#use-case-builder))
-- **Lab Preview** — Read fully rendered paginated labs in the browser with table of contents, chapter jumper, image lightbox, print/save as PDF, and walkthrough PDF download links ([`tools/lab-pdf`](../tools/lab-pdf/README.md)) where available
+- **Lab Preview** — Read fully rendered paginated labs in the browser with table of contents, chapter jumper, image lightbox, print/save as PDF, and a **Download walkthrough PDF** button. The button appears only when a PDF is ready or can be made for the selected lab (the portal builds it on demand, no browser or extra install needed, and keeps it until the lab changes); otherwise one plain sentence points to Print / Save PDF ([`tools/lab-pdf`](../tools/lab-pdf/README.md) can also make richer PDFs ahead of time)
 - **Inline Feedback** — Capture thumbs up/down feedback on sections and checkpoints
 - **Issue Reporting** — Open a GitHub issue with current lab context in one click
 - **Print Support** — Clean `@media print` styling for both hand-written lab previews and generated custom labs
@@ -166,6 +166,9 @@ All configuration is provided through environment variables (see `.env.template`
 | `LAB_BUILDER_RATE_ADDRESS_MULTIPLIER` | No | One network address may use this many times one visitor's limit, so a flood that rotates browser ids is still capped (default: `8`) |
 | `PORTAL_TRUST_PROXY` | No | Proxy hops to believe about the caller's address (default: `1`, the Container Apps ingress; `false` when reached directly) |
 | `PORTAL_EXPORT_WORKERS` | No | Worker threads that build Word, PowerPoint, PDF, and ZIP files (default: `1`; `0` builds them on the main thread). Also `PORTAL_EXPORT_TIMEOUT_MS` (`120000`), `PORTAL_EXPORT_MAX_QUEUED` (`200`), `PORTAL_EXPORT_WORKER_IDLE_MS` (`60000`), `PORTAL_EXPORT_WORKER_HEAP_MB` (`384`) |
+| `PORTAL_LAB_PDF_BUILD` | No | `off` stops the portal from building walkthrough PDFs for the built-in labs on demand; only PDFs made ahead of time are offered (default: on) |
+| `PORTAL_LAB_PDF_DIR`, `PORTAL_LAB_PDF_CACHE_DIR` | No | Where PDFs made ahead of time are read (default: `dist/lab-pdfs/`) and where on-demand PDFs are kept (default: a folder under the system temp folder, so nothing is mirrored to storage) |
+| `PORTAL_LAB_PDF_RATE_MAX`, `PORTAL_LAB_PDF_RATE_WINDOW_MS` | No | PDFs one visitor may have built in a window (default: `60` per `600000` ms; each of the 40 labs is built once and then kept). A PDF that is already built never counts |
 | `PORTAL_HEADERS_TIMEOUT_MS`, `PORTAL_REQUEST_TIMEOUT_MS`, `PORTAL_KEEPALIVE_TIMEOUT_MS` | No | Connection limits (default: `30000`, `300000`, `65000`) |
 | `LAB_BUILDER_LEARN_MAX_CONCURRENT`, `LAB_BUILDER_LEARN_CACHE_MAX` | No | Microsoft Learn calls in flight at once (default: `6`) and cached answers kept (default: `500`) |
 | `BLOB_SYNC_MAX_WAIT_MS`, `BLOB_SYNC_RETRY_BASE_MS` | No | Longest a burst of writes waits before the Blob mirror flushes (default: `30000`) and the first retry delay after a failed pass (default: `2000`) |
@@ -220,7 +223,8 @@ All `/api/*` routes pass through `requireAuth()` unless `PORTAL_AUTH_DISABLED=tr
 |--------|------|-------------|
 | `GET` | `/api/labs` | List all labs with metadata |
 | `GET` | `/api/labs/:id` | Get rendered lab HTML and branded markdown |
-| `GET` | `/api/labs/:id/pdf` | Download a pre-generated lab walkthrough PDF |
+| `GET` | `/api/labs/:id/pdf` | Download the lab's walkthrough PDF: a PDF made ahead of time in `dist/lab-pdfs/` while it is newer than the lab, else one the portal builds on demand in the export worker and caches (`404` with a plain sentence when the lab has none, `429` over the per-visitor build limit, `503` with `Retry-After` when builds are busy or slow) |
+| `GET` | `/api/labs/:id/pdf/status` | Whether a walkthrough PDF is ready or can be made (`{ available, ready, source, fileName, message }`); never builds one. The Lab Preview button uses it to decide whether to show |
 
 ### Feedback
 

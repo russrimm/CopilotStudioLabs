@@ -377,7 +377,7 @@ export function scanLabMarkdown(markdown, options = {}) {
       moduleTitle: null,
       count: unresolvedIds.length,
       message: `${unresolvedIds.length} connector name${unresolvedIds.length === 1 ? " is" : "s are"} not in the connector table, so the lab says "a connector" with its internal name (${unresolvedIds.slice(0, 5).join(", ")}${unresolvedIds.length > 5 ? ", ..." : ""}).`,
-      fix: "Add each to portal/lib/lab-builder/connectors.json with tools/lab-builder/verify-connector-names.mjs --add, then rebuild the lab.",
+      fix: "Nothing to change in the lab itself. Ask whoever maintains the portal to add these names to its connector table, then rebuild the lab.",
     });
   }
 

@@ -10,6 +10,7 @@ import { once } from "node:events";
 import { parentPort } from "node:worker_threads";
 import * as exporter from "../exporter.js";
 import { readGeneratedLabTopicDocument, resolveGeneratedAsset } from "../lab-builder/generated-labs.js";
+import { renderBuiltInLabPdf } from "../lab-pdf.js";
 
 /** `resolveAsset: true` in an options object stands for the portal's generated-asset resolver, which cannot cross threads. */
 function hydrate(arg) {
@@ -32,6 +33,8 @@ const TASKS = {
   renderGeneratedLabAdminGuide: exporter.renderGeneratedLabAdminGuide,
   renderGeneratedLabPrerequisites: exporter.renderGeneratedLabPrerequisites,
   readGeneratedLabTopicDocument,
+  /** The walkthrough PDF of a built-in lab (labs/<id>/index.md), see lab-pdf.js. */
+  renderBuiltInLabPdf,
   /** Build a lab's ZIP into `file` (the main thread streams it to the person and removes it). */
   async exportGeneratedLabToFile(generatedRoot, labId, replacements, options, file) {
     const out = createWriteStream(file, { flags: "wx" });
