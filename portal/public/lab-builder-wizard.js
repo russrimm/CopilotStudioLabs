@@ -4456,7 +4456,7 @@ async function lbPreview(options = {}) {
           const byDefault = lbOutlineOpenByDefault(groups.length, topics);
           const open = labBuilder.outlineGroups.has(group.key) ? labBuilder.outlineGroups.get(group.key) : byDefault;
           return `<details class="lb-outline-group" data-outline-group="${escapeHtml(group.key)}" data-outline-default="${byDefault ? "open" : "closed"}"${open ? " open" : ""}>
-        <summary><span class="lb-outline-group-name">${escapeHtml(group.name)}</span><span class="lb-outline-group-count">${topics} of ${of} ${of === 1 ? "topic" : "topics"}${minutes ? ` · about ${escapeHtml(lbFormatMinutes(minutes))}` : ""}</span></summary>${tableHtml(group.rows.map((row) => row.html).join(""))}
+        <summary><span class="lb-outline-group-name">${escapeHtml(group.name)}</span> <span class="lb-outline-group-count">${topics} of ${of} ${of === 1 ? "topic" : "topics"}${minutes ? ` · about ${escapeHtml(lbFormatMinutes(minutes))}` : ""}</span></summary>${tableHtml(group.rows.map((row) => row.html).join(""))}
       </details>`;
         })
         .join("")}</div>`;
