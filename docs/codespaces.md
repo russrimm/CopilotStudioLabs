@@ -21,7 +21,7 @@ Use Codespaces when you want to run the Node.js-based lab tooling without instal
 
 1. Select the badge above, or open the repository on GitHub and choose **Code > Codespaces > Create codespace on main**.
 2. Wait for the post-create install tasks to finish.
-3. Open any of the 40 curated lab Markdown files from the `labs/` folder, start the Provisioning Portal on port `3005` (`cd portal && cp .env.template .env`, set `PORTAL_AUTH_DISABLED=true` for local loopback/Codespaces preview, then `npm run dev`), or run the 6-product, 200-capability Lab Builder CLI (`node tools/lab-builder/build.mjs --list`; see [`docs/lab-builder.md`](./lab-builder.md)).
+3. Open any of the 40 curated lab Markdown files from the `labs/` folder, start the Provisioning Portal on port `3005` (`cd portal && cp .env.template .env`, set `PORTAL_AUTH_DISABLED=true` for loopback/Codespaces preview, then `npm run dev`), or run the 6-product, 200-capability Lab Builder CLI (`node tools/lab-builder/build.mjs --list`; see [`docs/lab-builder.md`](./lab-builder.md)). The portal listens on `127.0.0.1` and, there, answers only `localhost`, `127.0.0.1` and `[::1]` in the `Host` header. A Codespaces forwarded port uses a different name, so add it with `PORTAL_ALLOWED_HOSTS=<name>.app.github.dev` (a comma-separated list of names; no scheme, no port) before opening the forwarded address.
 
 If you use this repo as a template or fork, update the badge URL to your repository:
 

@@ -930,7 +930,7 @@ async function lbLoadCatalog() {
   if (labBuilder.loaded) return;
   try {
     const res = await fetch("/api/lab-builder/features");
-    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Request failed (${res.status})`);
     const data = await res.json();
     labBuilder.industries = data.industries || [];
     labBuilder.roles = data.roles || [];

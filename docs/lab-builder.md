@@ -5256,30 +5256,32 @@ with conditional writes (`If-Match`); the lab library to shared storage that eve
 rate limits and the build queue to a shared store (Redis or a table); and the capture claim to an atomic operation there. Until
 then, scale up (more CPU and memory) rather than out.
 
-### Real sign-in (not turned on here)
+### Real sign-in (Container Apps built-in authentication)
 
-The portal's `requireAuth()` (`portal/lib/require-auth.js`) accepts a **bearer token** (`Authorization: Bearer`, an Entra JWT checked
-against the tenant's keys), and the page never sends one, so turning sign-in on today (`PORTAL_AUTH_DISABLED` unset, with
-`AZURE_TENANT_ID` and `PORTAL_API_AUDIENCE`) would refuse every call from the page. `requireAuth()` does **not** read the identity
-headers that Container Apps built-in authentication adds (`X-MS-CLIENT-PRINCIPAL`, `X-MS-CLIENT-PRINCIPAL-ID`,
-`X-MS-CLIENT-PRINCIPAL-NAME`). Two ways to turn it on:
+Sign-in for a deployed portal is Azure Container Apps built-in authentication ("Easy Auth") with Microsoft Entra, in front of the
+portal. The browser keeps the platform's session cookie, so the page has no sign-in code of its own; when a call fails because the
+session ended, `portal/public/portal-session.js` shows one sentence and a Sign in link. The portal's `requireAuth()`
+(`portal/lib/require-auth.js`) has two modes, chosen with `PORTAL_AUTH_MODE`:
 
-1. **Container Apps built-in authentication ("Easy Auth"), the smaller change.** Add a `Microsoft.App/containerApps/authConfigs`
-   resource (`current`) to `infra/modules/container-app.bicep` with the Microsoft Entra provider (an app registration whose redirect
-   URI is `https://<fqdn>/.auth/login/aad/callback` and whose secret is a container app secret), `unauthenticatedClientAction:
-   RedirectToLoginPage`, and excluded paths for `/healthz`, `/api/capture/companion/*` (the companion uses its own capture token), and
-   `/api/pp/approval-callback`. In the portal, add a middleware that, only when a setting such as `PORTAL_AUTH_MODE=easyauth` is on,
-   builds `req.user` (`oid`, `tid`, `upn`) from the decoded `X-MS-CLIENT-PRINCIPAL` header (and applies `PORTAL_ALLOWED_USERS` and
-   `PORTAL_ALLOWED_GROUPS` to its claims). **Never trust those headers unless the platform sets them**: with built-in authentication
-   off, a caller can send them. Then drafts, limits, and capture jobs are keyed by the signed-in person with no other change
-   (`ownerKeyFor`, `visitorKey`, and `ownerOf` already prefer a signed-in identity over the browser id), and `registerDraftRoutes`
-   already receives `authEnabled`.
-2. **Bearer tokens from the page.** Add MSAL.js to the page, acquire a token for `api://<app id>`, and send it on every call (the
-   `client-id.js` fetch wrapper is the place), keeping `requireAuth()` as it is. A larger change to the page, with no platform
-   dependency.
+- `bearer` (the default): an Entra JWT in `Authorization: Bearer`, checked against the tenant's keys, for API callers. The page
+  never sends one.
+- `container-apps`: reads the identity headers that Container Apps adds (`X-MS-CLIENT-PRINCIPAL`, `-ID`, `-NAME`; decoded and
+  checked in `portal/lib/identity.js`, including the tenant), applies `PORTAL_ALLOWED_USERS` and `PORTAL_ALLOWED_GROUPS` to its
+  claims, and builds `req.user` (`oid`, `tid`, `upn`, `name`, `roles`, `groups`). **Those headers are trusted only in this mode**:
+  in every other mode a caller could send them, so they are ignored. Drafts, limits, and capture jobs are keyed by the signed-in
+  person with no other change (`ownerKeyFor`, `visitorKey`, and `ownerOf` already prefer a signed-in identity over the browser id).
+  Because a session cookie now carries the identity, a write that a browser marks as coming from another site is refused
+  (`isCrossSiteWrite`).
 
-Either way, set `PORTAL_AUTH_DISABLED` off, check `/api/config` for the auth summary, and re-run the harness with a sign-in stub. The
-owner of the portal decides; nothing here turns it on.
+`infra/modules/container-app.bicep` creates the `Microsoft.App/containerApps/authConfigs` resource (`current`) only when
+`entraClientId` is set (`azd env set AZURE_ENTRA_CLIENT_ID <id>`), with `unauthenticatedClientAction: RedirectToLoginPage` and
+excluded paths for `/healthz` and `/api/capture/companion/*` (the companion authenticates with its own capture token). The approval
+callback (`/api/pp/approval-callback`) is not excluded, so it needs a session too. The steps, checks, and rollback are in
+[`portal-sign-in-runbook.md`](./portal-sign-in-runbook.md). The Bicep and the server are tested with fake identity headers; nothing
+has run against a real Entra tenant.
+
+The alternative, MSAL.js in the page with a token for `api://<app id>` on every call (the `client-id.js` fetch wrapper is the place),
+was not chosen: it is more page code and token handling for the same result.
 
 ### What this does not cover
 
