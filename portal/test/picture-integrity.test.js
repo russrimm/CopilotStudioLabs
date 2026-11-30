@@ -358,6 +358,15 @@ test("an upload with no evidence, an older companion's evidence, a signed-out pa
   assert.ok(unmasked.body.verification.reasons.some((r) => r.code === "list-not-masked"), "a list page whose list was not hidden");
   assert.ok(slot.expectedLabels.length >= 0);
 
+  // A column, picker, or list of people that was not fully covered, a layout of people the companion did not understand, and people rules that failed are each Needs review, with one plain sentence.
+  for (const redaction of [{ people: 2, peopleMasked: 1 }, { people: 1, peopleMasked: 1, unrecognized: 1 }, { failed: true }]) {
+    const named = withEvidence({ ...good, redaction: { applied: true, masked: 2, controls: 1, ...redaction } }, hubPage());
+    assert.equal(named.status, 202, JSON.stringify(redaction));
+    const reasons = named.body.verification.reasons.filter((r) => r.code === "people-not-masked");
+    assert.equal(reasons.length, 1);
+    assert.match(reasons[0].message, /^Some names on this page may not be hidden, so the picture is saved for review: [^.]*\.$/);
+  }
+
   // Nothing above wrote a picture; a correct, unique picture with proper evidence is still accepted and kept.
   const fine = withEvidence(good, hubPage());
   assert.equal(fine.status, 200, JSON.stringify(fine.body));

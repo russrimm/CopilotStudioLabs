@@ -25,6 +25,7 @@
 
 import { NEAR_DISTANCE, distance, isFingerprint } from "../../../tools/screenshot-capture/fingerprint.mjs";
 import { harnessLabel, harnessReview, isSpecificHarness, normalizeHarness } from "../../../tools/screenshot-capture/harness.mjs";
+import { peopleNotMasked } from "../../../tools/screenshot-capture/image-verify.mjs";
 import { parseCopilotStudioAddress } from "../../../tools/screenshot-capture/targets.mjs";
 
 export const FLAGS = Object.freeze({
@@ -355,6 +356,8 @@ export function assessPictures(pictures, { nearDistance = NEAR_DISTANCE, product
       item.flags.push({ code: FLAGS.POSSIBLE_IDENTITY, level: "definite", message: "Hiding account details was requested but not applied, so a name or an email address may show." });
     } else if (record?.redaction && Number(record.redaction.lists) > Number(record.redaction.listsMasked || 0)) {
       item.flags.push({ code: FLAGS.POSSIBLE_IDENTITY, level: "definite", message: "This page lists recent items or chats, and the list was not hidden." });
+    } else if (record?.redaction && peopleNotMasked(record.redaction)) {
+      item.flags.push({ code: FLAGS.POSSIBLE_IDENTITY, level: "definite", message: "This page names people in a table, list, or picker, and the names were not all hidden." });
     } else if (record && evidenceVersion < CURRENT_EVIDENCE_VERSION && (reach === "landing" || isHistoryPageUrl(record.finalUrl))) {
       item.flags.push({
         code: FLAGS.POSSIBLE_IDENTITY,

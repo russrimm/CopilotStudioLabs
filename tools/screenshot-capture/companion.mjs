@@ -53,7 +53,7 @@ import { HARNESS_LABELS, harnessPlan } from "./harness.mjs";
 import { forgetClassicPage, harnessGapMessage, orderByHarness, wantedHarness, workPageOf } from "./harness-run.mjs";
 import { startAgainLines } from "./start-hint.mjs";
 
-export const COMPANION_VERSION = "1.8.5";
+export const COMPANION_VERSION = "1.8.6";
 export const MIN_NODE_MAJOR = 20;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_NAME = ".companion.json";
@@ -686,7 +686,9 @@ export async function captureShot({ page, shot, assetsDir, screenshotsDir, env, 
         }
       },
       async afterScreenshot({ page: livePage }) {
-        await clearOverlays(livePage);
+        // The page can change after the first pass; the last pass is the one the picture shows, so its report replaces the first.
+        const final = await clearOverlays(livePage);
+        if (final && evidence.redaction) evidence.redaction = { ...evidence.redaction, ...final };
       },
     };
     const outcome = await executePlaywrightLabShot({
