@@ -210,17 +210,20 @@ test.after(async () => {
 
 // ── 1. Group titles stand out ───────────────────────────────────────────────
 
-test("group titles are larger and heavier than the topic cards beneath them", () => {
-  const title = cssRule(".lb-category-name,");
+test("group titles are larger and heavier than the topic rows beneath them", () => {
+  const title = cssRule(".lb-group-title");
   const size = Number.parseFloat(declaration(title, "font-size"));
-  const cardSize = Number.parseFloat(declaration(cssRule(".lb-feature-name"), "font-size"));
-  assert.ok(size >= 18, `group title font-size ${size}px must be at least 18px`);
-  assert.ok(size > cardSize + 3, "the group title is clearly larger than the card title");
-  assert.ok(Number(declaration(title, "font-weight")) >= 700);
+  const rowSize = Number.parseFloat(declaration(cssRule(".lb-row-title"), "font-size"));
+  assert.ok(size >= 14, `group title font-size ${size}px must be at least 14px`);
+  assert.ok(size > rowSize, "the group title is larger than the row title");
+  assert.ok(Number(declaration(title, "font-weight")) >= 600);
   assert.equal(declaration(title, "color"), "var(--text)", "title text uses the high-contrast text token");
-  assert.match(indexHtml, /\.lb-category-name::before[\s\S]*?background:\s*var\(--accent\)/, "accent leading bar");
-  assert.match(indexHtml, /legend\.lb-category-title\s*\{[^}]*border-bottom:\s*2px solid/, "clear divider");
-  assert.match(indexHtml, /@media \(max-width: 480px\)\s*\{\s*\.lb-concept\s*\{[^}]*\}\s*\.lb-category-name[\s\S]*?font-size:\s*16px/, "narrow screens scale the title down");
+  const suggested = cssRule(".lb-group-suggested > summary .lb-group-title");
+  const stepTitleSize = Number.parseFloat(declaration(cssRule(".panel h3"), "font-size"));
+  assert.ok(Number.parseFloat(declaration(suggested, "font-size")) > size && Number(declaration(suggested, "font-weight")) >= 700, "the group the person starts from stands out most");
+  assert.ok(Number.parseFloat(declaration(suggested, "font-size")) <= stepTitleSize, "but never louder than the title of the step");
+  assert.match(cssRule(".lb-group "), /border-top:\s*1px solid var\(--border\)/, "groups are told apart by a hairline");
+  assert.doesNotMatch(indexHtml, /\.lb-group(?![^{]*::before)[^{]*\{[^}]*border-(left|right):\s*[2-9]px/, "no side stripes");
 });
 
 test("group title colors meet contrast in both themes", () => {
@@ -279,30 +282,34 @@ function loadWizard(extra = {}) {
   return { run: (code) => vm.runInContext(code, context), element, context };
 }
 
-test("every topic group renders its name as a heading inside the summary of a collapsed details group", () => {
+test("every topic group renders its name as a heading inside the summary of a details group, and the person's picks open theirs", () => {
   const { run, element } = loadWizard();
   const rec = recommend({ harness: "standard", level: 100 });
   run(`labBuilder.selectedProducts = new Set([LB_DEFAULT_PRODUCT]); labBuilder.levels = [{ level: 100, label: "Beginner" }]; labBuilder.harnesses = [{ id: "standard", name: "Standard harness" }]; labBuilder.level = 100; labBuilder.rec = ${JSON.stringify(rec)};`);
   run("lbRenderTopics()");
   const html = element("lb-topic-groups").innerHTML;
-  const groups = [...html.matchAll(/<details class="lb-concept" data-concept="([^"]+)"( open)?>\s*<summary class="lb-category-title"><h4 class="lb-category-name">([^<]+)<\/h4>\s*<span class="lb-concept-count[^"]*">([^<]+)<\/span>\s*<\/summary>/g)];
-  assert.ok(groups.length >= 3, "several groups render");
-  for (const [, , open, , count] of groups) {
-    assert.equal(open, undefined, "groups start collapsed");
-    assert.match(count, /^\d+ of \d+ selected(, about .+)?$/, "the selected-count pill stays");
+  const groups = [...html.matchAll(/<details class="lb-group lb-group-(\w+)"[^>]*data-group="(\w+)"( open)?>\s*<summary><h4 class="lb-group-title" id="lb-group-title-(\w+)">([^<]+)<\/h4><span class="lb-group-count">([^<]+)<\/span><\/summary>/g)];
+  assert.ok(groups.length >= 2, "several groups render");
+  assert.deepEqual(groups.map((g) => g[1]), groups.map((g) => g[2]), "each group is named by its key");
+  for (const [, key, , open, , , count] of groups) {
+    assert.equal(open === " open", key === "suggested", `${key} ${key === "suggested" ? "starts open" : "starts closed"}`);
+    assert.match(count, /^(\d+ of \d+ selected|\d+ more topics? you can add|\d+ short recaps?, included automatically.*|\d+ 3rd-party connectors?, never selected for you)$/, "the plain count stays");
   }
-  assert.equal([...html.matchAll(/<details class="lb-concept" data-concept=/g)].length, groups.length, "no group lost its heading");
-  assert.doesNotMatch(html, /<fieldset class="lb-concept">|<legend class="lb-category-title">/);
-  const names = groups.map((g) => g[3]);
+  assert.equal([...html.matchAll(/<details class="lb-group /g)].length - [...html.matchAll(/lb-group-muted/g)].length, groups.length, "no group lost its heading");
+  assert.doesNotMatch(html, /<fieldset class="lb-concept">|<legend class="lb-category-title">|lb-concept-count/);
+  const names = groups.map((g) => g[5]);
   assert.equal(new Set(names).size, names.length, "each group is listed once");
+  assert.deepEqual(names.slice(0, 2), ["Suggested for your lab", "Also relevant"]);
 
-  // A group is open while the person opened it, and its pill reports the selection and the time.
-  const picked = rec.concepts.find((c) => c.topics.length >= 2);
-  const withPicks = recommend({ harness: "standard", level: 100, selected: picked.topics.slice(0, 2).map((t) => t.id) });
-  run(`labBuilder.rec = ${JSON.stringify(withPicks)}; labBuilder.openGroups = new Set([${JSON.stringify(picked.id)}]); lbRenderTopics();`);
+  // A group the person has picked in opens by itself, and its count reports the selection.
+  const rec200 = recommend({ harness: "standard", level: 200 });
+  const also = rec200.concepts.flatMap((c) => c.topics).filter((t) => !t.recommended && !t.thirdPartyConnector).slice(0, 2).map((t) => t.id);
+  assert.equal(also.length, 2);
+  const withPicks = recommend({ harness: "standard", level: 200, selected: also });
+  run(`labBuilder.level = 200; labBuilder.levels = [{ level: 200, label: "Intermediate" }]; labBuilder.rec = ${JSON.stringify(withPicks)}; lbRenderTopics();`);
   const opened = element("lb-topic-groups").innerHTML;
-  assert.match(opened, new RegExp(`<details class="lb-concept" data-concept="${picked.id}" open>`));
-  assert.match(opened, new RegExp(`<h4 class="lb-category-name">${picked.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</h4>\\s*<span class="lb-concept-count lb-concept-count-active">2 of ${picked.topics.length} selected, about [^<]+</span>`));
+  assert.match(opened, /<details class="lb-group lb-group-also" data-group="also" open>/);
+  assert.match(opened, /<span class="lb-group-count">\d+ more topics you can add, 2 selected<\/span>/);
 });
 
 // ── 2. One copy of each action ──────────────────────────────────────────────

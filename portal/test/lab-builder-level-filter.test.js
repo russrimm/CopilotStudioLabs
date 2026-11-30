@@ -453,12 +453,13 @@ test("the topics step lists the level's topics, announces the count, and collaps
   run("lbRenderTopics()");
 
   const html = element("lb-topic-groups").innerHTML;
-  const [main, afterMain] = html.split('<details class="lb-concept lb-prereq-group"');
+  const [main, afterMain] = html.split('<details class="lb-group lb-group-refreshers"');
   assert.ok(afterMain, "the prerequisites group is rendered");
   assert.doesNotMatch(main, /Level 100|Level 300/, "no other level in the main list");
-  assert.match(main, /<div class="lb-feature lb-row/, "topics are compact rows");
-  assert.match(afterMain, /^ id="lb-prereq-group" >/, "the group starts collapsed");
-  assert.match(afterMain, /Refreshers from lower levels \(included automatically\)/);
+  assert.match(main, /<li class="lb-feature lb-row/, "topics are compact rows");
+  assert.match(afterMain, /^ id="lb-prereq-group" data-group="refreshers">/, "the group starts collapsed");
+  assert.match(afterMain, /<h4 class="lb-group-title" id="lb-group-title-refreshers">Refreshers<\/h4>/);
+  assert.match(afterMain, /short recaps?, included automatically/);
   assert.match(afterMain, /data-prerequisite="agent-instructions"/);
   assert.match(afterMain, /<span class="lb-badge lb-badge-recap">Refresher<\/span>/);
   assert.doesNotMatch(afterMain, /Prerequisite recap/);
@@ -474,7 +475,7 @@ test("a Learn topic of unknown level renders in its own collapsed group with a t
   const html = element("lb-topic-groups").innerHTML;
   const unknown = html.split('id="lb-unknown-group"')[1];
   assert.ok(unknown, "the unknown-level group is rendered");
-  assert.match(unknown, /^ >/, "collapsed by default");
+  assert.match(unknown, /^ data-group="unknown">/, "collapsed by default");
   assert.match(unknown, /Level unknown/);
   assert.match(unknown, /not suggested for Level 100 \(Beginner\)/);
   assert.doesNotMatch(html.split('id="lb-unknown-group"')[0], /learn-unknown/);

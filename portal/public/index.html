@@ -1722,23 +1722,22 @@
     /* Sub-topics: a topic card that carries nested, individually checkable Microsoft Learn sub-topics. */
     .lb-feature-parent { flex-direction: column; align-items: stretch; gap: 10px; cursor: default; }
     .lb-feature-main { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
-    .lb-subtopics { margin: 0; padding: 10px 0 0 26px; border: 0; border-top: 1px dashed var(--border); min-width: 0; }
-    .lb-subtopics-legend { float: left; width: 100%; margin: 0 0 8px; padding: 0; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--text); }
+    .lb-subtopics { margin: 0; padding: 0; border: 0; min-width: 0; }
+    .lb-subtopics-legend { float: left; width: 100%; margin: 0 0 4px; padding: 0; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--text); }
     .lb-subtopics-legend + * { clear: both; }
-    .lb-subtopic-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .lb-subtopic-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
     .lb-subtopic {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: 10px;
-      padding: 8px 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      padding: 5px 6px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
       transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
     }
-    .lb-subtopic:hover { border-color: var(--accent); }
-    .lb-subtopic.checked { border-color: var(--accent); background: var(--lb-card-checked-bg); }
+    .lb-subtopic:hover { background: var(--surface-hover); }
     .lb-subtopic-match { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
     .lb-subtopic-label { display: flex; align-items: flex-start; gap: 10px; flex: 1 1 auto; min-width: 0; cursor: pointer; }
     .lb-subtopic-label input { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
@@ -1930,13 +1929,16 @@
       gap: 12px;
       flex-wrap: wrap;
     }
-    #lb-pane-3 > div:last-child {
-      margin-top: 20px !important;
-      padding-top: 16px;
+    /* The Topics step docks its summary, Review selection, and Back and Next in one bar at the bottom of the viewport. */
+    .lb-topic-dock {
+      margin-top: 20px;
+      padding-top: 10px;
       border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
+      gap: 8px 16px;
     }
     .lb-step-footer-secondary {
       display: flex;
@@ -1951,18 +1953,15 @@
       flex-wrap: wrap;
       margin-left: auto;
     }
-    .lb-nav-next,
-    #lb-pane-3 > div:last-child > .btn-primary {
+    .lb-nav-next {
       padding: 10px 20px;
       font-size: 14px;
       font-weight: 600;
     }
-    .lb-step-footer > .lb-nav-next,
-    #lb-pane-3 > div:last-child > .btn-primary {
+    .lb-step-footer > .lb-nav-next {
       margin-left: auto;
     }
-    .lb-nav-next:focus-visible,
-    #lb-pane-3 > div:last-child > .btn-primary:focus-visible {
+    .lb-nav-next:focus-visible {
       outline: 3px solid var(--accent-hover);
       outline-offset: 2px;
     }
@@ -2191,7 +2190,7 @@
       color: var(--text-muted);
       font-size: 13.5px;
       line-height: 1.5;
-      margin: 0;
+      margin: 0 0 12px;
     }
     .lb-topic-help {
       border: 1px solid var(--border);
@@ -2284,92 +2283,40 @@
       border-color: var(--border-strong);
       color: var(--text);
     }
-    .lb-concept { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px 14px; margin: 0 0 14px; min-width: 0; background: var(--surface); }
-    fieldset.lb-concept:has(.lb-feature.checked),
-    details.lb-concept:has(.lb-feature.checked) {
-      border-color: var(--lb-concept-active-border);
-      background: var(--lb-concept-active-bg);
-    }
-    /* Group titles: the section header of each concept group. Text uses --text (AA on every surface);
-       the accent bar and divider are non-text graphics that only need 3:1. */
-    .lb-concept { margin-top: 28px; padding-top: 14px; }
-    .lb-concept .lb-category-title { padding: 0; line-height: 1.3; margin-bottom: 0; }
-    fieldset.lb-concept > legend.lb-category-title {
-      float: left;
-      width: 100%;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
-      border-bottom: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
-    }
-    fieldset.lb-concept > legend.lb-category-title + * { clear: both; }
-    details.lb-concept > summary.lb-category-title,
-    .lb-concept-muted > .lb-category-title {
-      padding-bottom: 8px;
-      border-bottom: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
-    }
-    .lb-category-name,
-    details.lb-concept > summary.lb-category-title,
-    .lb-concept-muted > .lb-category-title {
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: 0.01em;
-      color: var(--text);
-    }
-    .lb-category-name { display: inline-block; vertical-align: middle; }
-    .lb-category-name::before,
-    details.lb-concept > summary.lb-category-title::before,
-    .lb-concept-muted > .lb-category-title::before {
+    /* ── Topics step: priority groups ──
+       Topics are grouped by how much they matter: Suggested for your lab, Also relevant, Refreshers, Optional connectors, Level unknown,
+       and a closed note for what does not apply. A group is a heading with its count and one flat list; the groups are told apart by a
+       hairline and space, never by a box, and nothing sits in a box inside another. */
+    .lb-group { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--border); min-width: 0; background: none; }
+    .lb-group > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 12px 2px; list-style: none; cursor: pointer; }
+    .lb-group > summary::-webkit-details-marker { display: none; }
+    .lb-group > summary::before {
       content: "";
-      display: inline-block;
-      width: 5px;
-      height: 1.1em;
-      margin-right: 10px;
-      border-radius: 3px;
-      background: var(--accent);
-      vertical-align: -0.15em;
+      flex: 0 0 auto;
+      align-self: center;
+      width: 7px;
+      height: 7px;
+      margin-right: 2px;
+      border-right: 2px solid var(--text-muted);
+      border-bottom: 2px solid var(--text-muted);
+      transform: rotate(-45deg);
+      transition: transform var(--dur-fast) ease;
     }
-    @media (max-width: 480px) {
-      .lb-concept { margin-top: 22px; padding: 12px 10px 12px; }
-      .lb-category-name,
-      details.lb-concept > summary.lb-category-title,
-      .lb-concept-muted > .lb-category-title { font-size: 16px; }
-    }
-    .lb-concept-count {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--stat-chip-border);
-      background: var(--stat-chip-bg);
-      color: var(--stat-chip-text);
-      font-size: 11.5px;
-      font-weight: 600;
-      line-height: 1.35;
-      margin-left: 8px;
-      vertical-align: middle;
-      font-variant-numeric: tabular-nums;
-    }
-    .lb-concept-count-active {
-      background: var(--stat-total-bg);
-      border-color: var(--stat-total-border);
-      color: var(--stat-total-strong);
-    }
-    .lb-concept-toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px 12px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
-    }
-    .lb-concept-toolbar .lb-category-desc { margin-bottom: 0; flex: 1 1 260px; line-height: 1.45; }
-    .lb-concept-muted { background: var(--bg); border-style: dashed; padding: 10px 14px; }
-    .lb-concept-muted .lb-category-title { padding: 0; }
-    .lb-concept-muted .lb-category-desc { margin-bottom: 0; }
-    details.lb-concept > summary { cursor: pointer; padding: 2px 0; }
-    details.lb-concept[open] > summary { margin-bottom: 8px; }
-    .lb-group-actions { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-shrink: 0; }
-    .lb-concept-toolbar .lb-group-actions { margin-bottom: 0; }
+    .lb-group[open] > summary::before { transform: rotate(45deg); }
+    .lb-group > summary:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; border-radius: 6px; }
+    .lb-group-title { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--text); }
+    .lb-group-count { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .lb-group-suggested > summary .lb-group-title { font-size: 15px; font-weight: 700; }
+    .lb-group-muted > summary .lb-group-title { font-weight: 400; color: var(--text-muted); }
+    .lb-group[open] { padding-bottom: 8px; }
+    .lb-group-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; margin: -4px 0 4px 2px; }
+    .lb-group-note { margin: 0 0 6px 2px; max-width: 70ch; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+    .lb-group-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-left: auto; }
+    .lb-group-bar .lb-topic-help { margin: 0; }
+    .lb-group-bar .lb-topic-help > summary { padding: 4px 0; font-size: 13px; }
+    .lb-topic-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+    .lb-group-more { margin: 4px 0 2px 2px; }
+    .lb-concept-muted-list { display: grid; gap: 8px; margin: 0; padding: 0 0 4px 22px; list-style: none; font-size: 13px; color: var(--text-muted); }
     .btn-small { padding: 3px 9px; font-size: 11.5px; }
     .lb-topic-reason {
       display: block;
@@ -2432,7 +2379,7 @@
     #lb-addprod-results .lb-scope-option.is-covered .lb-scope-note { color: var(--text-muted); font-weight: 400; }
     #lb-addprod-results .lb-scope-actions { margin: 10px 0 0; }
     #lb-addprod-results .lb-scope-hidden { font-size: 12px; color: var(--text-muted); }
-    /* ── Topics step: summary line, collapsed groups, compact rows, More ways to add topics ── */
+    /* ── Topics step: the toolbar, one notice slot, the rows, More ways to add topics, and the dock ── */
     .lb-link-btn { padding: 4px 6px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--link-color); text-decoration: underline; cursor: pointer; }
     .lb-link-btn:hover { color: var(--accent-hover); }
     .lb-link-btn:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; }
@@ -2441,37 +2388,51 @@
     .lb-missing-note p { margin: 0 0 6px; }
     .lb-missing-note .lb-link-btn { font-size: 14px; }
     .lb-missing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-    .lb-topic-summary-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
-    .lb-topic-summary { margin: 0; font-size: 16px; font-weight: 600; color: var(--text); }
-    .lb-topic-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: 0 0 12px; padding: 12px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-    .lb-topic-tools[hidden] { display: none; }
-    details.lb-concept, details.lb-concept:has(.lb-feature.checked) { margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; }
-    details.lb-concept > summary.lb-category-title { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; padding: 12px 2px; border-bottom: 0; font-size: 15px; font-weight: 600; letter-spacing: 0; cursor: pointer; list-style: none; }
-    details.lb-concept > summary.lb-category-title::-webkit-details-marker { display: none; }
-    details.lb-concept > summary.lb-category-title::before { content: "▸"; width: auto; height: auto; margin: 0; border-radius: 0; background: none; color: var(--text-muted); vertical-align: baseline; }
-    details.lb-concept[open] > summary.lb-category-title::before { content: "▾"; }
-    details.lb-concept > summary.lb-category-title:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; border-radius: 6px; }
-    details.lb-concept .lb-category-name { margin: 0; font-size: inherit; font-weight: inherit; }
-    details.lb-concept .lb-category-name::before { content: none; }
-    details.lb-concept > summary .lb-concept-count { margin-left: auto; }
-    details.lb-concept[open] { padding-bottom: 12px; }
-    details.lb-concept[open] > summary.lb-category-title { margin-bottom: 4px; }
-    details.lb-concept > .lb-category-desc { margin: 0 0 8px 20px; }
-    .lb-concept-muted-group > summary.lb-category-title .lb-category-name { color: var(--text-muted); font-weight: 400; }
-    .lb-concept-muted-list { display: grid; gap: 8px; margin: 0; padding: 0 0 4px 20px; list-style: none; font-size: 13px; color: var(--text-muted); }
-    .lb-concept-muted-list .lb-concept-muted { padding: 0; border: 0; background: none; }
-    .lb-feature-grid:has(> .lb-row) { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-    .lb-feature.lb-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 2px 8px; border-color: transparent; background: transparent; cursor: default; }
+    .lb-link-btn[hidden] { display: none; }
+    .lb-topic-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 0 8px; padding: 0 0 12px; }
+    /* The step reads in one column no wider than the eye can follow from a title to its time and group. */
+    #lb-pane-3 > :not(h3) { max-width: 72rem; }
+    /* One notice at a time above the list: the first of these that has something to say, in order of importance. */
+    .lb-topic-notices > :not([hidden]):not(:empty) ~ :not([hidden]) { display: none; }
+    .lb-topic-notices > :not([hidden]):not(:empty) { margin: 0 0 12px; }
+    .lb-topic-notices .lb-warning { margin-top: 0; }
+    .lb-topic-notices .lb-warning + .lb-warning { margin-top: 8px; }
+    .lb-topic-notices .lb-warning-more { margin: 8px 0 0; font-size: 12.5px; }
+    .lb-topic-notices .lb-warning-more > summary { cursor: pointer; width: fit-content; color: var(--link-color); font-weight: 600; }
+    .lb-topic-notices .lb-warning-more > summary:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; border-radius: 4px; }
+    .lb-topic-notices .lb-warning-more p { margin: 6px 0 0; }
+    .lb-feature.lb-row { display: grid; grid-template-columns: minmax(0, 1fr) 11rem 9.5rem; align-items: start; gap: 0 8px; padding: 0 8px; border-color: transparent; background: transparent; cursor: default; scroll-margin: 44px 0 40px; }
     .lb-feature.lb-row:hover { border-color: var(--border); }
-    .lb-feature.lb-row.checked { border-color: transparent; background: var(--lb-card-checked-bg); }
-    .lb-row-main { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; padding: 6px 0; cursor: pointer; }
-    .lb-row-title { flex: 1 1 14em; min-width: 0; font-size: 13.5px; font-weight: 600; }
-    .lb-row-meta { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+    .lb-feature.lb-row[hidden] { display: none; }
+    .lb-feature.lb-row.checked { border-color: transparent; background: color-mix(in srgb, var(--lb-card-checked-bg) 60%, transparent); }
+    .lb-feature.lb-row:has(input:focus-visible) { outline: 2px solid var(--accent-hover); outline-offset: -1px; }
+    .lb-row-main { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 10px; min-width: 0; padding: 6px 0; cursor: pointer; }
+    .lb-row-main input:focus-visible { outline: none; }
+    .lb-row-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .lb-row-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+    .lb-row-title { min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+    .lb-row-head .lb-badge { margin-left: 0; }
+    .lb-row-sub { display: block; max-width: 110ch; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+    .lb-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; padding-top: 6px; text-align: right; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
+    .lb-row-meta { font-size: 12px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .lb-row-concept { overflow-wrap: anywhere; }
+    .lb-row-sep { display: none; }
+    .lb-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 2px; padding-top: 3px; }
     .lb-row-toggle { padding: 6px 8px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 12px; color: var(--link-color); text-decoration: underline; cursor: pointer; }
     .lb-row-toggle:hover { color: var(--accent-hover); }
     .lb-row-toggle:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; }
     .lb-row-details { grid-column: 1 / -1; padding: 0 0 10px 26px; }
     .lb-row-details[hidden] { display: none; }
+    .lb-row-subs { grid-column: 1 / -1; padding: 0 0 8px 26px; }
+    .lb-row-subs[hidden] { display: none; }
+    /* Narrower than a wide window, the time and the group sit under the title and Details moves to the end of that line. */
+    @media (max-width: 959px) {
+      .lb-feature.lb-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .lb-row-main { grid-column: 1 / -1; padding-bottom: 0; }
+      .lb-row-side { grid-column: 1; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 0 4px; padding: 0 0 4px 26px; text-align: left; }
+      .lb-row-sep { display: inline; }
+      .lb-row-actions { grid-column: 2; padding-top: 0; }
+    }
     .lb-more { margin: 18px 0 0; border-top: 1px solid var(--border); }
     .lb-more > summary { padding: 12px 2px; font-size: 14px; font-weight: 600; cursor: pointer; }
     .lb-more > summary:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; border-radius: 6px; }
@@ -2481,6 +2442,28 @@
     .lb-more .lb-mine { margin: 0; border: 0; background: none; }
     .lb-more .lb-mine-body { padding: 0; }
     .lb-more .lb-learn-bar { margin: 0; padding: 0; border: 0; background: none; }
+    .lb-topic-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; flex: 1 1 22rem; min-width: 0; }
+    .lb-topic-summary { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+    .lb-dock-nav { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+    .lb-topic-review { flex: 0 0 100%; order: -1; max-height: min(45vh, 20rem); overflow-y: auto; margin: 0 0 2px; padding: 0 0 8px; border-bottom: 1px solid var(--border); }
+    .lb-topic-review[hidden] { display: none; }
+    .lb-review-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 28px; }
+    .lb-review-item { min-width: 0; }
+    .lb-review-label { display: flex; align-items: baseline; gap: 10px; padding: 5px 4px; border-radius: 6px; font-size: 13.5px; line-height: 1.4; cursor: pointer; }
+    .lb-review-label:hover { background: var(--surface-hover); }
+    .lb-review-label:has(input:focus-visible) { outline: 2px solid var(--accent-hover); outline-offset: -1px; }
+    .lb-review-label input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; align-self: center; accent-color: var(--accent); cursor: pointer; }
+    .lb-review-label input:focus-visible { outline: none; }
+    .lb-review-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+    .lb-review-note { flex: 0 0 auto; font-size: 12px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .lb-review-empty { margin: 0; padding: 4px 4px 0; font-size: 13px; color: var(--text-muted); }
+    @media (min-width: 900px) {
+      .lb-review-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .lb-dock-nav { width: 100%; }
+      .lb-dock-nav .lb-nav-next { flex: 1 1 auto; }
+    }
     /* The review: a title and one facts line, the topics grouped by product, and the order controls only when asked for. */
     .lb-outline-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 16px; margin: 0 0 12px; }
     .lb-outline-title { grid-column: 1; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
@@ -5825,7 +5808,7 @@
       .lb-wizard-sticky,
       .lb-summary,
       .lb-step-footer,
-      #lb-pane-3 > div:last-child {
+      .lb-topic-dock {
         display: none !important;
       }
 
@@ -6526,11 +6509,7 @@
             <div class="panel lb-pane" id="lb-pane-3" style="display: none;">
               <h3 id="lb-heading-3" tabindex="-1">Step 3 of 4: Which topics should the lab cover?</h3>
               <p id="lb-topic-intro" class="lb-topic-intro"></p>
-              <div class="lb-topic-summary-row">
-                <p id="lb-topic-summary" class="lb-topic-summary" role="status" aria-live="polite"></p>
-                <button type="button" class="lb-link-btn" id="lb-topic-change" aria-expanded="false" aria-controls="lb-topic-tools" onclick="lbToggleTopicTools()">Change</button>
-              </div>
-              <div id="lb-topic-tools" class="lb-topic-tools" role="region" aria-label="Search, filter, and choose topics" hidden>
+              <div id="lb-topic-tools" class="lb-topic-tools" role="region" aria-label="Search, filter, and choose topics">
                 <div class="lb-toolbar-find">
                   <div class="lb-toolbar-field lb-toolbar-search-field">
                     <label for="lb-topic-search" class="lb-inline-label">Search topics</label>
@@ -6551,22 +6530,19 @@
                 </div>
                 <div class="lb-toolbar-actions" role="group" aria-label="Choose topics">
                   <button class="btn btn-sm lb-btn-recommend" type="button" onclick="lbSelectRecommended()">Back to suggested</button>
-                  <button class="btn btn-sm" type="button" onclick="lbSelectAllTopics()">Select all</button>
-                  <button class="btn btn-sm lb-btn-subtle" type="button" onclick="lbClearTopics()">Clear</button>
+                  <button class="btn btn-sm" type="button" data-bulk="select" onclick="lbSelectAllTopics()">Select all</button>
+                  <button class="btn btn-sm lb-btn-subtle" type="button" data-bulk="clear" onclick="lbClearTopics()">Clear</button>
                 </div>
               </div>
-              <details class="lb-topic-help">
-                <summary>How suggestions work</summary>
-                <div class="lb-topic-help-body">
-                  <p>We suggest the usual topics for your level, plus any that follow from your industry or departments. Lower-level topics that a chosen topic builds on come as short refreshers. Optional 3rd-party connectors are never selected for you.</p>
-                </div>
-              </details>
-              <div id="lb-product-notes" role="status" aria-live="polite"></div>
-              <div id="lb-level-notice-3" role="status" aria-live="polite"></div>
-              <p id="lb-topic-count" class="lb-topic-count" role="status" aria-live="polite"></p>
+              <!-- One notice slot: the first of these that has something to say is shown and the rest wait (see .lb-topic-notices in the styles). The ids stay so every script keeps writing where it did. -->
+              <div class="lb-topic-notices" id="lb-topic-notices">
+                <p id="lb-topic-error" class="lb-error" role="alert"></p>
+                <div id="lb-level-notice-3" role="status" aria-live="polite"></div>
+                <div id="lb-topic-warnings"></div>
+                <div id="lb-product-notes" role="status" aria-live="polite"></div>
+                <p id="lb-topic-count" class="lb-topic-count" role="status" aria-live="polite"></p>
+              </div>
               <p id="lb-topic-announce" class="sr-only" role="status" aria-live="polite"></p>
-              <div id="lb-topic-warnings"></div>
-              <p id="lb-topic-error" class="lb-error" role="alert"></p>
               <div id="lb-topic-groups"><div class="scenario-empty">Loading topics...</div></div>
               <details class="lb-more" id="lb-more-ways">
                 <summary>More ways to add topics</summary>
@@ -6612,9 +6588,19 @@
                   <p class="lb-more-note">Need topics from a product that is not listed? Add it in <button type="button" class="lb-link-btn" onclick="lbGoToStep(1)">Step 1</button>, under Add another Microsoft product.</p>
                 </div>
               </details>
-              <div data-lb-step-footer style="margin-top: 16px; display: flex; gap: 12px;">
-                <button class="btn lb-nav-back" type="button" onclick="lbPrevStep()">← Back</button>
-                <button class="btn btn-primary lb-nav-next" type="button" onclick="lbNextStep()">Next: Review and build →</button>
+              <div class="lb-topic-dock" id="lb-topic-dock" data-lb-step-footer>
+                <div class="lb-topic-bar">
+                  <p id="lb-topic-summary" class="lb-topic-summary" role="status" aria-live="polite"></p>
+                  <button type="button" class="lb-link-btn" id="lb-topic-review-toggle" aria-expanded="false" aria-controls="lb-topic-review" hidden>Review selection</button>
+                </div>
+                <!-- Visually above the bar, but after its button in reading order, so Tab goes from Review selection into the list. -->
+                <div id="lb-topic-review" class="lb-topic-review" role="region" aria-label="Your selected topics" hidden>
+                  <ul id="lb-topic-review-list" class="lb-review-list" role="list"></ul>
+                </div>
+                <div class="lb-dock-nav">
+                  <button class="btn lb-nav-back" type="button" onclick="lbPrevStep()">← Back</button>
+                  <button class="btn btn-primary lb-nav-next" type="button" onclick="lbNextStep()">Next: Review and build →</button>
+                </div>
               </div>
             </div>
 

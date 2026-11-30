@@ -151,7 +151,7 @@ async function driveToReview(page, { industry, title }) {
   await page.check('input[name="lb-harness"][value="standard"]');
   await next(page, 2);
   await stepIs(page, 3);
-  await page.waitForSelector("#lb-topic-groups details.lb-concept");
+  await page.waitForSelector("#lb-topic-groups details.lb-group");
   await next(page, 3);
   await stepIs(page, 4);
   await page.waitForSelector("#lb-preview .lb-outline-head");

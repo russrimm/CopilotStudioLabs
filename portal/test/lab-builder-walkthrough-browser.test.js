@@ -158,17 +158,22 @@ test("a default lab for one product builds in five clicks, with every default vi
     // 3. Next (nothing to change on Tailor it).
     await click("#lb-pane-2 .lb-nav-next");
     await page.waitForSelector("#lb-pane-3", { state: "visible" });
-    // Topics arrives with the suggestion selected and every group collapsed, so there is nothing to click to accept it.
+    // Topics arrives with the suggestion selected and open, and everything else collapsed behind a count, so there is nothing to click to accept it.
     assert.match(await page.textContent("#lb-heading-3"), /^Step 3 of 4:/);
-    await page.waitForSelector("#lb-topic-groups details.lb-concept");
+    await page.waitForSelector("#lb-topic-groups details.lb-group");
     await page.waitForFunction(() => /^Suggested lab: \d+ topics?/.test(document.getElementById("lb-topic-summary").textContent));
     assert.ok((await page.$$eval("#lb-pane-3 input[data-topic]:checked", (els) => els.length)) > 0, "the suggested topics are already selected");
-    assert.equal(
-      await page.$$eval("#lb-pane-3 #lb-topic-groups input[data-topic]", (els) => els.filter((el) => !el.closest("details:not([open])")).length),
-      0,
-      "every group starts collapsed",
+    assert.ok(
+      (await page.$$eval('#lb-pane-3 details[data-group="suggested"][open] input[data-topic]:checked', (els) => els.filter((el) => el.checkVisibility()).length)) > 0,
+      "the suggested topics are listed, open",
     );
-    assert.equal(await visible("#lb-topic-tools"), false, "the search and bulk tools stay behind Change");
+    assert.equal(
+      await page.$$eval('#lb-pane-3 #lb-topic-groups details:not([data-group="suggested"]):not([open]) input[data-topic]', (els) => els.filter((el) => el.checkVisibility()).length),
+      0,
+      "every other group starts collapsed",
+    );
+    assert.equal(await visible("#lb-topic-tools"), true, "the search and bulk tools are in the toolbar, not behind a button");
+    assert.equal(await visible("#lb-topic-review-toggle"), true, "and the dock offers Review selection");
 
     // 4. Next. Review and build is one screen with one primary action.
     await click("#lb-pane-3 .lb-nav-next");

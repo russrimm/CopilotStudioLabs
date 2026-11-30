@@ -148,19 +148,21 @@ test("wizard inputs disable browser form autocomplete restoration across soft re
   assert.match(wizard, /data-outline-module=[^>]*autocomplete="off"/);
 });
 
-test("topics are checkboxes, and Back to suggested, Select all, Clear, and group actions sit behind Change", () => {
+test("topics are checkboxes, Back to suggested, Select all, and Clear sit in the toolbar, and each group has its own select and clear", () => {
   const pane = builderPanel.match(/id="lb-pane-3"[\s\S]*?<!-- Step 4: review and build -->/)?.[0] || "";
-  assert.match(pane, /<button[^>]*id="lb-topic-change"[^>]*aria-expanded="false"[^>]*aria-controls="lb-topic-tools"[^>]*>Change<\/button>/);
-  const tools = pane.match(/<div id="lb-topic-tools"[^>]*>[\s\S]*?<details class="lb-topic-help"/)?.[0] || "";
-  assert.match(tools, /^<div id="lb-topic-tools"[^>]*\shidden>/, "the tools start hidden");
-  for (const label of ["Back to suggested", "Select all", "Clear"]) assert.match(tools, new RegExp(`>${label}<`), `${label} is inside the tools`);
+  assert.doesNotMatch(pane, /id="lb-topic-change"/, "the tools are not tucked behind a Change button");
+  const tools = pane.match(/<div id="lb-topic-tools"[\s\S]*?<div class="lb-topic-notices"/)?.[0] || "";
+  assert.doesNotMatch(tools.split(">")[0], /\shidden/, "the tools are always shown");
+  for (const label of ["Back to suggested", "Select all", "Clear"]) assert.match(tools, new RegExp(`>${label}<`), `${label} is in the toolbar`);
   assert.match(tools, /onclick="lbSelectRecommended\(\)">Back to suggested</);
   assert.doesNotMatch(builderPanel, /Select recommended|Reset to my answers/, "Back to suggested replaces both");
   assert.doesNotMatch(wizard, /function lbResetTopics|lbResetTopics\(/);
   assert.match(wizard, /type="checkbox" data-topic=/);
   assert.match(wizard, /data-group-action="select"/);
-  assert.match(wizard, /<details class="lb-concept" data-concept=/);
-  assert.doesNotMatch(wizard, /<fieldset class="lb-concept">/);
+  assert.match(wizard, />Select all in this group</);
+  assert.match(wizard, />Clear this group</);
+  assert.match(wizard, /<details class="lb-group lb-group-\$\{key\}"/);
+  assert.doesNotMatch(wizard, /<fieldset class="lb-concept">|<details class="lb-concept"/);
   assert.match(wizard, /Why: /);
 });
 
@@ -289,7 +291,7 @@ test("the Topics step badges 3rd-party connectors as optional, offers a 3rd-part
 
   // Intro is one sentence about the suggestion; the optional 3rd-party rule lives in the closed help and in each row's details.
   assert.equal(element("lb-topic-intro").textContent, "Suggested for Level 200: the usual starting topics. Uncheck anything you do not need.");
-  assert.match(builderPanel, /<summary>How suggestions work<\/summary>[\s\S]*?Optional 3rd-party connectors are never selected for you\./);
+  assert.match(wizard, /<summary>How suggestions work<\/summary>[\s\S]*?Optional 3rd-party connectors are never selected for you\./);
 
   // Neither the default suggestion nor Back to suggested selects SAP or Salesforce.
   const thirdPartyIds = ["sap-integration", "salesforce-integration", "servicenow-integration", "snowflake-integration", "jira-integration"];
@@ -306,7 +308,8 @@ test("the Topics step badges 3rd-party connectors as optional, offers a 3rd-part
   vm.runInContext('labBuilder.filter = "third-party"; lbRenderTopics();', context);
   const filteredHtml = element("lb-topic-groups").innerHTML;
   assert.match(element("lb-topic-count").textContent, /Showing 5 topics for Level 200 that match your search or filter \(of 24\)\./);
-  assert.match(filteredHtml, /<span class="lb-badge ?">Optional 3rd-party connector<\/span>/);
+  assert.match(filteredHtml, /<h4 class="lb-group-title" id="lb-group-title-connectors">Optional connectors<\/h4>/, "the group says they are optional connectors");
+  assert.doesNotMatch(filteredHtml, /lb-group-suggested|lb-group-also/, "and nothing else is shown");
   assert.match(filteredHtml, /Optional 3rd-party connector \(relevant to Retail, Sales, and Customer Service\) — not selected by default/);
   assert.match(filteredHtml, /Custom labs use 1st-party Microsoft connectors unless you select this topic/);
   assert.doesNotMatch(filteredHtml, /lb-concept-muted/);
@@ -329,26 +332,38 @@ test("the Topics step badges 3rd-party connectors as optional, offers a 3rd-part
   assert.equal(currentFeatures().includes("salesforce-integration"), true);
 });
 
-test("the Topics step uses closed help, one summary line, search and filters behind Change, Selected/Suggested filters, and compact rows with details", async () => {
+test("the Topics step has the search and filters in one toolbar row, one summary line in the dock, one notice slot, closed help, and compact rows with details", async () => {
   const pane6 = builderPanel.match(/id="lb-pane-3"[\s\S]*?<!-- Step 4: review and build -->/)?.[0] || "";
   assert.ok(pane6, "the Topics pane must exist");
 
-  // Collapsible progressive-disclosure help replaces the long explainer.
-  const helpDetails = pane6.match(/<details class="lb-topic-help"[^>]*>/)?.[0];
+  // The help is closed, and sits with the Suggested group instead of above the list.
+  const helpDetails = wizard.match(/<details class="lb-topic-help"[^>]*>/)?.[0];
   assert.ok(helpDetails, "Topics must include collapsible <details class=\"lb-topic-help\">");
   assert.doesNotMatch(helpDetails, /\bopen\b/, "Topics help details must start collapsed");
-  assert.match(pane6, /<summary>How suggestions work<\/summary>/);
+  assert.doesNotMatch(pane6, /lb-topic-help/, "the help is not a line of its own above the list");
+  assert.match(wizard, /<summary>How suggestions work<\/summary>/);
 
-  // One summary line replaces the scorecard; #lb-topic-count stays a live region.
-  assert.match(pane6, /<p id="lb-topic-summary" class="lb-topic-summary" role="status" aria-live="polite"><\/p>/);
+  // One summary line, docked with Review selection, Back, and Next; #lb-topic-count stays a live region.
+  const dock = pane6.match(/<div class="lb-topic-dock"[\s\S]*$/)?.[0] || "";
+  assert.match(dock, /^<div class="lb-topic-dock" id="lb-topic-dock" data-lb-step-footer>/);
+  assert.match(dock, /<p id="lb-topic-summary" class="lb-topic-summary" role="status" aria-live="polite"><\/p>/);
+  assert.match(dock, /<button type="button" class="lb-link-btn" id="lb-topic-review-toggle" aria-expanded="false" aria-controls="lb-topic-review" hidden>Review selection<\/button>/);
+  assert.match(dock, /<div id="lb-topic-review" class="lb-topic-review" role="region" aria-label="Your selected topics" hidden>/);
+  assert.ok(dock.indexOf('id="lb-topic-review-toggle"') < dock.indexOf('id="lb-topic-review"'), "Tab goes from Review selection into the list");
+  assert.match(dock, /lbPrevStep\(\)[\s\S]*lbNextStep\(\)/, "Back and Next stay in the dock");
   assert.match(pane6, /id="lb-topic-count"[^>]*aria-live="polite"/);
   assert.doesNotMatch(pane6, /lb-topic-scorecard|lb-topic-scorebar|data-scorecard-action/);
   assert.doesNotMatch(wizard, /lbRenderTopicScorecard|lbJumpToPrerequisites|lbSetTopicFilter|data-scorecard-action/);
 
-  // Search, filters, and bulk actions are one tools region, hidden until Change is pressed, in two zones so the search never clips.
-  assert.match(pane6, /<button[^>]*id="lb-topic-change"[^>]*aria-expanded="false"[^>]*aria-controls="lb-topic-tools"/);
-  const tools = pane6.match(/<div id="lb-topic-tools"[\s\S]*?<details class="lb-topic-help"/)?.[0] || "";
-  assert.match(tools, /^<div id="lb-topic-tools" class="lb-topic-tools" role="region" aria-label="Search, filter, and choose topics" hidden>/);
+  // One notice slot holds every message that used to have its own place, in order of importance.
+  const slot = pane6.match(/<div class="lb-topic-notices" id="lb-topic-notices">([\s\S]*?)<\/div>\s*<p id="lb-topic-announce"/)?.[1] || "";
+  assert.deepEqual([...slot.matchAll(/id="(lb-[a-z0-9-]+)"/g)].map((m) => m[1]), ["lb-topic-error", "lb-level-notice-3", "lb-topic-warnings", "lb-product-notes", "lb-topic-count"]);
+  assert.match(slot, /id="lb-topic-error" class="lb-error" role="alert"/);
+  assert.match(html, /\.lb-topic-notices > :not\(\[hidden\]\):not\(:empty\) ~ :not\(\[hidden\]\)\s*\{\s*display:\s*none/, "only the first message that has something to say shows");
+
+  // Search, filters, and bulk actions are one toolbar row, always shown, in two zones so the search never clips.
+  const tools = pane6.match(/<div id="lb-topic-tools"[\s\S]*?<div class="lb-topic-notices"/)?.[0] || "";
+  assert.match(tools, /^<div id="lb-topic-tools" class="lb-topic-tools" role="region" aria-label="Search, filter, and choose topics">/);
   assert.match(tools, /class="lb-toolbar-find"[\s\S]*?class="lb-toolbar-actions"/);
   for (const val of ["all", "selected", "recommended", "new", "updated", "moved", "third-party"]) {
     assert.match(tools, new RegExp(`<option value="${val}">`), `#lb-topic-filter should offer ${val}`);
@@ -363,9 +378,9 @@ test("the Topics step uses closed help, one summary line, search and filters beh
   assert.match(html, /\.lb-feature-summary\s*\{[^}]*display:\s*block/);
   assert.match(html, /\.lb-feature-note\s*\{[^}]*display:\s*block/);
   assert.match(html, /\.lb-topic-reason\s*\{[^}]*display:\s*block/);
-  assert.match(html, /\.lb-concept-toolbar\s*\{[^}]*display:\s*flex/);
+  assert.match(html, /\.lb-group-bar\s*\{[^}]*display:\s*flex/);
   assert.match(html, /\.lb-row-details\[hidden\]\s*\{\s*display:\s*none/);
-  assert.match(html, /\.lb-topic-tools\[hidden\]\s*\{\s*display:\s*none/);
+  assert.match(html, /\.lb-feature\.lb-row\[hidden\]\s*\{\s*display:\s*none/, "a row past the preview stays hidden");
 
   const vm = await import("node:vm");
   const elements = new Map();
@@ -452,26 +467,32 @@ test("the Topics step uses closed help, one summary line, search and filters beh
     assert.equal(filterOptions.filter((o) => o.value === val).length, 1, `${val} option stays single after re-rendering`);
   }
 
-  // Compact rows: the visible label holds the checkbox, title, time, and at most one chip; everything longer is in the row's details.
+  // Compact rows: the visible label holds the checkbox, the title, and one line; the time and group sit beside it; everything longer is in the row's details.
   const allHtml = element("lb-topic-groups").innerHTML;
-  const firstRow = allHtml.match(/<div class="lb-feature lb-row[^"]*">\s*<label class="lb-feature-main lb-row-main">([\s\S]*?)<\/label>\s*<button type="button" class="lb-row-toggle"[^>]*>Details<\/button>\s*<div class="lb-row-details" id="lb-row-details-[^"]+" hidden>([\s\S]*?)<\/div>\s*<\/div>/);
-  assert.ok(firstRow, "a row is the label, a Details button, and a hidden details panel");
+  const firstRow = allHtml.match(/<li class="lb-feature lb-row[^"]*">\s*<label class="lb-feature-main lb-row-main">([\s\S]*?)<\/label>\s*<span class="lb-row-side">([\s\S]*?)<\/span>\s*<span class="lb-row-actions">([\s\S]*?)<\/span>\s*<div class="lb-row-details" id="lb-row-details-[^"]+" hidden>([\s\S]*?)<\/div>/);
+  assert.ok(firstRow, "a row is the label, its time and group, a Details button, and a hidden details panel");
   assert.match(firstRow[1], /<input type="checkbox" data-topic=/);
-  assert.match(firstRow[1], /<span class="lb-feature-name lb-row-title">[^<]+<\/span>\s*<span class="lb-row-meta">about \d+ min<\/span>/);
-  assert.ok([...firstRow[1].matchAll(/class="lb-badge/g)].length <= 1, "one status chip at most");
+  assert.match(firstRow[1], /<span class="lb-feature-name lb-row-title">[^<]+<\/span>[\s\S]*?<span id="lb-topic-desc-[^"]+" class="lb-row-sub">[^<]+<\/span>/);
+  assert.ok([...firstRow[1].matchAll(/class="lb-badge/g)].length <= 2, "a harness tag and one status chip at most");
   assert.doesNotMatch(firstRow[1], /lb-feature-summary|lb-topic-reason|lb-feature-body|Why:/);
-  assert.match(firstRow[2], /<span class="lb-feature-body">[\s\S]*?<span id="lb-topic-desc-[^"]+" class="lb-feature-summary">/);
-  assert.match(allHtml, /<details class="lb-concept" data-concept="[^"]+">\s*<summary class="lb-category-title"><h4 class="lb-category-name">[^<]+<\/h4>/, "concept groups start collapsed");
-  assert.match(allHtml, /<div class="lb-concept-toolbar">/);
+  assert.match(firstRow[2], /^<span class="lb-row-meta">about \d+ min<\/span>(<span class="lb-row-sep" aria-hidden="true"> · <\/span><span class="lb-row-concept">[^<]+<\/span>)?$/);
+  assert.match(firstRow[3], /<button type="button" class="lb-row-toggle" data-row-toggle="[^"]+" aria-expanded="false" aria-controls="lb-row-details-[^"]+">Details<\/button>/);
+  assert.match(firstRow[4], /<span class="lb-feature-body">/);
+  assert.match(allHtml, /<details class="lb-group lb-group-suggested" data-group="suggested" open>\s*<summary><h4 class="lb-group-title" id="lb-group-title-suggested">Suggested for your lab<\/h4>/, "Suggested for your lab starts open");
+  assert.match(allHtml, /<details class="lb-group lb-group-also" data-group="also">/, "Also relevant starts closed");
+  assert.match(allHtml, /<div class="lb-group-bar">/);
+  assert.match(allHtml, /data-group-action="select" data-group="suggested"/);
 
   // One summary line says what the lab is; the count line stays a plain count while nothing narrows the list.
   const totals = JSON.parse(vm.runInContext("JSON.stringify(labBuilder.rec.totals)", context));
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   assert.equal(
     element("lb-topic-summary").textContent,
-    `Suggested lab: ${plural(totals.selectedCount, "topic", "topics")}${totals.prerequisiteCount ? ` + ${plural(totals.prerequisiteCount, "refresher", "refreshers")}` : ""}, about ${totals.duration}.`,
+    `Suggested lab: ${plural(totals.selectedCount, "topic", "topics")}, about ${totals.duration}${totals.prerequisiteCount ? ` (${plural(totals.prerequisiteCount, "refresher", "refreshers")})` : ""}.`,
   );
+  assert.equal(element("lb-topic-review-toggle").hidden, false, "Review selection is offered once something is selected");
   assert.match(element("lb-topic-count").textContent, /^\d+ topics( and \d+ sub-topics?)? for Level 200\.$/);
+  assert.equal(element("lb-topic-count").hidden, true, "and it stays quiet: the groups already say how many there are");
 
   // The Show filter narrows to selected rows only and says so in the live count.
   const filterChange = listeners.get("lb-topic-filter:change");
@@ -482,17 +503,18 @@ test("the Topics step uses closed help, one summary line, search and filters beh
   assert.match(selectedHtml, /class="lb-feature lb-row checked"/);
   assert.doesNotMatch(selectedHtml, /class="lb-feature lb-row"/);
   assert.match(element("lb-topic-count").textContent, /that match your search or filter/);
-  assert.match(selectedHtml, /<details class="lb-concept" data-concept="[^"]+" open>/, "a filter opens the groups that match");
+  assert.equal(element("lb-topic-count").hidden, false, "the count is shown while a filter narrows the list");
+  assert.match(selectedHtml, /<details class="lb-group lb-group-suggested" data-group="suggested" open>/, "a filter opens the groups that match");
 
   // The scorecard is gone with its jump and filter helpers.
-  for (const name of ["lbRenderTopicScorecard", "lbJumpToPrerequisites", "lbSetTopicFilter", "lbResetTopics"]) {
+  for (const name of ["lbRenderTopicScorecard", "lbJumpToPrerequisites", "lbSetTopicFilter", "lbResetTopics", "lbToggleTopicTools"]) {
     assert.equal(vm.runInContext(`typeof ${name}`, context), "undefined", `${name} no longer exists`);
   }
 
   // Clearing all selections while on "selected" filter renders a clear, helpful empty message; the summary says how to start.
   vm.runInContext("lbClearTopics()", context);
   await new Promise((resolve) => setTimeout(resolve, 25));
-  assert.equal(element("lb-topic-summary").textContent, "No topics selected yet. Choose Change to pick some.");
+  assert.equal(element("lb-topic-summary").textContent, "No topics selected yet. Check a topic to add it.");
   assert.match(element("lb-topic-groups").innerHTML, /No topics are currently selected\. Switch Show back to All topics to browse, or choose Back to suggested\./);
 
   // Back to suggested restores the suggestion and the summary says so again.

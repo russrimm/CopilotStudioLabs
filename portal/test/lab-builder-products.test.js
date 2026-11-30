@@ -803,9 +803,9 @@ test("sticky top navigation and right-anchored step footers stay synchronized ac
     assert.equal(primary[1], footerLabels[paneId], `#lb-pane-${paneId} footer label`);
   }
   assert.match(html, /<button class="btn btn-primary lb-nav-next" type="button" id="lb-generate-btn" onclick="lbGenerate\(\)">Build my lab<\/button>/);
-  // The Topics bottom bar is styled consistently via CSS without touching #lb-pane-3 inner markup.
-  assert.match(html, /#lb-pane-3\s*>\s*div:last-child\s*\{/);
-  assert.match(html, /\.lb-step-footer\s*>\s*\.lb-nav-next,\s*#lb-pane-3\s*>\s*div:last-child\s*>\s*\.btn-primary\s*\{\s*margin-left:\s*auto;/);
+  // The Topics dock holds the summary, Review selection, Back, and Next, and sticks to the bottom like the other footers.
+  assert.match(html, /\.lb-topic-dock\s*\{/);
+  assert.match(html, /\.lb-step-footer\s*>\s*\.lb-nav-next\s*\{\s*margin-left:\s*auto;/);
 
   const { getFeaturesByCategory } = await import("../lib/lab-builder/catalog.js");
   const run = loadWizard();

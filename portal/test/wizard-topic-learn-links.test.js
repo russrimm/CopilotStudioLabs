@@ -515,8 +515,8 @@ test("Topics renders clickable Microsoft Learn links on catalog topics, dynamic 
   // Each topic is a compact row: a label (checkbox, title, time, one chip), a Details button, and a details panel.
   // The Microsoft Learn links live in the details, outside the label, so following one can never toggle the checkbox.
   const rowOf = (chunk) => {
-    const cls = chunk.slice(0, chunk.indexOf('">'));
-    const body = chunk.slice(chunk.indexOf('">') + 2).split("</details>")[0];
+    const cls = chunk.slice(0, chunk.indexOf(">"));
+    const body = chunk.slice(chunk.indexOf(">") + 1).split("</details>")[0];
     const label = body.slice(0, body.indexOf("</label>"));
     const detailsAt = body.indexOf('<div class="lb-row-details"');
     const details = detailsAt >= 0 ? body.slice(detailsAt) : "";
@@ -535,7 +535,7 @@ test("Topics renders clickable Microsoft Learn links on catalog topics, dynamic 
       body,
     };
   };
-  const cards = html.split('<div class="lb-feature lb-row').slice(1).map(rowOf);
+  const cards = html.split('<li class="lb-feature lb-row').slice(1).map(rowOf);
 
   const checkedCatalog = cards.filter((c) => c.topicId && !c.topicId.startsWith("learn-") && c.isChecked);
   const uncheckedCatalog = cards.filter((c) => c.topicId && !c.topicId.startsWith("learn-") && !c.isChecked);
@@ -602,7 +602,7 @@ test("Topics renders clickable Microsoft Learn links on catalog topics, dynamic 
   await new Promise((resolve) => setTimeout(resolve, 25));
   html = element("lb-topic-groups").innerHTML;
   const uncheckedPrereq = html
-    .split('<div class="lb-feature lb-row')
+    .split('<li class="lb-feature lb-row')
     .slice(1)
     .map(rowOf)
     .find((row) => row.prereqId === firstPrereqId);

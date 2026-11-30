@@ -188,6 +188,19 @@ async function shot(page, name) {
   await page.screenshot({ path: join(DEMO_DIR, `${name}.png`) });
 }
 
+/** Opens every group on Topics and shows every row of it, as a person would by opening them and pressing Show more. */
+async function openEverything(page) {
+  await page.evaluate(() => {
+    for (const key of ["suggested", "also", "connectors"]) {
+      labBuilder.groupOpen.set(key, true);
+      labBuilder.showAllGroups.add(key);
+    }
+    labBuilder.prereqOpen = true;
+    labBuilder.unknownOpen = true;
+    lbRenderTopics();
+  });
+}
+
 const next = (page, step) => page.click(`#lb-pane-${step} .lb-nav-next`);
 const back = (page, step) => page.click(`#lb-pane-${step} .lb-nav-back`);
 const stepIs = async (page, step) => {
@@ -227,23 +240,21 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   await stepIs(page, 3);
 
   // Step 3: Topics arrives with the suggestion already selected, so there is nothing to click to get it.
-  await page.waitForSelector("#lb-topic-groups details.lb-concept");
+  await page.waitForSelector("#lb-topic-groups details.lb-group");
   assert.match(await page.textContent("#lb-topic-summary"), /^Suggested lab: \d+ topics?/);
   assert.equal(await page.evaluate(() => labBuilder.pickedAuto), true, "the picks are the suggestion until the person changes one");
   const suggested = await page.evaluate(() => [...labBuilder.picked].sort());
   assert.ok(suggested.length > 0, "the suggestion is not empty");
 
-  // The search, Show filter, and bulk actions are behind Change.
-  assert.equal(await page.isHidden("#lb-topic-tools"), true, "the tools start closed");
-  await page.click("#lb-topic-change");
-  assert.equal(await page.isVisible("#lb-topic-tools"), true);
-  assert.equal(await page.getAttribute("#lb-topic-change", "aria-expanded"), "true");
+  // The search, Show filter, and bulk actions are in the toolbar, always shown.
+  assert.equal(await page.isVisible("#lb-topic-tools"), true, "the tools are in the toolbar");
+  assert.equal(await page.locator("#lb-topic-change").count(), 0, "there is no Change button to open them");
   for (const name of ["Back to suggested", "Select all", "Clear"]) assert.equal(await page.isVisible(`#lb-topic-tools button:text-is("${name}")`), true, name);
   assert.equal(await page.locator('#lb-pane-3 button:has-text("Select recommended")').count(), 0, "Select recommended is gone");
   assert.equal(await page.locator('#lb-pane-3 button:has-text("Reset to my answers")').count(), 0, "so is Reset to my answers");
 
-  // Pick a topic by hand that the suggestion left out: the groups are collapsed, so open them first.
-  await page.evaluate(() => document.querySelectorAll("#lb-topic-groups details.lb-concept").forEach((d) => (d.open = true)));
+  // Pick a topic by hand that the suggestion left out: Also relevant is closed behind its count, so open everything first.
+  await openEverything(page);
   const extra = await page.evaluate(() => lbTopicRows().find((t) => !t.selected && !t.required && !t.thirdPartyConnector && !(t.learn?.subtopics || []).length)?.id);
   assert.ok(extra, "the suggestion leaves at least one topic out");
   await page.check(`input[data-topic="${extra}"]`);
@@ -258,7 +269,7 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   assert.equal(await page.isChecked(`input[data-topic="${extra}"]`), false, "the topic added by hand is out again");
 
   // The lab is built on the suggestion plus the topics this test needs, and one sub-topic is left out.
-  await page.evaluate(() => document.querySelectorAll("#lb-topic-groups details.lb-concept").forEach((d) => (d.open = true)));
+  await openEverything(page);
   for (const id of picks.catalog) {
     await page.check(`input[data-topic="${id}"]`);
     await page.waitForSelector(`input[data-topic="${id}"]:checked`);
@@ -266,7 +277,7 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   await page.fill("#lb-topic-search", picks.parentName);
   await page.waitForSelector(`input[data-topic="${picks.parent}"]`, { state: "visible" });
   await page.check(`input[data-topic="${picks.parent}"]`);
-  await page.click(`button[data-row-toggle="${picks.parent}"][aria-expanded="false"]`);
+  await page.click(`button[data-subtopic-toggle="${picks.parent}"][aria-expanded="false"]`);
   await page.waitForSelector(`input[data-subtopic="${picks.sub}"]:checked`);
   await page.uncheck(`input[data-subtopic="${picks.sub}"]`);
   await page.waitForSelector(`input[data-topic="${picks.parent}"][data-subtopic-state="some"]`);

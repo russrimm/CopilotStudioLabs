@@ -201,7 +201,7 @@ test("a lab built with Both comes out in parts, and a draft keeps the choice and
     // Topics: both harnesses' topics are offered, and each row says which harness it is for.
     await page.click("#lb-pane-2 .lb-nav-next");
     await page.waitForSelector("#lb-pane-3", { state: "visible" });
-    await page.waitForSelector("#lb-topic-groups details.lb-concept");
+    await page.waitForSelector("#lb-topic-groups details.lb-group");
     const ids = await page.evaluate(() => labBuilder.rec.concepts.flatMap((c) => c.topics.map((topic) => topic.id)));
     assert.ok(ids.includes("create-agent") && ids.includes("mc-create-agent"), "the topic list holds both harnesses' topics");
     assert.match(await page.textContent("#lb-topic-groups"), /Standard \(Classic\)|Microsoft Copilot|Either harness/);

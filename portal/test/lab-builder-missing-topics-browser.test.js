@@ -88,7 +88,7 @@ async function toReview(page) {
   await page.waitForFunction(() => document.querySelectorAll("#lb-level-options .lb-seg-count").length === 3);
   await page.click("#lb-pane-2 .lb-nav-next");
   await page.waitForSelector("#lb-pane-3", { state: "visible" });
-  await page.waitForSelector("#lb-topic-groups details.lb-concept");
+  await page.waitForSelector("#lb-topic-groups details.lb-group");
   await page.waitForFunction(() => /^Suggested lab: \d+ topics?/.test(document.getElementById("lb-topic-summary").textContent));
   await page.click("#lb-pane-3 .lb-nav-next");
   await page.waitForSelector("#lb-pane-4", { state: "visible" });

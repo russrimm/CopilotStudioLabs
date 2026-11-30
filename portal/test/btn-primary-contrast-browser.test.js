@@ -287,7 +287,7 @@ async function walkScreens(env, visit) {
   await visit("wizard step 2");
   await page.evaluate(() => lbNextStep());
   await page.waitForSelector("#lb-pane-3", { state: "visible" });
-  await page.waitForSelector("#lb-topic-groups details.lb-concept");
+  await page.waitForSelector("#lb-topic-groups details.lb-group");
   await page.waitForFunction(() => /^Suggested lab: \d+ topics?/.test(document.getElementById("lb-topic-summary").textContent));
   await visit("wizard step 3");
   await page.evaluate(() => lbNextStep());

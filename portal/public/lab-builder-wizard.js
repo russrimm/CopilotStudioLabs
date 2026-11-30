@@ -48,9 +48,16 @@ const labBuilder = {
   excludedSubtopics: new Set(),
   // Topics whose long sub-topic list is shown in full ("Show N more sub-topics").
   expandedSubtopics: new Set(),
-  // The concept groups and topic rows the person opened on the Topics step, kept across re-renders.
-  openGroups: new Set(),
+  // The priority groups and topic rows the person opened or closed on the Topics step, kept across re-renders.
+  // A group that is not listed here follows its default (see lbGroupIsOpen).
+  groupOpen: new Map(),
+  // Groups whose long list is shown in full ("Show N more topics").
+  showAllGroups: new Set(),
   openRows: new Set(),
+  // Topics whose sub-topic list is open, the topic checked last (where a shift-click range starts), and whether Review selection is open.
+  openSubtopics: new Set(),
+  rangeAnchor: null,
+  reviewOpen: false,
   // Review and build: whether the order controls, step numbers, and Microsoft Learn links are shown on the outline.
   editOrder: false,
   // Review and build: the groups of the outline a person opened (true) or closed (false); a group not listed here follows lbOutlineOpenByDefault.
@@ -2029,24 +2036,32 @@ function lbIsSuggestedSelection() {
   return Boolean(labBuilder.pickedAuto) && Boolean(labBuilder.picked);
 }
 
-/** "Suggested lab: 8 topics + 2 refreshers, about 2 h 20 min." The one line that says what the lab is right now. */
+/** "Suggested lab: 8 topics, about 2 hours 20 minutes (2 refreshers)." The one line, docked at the bottom, that says what the lab is right now. */
 function lbRenderTopicSummary(rec) {
   const summary = document.getElementById("lb-topic-summary");
   if (!summary) return;
+  const toggle = document.getElementById("lb-topic-review-toggle");
+  const showToggle = (visible) => {
+    if (toggle) toggle.hidden = !visible;
+    if (!visible) lbToggleReview(false);
+  };
   if (!rec || !lbSelectedProductList().length) {
     summary.textContent = "";
+    showToggle(false);
     return;
   }
   const { selectedCount, prerequisiteCount, duration, subtopicTotal, subtopicCount } = rec.totals;
   if (!selectedCount) {
-    summary.textContent = "No topics selected yet. Choose Change to pick some.";
+    summary.textContent = "No topics selected yet. Check a topic to add it.";
+    showToggle(false);
     return;
   }
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const refreshers = prerequisiteCount ? ` + ${plural(prerequisiteCount, "refresher", "refreshers")}` : "";
+  const refreshers = prerequisiteCount ? ` (${plural(prerequisiteCount, "refresher", "refreshers")})` : "";
   const subs = subtopicTotal ? `, ${subtopicCount} of ${plural(subtopicTotal, "sub-topic", "sub-topics")} included` : "";
   const label = lbIsSuggestedSelection() ? "Suggested lab" : "Your lab";
-  summary.textContent = `${label}: ${plural(selectedCount, "topic", "topics")}${refreshers}, about ${duration}${subs}.`;
+  summary.textContent = `${label}: ${plural(selectedCount, "topic", "topics")}, about ${duration}${refreshers}${subs}.`;
+  showToggle(true);
 }
 
 /** One sentence that says why the suggestion looks the way it does, so no row has to repeat it. */
@@ -2187,31 +2202,66 @@ function lbSetPrerequisite(id, checked) {
   lbRefresh();
 }
 
-function lbSetGroup(conceptId, checked) {
-  const concept = labBuilder.rec?.concepts.find((c) => c.id === conceptId);
-  if (!concept) return;
+/**
+ * Check or uncheck several rows at once (a whole group, a shift-click range, or everything shown): a topic by its own rule,
+ * a refresher as "already known". However many rows change, one recommendation request follows.
+ */
+function lbSetRows(items, checked) {
+  if (!items.length) return;
   lbInvalidateSharepointPreview();
   labBuilder.chosenSteps.add("topics");
   labBuilder.prereqNotice = null;
+  const rows = lbTopicRows();
   const unchecked = [];
   const picks = lbOwnPicks();
-  for (const topic of concept.topics) {
+  for (const item of items) {
+    if (item.kind === "prerequisite") {
+      if (checked) labBuilder.excluded.delete(item.id);
+      else labBuilder.excluded.add(item.id);
+      continue;
+    }
+    const topic = rows.find((t) => t.id === item.id);
     lbClearSubtopicExclusions(topic);
     if (checked) {
-      picks.add(topic.id);
-      labBuilder.excluded.delete(topic.id);
+      picks.add(item.id);
+      labBuilder.excluded.delete(item.id);
     } else {
-      if (topic.selected && !topic.required) unchecked.push(topic.id);
-      picks.delete(topic.id);
-      if (topic.required) labBuilder.excluded.add(topic.id);
+      if (topic?.selected && !topic.required) unchecked.push(item.id);
+      picks.delete(item.id);
+      if (topic?.required) labBuilder.excluded.add(item.id);
     }
   }
   labBuilder.pendingUncheckIds = unchecked;
   lbRefresh();
 }
 
+/** True while a search or a filter narrows the list, so "all" means "all shown". */
+function lbIsNarrowed() {
+  return Boolean(labBuilder.search) || labBuilder.filter !== "all";
+}
+
+/** The rows of a priority group that the search and filter leave in view, as items for lbSetRows. */
+function lbGroupItems(key) {
+  if (!labBuilder.rec) return [];
+  const rows = lbPriorityGroups(labBuilder.rec).groups[key] || [];
+  const kind = key === "refreshers" ? "prerequisite" : "topic";
+  return lbShownRows(key, rows).map((t) => ({ kind, id: t.id }));
+}
+
+/** "Select all in this group" and "Clear this group": the shown rows of one priority group. */
+function lbSetGroup(key, checked) {
+  lbSetRows(lbGroupItems(key), checked);
+}
+
+/** Every topic of the level that is in view: suggested, also relevant, and optional connectors. Refreshers and unknown-level topics are never changed in bulk from the toolbar. */
+function lbShownLevelItems() {
+  return ["suggested", "also", "connectors"].flatMap(lbGroupItems);
+}
+
 function lbSelectAllTopics() {
-  // Only the level's own topics; "Level unknown" topics are never added in bulk.
+  // With a search or a filter on, "Select all" adds what is in view and leaves every other choice alone.
+  if (lbIsNarrowed()) return lbSetRows(lbShownLevelItems(), true);
+  // Otherwise only the level's own topics; "Level unknown" topics are never added in bulk.
   lbInvalidateSharepointPreview();
   labBuilder.chosenSteps.add("topics");
   const all = (labBuilder.rec?.concepts || []).flatMap((c) => c.topics.map((t) => t.id));
@@ -2226,6 +2276,7 @@ function lbSelectAllTopics() {
 }
 
 function lbClearTopics() {
+  if (lbIsNarrowed()) return lbSetRows(lbShownLevelItems(), false);
   lbInvalidateSharepointPreview();
   labBuilder.chosenSteps.add("topics");
   labBuilder.picked = new Set();
@@ -2272,15 +2323,103 @@ function lbNeedsSuggestion() {
   );
 }
 
-/** Show or hide the search, filter, and choose-topics tools behind the Change button. */
-function lbToggleTopicTools(force) {
-  const tools = document.getElementById("lb-topic-tools");
-  const button = document.getElementById("lb-topic-change");
-  if (!tools || !button) return;
-  const open = typeof force === "boolean" ? force : tools.hidden;
-  tools.hidden = !open;
-  button.setAttribute("aria-expanded", String(open));
-  if (open) document.getElementById("lb-topic-search")?.focus?.();
+/** Open or close the Review selection list in the dock: exactly the topics that are selected, each one checkable to remove. */
+function lbToggleReview(force) {
+  const open = typeof force === "boolean" ? force : !labBuilder.reviewOpen;
+  labBuilder.reviewOpen = open;
+  const panel = document.getElementById("lb-topic-review");
+  const button = document.getElementById("lb-topic-review-toggle");
+  if (panel) panel.hidden = !open;
+  if (button) button.setAttribute("aria-expanded", String(open));
+  if (open) lbRenderReview();
+}
+
+/** The selected topics in the order of the groups below, then the refreshers the lab includes. */
+function lbReviewRows(rec) {
+  const rows = [];
+  for (const concept of rec.concepts || []) {
+    for (const t of concept.topics) if (t.selected) rows.push({ kind: "topic", t, note: `about ${t.minutes} min` });
+  }
+  for (const t of rec.levelUnknown?.topics || []) if (t.selected) rows.push({ kind: "topic", t, note: `about ${t.minutes} min` });
+  for (const p of rec.prerequisites?.topics || []) if (p.selected) rows.push({ kind: "prerequisite", t: p, note: `Refresher, about ${p.minutes} min` });
+  return rows;
+}
+
+function lbRenderReview() {
+  const list = document.getElementById("lb-topic-review-list");
+  if (!list || !labBuilder.rec || !labBuilder.reviewOpen) return;
+  const rows = lbReviewRows(labBuilder.rec);
+  list.innerHTML = rows.length
+    ? rows
+        .map(({ kind, t, note }) => {
+          const attribute = kind === "prerequisite" ? `data-prerequisite="${escapeHtml(t.id)}"` : `data-topic="${escapeHtml(t.id)}" data-required="${Boolean(t.required)}"`;
+          return `
+            <li class="lb-review-item">
+              <label class="lb-review-label">
+                <input type="checkbox" ${attribute} autocomplete="off" checked>
+                <span class="lb-review-name">${escapeHtml(t.name)}</span>
+                <span class="lb-review-note">${escapeHtml(note)}</span>
+              </label>
+            </li>`;
+        })
+        .join("")
+    : '<li class="lb-review-empty">No topics are selected.</li>';
+}
+
+/** A row's place in the list, so the last one checked can start a shift-click range. */
+function lbRowKey(input) {
+  return input.dataset.prerequisite ? `prerequisite:${input.dataset.prerequisite}` : `topic:${input.dataset.topic}`;
+}
+
+function lbRowItem(input) {
+  return input.dataset.prerequisite
+    ? { kind: "prerequisite", id: input.dataset.prerequisite }
+    : { kind: "topic", id: input.dataset.topic };
+}
+
+const LB_ROW_BOXES = "input[type=checkbox][data-topic], input[type=checkbox][data-prerequisite]";
+const LB_ALL_BOXES = `${LB_ROW_BOXES}, input[type=checkbox][data-subtopic]`;
+
+/** The checkboxes a person can see, top to bottom: none inside a group that is closed or a row past the preview. */
+function lbVisibleBoxes(container, selector) {
+  return [...(container?.querySelectorAll?.(selector) || [])].filter((box) => !box.closest?.("details:not([open])") && !box.closest?.("[hidden]"));
+}
+
+let lbPendingRange = null;
+let lbCountTimer = null;
+let lbTopicsArrival = false;
+
+/** One checkbox changed, in the list or in Review selection. */
+function lbOnTopicChange(event) {
+  const target = event.target;
+  const closest = (selector) => target?.closest?.(selector) || null;
+  const prerequisite = closest("input[data-prerequisite]");
+  const subtopic = closest("input[data-subtopic]");
+  const input = closest("input[data-topic]");
+  const row = prerequisite || input;
+  if (row && lbShouldIgnoreGuardedChange(row)) return;
+  // The group the person is working in stays open, so the list does not fold up under them.
+  const group = closest("details[data-group]");
+  if (group?.open && !lbForceGroupsOpen()) {
+    const key = group.dataset.group;
+    if (key === "refreshers") labBuilder.prereqOpen = true;
+    else if (key === "unknown") labBuilder.unknownOpen = true;
+    else labBuilder.groupOpen.set(key, true);
+  }
+  if (subtopic) {
+    lbSetSubtopic(subtopic.dataset.subtopic, subtopic.dataset.parent, subtopic.checked);
+    return;
+  }
+  if (!row) return;
+  const range = lbPendingRange && lbPendingRange.target === row ? lbPendingRange : null;
+  lbPendingRange = null;
+  labBuilder.rangeAnchor = lbRowKey(row);
+  if (range) {
+    lbSetRows(range.items, range.checked);
+    return;
+  }
+  if (prerequisite) lbSetPrerequisite(prerequisite.dataset.prerequisite, prerequisite.checked);
+  else lbSetTopic(input.dataset.topic, input.checked, input.dataset.required === "true");
 }
 
 function lbBindTopicEvents() {
@@ -2290,44 +2429,55 @@ function lbBindTopicEvents() {
   document.getElementById("lb-industry-select")?.addEventListener("change", (event) => lbSelectIndustry(event.target.value));
   lbEnsurePreviewEvents(document.getElementById("lb-preview"));
   lbBindSharepointSiteControls();
+  document.getElementById("lb-topic-review-toggle")?.addEventListener("click", () => lbToggleReview());
+  document.getElementById("lb-topic-review")?.addEventListener("change", lbOnTopicChange);
+  // Escape closes Review selection and puts focus back on the button that opened it.
+  document.getElementById("lb-topic-review")?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    lbToggleReview(false);
+    document.getElementById("lb-topic-review-toggle")?.focus?.();
+  });
   const groups = document.getElementById("lb-topic-groups");
   lbBindLearnLinkGuard(groups);
-  groups?.addEventListener("change", (event) => {
-    const prerequisite = event.target.closest("input[data-prerequisite]");
-    if (prerequisite) {
-      if (lbShouldIgnoreGuardedChange(prerequisite)) return;
-      lbSetPrerequisite(prerequisite.dataset.prerequisite, prerequisite.checked);
-      return;
-    }
-    const subtopic = event.target.closest("input[data-subtopic]");
-    if (subtopic) {
-      lbSetSubtopic(subtopic.dataset.subtopic, subtopic.dataset.parent, subtopic.checked);
-      return;
-    }
-    const input = event.target.closest("input[data-topic]");
-    if (input) {
-      if (lbShouldIgnoreGuardedChange(input)) return;
-      lbSetTopic(input.dataset.topic, input.checked, input.dataset.required === "true");
-    }
-  });
+  groups?.addEventListener("change", lbOnTopicChange);
   groups?.addEventListener(
     "toggle",
     (event) => {
-      const id = event.target.id;
-      if (id === "lb-prereq-group") labBuilder.prereqOpen = event.target.open;
-      else if (id === "lb-unknown-group") labBuilder.unknownOpen = event.target.open;
-      else if (event.target.dataset?.concept && !lbForceGroupsOpen()) {
-        // A group opened by a search or filter is not the person's choice, so it is not remembered.
-        if (event.target.open) labBuilder.openGroups.add(event.target.dataset.concept);
-        else labBuilder.openGroups.delete(event.target.dataset.concept);
-      }
+      const key = event.target.dataset?.group;
+      // A group opened by a search or filter is not the person's choice, so it is not remembered.
+      if (!key || lbForceGroupsOpen()) return;
+      if (key === "refreshers") labBuilder.prereqOpen = event.target.open;
+      else if (key === "unknown") labBuilder.unknownOpen = event.target.open;
+      else labBuilder.groupOpen.set(key, event.target.open);
     },
     true
   );
   groups?.addEventListener("click", (event) => {
+    const box = event.target.closest(LB_ROW_BOXES);
+    lbPendingRange = null;
+    // Shift-click checks or unchecks every visible row between the last one clicked and this one.
+    if (box && event.shiftKey && labBuilder.rangeAnchor) {
+      const boxes = lbVisibleBoxes(groups, LB_ROW_BOXES);
+      const from = boxes.findIndex((candidate) => lbRowKey(candidate) === labBuilder.rangeAnchor);
+      const to = boxes.indexOf(box);
+      if (from >= 0 && to >= 0 && from !== to) {
+        lbPendingRange = { target: box, checked: box.checked, items: boxes.slice(Math.min(from, to), Math.max(from, to) + 1).map(lbRowItem) };
+      }
+      return;
+    }
     const more = event.target.closest("button[data-subtopic-more]");
     if (more) {
       lbToggleSubtopicList(more.dataset.subtopicMore);
+      return;
+    }
+    const groupMore = event.target.closest("button[data-group-more]");
+    if (groupMore) {
+      lbToggleGroupMore(groupMore.dataset.groupMore);
+      return;
+    }
+    const subtopics = event.target.closest("button[data-subtopic-toggle]");
+    if (subtopics) {
+      lbToggleSubtopics(subtopics.dataset.subtopicToggle);
       return;
     }
     const rowToggle = event.target.closest("button[data-row-toggle]");
@@ -2336,11 +2486,24 @@ function lbBindTopicEvents() {
       return;
     }
     const button = event.target.closest("button[data-group-action]");
-    if (button) lbSetGroup(button.dataset.concept, button.dataset.groupAction === "select");
+    if (button) lbSetGroup(button.dataset.group, button.dataset.groupAction === "select");
+  });
+  // Up and Down move between the checkboxes, Home and End go to the first and the last. Space checks, as for any checkbox.
+  groups?.addEventListener("keydown", (event) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const current = event.target.closest?.(LB_ALL_BOXES);
+    if (!current) return;
+    const boxes = lbVisibleBoxes(groups, LB_ALL_BOXES);
+    const index = boxes.indexOf(current);
+    if (index < 0) return;
+    const next = event.key === "Home" ? 0 : event.key === "End" ? boxes.length - 1 : Math.min(Math.max(index + (event.key === "ArrowDown" ? 1 : -1), 0), boxes.length - 1);
+    event.preventDefault();
+    boxes[next]?.focus?.();
   });
   document.getElementById("lb-topic-search")?.addEventListener("input", (event) => {
     labBuilder.search = event.target.value.trim().toLowerCase();
-    lbRenderTopics();
+    // The list follows every keystroke; the spoken count waits until typing pauses.
+    lbRenderTopics({ deferCount: true });
   });
   document.getElementById("lb-topic-filter")?.addEventListener("change", (event) => {
     labBuilder.filter = event.target.value;
@@ -2471,16 +2634,32 @@ function lbForceGroupsOpen() {
   return Boolean(labBuilder.search) || labBuilder.filter !== "all";
 }
 
-/** The one status chip a compact row carries. Everything else about the topic is in its details. */
+/** The one status chip a compact row carries. Everything else about the topic is in its details. Suggested and optional connector are said by the group the row sits in. */
 function lbRowChip(t) {
   if (t.required) return { cls: "lb-badge-required", text: "Required prerequisite" };
   if (t.learn?.status === "new") return { cls: "lb-badge-new", text: t.learn.userAdded ? "Added by you" : "New from Learn" };
   if (t.learn?.status === "updated") return { cls: "lb-badge-updated", text: "Updated" };
   if (t.learn?.status === "stale") return { cls: "lb-badge-moved", text: "Docs moved" };
   if (!t.level) return { cls: "lb-badge-warn", text: "Level unknown" };
-  if (t.thirdPartyConnector) return { cls: "", text: "Optional 3rd-party connector" };
-  if (t.recommended) return { cls: "lb-badge-recommended", text: t.selected ? "Suggested" : "Suggested, not selected" };
   return null;
+}
+
+/** Open or close the rest of a long group. */
+function lbToggleGroupMore(key) {
+  if (labBuilder.showAllGroups.has(key)) labBuilder.showAllGroups.delete(key);
+  else labBuilder.showAllGroups.add(key);
+  lbRenderTopics();
+}
+
+/** Open or close a topic's sub-topic list without drawing the list again. */
+function lbToggleSubtopics(topicId) {
+  const open = !labBuilder.openSubtopics.has(topicId);
+  if (open) labBuilder.openSubtopics.add(topicId);
+  else labBuilder.openSubtopics.delete(topicId);
+  const panel = document.getElementById(`lb-row-subs-${topicId}`);
+  const button = document.querySelector(`#lb-topic-groups button[data-subtopic-toggle="${CSS.escape(topicId)}"]`);
+  if (panel) panel.hidden = !open;
+  if (button) button.setAttribute("aria-expanded", String(open));
 }
 
 /** Open or close one row's details without drawing the list again. */
@@ -2510,21 +2689,41 @@ function lbPlainText(text) {
     .replace(/this repository's reviewed catalog/gi, (m) => (m[0] === "T" ? "The reviewed catalog" : "the reviewed catalog"));
 }
 
-/** A topic as one compact row: checkbox, title, time, and one status chip, with everything else behind Details. */
-function lbTopicCard(t) {
+/** The one line under a row's title: why it is in the lab when there is a specific reason, otherwise what the topic covers. */
+function lbRowLead(t) {
+  const reasons = (t.reasons || []).filter((reason) => !/^Recommended for level \d+/i.test(reason));
+  const needed = reasons.find((reason) => /^Required by\s+/i.test(reason));
+  if (t.required && needed) return `Needed by ${needed.replace(/^Required by\s+/i, "").replace(/\.$/, "")}.`;
+  const specific = reasons.find((reason) => !/^Required by\s+/i.test(reason));
+  return specific ? lbPlainText(specific) : t.summary;
+}
+
+function lbTimeText(minutes) {
+  return `about ${minutes} min`;
+}
+
+/** A topic as one compact row: checkbox, title, one line, time, and the group it comes from. Details and sub-topics open on demand. */
+function lbTopicCard(t, conceptName = "", conceptSummary = "", hidden = false) {
   const view = lbSubtopicView(t);
   const query = labBuilder.search;
   const chip = lbRowChip(t);
+  const tag = lbTopicHarnessTag(t);
   const id = escapeHtml(t.id);
-  const open = labBuilder.openRows.has(t.id) || Boolean(view && query && view.subs.some((s) => lbSubtopicMatches(s, query)));
+  const open = labBuilder.openRows.has(t.id);
+  const subsOpen = Boolean(view) && (labBuilder.openSubtopics.has(t.id) || Boolean(query && view.subs.some((s) => lbSubtopicMatches(s, query))));
   // The generic "Recommended for level N" reason is said once, in the suggestion sentence, not on every row.
   const reasons = (t.reasons || []).filter((reason) => !/^Recommended for level \d+/i.test(reason));
-  const subtitle = `${view ? ` · ${view.included} of ${view.total} sub-topics` : ""}${lbTopicHarnessTag(t) ? ` · ${lbTopicHarnessTag(t)}` : ""}`;
+  const lead = lbRowLead(t);
+  const badges = `${tag ? `<span class="lb-badge lb-badge-harness">${escapeHtml(tag)}</span>` : ""}${chip ? `<span class="lb-badge ${chip.cls}">${escapeHtml(chip.text)}</span>` : ""}`;
+  const subCount = view ? (view.state === "some" ? `${view.included} of ${view.total}` : `${view.total}`) : "";
+  // With more than one product in the lab, the row also says which product the topic is for.
+  const product = lbSelectedProductList().length > 1 && t.product ? lbProductName(lbProduct(t.product) || { id: t.product, name: t.productName }) : "";
+  const where = [product, conceptName].filter(Boolean).join(" · ");
   const details = `
               <div class="lb-row-details" id="lb-row-details-${id}"${open ? "" : " hidden"}>
                 <span class="lb-feature-body">
                   <span class="lb-feature-badges">${!t.level || t.levelBasis === "estimated" ? lbLevelBadge(t) : ""}${t.availability ? `<span class="lb-badge lb-badge-${escapeHtml(t.availability)}">${t.availability === "ga" ? "GA" : escapeHtml(t.availability.charAt(0).toUpperCase() + t.availability.slice(1))}</span>` : ""}${lbLearnBadges(t)}</span>
-                  <span id="lb-topic-desc-${id}" class="lb-feature-summary">${escapeHtml(t.summary)}</span>
+                  ${lead === t.summary ? "" : `<span class="lb-feature-summary">${escapeHtml(t.summary)}</span>`}
                   ${reasons.length ? `<span class="lb-topic-reason">Why: ${escapeHtml(lbPlainText(reasons.join(". ")))}</span>` : ""}
                   ${lbThirdPartyNote(t)}
                   ${t.source === "learn" ? '<span class="lb-feature-note">Source: Microsoft Learn. Check each article before you teach it.</span>' : ""}
@@ -2532,21 +2731,197 @@ function lbTopicCard(t) {
                   ${lbRenderLearnLinks(t, view ? { hide: view.subs.map((s) => s.url) } : undefined)}
                   ${t.learn?.status === "stale" ? '<span class="lb-feature-note">The Microsoft Learn pages this topic cites could not be found. Its steps are checked against Learn when the lab is built.</span>' : ""}
                   ${t.harnessNote ? `<span class="lb-feature-note">${escapeHtml(lbPlainText(t.harnessNote))}</span>` : ""}
-                </span>${view ? lbRenderSubtopics(t, view, query) : ""}
+                  ${conceptName ? `<span class="lb-feature-note">Topic group: ${escapeHtml(conceptName)}.${conceptSummary ? ` ${escapeHtml(conceptSummary)}` : ""}</span>` : ""}
+                </span>
               </div>`;
   const checkbox = view
     ? `<input type="checkbox" data-topic="${id}" data-required="${t.required}" data-subtopic-state="${view.state}" autocomplete="off" ${view.state === "all" ? "checked" : ""} aria-describedby="lb-topic-desc-${id}" aria-controls="lb-subtopics-${id}">`
     : `<input type="checkbox" data-topic="${id}" data-required="${t.required}" autocomplete="off" ${t.selected ? "checked" : ""} aria-describedby="lb-topic-desc-${id}">`;
+  const subToggle = view
+    ? `<button type="button" class="lb-row-toggle" data-subtopic-toggle="${id}" aria-expanded="${subsOpen}" aria-controls="lb-row-subs-${id}">${subCount} sub-topic${view.total === 1 ? "" : "s"}</button>`
+    : "";
   return `
-            <div class="lb-feature lb-row${t.selected ? " checked" : ""}${view ? " lb-feature-parent" : ""}">
+            <li class="lb-feature lb-row${t.selected ? " checked" : ""}${view ? " lb-feature-parent" : ""}"${hidden ? " hidden" : ""}>
               <label class="lb-feature-main lb-row-main">
                 ${checkbox}
-                <span class="lb-feature-name lb-row-title">${escapeHtml(t.name)}</span>
-                <span class="lb-row-meta">about ${escapeHtml(t.minutes)} min${escapeHtml(subtitle)}</span>
-                ${chip ? `<span class="lb-badge ${chip.cls}">${escapeHtml(chip.text)}</span>` : ""}
+                <span class="lb-row-text">
+                  <span class="lb-row-head"><span class="lb-feature-name lb-row-title">${escapeHtml(t.name)}</span>${badges}</span>
+                  <span id="lb-topic-desc-${id}" class="lb-row-sub">${escapeHtml(lead)}</span>
+                </span>
               </label>
-              <button type="button" class="lb-row-toggle" data-row-toggle="${id}" aria-expanded="${open}" aria-controls="lb-row-details-${id}">${open ? "Hide details" : "Details"}</button>${details}
-            </div>`;
+              <span class="lb-row-side"><span class="lb-row-meta">${escapeHtml(lbTimeText(t.minutes))}</span>${where ? `<span class="lb-row-sep" aria-hidden="true"> · </span><span class="lb-row-concept">${escapeHtml(where)}</span>` : ""}</span>
+              <span class="lb-row-actions">${subToggle}<button type="button" class="lb-row-toggle" data-row-toggle="${id}" aria-expanded="${open}" aria-controls="lb-row-details-${id}">${open ? "Hide details" : "Details"}</button></span>              ${details}${view ? `<div class="lb-row-subs" id="lb-row-subs-${id}"${subsOpen ? "" : " hidden"}>${lbRenderSubtopics(t, view, query)}</div>` : ""}
+            </li>`;
+}
+
+/** A refresher as a row: a lower-level topic a selected topic builds on, included as a short recap and checkable off when learners already know it. */
+function lbRefresherCard(p, hidden = false) {
+  const id = escapeHtml(p.id);
+  const open = labBuilder.openRows.has(p.id);
+  return `
+            <li class="lb-feature lb-row${p.selected ? " checked" : ""}"${hidden ? " hidden" : ""}>
+              <label class="lb-feature-main lb-row-main">
+                <input type="checkbox" data-prerequisite="${id}" autocomplete="off" ${p.selected ? "checked" : ""} aria-describedby="lb-prereq-desc-${id}">
+                <span class="lb-row-text">
+                  <span class="lb-row-head"><span class="lb-feature-name lb-row-title">${escapeHtml(p.name)}</span><span class="lb-badge lb-badge-recap">Refresher</span></span>
+                  <span id="lb-prereq-desc-${id}" class="lb-row-sub">${escapeHtml(lbPlainText(p.reason))}</span>
+                </span>
+              </label>
+              <span class="lb-row-side"><span class="lb-row-meta">${escapeHtml(lbTimeText(p.minutes))}</span></span>
+              <span class="lb-row-actions"><button type="button" class="lb-row-toggle" data-row-toggle="${id}" aria-expanded="${open}" aria-controls="lb-row-details-${id}">${open ? "Hide details" : "Details"}</button></span>
+              <div class="lb-row-details" id="lb-row-details-${id}"${open ? "" : " hidden"}>
+                <span class="lb-feature-body">
+                  <span class="lb-feature-summary">${escapeHtml(p.summary)}</span>
+                  <span class="lb-topic-reason">Why: ${escapeHtml(lbPlainText(p.reason))}</span>
+                  ${lbRenderLearnLinks(p)}
+                </span>
+              </div>
+            </li>`;
+}
+
+// ── Topics step: priority groups ────────────────────────────────────────────
+// Topics are grouped by how much they matter, using only what the server already says: a topic the rules suggest (or that a
+// suggested topic needs) is Suggested for your lab, any other topic at this level is Also relevant, a 3rd-party connector is
+// an Optional connector (never selected for you), a lower-level topic a chosen topic builds on is a Refresher, and a Learn
+// topic whose level is not known is Level unknown.
+const LB_GROUP_TITLES = {
+  suggested: "Suggested for your lab",
+  also: "Also relevant",
+  refreshers: "Refreshers",
+  connectors: "Optional connectors",
+  unknown: "Level unknown",
+};
+const LB_GROUP_ORDER = ["suggested", "also", "refreshers", "connectors", "unknown"];
+
+function lbPriorityOf(t) {
+  if (t.thirdPartyConnector) return "connectors";
+  return t.recommended || t.required ? "suggested" : "also";
+}
+
+/** Every row of the step in its priority group, in the order of the concept groups, and the name of the concept each topic belongs to. */
+function lbPriorityGroups(rec) {
+  const groups = { suggested: [], also: [], connectors: [], unknown: [], refreshers: rec.prerequisites?.topics || [] };
+  const conceptOf = new Map();
+  const conceptSummaryOf = new Map();
+  const names = new Map();
+  for (const concept of rec.concepts || []) {
+    names.set(concept.id, concept);
+    for (const t of concept.topics) {
+      groups[lbPriorityOf(t)].push(t);
+      conceptOf.set(t.id, concept.name);
+      conceptSummaryOf.set(t.id, concept.summary || "");
+    }
+  }
+  for (const t of rec.levelUnknown?.topics || []) {
+    groups.unknown.push(t);
+    const concept = names.get(t.conceptId);
+    if (concept) {
+      conceptOf.set(t.id, concept.name);
+      conceptSummaryOf.set(t.id, concept.summary || "");
+    }
+  }
+  return { groups, conceptOf, conceptSummaryOf };
+}
+
+/** The rows of a group that the search and the filter leave in view. */
+function lbShownRows(key, rows, query = labBuilder.search) {
+  if (key === "refreshers") {
+    if (labBuilder.filter !== "all" && labBuilder.filter !== "selected") return [];
+    return rows.filter((p) => (labBuilder.filter !== "selected" || p.selected) && lbMatchesQuery(p, query));
+  }
+  return rows.filter((t) => lbMatchesFilter(t) && lbMatchesQuery(t, query));
+}
+
+/**
+ * Whether a group is open. The person's own choice wins; a search or a filter opens every group that has a match. Otherwise
+ * Suggested is open, and the other groups stay closed behind their count unless the person has picked something in them.
+ */
+function lbGroupIsOpen(key, rows) {
+  if (lbForceGroupsOpen()) return true;
+  if (key === "refreshers") return Boolean(labBuilder.prereqOpen);
+  if (key === "unknown") return Boolean(labBuilder.unknownOpen) || rows.some((t) => t.selected);
+  const choice = labBuilder.groupOpen.get(key);
+  if (choice !== undefined) return choice;
+  return key === "suggested" || rows.some((t) => t.selected);
+}
+
+/** The plain count beside a group's name; closed, it is the whole invitation ("45 more topics you can add"). */
+function lbGroupCount(key, rows, shown, rec, hasSuggested) {
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const selected = rows.filter((t) => t.selected).length;
+  if (lbIsNarrowed()) return `${shown.length} shown`;
+  if (key === "suggested") return `${selected} of ${rows.length} selected`;
+  if (key === "also") return `${plural(rows.length, hasSuggested ? "more topic" : "topic", hasSuggested ? "more topics" : "topics")} you can add${selected ? `, ${selected} selected` : ""}`;
+  if (key === "connectors") return `${plural(rows.length, "3rd-party connector", "3rd-party connectors")}, never selected for you${selected ? `, ${selected} selected` : ""}`;
+  if (key === "unknown") return `${plural(rows.length, "topic", "topics")} found on Microsoft Learn${selected ? `, ${selected} selected` : ""}`;
+  const minutes = rec.prerequisites.minutes ? `, about ${lbFormatMinutes(rec.prerequisites.minutes)}` : "";
+  return selected === rows.length ? `${plural(rows.length, "short recap", "short recaps")}, included automatically${minutes}` : `${selected} of ${rows.length} included${minutes}`;
+}
+
+/** The sentence under a group's heading, when the group needs one. */
+function lbGroupNote(key, rec) {
+  const level = escapeHtml(lbLevelName(rec.answers.level));
+  if (key === "refreshers") return `These are not ${level} topics. Topics you selected build on them, so the lab includes each one as a short refresher. Uncheck one if your learners already know it: the lab then assumes it.`;
+  if (key === "connectors") return "Custom labs use 1st-party Microsoft connectors unless you select one of these.";
+  if (key === "unknown") return `These topics were found on Microsoft Learn, but we could not tell which level they belong to, so they are not suggested for ${level}. Add one only if you have checked its article and want it in this lab.`;
+  return "";
+}
+
+const LB_HELP_HTML = `<details class="lb-topic-help">
+              <summary>How suggestions work</summary>
+              <div class="lb-topic-help-body">
+                <p>We suggest the usual topics for your level, plus any that follow from your industry or departments. Lower-level topics that a chosen topic builds on come as short refreshers. Optional 3rd-party connectors are never selected for you.</p>
+              </div>
+            </details>`;
+
+const LB_GROUP_PREVIEW = 12;
+const LB_GROUP_PREVIEW_SLACK = 3;
+
+/**
+ * A long group shows its first rows and a button for the rest, so a lab with many products does not push everything else down.
+ * A search or a filter shows every match. A row the person opened, or checked in a group they fill themselves, is never hidden.
+ */
+function lbVisibleGroupRows(key, shown) {
+  if (lbIsNarrowed() || shown.length <= LB_GROUP_PREVIEW + LB_GROUP_PREVIEW_SLACK || labBuilder.showAllGroups.has(key)) return shown;
+  return shown.filter(
+    (t, index) => index < LB_GROUP_PREVIEW || labBuilder.openRows.has(t.id) || labBuilder.openSubtopics.has(t.id) || (key !== "suggested" && t.selected)
+  );
+}
+
+/** One priority group: a heading with its count, a plain text button pair for the whole group, and one flat list. */
+function lbGroupHtml(key, rows, shown, ctx) {
+  const open = lbGroupIsOpen(key, rows);
+  const title = LB_GROUP_TITLES[key];
+  const headingId = `lb-group-title-${key}`;
+  const idAttr = key === "refreshers" ? ' id="lb-prereq-group"' : key === "unknown" ? ' id="lb-unknown-group"' : "";
+  const note = lbGroupNote(key, ctx.rec);
+  const actions =
+    shown.length > 1
+      ? `<span class="lb-group-actions">
+              <button type="button" class="lb-link-btn" data-group-action="select" data-group="${key}" aria-label="Select all in this group: ${escapeHtml(title)}">Select all in this group</button>
+              <button type="button" class="lb-link-btn" data-group-action="clear" data-group="${key}" aria-label="Clear this group: ${escapeHtml(title)}">Clear this group</button>
+            </span>`
+      : "";
+  const bar = key === "suggested" || actions ? `<div class="lb-group-bar">${key === "suggested" ? LB_HELP_HTML : ""}${actions}</div>` : "";
+  const visibleIds = new Set(lbVisibleGroupRows(key, shown).map((t) => t.id));
+  const hidden = shown.length - visibleIds.size;
+  const expanded = labBuilder.showAllGroups.has(key) && !lbIsNarrowed() && shown.length > LB_GROUP_PREVIEW + LB_GROUP_PREVIEW_SLACK;
+  const more = hidden
+    ? `<button type="button" class="lb-link-btn lb-group-more" data-group-more="${key}" aria-expanded="false" aria-controls="lb-list-${key}">Show ${hidden} more topic${hidden === 1 ? "" : "s"}</button>`
+    : expanded
+    ? `<button type="button" class="lb-link-btn lb-group-more" data-group-more="${key}" aria-expanded="true" aria-controls="lb-list-${key}">Show fewer</button>`
+    : "";
+  // The rows past the preview stay in the page, hidden, so nothing about them is lost when the list is drawn again.
+  const cards = shown
+    .map((t) => (key === "refreshers" ? lbRefresherCard(t, !visibleIds.has(t.id)) : lbTopicCard(t, ctx.conceptOf.get(t.id) || "", ctx.conceptSummaryOf.get(t.id) || "", !visibleIds.has(t.id))))
+    .join("");
+  return `
+      <details class="lb-group lb-group-${key}"${idAttr} data-group="${key}"${open ? " open" : ""}>
+        <summary><h4 class="lb-group-title" id="${headingId}">${escapeHtml(title)}</h4><span class="lb-group-count">${escapeHtml(lbGroupCount(key, rows, shown, ctx.rec, ctx.hasSuggested))}</span></summary>
+        ${note ? `<p class="lb-group-note">${note}</p>` : ""}${bar}
+        <ul class="lb-topic-list" id="lb-list-${key}" role="list" aria-labelledby="${headingId}">${cards}
+        </ul>${more}
+      </details>`;
 }
 
 /** How many topic cards the current search and filter leave visible in the level's own concept groups. */
@@ -2573,7 +2948,7 @@ function lbVisibleSubtopicCount(rec, query) {
   );
 }
 
-function lbRenderTopics() {
+function lbRenderTopics(options = {}) {
   lbEnsureThirdPartyFilterOption();
   const el = document.getElementById("lb-topic-groups");
   const rec = labBuilder.rec;
@@ -2588,125 +2963,58 @@ function lbRenderTopics() {
     el.innerHTML = '<div class="scenario-empty">Loading topics...</div>';
     return;
   }
-  const activeId = document.activeElement?.dataset?.topic || null;
-  const activeSubtopic = document.activeElement?.dataset?.subtopic || null;
-  const activeMore = document.activeElement?.dataset?.subtopicMore || null;
-  const activeRowToggle = document.activeElement?.dataset?.rowToggle || null;
-  const activeAction = document.activeElement?.dataset?.groupAction
-    ? `${document.activeElement.dataset.concept}:${document.activeElement.dataset.groupAction}`
-    : null;
+  const active = document.activeElement;
+  const inReview = Boolean(active?.closest?.("#lb-topic-review"));
+  const reviewIndex = inReview ? [...(document.querySelectorAll?.("#lb-topic-review input[type=checkbox]") || [])].indexOf(active) : -1;
+  const activeId = inReview ? null : active?.dataset?.topic || null;
+  const activePrerequisite = inReview ? null : active?.dataset?.prerequisite || null;
+  const activeSubtopic = active?.dataset?.subtopic || null;
+  const activeMore = active?.dataset?.subtopicMore || null;
+  const activeGroupMore = active?.dataset?.groupMore || null;
+  const activeSubtopicToggle = active?.dataset?.subtopicToggle || null;
+  const activeRowToggle = active?.dataset?.rowToggle || null;
+  const activeAction = active?.dataset?.groupAction ? `${active.dataset.group}:${active.dataset.groupAction}` : null;
   const query = labBuilder.search;
-  const forceOpen = lbForceGroupsOpen();
+  const narrowed = lbIsNarrowed();
   const onlyCopilotStudio = (rec.answers.products || [LB_DEFAULT_PRODUCT]).every((id) => id === LB_DEFAULT_PRODUCT);
   // Copilot Studio alone is described by its harness, as before; any other selection is described by its products.
   const scopeName = onlyCopilotStudio && rec.answers.harnessMode === LB_BOTH ? "both harnesses" : onlyCopilotStudio && rec.answers.harness ? `the ${lbHarnessName(rec.answers.harness)}` : lbJoinNames((rec.products || []).map((p) => p.shortName));
 
-  // Groups with no topic for these answers share one closed disclosure, so they never push the real groups down.
-  const mutedItems = [];
-  const groupHtml = rec.concepts
-    .map((concept) => {
-      if (!concept.topics.length) {
-        if (query || labBuilder.filter !== "all") return "";
-        const others = concept.otherHarnessTopics.map((t) => t.name).join(", ");
-        const where = onlyCopilotStudio ? "on this harness" : "for these products";
-        mutedItems.push(`
+  const { groups, conceptOf, conceptSummaryOf } = lbPriorityGroups(rec);
+  const ctx = { rec, conceptOf, conceptSummaryOf, hasSuggested: groups.suggested.length > 0 };
+  const groupHtml = LB_GROUP_ORDER.map((key) => {
+    const rows = groups[key];
+    const shown = rows.length ? lbShownRows(key, rows, query) : [];
+    return shown.length ? lbGroupHtml(key, rows, shown, ctx) : "";
+  }).join("");
+
+  // Groups with no topic for these answers share one closed note, so they never push the real groups down.
+  const mutedItems = narrowed
+    ? []
+    : rec.concepts
+        .filter((concept) => !concept.topics.length)
+        .map((concept) => {
+          const others = concept.otherHarnessTopics.map((t) => t.name).join(", ");
+          const where = onlyCopilotStudio ? "on this harness" : "for these products";
+          return `
           <li class="lb-concept-muted" aria-label="${escapeHtml(concept.name)} (${concept.notYetAvailable ? "not available yet" : "not applicable"})">
             <strong>${escapeHtml(concept.name)}</strong> <span class="lb-badge">${concept.notYetAvailable ? `Not available yet ${where}` : `Not applicable ${where}`}</span>
             <span class="lb-category-desc">${escapeHtml(concept.notApplicable || "")}${others ? ` Available at other levels or for other harnesses: ${escapeHtml(others)}.` : ""}</span>
-          </li>`);
-        return "";
-      }
-      const topics = concept.topics.filter(
-        (t) => lbMatchesFilter(t) && lbMatchesQuery(t, query)
-      );
-      if (!topics.length) return "";
-      const open = forceOpen || labBuilder.openGroups.has(concept.id);
-      return `
-      <details class="lb-concept" data-concept="${escapeHtml(concept.id)}"${open ? " open" : ""}>
-        <summary class="lb-category-title"><h4 class="lb-category-name">${escapeHtml(concept.name)}</h4>
-          <span class="lb-concept-count${concept.selectedCount ? " lb-concept-count-active" : ""}">${concept.selectedCount} of ${concept.topics.length} selected${concept.minutes ? `, about ${lbFormatMinutes(concept.minutes)}` : ""}</span>
-        </summary>
-        <div class="lb-concept-toolbar">
-          <div class="lb-category-desc">${escapeHtml(concept.summary)}</div>
-          <div class="lb-group-actions${concept.topics.length === 1 ? " lb-group-actions-single" : ""}">
-            <button type="button" class="btn btn-small" data-group-action="select" data-concept="${escapeHtml(concept.id)}" aria-label="Select all ${escapeHtml(concept.name)} topics">Select group</button>
-            <button type="button" class="btn btn-small" data-group-action="clear" data-concept="${escapeHtml(concept.id)}" aria-label="Clear all ${escapeHtml(concept.name)} topics">Clear group</button>
-          </div>
-        </div>
-        <div class="lb-feature-grid">
-          ${topics.map(lbTopicCard).join("")}
-        </div>
-      </details>`;
-    })
-    .join("");
+          </li>`;
+        });
   const html =
     groupHtml +
     (mutedItems.length
       ? `
-      <details class="lb-concept lb-concept-muted-group">
-        <summary class="lb-category-title"><span class="lb-category-name">${mutedItems.length} more ${mutedItems.length === 1 ? "group has" : "groups have"} nothing for these answers</span></summary>
-        <ul class="lb-concept-muted-list">${mutedItems.join("")}</ul>
+      <details class="lb-group lb-group-muted" data-group="muted"${labBuilder.groupOpen.get("muted") ? " open" : ""}>
+        <summary><h4 class="lb-group-title" id="lb-group-title-muted">${mutedItems.length} more ${mutedItems.length === 1 ? "group has" : "groups have"} nothing for these answers</h4></summary>
+        <ul class="lb-concept-muted-list" role="list" aria-labelledby="lb-group-title-muted">${mutedItems.join("")}</ul>
       </details>`
       : "");
-
-  // Lower-level topics that the selected topics need: separate, collapsed, and each one can be turned off.
-  const prereqs = rec.prerequisites?.topics || [];
-  const visiblePrereqs = labBuilder.filter === "selected" ? prereqs.filter((p) => p.selected) : prereqs;
-  const showPrereqs =
-    visiblePrereqs.length && !query && (labBuilder.filter === "all" || labBuilder.filter === "selected");
-  const prereqHtml = showPrereqs
-    ? `
-      <details class="lb-concept lb-prereq-group" id="lb-prereq-group" ${labBuilder.prereqOpen ? "open" : ""}>
-        <summary class="lb-category-title"><span class="lb-category-name">Refreshers from lower levels (included automatically)</span>
-          <span class="lb-concept-count${rec.prerequisites.selectedCount ? " lb-concept-count-active" : ""}">${rec.prerequisites.selectedCount} of ${prereqs.length} included${rec.prerequisites.minutes ? `, about ${lbFormatMinutes(rec.prerequisites.minutes)}` : ""}</span>
-        </summary>
-        <p class="lb-category-desc">These are not ${escapeHtml(lbLevelName(rec.answers.level))} topics. Topics you selected build on them, so the lab includes each one as a short refresher. Uncheck one if your learners already know it: the lab then assumes it.</p>
-        <div class="lb-feature-grid">
-          ${visiblePrereqs
-            .map((p) => {
-              const open = labBuilder.openRows.has(p.id);
-              return `
-            <div class="lb-feature lb-row${p.selected ? " checked" : ""}">
-              <label class="lb-feature-main lb-row-main">
-                <input type="checkbox" data-prerequisite="${escapeHtml(p.id)}" autocomplete="off" ${p.selected ? "checked" : ""} aria-describedby="lb-prereq-desc-${escapeHtml(p.id)}">
-                <span class="lb-feature-name lb-row-title">${escapeHtml(p.name)}</span>
-                <span class="lb-row-meta">about ${escapeHtml(p.minutes)} min</span>
-                <span class="lb-badge lb-badge-recap">Refresher</span>
-              </label>
-              <button type="button" class="lb-row-toggle" data-row-toggle="${escapeHtml(p.id)}" aria-expanded="${open}" aria-controls="lb-row-details-${escapeHtml(p.id)}">${open ? "Hide details" : "Details"}</button>
-              <div class="lb-row-details" id="lb-row-details-${escapeHtml(p.id)}"${open ? "" : " hidden"}>
-                <span class="lb-feature-body">
-                  <span id="lb-prereq-desc-${escapeHtml(p.id)}" class="lb-feature-summary">${escapeHtml(p.summary)}</span>
-                  <span class="lb-topic-reason">Why: ${escapeHtml(lbPlainText(p.reason))}</span>
-                  ${lbRenderLearnLinks(p)}
-                </span>
-              </div>
-            </div>`;
-            })
-            .join("")}
-        </div>
-      </details>`
-    : "";
-
-  // Learn topics whose level could not be worked out. They are never suggested and stay collapsed.
-  const unknown = (rec.levelUnknown?.topics || []).filter(
-    (t) => lbMatchesFilter(t) && lbMatchesQuery(t, query)
-  );
-  const unknownHtml = unknown.length
-    ? `
-      <details class="lb-concept lb-unknown-group" id="lb-unknown-group" ${labBuilder.unknownOpen ? "open" : ""}>
-        <summary class="lb-category-title"><span class="lb-category-name">Level unknown (${unknown.length})</span>
-          <span class="lb-concept-count${rec.levelUnknown.selectedCount ? " lb-concept-count-active" : ""}">${rec.levelUnknown.selectedCount} selected</span>
-        </summary>
-        <p class="lb-category-desc">These topics were found on Microsoft Learn, but we could not tell which level they belong to, so they are not suggested for ${escapeHtml(lbLevelName(rec.answers.level))}. Add one only if you have checked its article and want it in this lab.</p>
-        <div class="lb-feature-grid">${unknown.map(lbTopicCard).join("")}</div>
-      </details>`
-    : "";
-
   const shown = lbVisibleTopicCount(rec, query);
   const shownSubtopics = lbVisibleSubtopicCount(rec, query);
-  const narrowed = Boolean(query) || labBuilder.filter !== "all";
   const levelName = lbLevelName(rec.answers.level);
+
   const shownLabel = `${shown} topic${shown === 1 ? "" : "s"}${shownSubtopics ? ` and ${shownSubtopics} sub-topic${shownSubtopics === 1 ? "" : "s"}` : ""}`;
   const countText = rec.filter.shown
     ? narrowed
@@ -2714,13 +3022,17 @@ function lbRenderTopics() {
       : `${shownLabel} for ${levelName}.`
     : `No ${levelName} topics are available for ${scopeName} yet.`;
   const count = document.getElementById("lb-topic-count");
-  if (count && count.textContent !== countText) count.textContent = countText;
+  if (count) {
+    lbSetTopicCount(countText, Boolean(options.deferCount));
+    // The count is said when a search or a filter narrows the list, or when there is nothing to list; the groups say the rest.
+    count.hidden = !narrowed && Boolean(rec.filter.shown);
+  }
 
   // What each selected product offers, and why a list may be short: never a dead end.
   const notes = document.getElementById("lb-product-notes");
   if (notes) {
     const thin = (rec.products || []).filter((p) => !p.atLevel);
-    notes.innerHTML = thin.map((p) => `<div class="lb-warning" role="status">${escapeHtml(p.message)}</div>`).join("");
+    notes.innerHTML = lbNoticeHtml(thin.map((p) => ({ html: escapeHtml(p.message) })));
   }
 
   const empty = rec.filter.shown
@@ -2734,29 +3046,37 @@ function lbRenderTopics() {
     : `No ${escapeHtml(levelName)} topics are available for ${escapeHtml(scopeName)} yet. ${(rec.products || [])
         .map((p) => escapeHtml(p.message))
         .join(" ")} Go back and choose another level${onlyCopilotStudio ? " or harness" : ", product, or harness"}.`;
-  el.innerHTML = html + prereqHtml + unknownHtml || `<div class="scenario-empty">${empty}</div>`;
+  el.innerHTML = html || `<div class="scenario-empty">${empty}</div>`;
+  // The first time the topics are drawn after arriving, bring the step to the top so the list starts high on the screen.
+  if (lbTopicsArrival) {
+    lbTopicsArrival = false;
+    lbScrollStepToTop(document.getElementById("lb-heading-3"));
+  }
   // A topic with some of its sub-topics left out shows the mixed state, which only a script can set.
   for (const box of el.querySelectorAll?.('input[data-subtopic-state="some"]') || []) box.indeterminate = true;
+  lbSyncToolbarScope(narrowed);
 
+  // One notice above the list: the most important message in full, the others behind "N more notes".
   const warnings = document.getElementById("lb-topic-warnings");
   if (warnings) {
     const dropped = rec.filter.droppedSelections || [];
-    warnings.innerHTML = [
-      ...(labBuilder.prereqNotice
-        ? [`<div class="lb-warning lb-prereq-notice" role="status">${escapeHtml(labBuilder.prereqNotice)}</div>`]
-        : []),
+    warnings.innerHTML = lbNoticeHtml([
+      ...(labBuilder.prereqNotice ? [{ html: escapeHtml(labBuilder.prereqNotice), cls: " lb-prereq-notice" }] : []),
+      // A topic that left the list may have a replacement on offer: one "Add it" button, in the same single notice.
+      ...(typeof lbMissing !== "undefined" && typeof lbMissingOfferHtml === "function" ? lbMissing.items.filter((item) => item.replacement).map((item) => ({ html: lbMissingOfferHtml(item) })) : []),
       ...(dropped.length
         ? [
-            `<div class="lb-warning" role="status">These selected topics belong to another level, so they are not part of this ${escapeHtml(levelName)} lab: ${dropped
-              .map((t) => `${escapeHtml(t.name)} (Level ${t.level})`)
-              .join(", ")}.</div>`,
+            {
+              html: `These selected topics belong to another level, so they are not part of this ${escapeHtml(levelName)} lab: ${dropped
+                .map((t) => `${escapeHtml(t.name)} (Level ${t.level})`)
+                .join(", ")}.`,
+            },
           ]
         : []),
-      ...rec.dependencyWarnings.map((w) => `<div class="lb-warning" role="status">${escapeHtml(lbPlainText(w.message))}</div>`),
+      ...rec.dependencyWarnings.map((w) => ({ html: escapeHtml(lbPlainText(w.message)) })),
       // A selected topic the list no longer has is named by title in the status slot, so the raw id is not repeated here.
-      ...rec.warnings.filter((w) => !/^Unknown topic ".+" was ignored\.$/.test(String(w))).map((w) => `<div class="lb-warning" role="status">${escapeHtml(lbPlainText(w))}</div>`),
-      ...(typeof lbMissingOffersHtml === "function" && lbMissingOffersHtml() ? [lbMissingOffersHtml()] : []),
-    ].join("");
+      ...rec.warnings.filter((w) => !/^Unknown topic ".+" was ignored\.$/.test(String(w))).map((w) => ({ html: escapeHtml(lbPlainText(w)) })),
+    ]);
     if (typeof lbMissingBindTopics === "function") lbMissingBindTopics(warnings);
   }
   const intro = document.getElementById("lb-topic-intro");
@@ -2767,13 +3087,67 @@ function lbRenderTopics() {
   const error = document.getElementById("lb-topic-error");
   if (error && lbSelectedCount()) error.textContent = "";
 
-  if (activeId) el.querySelector(`input[data-topic="${CSS.escape(activeId)}"]`)?.focus();
+  lbRenderReview();
+  if (inReview) {
+    const boxes = [...(document.querySelectorAll?.("#lb-topic-review input[type=checkbox]") || [])];
+    (boxes[Math.min(Math.max(reviewIndex, 0), boxes.length - 1)] || document.getElementById("lb-topic-review-toggle"))?.focus?.();
+  } else if (activeId) el.querySelector(`input[data-topic="${CSS.escape(activeId)}"]`)?.focus();
+  else if (activePrerequisite) el.querySelector(`input[data-prerequisite="${CSS.escape(activePrerequisite)}"]`)?.focus();
   else if (activeSubtopic) el.querySelector(`input[data-subtopic="${CSS.escape(activeSubtopic)}"]`)?.focus();
   else if (activeMore) el.querySelector(`button[data-subtopic-more="${CSS.escape(activeMore)}"]`)?.focus();
+  else if (activeGroupMore) el.querySelector(`button[data-group-more="${CSS.escape(activeGroupMore)}"]`)?.focus();
+  else if (activeSubtopicToggle) el.querySelector(`button[data-subtopic-toggle="${CSS.escape(activeSubtopicToggle)}"]`)?.focus();
   else if (activeRowToggle) el.querySelector(`button[data-row-toggle="${CSS.escape(activeRowToggle)}"]`)?.focus();
   else if (activeAction) {
-    const [concept, action] = activeAction.split(":");
-    el.querySelector(`button[data-concept="${CSS.escape(concept)}"][data-group-action="${action}"]`)?.focus();
+    const [group, action] = activeAction.split(":");
+    el.querySelector(`button[data-group="${CSS.escape(group)}"][data-group-action="${action}"]`)?.focus();
+  }
+}
+
+/**
+ * Scroll so a step's heading sits just under whatever stays at the top of the window: the portal header and, on a tall
+ * enough window, the wizard header. The page then opens on the step instead of on "Your lab so far".
+ */
+function lbScrollStepToTop(heading) {
+  if (!heading?.getBoundingClientRect || typeof window === "undefined" || typeof window.scrollTo !== "function") return;
+  const header = document.querySelector?.("header");
+  let offset = Math.max(0, Math.round(header?.getBoundingClientRect?.().bottom || 0));
+  const wizardHeader = document.getElementById("lb-wizard-sticky");
+  if (wizardHeader && typeof getComputedStyle === "function" && getComputedStyle(wizardHeader).position === "sticky") {
+    offset += Math.round(wizardHeader.getBoundingClientRect().height);
+  }
+  window.scrollTo(0, Math.max(0, window.scrollY + heading.getBoundingClientRect().top - offset - 16));
+}
+
+/** The text of the one notice: the first message in full, and the rest folded behind a count so nothing is lost. */
+function lbNoticeHtml(messages) {
+  if (!messages.length) return "";
+  const [first, ...rest] = messages;
+  const more = rest.length
+    ? `<details class="lb-warning-more"><summary>${rest.length} more note${rest.length === 1 ? "" : "s"}</summary>${rest.map((m) => `<p>${m.html}</p>`).join("")}</details>`
+    : "";
+  return `<div class="lb-warning${first.cls || ""}" role="status">${first.html}${more}</div>`;
+}
+
+/** The spoken count waits until typing pauses, so a screen reader does not read out every keystroke. */
+function lbSetTopicCount(text, deferred) {
+  const el = document.getElementById("lb-topic-count");
+  if (!el) return;
+  const write = () => {
+    if (el.textContent !== text) el.textContent = text;
+  };
+  if (typeof clearTimeout === "function") clearTimeout(lbCountTimer);
+  lbCountTimer = null;
+  if (deferred && typeof setTimeout === "function") lbCountTimer = setTimeout(write, 450);
+  else write();
+}
+
+/** Select all and Clear act on what is in view, so say how many while a search or a filter is on. */
+function lbSyncToolbarScope(narrowed) {
+  const count = narrowed ? lbShownLevelItems().length : 0;
+  for (const button of document.querySelectorAll?.(".lb-toolbar-actions button[data-bulk]") || []) {
+    const label = button.dataset.bulk === "select" ? "Select all" : "Clear";
+    button.setAttribute?.("aria-label", narrowed ? `${label}: the ${count} topic${count === 1 ? "" : "s"} shown` : label);
   }
 }
 
@@ -3485,6 +3859,8 @@ function lbGoToStep(step) {
   if (step === LB_STEP.tailor) lbRenderLevels();
   if (step === LB_STEP.topics) {
     lbRenderLevelNotice();
+    // The topics are what this step is for, so once they are drawn the step starts at the top of the page (see lbRenderTopics).
+    lbTopicsArrival = true;
     lbRenderTopics();
     if (lbNeedsSuggestion()) {
       lbPickSuggested();
@@ -3588,8 +3964,12 @@ function lbResetAnswers() {
   labBuilder.excluded = new Set();
   labBuilder.excludedSubtopics = new Set();
   labBuilder.expandedSubtopics = new Set();
-  labBuilder.openGroups = new Set();
+  labBuilder.groupOpen = new Map();
+  labBuilder.showAllGroups = new Set();
   labBuilder.openRows = new Set();
+  labBuilder.openSubtopics = new Set();
+  labBuilder.rangeAnchor = null;
+  labBuilder.reviewOpen = false;
   labBuilder.editOrder = false;
   labBuilder.outlineGroups = new Map();
   labBuilder.step7Removed = new Map();
