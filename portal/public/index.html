@@ -2436,6 +2436,11 @@
     .lb-link-btn { padding: 4px 6px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--link-color); text-decoration: underline; cursor: pointer; }
     .lb-link-btn:hover { color: var(--accent-hover); }
     .lb-link-btn:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; }
+    /* A topic that left the list: one plain line above the topics on Review and build, never a box. */
+    .lb-missing-note { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+    .lb-missing-note p { margin: 0 0 6px; }
+    .lb-missing-note .lb-link-btn { font-size: 14px; }
+    .lb-missing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
     .lb-topic-summary-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
     .lb-topic-summary { margin: 0; font-size: 16px; font-weight: 600; color: var(--text); }
     .lb-topic-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: 0 0 12px; padding: 12px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
@@ -6620,6 +6625,7 @@
                 Everything is set. Uncheck any module you do not want. Then build.
               </p>
               <p id="lb-review-error" class="lb-error" role="alert"></p>
+              <div id="lb-missing-note" class="lb-missing-note" hidden></div>
               <!-- The review and its options. While a build runs they give way to the progress list below. -->
               <div id="lb-review-body" class="lb-review-body">
               <div id="lb-preview" class="scenario-empty">Choose topics to see the outline.</div>
@@ -7854,6 +7860,7 @@
   <script src="app.js" defer></script>
 <script src="lab-builder-wizard.js" defer></script>
   <script src="lab-builder-drafts.js" defer></script>
+  <script src="lab-builder-missing-topics.js" defer></script>
   <script src="ai-writing.js" defer></script>
   <script src="lab-builder-my-topics.js" defer></script>
   <script src="lab-builder-my-products.js" defer></script>

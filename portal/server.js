@@ -56,6 +56,7 @@ import { getIndustries, getRoles, getScenario, getSuggestedConfig } from "./lib/
 import { registerUseCaseRoutes, USE_CASE_JSON_BODY_LIMIT, USE_CASE_JSON_PATHS } from "./lib/use-cases/routes.js";
 import { getFeaturesByCategory, getFeatures, getHarnesses, LEVELS, validateCatalog } from "./lib/lab-builder/catalog.js";
 import { planLab } from "./lib/lab-builder/planner.js";
+import { UnknownTopicsError, withUnknownTopicDetails } from "./lib/lab-builder/missing-topics.js";
 import { recommend } from "./lib/lab-builder/recommend.js";
 import { getConcepts } from "./lib/lab-builder/concepts.js";
 import { defaultDifferencesFor } from "./lib/lab-builder/differences.js";
@@ -743,7 +744,8 @@ registerDraftRoutes(app, { dataDir: dataRoot, authEnabled: authConfigSummary().e
  */
 app.post("/api/lab-builder/recommend", (req, res) => {
   try {
-    res.json(recommend(req.body || {}, learnContext(getTopicService())));
+    const learn = learnContext(getTopicService());
+    res.json(withUnknownTopicDetails(recommend(req.body || {}, learn), learn));
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -808,6 +810,7 @@ app.post("/api/lab-builder/preview", (req, res) => {
       warnings: plan.warnings,
     });
   } catch (err) {
+    if (err instanceof UnknownTopicsError) return res.status(422).json({ error: err.message, unknownTopics: err.unknownTopics });
     res.status(400).json({ error: err.message });
   }
 });
@@ -999,6 +1002,9 @@ app.post("/api/lab-builder/generate", async (req, res) => {
       if (!res.writableEnded) res.status(504).json({ error: buildTimeoutMessage });
     } else if (err instanceof AiError) {
       if (!res.writableEnded) res.status(err.status).json({ error: err.message, code: err.code });
+    } else if (err instanceof UnknownTopicsError) {
+      // Some topics the page selected are no longer in the list: say which, so the page can remove them and ask again.
+      if (!res.writableEnded) res.status(422).json({ error: err.message, unknownTopics: err.unknownTopics });
     } else if (!res.writableEnded && !controller.signal.aborted) {
       res.status(400).json({ error: err.message });
     }

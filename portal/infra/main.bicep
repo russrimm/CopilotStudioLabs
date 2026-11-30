@@ -19,6 +19,12 @@ param tags object = {
   managedBy: 'labs-portal'
 }
 
+@description('Turn on Key Vault purge protection. IRREVERSIBLE once on; see docs/data-protection-and-recovery.md.')
+param enableKeyVaultPurgeProtection bool = false
+
+@description('Optional Log Analytics workspace resource ID that receives Key Vault audit events. Empty sends none.')
+param logAnalyticsWorkspaceId string = ''
+
 // ── Resource Group ────────────────────────────────────────────────────────
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: 'rg-${baseName}'
@@ -45,7 +51,9 @@ module keyVault './modules/keyvault.bicep' = {
     name: '${baseName}-kv'
     location: location
     tags: tags
-    secretsOfficerPrincipalId: portal.outputs.appId
+    secretsOfficerPrincipalId: portal.outputs.principalId
+    enablePurgeProtection: enableKeyVaultPurgeProtection
+    logAnalyticsWorkspaceId: logAnalyticsWorkspaceId
   }
 }
 

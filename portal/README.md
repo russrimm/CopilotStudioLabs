@@ -58,7 +58,7 @@ docker build -t copilot-labs-portal -f portal/Dockerfile .
 docker run -p 3005:3005 --env-file portal/.env copilot-labs-portal
 ```
 
-`portal/Dockerfile` builds on `node:24-alpine`, runs as the non-root `node` user on `HOST=0.0.0.0` and `PORT=3005`, and configures a container `HEALTHCHECK` against `http://127.0.0.1:3005/healthz`.
+`portal/Dockerfile` builds on a pinned `node:24.22.3-alpine3.24` image (tag and digest; Dependabot proposes updates), runs as the non-root `node` user on `HOST=0.0.0.0` and `PORT=3005`, and configures a container `HEALTHCHECK` against `http://127.0.0.1:3005/healthz`.
 
 The image copies `portal/`, `labs/`, `docs/feature-tour/screenshots/`, `tools/feature-tour/`, and `tools/screenshot-capture/`, minus what `.dockerignore` excludes (tests, `node_modules`, `.env` files, and a developer's `.auth/`, `.companion.json`, and `.captures/` folders, so no sign-in or pairing token can end up in an image). The portal builds the Local Capture Companion download (`GET /api/capture/companion.zip`) from those folders at request time. `portal/test/container-readiness.test.js` stages only those paths, boots the server, and checks that the Screenshot Center scripts, the brand profile routes, and a complete, secret-free companion download are served.
 
@@ -72,7 +72,8 @@ The recommended cloud deployment uses [Azure Developer CLI (`azd`)](https://lear
   - Log Analytics Workspace and Application Insights (`APPLICATIONINSIGHTS_CONNECTION_STRING`)
   - Azure Container Registry (`adminUserEnabled: false`)
   - User-Assigned Managed Identity + System-Assigned Managed Identity granted `AcrPull` on ACR (keyless image pull, no admin credentials, no circular dependency)
-  - Container Apps Managed Environment and the `portal` Container App (`targetPort: 3005`, external HTTPS ingress, `0.5` vCPU / `1Gi` RAM, `1`–`3` HTTP-scaled replicas, `/healthz` health check)
+  - Container Apps Managed Environment and the `portal` Container App (`targetPort: 3005`, external HTTPS ingress, `0.5` vCPU / `1Gi` RAM, exactly one replica, startup, liveness and readiness probes on `/healthz`)
+  - Storage account with a private Blob container for the durable copy of the labs, blob and container soft delete (14 days) and blob versioning. Restore, backup and verification steps: [`../docs/data-protection-and-recovery.md`](../docs/data-protection-and-recovery.md)
 
 Run the two-step deployment from the **repository root**:
 
@@ -450,7 +451,7 @@ portal/
 │   └── vendor/
 │       └── mermaid.min.js     Mermaid diagram renderer
 ├── data/                  Runtime data (feedback, branding and brand profiles, approvals, agent config, saved lab drafts)
-├── Dockerfile             Production container build (node:24-alpine, port 3005, /healthz)
+├── Dockerfile             Production container build (pinned node 24 alpine image, port 3005, /healthz)
 ├── docker-compose.yml     Local container orchestration
 └── .env.template          Configuration template
 ```

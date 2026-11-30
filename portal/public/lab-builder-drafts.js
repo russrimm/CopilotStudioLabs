@@ -448,9 +448,12 @@ function lbDraftDriftMessages(report, labels) {
   if (report.roles.length) lines.push(`${lbDraftPlural(report.roles.length, "department you chose is", "departments you chose are")} no longer offered and ${report.roles.length === 1 ? "was" : "were"} left out.`);
   if (report.harness) lines.push(`The harness you chose is no longer available, so ${lbHarnessName(labBuilder.harness)} is selected now.`);
   if (report.brand) lines.push("The brand profile you chose no longer exists, so this lab uses the active brand profile.");
-  if (report.topics.length) {
+  if (report.topics.length && report.noTopicsLeft) {
     const names = named(report.topics);
-    lines.push(`${lbDraftPlural(report.topics.length, "topic you chose is", "topics you chose are")} no longer listed in the catalog or on Microsoft Learn, so ${report.topics.length === 1 ? "it was" : "they were"} left out${names ? `: ${names}` : ""}.`);
+    lines.push(`None of the topics in this draft are in the Microsoft Learn topic list anymore${names ? ` (${names})` : ""}. Choose a topic to continue.`);
+  } else if (report.topics.length) {
+    const names = named(report.topics);
+    lines.push(`${lbDraftPlural(report.topics.length, "topic you chose is", "topics you chose are")} no longer listed in the catalog or on Microsoft Learn, so ${report.topics.length === 1 ? "it was" : "they were"} left out${names ? `: ${names}` : ""}. Pick another topic if you still need ${report.topics.length === 1 ? "that subject" : "those subjects"}.`);
   }
   if (report.productTopics.length) {
     const names = named(report.productTopics);
@@ -502,12 +505,18 @@ async function lbDraftApply(content, { id = null, name = "", headline = "" } = {
   if (!labBuilder.loaded && !labBuilder.products.length) throw new Error("The lab builder catalog is not available.");
   const selections = content.selections;
   const wizard = content.wizard;
-  const labels = content.labels || {};
+  const labels = { ...(content.labels || {}) };
   lbStopEditing(true);
   lbDraftHideNotice();
   lbDraft.bannerOpen = false;
   const banner = document.getElementById("lb-unsaved-banner");
   if (banner) banner.hidden = true;
+  // The draft's own notice says what could not be put back, so topics found missing are not announced a second time.
+  if (typeof lbMissingReset === "function") {
+    lbMissingReset();
+    lbMissing.quiet = true;
+    lbMissingRemember(Object.entries(labels).map(([topicId, title]) => ({ id: topicId, title })));
+  }
 
   const dropped = lbApplySavedSelections(selections, wizard);
   const report = { products: dropped.products, noProducts: !labBuilder.selectedProducts.size, industry: dropped.industry, roles: dropped.roles, harness: dropped.harness, brand: false, topics: [], productTopics: [], offLevel: [], removed: [], subtopics: 0, fallback: "" };
@@ -537,6 +546,8 @@ async function lbDraftApply(content, { id = null, name = "", headline = "" } = {
     if (match) {
       labBuilder.picked?.delete(match[1]);
       report.topics.push(match[1]);
+      // An older draft may not have kept the title: use the one this page or the server knows.
+      if (!labels[match[1]] && typeof lbMissingTitleOf === "function") labels[match[1]] = lbMissingTitleOf(match[1]);
     }
   }
   report.offLevel = labBuilder.rec?.filter?.droppedSelections || [];
@@ -559,10 +570,13 @@ async function lbDraftApply(content, { id = null, name = "", headline = "" } = {
     target = LB_STEP.topics;
     report.fallback = `This draft was on ${lbDraftProgress(wizard.step)}, but none of its topics are left, so it opened on the Topics step.`;
   }
+  // Every topic the draft had is gone: when the draft was already on Topics (or earlier), say so plainly, once.
+  report.noTopicsLeft = report.topics.length > 0 && !lbSelectedCount() && !report.fallback;
   lbGoToStep(target);
   if (labBuilder.step !== target) {
     lbGoToStep(LB_STEP.review);
   }
+  if (typeof lbMissingSettle === "function") lbMissingSettle();
   for (const errorId of ["lb-topic-error", "lb-review-error"]) {
     const el = document.getElementById(errorId);
     if (el) el.textContent = "";

@@ -10,6 +10,11 @@ param logAnalyticsName string
 @description('Application Insights resource name')
 param applicationInsightsName string
 
+@minValue(30)
+@maxValue(730)
+@description('Days the Log Analytics workspace keeps data. 30 is today\'s setting and is included in the per-GB price; more days cost extra per GB per month.')
+param logRetentionDays int = 30
+
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: logAnalyticsName
   location: location
@@ -18,7 +23,7 @@ resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
     sku: {
       name: 'PerGB2018'
     }
-    retentionInDays: 30
+    retentionInDays: logRetentionDays
     features: {
       searchVersion: 1
     }
