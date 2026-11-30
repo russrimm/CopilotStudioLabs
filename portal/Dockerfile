@@ -1,6 +1,6 @@
 # Pinned to an exact Node 24 release, Alpine version and image digest. Dependabot (docker ecosystem) proposes updates;
 # to refresh by hand see docs/data-protection-and-recovery.md ("Pin the base image").
-FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
 
 WORKDIR /app
 
