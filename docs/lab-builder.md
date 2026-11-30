@@ -244,55 +244,98 @@ arrow, Home, and End keys move among the tabs of the current area.
       Changing any answer here recomputes the topic suggestions on the next step (the
       page says so if it resets your own topic choices).
    3. **Topics**: every topic at your level that applies to your products (and, for
-      Copilot Studio, your harness), grouped by
-      concept (Instructions, Knowledge, Tools, Skills, MCP servers, and so on). The step
-      **arrives with the suggested topics already selected**, so **Next** accepts them:
+      Copilot Studio, your harness), in **priority groups** instead of one box per concept.
+      The step **arrives with the suggested topics already selected**, so **Next** accepts them:
       the topics the rules recommend for your level, plus any that follow from the
       industry or departments you chose. A saved draft, **Edit selections**, or a restored
       level choice keeps the topics you picked and is never replaced by the suggestion. One
-      sentence says why ("Suggested for Level 100 (Beginner): the usual starting topics."), and
-      one line leads the step: **Suggested lab: 8 topics + 2 refreshers, about 2 h 20 min.**
-      (it reads **Your lab: ...** once you change a pick, and **No topics selected yet.** when
-      nothing is chosen, which keeps **Next** blocked with a plain message).
+      sentence says why ("Suggested for Level 100 (Beginner): the usual starting topics."). The
+      page opens with the step heading at the top, so the list starts high on the screen.
 
-      **Change** opens the topic tools: **Search topics**, **Show** (All, Selected, Suggested,
-      New from Learn, Updated, Docs moved, Optional 3rd-party connectors), and the three bulk
-      buttons **Back to suggested** (the suggested topics again; it also replaces the old
-      *Reset to my answers*, which no longer exists), **Select all**, and **Clear**.
+      **How much shorter it is.** Measured at 1440 by 900 for Copilot Studio at Level 200 (55
+      topics, 10 suggested): the summary and the first nine suggested topics are on screen without
+      scrolling (before, none were), the step is 1.25 screens tall (before 1.29, with 17 closed
+      concept boxes), and keeping the suggestion, dropping two topics, adding four from different
+      groups, and checking the result takes 8 clicks and one scroll (before 13 clicks and four
+      scrolls). With three products (116 topics) the step is 1.5 screens tall, and the long
+      **Also relevant** list is the place to use the search box, which adds a topic straight
+      from its results.
 
-      The groups are **collapsed**, each showing *k of n selected, about T min* with its own
-      **Select group** and **Clear group** inside. Groups with no topic for your answers share
-      one closed line ("2 more groups have nothing for these answers") that says, when opened,
-      whether the product or harness has no equivalent or the topic is not written yet. A
-      search or a filter opens every group that has a match. Opening a group shows
-      **compact rows**: a checkbox, the title, the time, and one status chip
-      (*Required prerequisite*, *Added by you*, *New from Learn*, *Updated*, *Docs moved*,
-      *Level unknown*, *Optional 3rd-party connector*, or *Suggested*). Everything else is behind
-      each row's **Details**: the description, why it was suggested for your industry or
-      departments, **Requires:** and **Required by:**, the **Microsoft Learn** documentation
-      hyperlinks (`opens in a new tab`, which never toggle the row's checkbox), notes, and the
-      sub-topics. Details stay open or closed as you work.
+      **The summary stays docked.** One bar sits at the bottom of the window while the step is on
+      screen, with the summary, **Review selection**, **Back**, and **Next**:
+      **Suggested lab: 8 topics, about 2 hours 20 minutes (2 refreshers).** It reads **Your lab: ...**
+      once you change a pick, and **No topics selected yet.** when nothing is chosen (which keeps
+      **Next** blocked with a plain message). **Review selection** opens a list of exactly the
+      selected topics, in the order of the groups, with the refreshers last; uncheck a topic there
+      to drop it (keyboard focus stays in the list), and the summary and the plan follow.
+
+      The **toolbar** is one row that is always shown: **Search topics**, **Show** (All, Selected,
+      Suggested, New from Learn, Updated, Docs moved, Optional 3rd-party connectors), and the three
+      bulk buttons **Back to suggested** (the suggested topics again; it also replaces the old
+      *Reset to my answers*, which no longer exists), **Select all**, and **Clear**. The step used to
+      hide them behind a **Change** button; that button is gone. While a search or a filter is on,
+      **Select all** and **Clear** act on the topics in view and leave every other choice alone.
+
+      **The groups** come in order of importance, using only what the app already knows:
+      **Suggested for your lab** (the rules' suggestion, plus any topic that a suggested topic
+      needs; open, with a count such as *8 of 10 selected*), **Also relevant** (every other
+      topic at your level for your products; closed behind a plain count, "45 more topics you can
+      add"), **Refreshers** (lower-level topics that a chosen topic builds on, included as short
+      recaps; closed), **Optional connectors** (3rd-party connectors, never selected for you;
+      closed), and **Level unknown** (Learn topics whose level could not be worked out; closed,
+      shown only when there are some). Groups with no topic for your answers share one closed line
+      ("2 more groups have nothing for these answers") that says, when opened, whether the product
+      or harness has no equivalent or the topic is not written yet. A group you opened stays open;
+      a group you picked something in opens by itself; a search or a filter opens every group that
+      has a match and shows the matches grouped the same way, each with its checkbox, so a topic
+      can be added straight from the results. Each group has a plain text pair, **Select all in
+      this group** and **Clear this group**, and a group longer than 15 topics shows its first 12
+      with **Show N more topics** (a topic you checked or opened is never hidden). In a lab with
+      more than one product, each row also names its product.
+
+      A **row** is flat, not a card: a checkbox, the title (with a small *Standard (Classic)* tag
+      when the lab covers two harnesses, and one chip: *Required prerequisite*, *Added by you*,
+      *New from Learn*, *Updated*, *Docs moved*, or *Level unknown*), one line that says why it
+      is in the lab (the reason that follows from your industry or departments) or, when there
+      is none, what the topic covers, then the time and the group of topics it comes from
+      (Knowledge, Tools and connectors, and so on). That the topic is suggested, or an optional
+      connector, is said by its group instead of a chip. Everything else is behind each row's
+      **Details**: the description, why it was suggested, **Requires:** and **Required by:**,
+      the **Microsoft Learn** documentation hyperlinks (`opens in a new tab`, which never toggle
+      the row's checkbox), notes, and what the group of topics is for. Details stay open or closed
+      as you work. Checked rows have a light tint. **Shift-click** checks or unchecks every row
+      between the last one you clicked and this one. With the keyboard, Down and Up move
+      between the checkboxes, Home and End jump to the first and last, and Space checks.
+
+      **Notices.** At most one message shows above the list, the most important first: an error
+      (such as "Choose at least one topic before you review the lab."), then the level notice
+      (with **Restore my choices**), then a note about the selection (a required prerequisite
+      that stays checked, a topic from another level, a prerequisite you turned off), then a
+      note about a product with nothing at your level, then the count. Further notes wait
+      behind "2 more notes". The count ("Showing 5 topics for Level 200 (Intermediate) that
+      match your search or filter") is shown while a search or filter narrows the list and is
+      announced once typing pauses, not on every keystroke.
 
       **Custom labs default strictly to 1st-party Microsoft connectors**: 3rd-party SaaS, ERP,
       CRM, EHR, and ticketing connector modules (such as SAP, Salesforce, ServiceNow, Snowflake,
-      Jira, Epic on FHIR, and Shopify) carry an *Optional 3rd-party connector* chip, can be
+      Jira, Epic on FHIR, and Shopify) sit in the **Optional connectors** group, can be
       narrowed with the **Optional 3rd-party connectors** filter, and are never selected for
-      you (neither the suggestion nor **Back to suggested** adds them). A status line announces
-      the count ("16 topics and 1 sub-topic for Level 100 (Beginner)"). Prerequisites at the
-      same level are marked *Required prerequisite*. Prerequisites from lower levels are not
-      mixed into the list: they sit in a collapsed group, **Refreshers from lower levels
-      (included automatically)**, each with a checkbox, its time, and its reason under
-      **Details**. If you uncheck one, you get a warning, and the lab assumes learners have
-      already done it. A product with nothing at your level says what it does have and at
-      which levels.
+      you (neither the suggestion nor **Back to suggested** adds them). Prerequisites at the
+      same level are marked *Required prerequisite* and stay in **Suggested for your lab**.
+      Prerequisites from lower levels are not mixed into the list: they sit in the closed
+      **Refreshers** group ("4 short recaps, included automatically, about 20 min"), each with a
+      checkbox, its time, and its reason under **Details**. If you uncheck one, you get a
+      warning, and the lab assumes learners have already done it. A product with nothing at
+      your level says what it does have and at which levels.
 
       **Sub-topics are options, not notes.** A new topic from Microsoft Learn can
       carry *sub-topics*: companion articles (an overview, an examples page, a
       how-to) that Learn splits one capability across and the builder merges under
-      the topic. They sit under the topic's **Details**, each as its own checkbox in a labeled
-      group (**3 sub-topics from Microsoft Learn: 3 included**), with its title, summary,
-      level and time when known, and its own **Microsoft Learn** link, which opens in
-      a new tab and never toggles the checkbox; the row itself says "· 2 of 3 sub-topics".
+      the topic. The row shows them as a quiet toggle, **3 sub-topics** (or **2 of 3 sub-topics**
+      when you left one out), and they never lengthen the page until you open it. Opened, they are an indented checklist
+      under the row, each as its own checkbox in a labeled group (**3 sub-topics from Microsoft
+      Learn: 3 included**), with its title, summary, level and time when known, and its own
+      **Microsoft Learn** link, which opens in a new tab and never toggles the checkbox.
       Selecting a topic includes all of its
       sub-topics. Unchecking one puts the topic's checkbox in the mixed state; with
       every sub-topic unchecked the topic's own article is still built (uncheck the
@@ -305,7 +348,7 @@ arrow, Home, and End keys move among the tabs of the current area.
       sub-topics for Level 200 (Intermediate)" while a search or filter narrows the list, and each change is announced ("Alpha
       trigger examples left out. 2 of 3 sub-topics included under Alpha trigger.").
       A search also matches sub-topic titles and summaries and opens the matching
-      row's details to show the sub-topic under its topic. Reviewed catalog topics have no sub-topics; their
+      row's sub-topics to show them under their topic. Reviewed catalog topics have no sub-topics; their
       related topics are shown in **Details** as **Requires:** and **Required by:**, each
       with where it shows up (selected, included as a lower-level refresher, turned off,
       listed here, or at another level or harness), so no related topic is invisible.
@@ -431,7 +474,7 @@ arrow, Home, and End keys move among the tabs of the current area.
    see the same button twice. A lab that is open in the result panel also lists its
    download, print, and validate actions only there, not again in its
    **Previously generated labs** row. The topic groups in the Topics step are separated by thin
-   rules, each with an arrow that opens it.
+   rules, each with an arrow that opens it (Suggested for your lab starts open).
 
    The level is chosen only in **Tailor it**. The left-hand "Lab Chapters" pane that used to
    group the hand-written labs by level has been removed; choosing which hand-written
