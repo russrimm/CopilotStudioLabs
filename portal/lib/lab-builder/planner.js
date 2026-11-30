@@ -25,7 +25,8 @@ import {
 } from "./harness-parts.js";
 import { titleHeadline } from "./module-names.js";
 import { getIndustries, getRoles } from "../scenarios.js";
-import { countNewTopics, getSubtopicIndex } from "./topic-store.js";
+import { countNewTopics, getNewTopics, getSubtopicIndex } from "./topic-store.js";
+import { UnknownTopicsError, describeUnknownTopics } from "./missing-topics.js";
 import { normalizeExcludedSubtopics } from "./subtopics.js";
 import { normalizeAiChoice } from "../ai/choice.js";
 import { atLevel, isLevel, levelName, PREREQ_RECAP_MINUTES } from "./levels.js";
@@ -138,13 +139,11 @@ export function normalizeLabRequest(request = {}) {
   }
   const unknownFeatures = rawFeatures.filter((id) => !getFeature(id, { harness: harnessHint }));
   if (unknownFeatures.length) {
-    const fromLearn = unknownFeatures.some((id) => id.startsWith("learn-"));
-    throw new Error(
-      `Unknown feature id(s): ${unknownFeatures.join(", ")}.` +
-        (fromLearn
-          ? " A topic that came from Microsoft Learn leaves the list when Learn moves or renames its article. Open the Topics step, choose Refresh from Microsoft Learn, select the topics again, and rebuild."
-          : ""),
-    );
+    // Only topics from Microsoft Learn are named by title and can be removed from the selection. A mistyped id is a mistake in the request.
+    if (unknownFeatures.every((id) => id.startsWith("learn-"))) {
+      throw new UnknownTopicsError(describeUnknownTopics(unknownFeatures, { topics: getNewTopics() }));
+    }
+    throw new Error(`Unknown feature id(s): ${unknownFeatures.join(", ")}.`);
   }
   const features = [...new Set(rawFeatures.map((id) => getFeature(id, { harness: harnessHint }).id))];
 

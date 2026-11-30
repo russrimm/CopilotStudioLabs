@@ -305,7 +305,7 @@ The two secure parameters are stored as Container Apps secrets (`ai-github-clien
 
 Do not turn on `per-user` or `byok` while `PORTAL_AUTH_DISABLED=true` unless you intend that. `per-user` is safe for the owner's allowance (each visitor pays for themselves) but lets any visitor with a Copilot plan use the portal's AI layer; `byok` refuses to run with sign-in off.
 
-Image impact: the SDK is an `optionalDependencies` entry, pinned exactly (`@microsoft/copilot-sdk` 2.0.1-preview.0). The image is `node:24-alpine`, so the `linuxmusl-x64` runtime package installs (about 200 MB unpacked, in the lockfile). Nothing is downloaded at start-up. The SDK is loaded with a dynamic import the first time AI is asked for, so a server that never uses AI does not load it. `COPILOT_CLI_PATH` can point to a runtime installed elsewhere.
+Image impact: the SDK is an `optionalDependencies` entry, pinned exactly (`@microsoft/copilot-sdk` 2.0.1-preview.0). The image is a pinned `node:24` Alpine image (`portal/Dockerfile`), so the `linuxmusl-x64` runtime package installs (about 200 MB unpacked, in the lockfile). Nothing is downloaded at start-up. The SDK is loaded with a dynamic import the first time AI is asked for, so a server that never uses AI does not load it. `COPILOT_CLI_PATH` can point to a runtime installed elsewhere.
 
 ## What the SDK documents, with sources
 

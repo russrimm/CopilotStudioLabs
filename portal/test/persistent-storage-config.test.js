@@ -1254,7 +1254,9 @@ test("infra/main.bicep compiles cleanly via az bicep build with SFI SecuredByPer
   assert.ok(nspProfileRes, "Network Security Perimeter defaultProfile must exist");
 
   const nspAccessRuleRes = storageResources.find(
-    (resource) => resource.type === "Microsoft.Network/networkSecurityPerimeters/profiles/accessRules",
+    (resource) =>
+      resource.type === "Microsoft.Network/networkSecurityPerimeters/profiles/accessRules" &&
+      Array.isArray(resource.properties?.subscriptions),
   );
   assert.ok(nspAccessRuleRes, "Network Security Perimeter allow-same-subscription inbound rule must exist");
   assert.equal(nspAccessRuleRes.properties?.direction, "Inbound");
@@ -1265,7 +1267,9 @@ test("infra/main.bicep compiles cleanly via az bicep build with SFI SecuredByPer
     (resource) => resource.type === "Microsoft.Network/networkSecurityPerimeters/resourceAssociations",
   );
   assert.ok(nspAssocRes, "Network Security Perimeter storage-assoc must exist");
-  assert.equal(nspAssocRes.properties?.accessMode, "Learning");
+  // The access mode is a parameter, and its default is today's Learning, so a deployment with defaults changes nothing.
+  assert.equal(nspAssocRes.properties?.accessMode, "[parameters('perimeterAccessMode')]");
+  assert.equal(storageModule.properties?.template?.parameters?.perimeterAccessMode?.defaultValue, "Learning");
 
   const roleRes = storageResources.find(
     (resource) => resource.type === "Microsoft.Authorization/roleAssignments",

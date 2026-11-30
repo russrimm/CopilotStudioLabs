@@ -650,7 +650,11 @@ test("a discovered topic plans and generates a lab that marks everything unverif
   const id = "learn-agents-experience-memory-overview";
   assert.equal(getFeature(id).learnTopic.status, "new");
   assert.equal(getFeature("learn-never-seen"), null);
-  assert.throws(() => planLab({ features: ["learn-never-seen"] }), /Unknown feature.*Refresh from Microsoft Learn/);
+  assert.throws(
+    () => planLab({ features: ["learn-never-seen"] }),
+    (error) => /^This topic is no longer in the Microsoft Learn topic list: Never seen\. Remove it and build again\.$/.test(error.message) && error.unknownTopics?.[0]?.id === "learn-never-seen",
+    "a topic from Microsoft Learn that the list lacks is named, with no advice to refresh",
+  );
   assert.throws(() => planLab({ features: ["create-agent", "no-such-topic"] }), (error) => /Unknown feature id\(s\): no-such-topic\.$/.test(error.message), "a mistyped catalog id gets no Learn advice");
 
   const plan = planLab({ features: [id], harness: "microsoft-copilot", includeCore: false });

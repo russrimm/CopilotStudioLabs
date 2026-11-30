@@ -596,6 +596,29 @@ test("one notice shows at a time above the list, the most important first, and a
   }
 });
 
+test("a topic that left the list is named in the status slot, and its replacement offer shows as the one notice on Topics", async (t) => {
+  if (ctx.skipReason) return t.skip(ctx.skipReason);
+  const { context, page } = await openTopics();
+  try {
+    const replacement = await page.evaluate(() => {
+      const row = labBuilder.rec.concepts.flatMap((c) => c.topics).find((topic) => !topic.selected && !topic.thirdPartyConnector);
+      lbMissingOnRec({ ...labBuilder.rec, unknownSelected: [{ id: "learn-gone-topic", title: "A topic that went away", replacement: { id: row.id, title: row.name } }] });
+      lbRenderTopics();
+      return row.id;
+    });
+    assert.match(await page.textContent("#lb-draft-status"), /"A topic that went away" is no longer in the Microsoft Learn topic list/, "the status slot says which topic went");
+    const notice = await page.$$eval("#lb-topic-notices > *", (els) => els.filter((el) => el.checkVisibility() && el.textContent.trim()).map((el) => el.id));
+    assert.deepEqual(notice, ["lb-topic-warnings"], "the offer is the one notice above the list");
+    await page.click("#lb-topic-warnings [data-missing-add]");
+    await page.waitForFunction((id) => labBuilder.rec.selectedIds.includes(id), replacement);
+    await settled(page);
+    assert.equal(await page.$eval(`#lb-topic-groups input[data-topic="${replacement}"]`, (el) => el.checked), true, "Add it selects the replacement");
+    assert.equal(await page.$$eval("#lb-topic-warnings [data-missing-add]", (els) => els.length), 0, "and the offer goes away");
+  } finally {
+    await context.close();
+  }
+});
+
 // ── The keyboard ─────────────────────────────────────────────────────────────────────────────────
 
 test("the keyboard reaches every row: Down and Up move between checkboxes, Space checks, Home and End jump, and Details opens from the keyboard", async (t) => {

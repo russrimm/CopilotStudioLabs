@@ -16,6 +16,27 @@
     },
     "portalImageName": {
       "value": "${SERVICE_PORTAL_IMAGE_NAME}"
+    },
+    "blobSoftDeleteDays": {
+      "value": 14
+    },
+    "containerSoftDeleteDays": {
+      "value": 14
+    },
+    "enableBlobVersioning": {
+      "value": true
+    },
+    "storagePerimeterAccessMode": {
+      "value": "Learning"
+    },
+    "logRetentionDays": {
+      "value": 30
+    },
+    "budgetAmount": {
+      "value": 0
+    },
+    "budgetAlertEmails": {
+      "value": []
     }
   }
 }

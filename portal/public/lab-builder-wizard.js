@@ -754,6 +754,8 @@ async function lbRefresh() {
     const rec = await lbRecommend(extra);
     if (labBuilder.refreshToken !== token) return;
     labBuilder.rec = rec;
+    // A selected topic the list no longer has is taken out and named; the server's recommendation already left it out.
+    if (typeof lbMissingOnRec === "function") lbMissingOnRec(rec);
     // Arriving on Topics (or answering while there) with nothing chosen yet: start from the suggestion.
     if (labBuilder.step >= LB_STEP.topics && lbNeedsSuggestion()) {
       lbPickSuggested();
@@ -824,6 +826,7 @@ function lbAnswersChanged() {
   labBuilder.prereqNotice = null;
   labBuilder.pendingUncheckIds = [];
   labBuilder.rec = null;
+  if (typeof lbMissingReset === "function") lbMissingReset();
   lbRenderSummary();
   lbRefresh();
   if (hadOwnPicks) toast("Your topic choices were reset to match your new answers.", "info");
@@ -872,6 +875,7 @@ function lbLevelChanged(previous) {
   labBuilder.prereqNotice = null;
   labBuilder.pendingUncheckIds = [];
   labBuilder.rec = null;
+  if (typeof lbMissingReset === "function") lbMissingReset();
   lbRenderHarnesses();
   lbRenderLearnBar();
   lbRenderLevelNotice();
@@ -1878,6 +1882,8 @@ function lbLearnNewForChoice(level) {
 function lbApplyLearn(data) {
   labBuilder.learn = data;
   labBuilder.learnNew = lbLearnNewByHarness(data.topics);
+  // Remember every title, so a topic that leaves a later list can still be named.
+  if (typeof lbMissingRemember === "function") lbMissingRemember(data.topics);
   lbRenderLearnBar();
   lbRenderHarnesses();
   // A product added from Learn shows how many topics Microsoft Learn gave it, so its card follows the list.
@@ -3056,6 +3062,8 @@ function lbRenderTopics(options = {}) {
     const dropped = rec.filter.droppedSelections || [];
     warnings.innerHTML = lbNoticeHtml([
       ...(labBuilder.prereqNotice ? [{ html: escapeHtml(labBuilder.prereqNotice), cls: " lb-prereq-notice" }] : []),
+      // A topic that left the list may have a replacement on offer: one "Add it" button, in the same single notice.
+      ...(typeof lbMissing !== "undefined" && typeof lbMissingOfferHtml === "function" ? lbMissing.items.filter((item) => item.replacement).map((item) => ({ html: lbMissingOfferHtml(item) })) : []),
       ...(dropped.length
         ? [
             {
@@ -3066,8 +3074,10 @@ function lbRenderTopics(options = {}) {
           ]
         : []),
       ...rec.dependencyWarnings.map((w) => ({ html: escapeHtml(lbPlainText(w.message)) })),
-      ...rec.warnings.map((w) => ({ html: escapeHtml(lbPlainText(w)) })),
+      // A selected topic the list no longer has is named by title in the status slot, so the raw id is not repeated here.
+      ...rec.warnings.filter((w) => !/^Unknown topic ".+" was ignored\.$/.test(String(w))).map((w) => ({ html: escapeHtml(lbPlainText(w)) })),
     ]);
+    if (typeof lbMissingBindTopics === "function") lbMissingBindTopics(warnings);
   }
   const intro = document.getElementById("lb-topic-intro");
   if (intro) {
@@ -3865,6 +3875,7 @@ function lbGoToStep(step) {
     if (typeof scSyncCaptureOnBuild === "function") void scSyncCaptureOnBuild();
     if (typeof lbAiRefresh === "function") void lbAiRefresh();
   }
+  if (typeof lbMissingRender === "function") lbMissingRender();
 }
 
 // ── Re-opening a generated lab's choices ────────────────────────────────────
@@ -4018,6 +4029,7 @@ function lbResetAnswers() {
   if (typeof lbAiReset === "function") lbAiReset();
   // A fresh start is no longer the draft that was open, and there is nothing left to autosave.
   if (typeof lbDraftsOnReset === "function") lbDraftsOnReset();
+  if (typeof lbMissingReset === "function") lbMissingReset();
 }
 
 function lbResetWizard() {
@@ -4770,7 +4782,13 @@ async function lbPreview(options = {}) {
     });
     const data = await res.json();
     if (labBuilder.previewToken !== token) return;
-    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    if (!res.ok) {
+      // The server no longer has some topics the page selected: take them out, say which, and plan again once.
+      if (res.status === 422 && Array.isArray(data.unknownTopics) && !options.retriedMissing && typeof lbMissingOnPreviewProblem === "function" && (await lbMissingOnPreviewProblem(data))) {
+        return lbPreview({ ...options, retriedMissing: true });
+      }
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
 
     labBuilder.previewModules = Array.isArray(data.modules) ? data.modules : [];
     // The AI card's prompt estimate counts these modules.

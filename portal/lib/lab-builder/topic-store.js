@@ -13,6 +13,7 @@
  * `discover` function.
  */
 
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -191,6 +192,44 @@ export function getDynamicFeature(id, { excludedSubtopics = null } = {}) {
   return topic ? topicToFeature(topic, { excludedSubtopics }) : null;
 }
 
+const knownTopicFiles = new Map();
+
+/** A snapshot file read once per change: the committed baselines never change while the portal runs, and a cache changes only on a refresh. */
+function readSnapshotCached(file) {
+  let stamp = "";
+  try {
+    const stat = fs.statSync(file);
+    stamp = `${stat.mtimeMs}:${stat.size}`;
+  } catch {
+    knownTopicFiles.delete(file);
+    return null;
+  }
+  const cached = knownTopicFiles.get(file);
+  if (cached?.stamp === stamp) return cached.snapshot;
+  const snapshot = readSnapshot(file);
+  knownTopicFiles.set(file, { stamp, snapshot });
+  return snapshot;
+}
+
+/**
+ * What any list this portal has ever shipped or saved says about a topic id, including a topic the current list no longer has.
+ * Looks in every product's refreshed cache first, then its committed baseline; returns the title and pages, or null.
+ */
+export function findKnownTopic(id, config = topicConfig()) {
+  if (typeof id !== "string" || !id.startsWith("learn-")) return null;
+  for (const product of [DEFAULT_PRODUCT, ...otherProductIds()]) {
+    const { cachePath, snapshotPath } = productPaths(config, product);
+    for (const file of [cachePath, snapshotPath]) {
+      for (const topic of readSnapshotCached(file)?.topics || []) {
+        if (topic.id === id) return { id, title: topic.title, urls: topic.urls || [], product: topic.product || product };
+        const sub = (topic.subtopics || []).find((entry) => entry.id === id);
+        if (sub) return { id, title: sub.title, urls: [sub.url], product: topic.product || product };
+      }
+    }
+  }
+  return null;
+}
+
 /** Every sub-topic of every discovered topic, by id: what a request may name in `excludedSubtopics`. */
 export function getSubtopicIndex() {
   return buildSubtopicIndex(getNewTopics());
@@ -198,6 +237,29 @@ export function getSubtopicIndex() {
 
 export function countNewTopics() {
   return getNewTopics().length;
+}
+
+/** Every topic id and sub-topic id of a snapshot: a topic that merged into another is still counted as present. */
+function listedIds(snapshot) {
+  const ids = new Set();
+  for (const topic of snapshot?.topics || []) {
+    ids.add(topic.id);
+    for (const sub of topic.subtopics || []) ids.add(sub.id);
+  }
+  return ids;
+}
+
+const SHRINK_MIN_TOPICS = 20;
+const SHRINK_MAX_LOST_SHARE = 0.4;
+
+/** A plain sentence when `next` drops too many of the topics `previous` had, otherwise null. */
+export function shrinkProblem(previous, next) {
+  if (!previous || (previous.topics || []).length < SHRINK_MIN_TOPICS) return null;
+  const before = listedIds(previous);
+  const after = listedIds(next);
+  const lost = [...before].filter((id) => !after.has(id)).length;
+  if (lost / before.size <= SHRINK_MAX_LOST_SHARE) return null;
+  return `This refresh would have removed ${lost} of the ${before.size} topics in the list, which looks like a temporary problem on Microsoft Learn, so the list was not changed. If Microsoft Learn really did reorganize its pages, refresh again and the smaller list will be used.`;
 }
 
 // ── Service ──────────────────────────────────────────────────────────────────
@@ -217,7 +279,7 @@ export function createTopicService({ discover, config = topicConfig(), now = Dat
   let timer = null;
 
   function stateFor(product = DEFAULT_PRODUCT) {
-    if (!states.has(product)) states.set(product, { entry: null, started: false, inflight: null, lastAttemptAt: 0, lastError: null });
+    if (!states.has(product)) states.set(product, { entry: null, started: false, inflight: null, lastAttemptAt: 0, lastError: null, refusedHash: null });
     return states.get(product);
   }
 
@@ -232,6 +294,19 @@ export function createTopicService({ discover, config = topicConfig(), now = Dat
 
   const ageMs = (product) => (ensureLoaded(product) ? Math.max(0, now() - Date.parse(stateFor(product).entry.snapshot.generatedAt)) : null);
   const breakerOpen = () => now() < openUntil;
+
+  /**
+   * Setting the Copilot Studio list in the registry makes it forget every list it was not told about (that keeps tests apart).
+   * A real refresh must not do that: the planner would stop knowing the topics of every other product and the ones a person
+   * added, while the wizard, served from this service, still lists them. So the service hands the registry what it serves.
+   */
+  function publishOtherLists() {
+    for (const other of otherProductIds()) {
+      const entry = ensureLoaded(other);
+      if (entry) setProductTopicSource(other, entry);
+    }
+    setUserTopicsSource(userTopics());
+  }
 
   /** What the API reports for one product: the list, where it came from, and how fresh it is. */
   function view(product = DEFAULT_PRODUCT) {
@@ -267,11 +342,21 @@ export function createTopicService({ discover, config = topicConfig(), now = Dat
       const snapshot = await discover({ previous, signal, ...(product === DEFAULT_PRODUCT ? {} : { product }) });
       const problems = validateSnapshot(snapshot);
       if (problems.length) throw new Error(`Discovery produced an invalid snapshot: ${problems.slice(0, 3).join("; ")}`);
+      // A list that suddenly loses a large share of its topics is more likely a temporary problem on Microsoft Learn than a
+      // real change, so it is not saved. The same smaller list a second time is believed.
+      const shrunk = shrinkProblem(previous, snapshot);
+      if (shrunk && state.refusedHash !== snapshot.listHash) {
+        state.refusedHash = snapshot.listHash;
+        throw new Error(shrunk);
+      }
+      state.refusedHash = null;
       const changed = !previous || previous.listHash !== snapshot.listHash;
       writeJsonAtomic(productPaths(config, product).cachePath, snapshot);
       state.entry = { source: "cache", snapshot };
-      if (product === DEFAULT_PRODUCT) setTopicSource(state.entry);
-      else setProductTopicSource(product, state.entry);
+      if (product === DEFAULT_PRODUCT) {
+        setTopicSource(state.entry);
+        publishOtherLists();
+      } else setProductTopicSource(product, state.entry);
       failures = 0;
       state.lastError = null;
       return { ok: true, changed, refreshedAt: snapshot.generatedAt, topics: snapshot.topics.length, partial: Boolean(snapshot.partial) };
