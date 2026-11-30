@@ -4734,6 +4734,8 @@ async function lbGenerate() {
   const status = document.getElementById("lb-status");
   const cancelBtn = document.getElementById("lb-cancel-btn");
   labBuilder.busy = true;
+  // A refused build from a moment ago is no longer the state of things once another build starts.
+  if (typeof lbMissingStartBuild === "function") lbMissingStartBuild();
   if (btn) btn.disabled = true;
   if (typeof lbSyncNavControls === "function") lbSyncNavControls();
 
@@ -4773,7 +4775,14 @@ async function lbGenerate() {
       } catch {
         data = {};
       }
-      if (!res.ok) throw new Error(data.error || (typeof lbBuildFailureText === "function" ? lbBuildFailureText(res.status) : `Request failed (${res.status})`));
+      if (!res.ok) {
+        // The server no longer has some topics this page selected: name them and offer one button to remove them and build again.
+        if (res.status === 422 && Array.isArray(data.unknownTopics) && data.unknownTopics.length && typeof lbMissingOnBuildProblem === "function" && lbMissingOnBuildProblem(data)) {
+          if (status) status.textContent = "";
+          return;
+        }
+        throw new Error(data.error || (typeof lbBuildFailureText === "function" ? lbBuildFailureText(res.status) : `Request failed (${res.status})`));
+      }
 
       if (data.status === "cancelled") {
         if (status) status.textContent = "";
@@ -4796,6 +4805,7 @@ async function lbGenerate() {
       }
 
       lbShowResult(data);
+      if (typeof lbMissingReset === "function") lbMissingReset();
       lbGen.opened = data.labId;
       if (data.replacedLabId) {
         lbGenCloseOpened(data.replacedLabId);
