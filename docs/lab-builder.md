@@ -310,8 +310,10 @@ arrow, Home, and End keys move among the tabs of the current area.
       **Notices.** At most one message shows above the list, the most important first: an error
       (such as "Choose at least one topic before you review the lab."), then the level notice
       (with **Restore my choices**), then a note about the selection (a required prerequisite
-      that stays checked, a topic from another level, a prerequisite you turned off), then a
-      note about a product with nothing at your level, then the count. Further notes wait
+      that stays checked, an offer of a replacement for a topic that left the Microsoft Learn
+      list (*Add "X" instead? Add it*), a topic from another level, a prerequisite you turned
+      off), then a note about a product with nothing at your level, then the count. The topic
+      that left is named in the wizard's status line, not here. Further notes wait
       behind "2 more notes". The count ("Showing 5 topics for Level 200 (Intermediate) that
       match your search or filter") is shown while a search or filter narrows the list and is
       announced once typing pauses, not on every keystroke.
