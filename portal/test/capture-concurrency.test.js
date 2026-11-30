@@ -232,14 +232,16 @@ test("pairing keeps the owner on the code and the computer, never shows it, and 
   assert.ok(!JSON.stringify(store.status({ ownerKey: ALICE_KEY })).includes(ALICE_KEY));
 
   assert.deepEqual(store.listDevices({ ownerKey: ALICE_KEY }).map((d) => d.id), [alicePc.device.id], "a person sees their own computers");
-  assert.equal(store.listDevices().length, 2, "a caller nobody can tell apart sees them all");
+  assert.equal(store.listDevices().length, 0, "a caller nobody can tell apart sees no one's computers: they were paired by people");
+  assert.equal(store.listDevices({ all: true }).length, 2, "the portal's own bookkeeping still sees them all");
   assert.equal(store.status({ ownerKey: BOB_KEY }).connectedCount, 0);
   assert.equal(store.revokeDevice(alicePc.device.id, { ownerKey: BOB_KEY }), false, "nobody disconnects a computer another person paired");
+  assert.equal(store.revokeDevice(alicePc.device.id), false, "and neither does a caller nobody can tell apart");
   assert.equal(store.authenticate(alicePc.token).ok, true);
   assert.equal(store.revokeDevice(alicePc.device.id, { ownerKey: ALICE_KEY }), true);
   assert.equal(bobPc.ok, true);
 
-  // A file from before this change: no owner on the code or the computer.
+  // A file from before this change: schema 1, no owner on the code or the computer.
   const oldDir = tmp("pairing-old-");
   const old = createPairingStore({ dir: oldDir });
   const code = old.createCode({ createdBy: "someone@contoso.example" });
@@ -251,13 +253,18 @@ test("pairing keeps the owner on the code and the computer, never shows it, and 
   assert.equal(legacy.ok, true);
   const legacyState = JSON.parse(readFileSync(file, "utf8"));
   delete legacyState.devices[0].ownerKey;
+  legacyState.schema = 1;
   writeFileSync(file, JSON.stringify(legacyState));
-  assert.equal(old.authenticate(legacy.token).ok, true);
-  assert.equal(old.authenticate(legacy.token).ownerKey, null);
-  assert.equal(old.listDevices({ ownerKey: BOB_KEY }).length, 1, "a computer paired before owners existed works for everyone");
+  const migrated = createPairingStore({ dir: oldDir });
+  assert.equal(migrated.authenticate(legacy.token).ok, true);
+  assert.equal(migrated.authenticate(legacy.token).ownerKey, null);
+  assert.equal(migrated.listDevices({ ownerKey: BOB_KEY }).length, 0, "a computer paired before owners existed has no owner, so another person does not see it");
+  assert.equal(JSON.parse(readFileSync(file, "utf8")).devices[0].legacy, true, "it is marked once, on disk");
+  assert.equal(migrated.adoptLegacyDevices({ ownerKey: BOB_KEY }), 1, "and its person takes it over");
+  assert.equal(migrated.listDevices({ ownerKey: BOB_KEY }).length, 1);
 });
 
-test("a computer takes only its own person's captures (and ownerless ones); a computer paired before owners existed takes any", async () => {
+test("a computer takes only its own person's captures; a computer with no owner takes only captures with no owner", async () => {
   const app = await startApp();
   const alicePc = await pairComputer(app, ALICE, { name: "CONTOSO-PC" });
   const bobPc = await pairComputer(app, BOB, { name: "FABRIKAM-PC" });
@@ -274,22 +281,24 @@ test("a computer takes only its own person's captures (and ownerless ones); a co
   assertNoOwnerKey(claimed.text, "the job a computer is handed");
   assert.equal((await alicePc.complete(aliceJob.json.job.id)).status, 200);
 
-  // A capture with no owner (a caller nobody can tell apart) can be taken by anyone's computer.
+  // A capture with no owner (a caller nobody can tell apart) is taken only by a computer with no owner.
+  const anonymousPc = await pairComputer(app, null, { name: "NO-OWNER-PC" });
   const ownerless = await queueLab(app, null, labB.labId);
   assert.equal(ownerless.status, 201);
   assert.equal(ownerless.json.job.mine, null);
-  assert.equal((await bobPc.next()).json.job.id, ownerless.json.job.id);
-  assert.equal((await bobPc.complete(ownerless.json.job.id)).status, 200);
+  assert.equal((await bobPc.next()).status, 204, "a person's computer does not take a capture nobody owns");
+  assert.equal((await anonymousPc.next()).json.job.id, ownerless.json.job.id);
+  assert.equal((await anonymousPc.complete(ownerless.json.job.id)).status, 200);
 
-  // A computer paired before owners existed has no owner and takes any capture.
-  const legacyPc = await pairComputer(app, null, { name: "LEGACY-PC" });
+  // And a computer with no owner never takes a person's capture.
   const bobJob = await queueLab(app, BOB, labC.labId);
   assert.equal(bobJob.status, 201);
   assert.equal((await alicePc.next()).status, 204);
-  assert.equal((await legacyPc.next()).json.job.id, bobJob.json.job.id);
-  assert.equal((await legacyPc.complete(bobJob.json.job.id)).status, 200);
+  assert.equal((await anonymousPc.next()).status, 204, "a computer with no owner does not take another person's capture");
+  assert.equal((await bobPc.next()).json.job.id, bobJob.json.job.id);
+  assert.equal((await bobPc.complete(bobJob.json.job.id)).status, 200);
 
-  // A job file written before owners existed (no ownerKey at all) is read, shown, and taken like an ownerless one.
+  // A job file written before owners existed (no ownerKey at all) is read, shown, and taken like an ownerless one: by a computer with no owner.
   const jobs = createJobStore({ dir: join(app.dataDir, "capture-old") });
   const spec = { target: { type: "lab", labId: "contoso-lab" }, scope: { mode: "all", filenames: [], featureIds: [] }, options: {}, plan: { shots: [{ filename: "a.png", steps: [] }] } };
   const created = jobs.create(spec);
@@ -298,7 +307,8 @@ test("a computer takes only its own person's captures (and ownerless ones); a co
   delete saved.ownerKey;
   writeFileSync(file, JSON.stringify(saved));
   assert.equal(jobs.get(created.id, { viewerOwnerKey: ALICE_KEY }).mine, null);
-  assert.equal(jobs.claimNext({ id: "dev_bbbbbbbbbbbb", name: "PC", ownerKey: BOB_KEY }).job.id, created.id);
+  assert.equal(jobs.claimNext({ id: "dev_bbbbbbbbbbbb", name: "PC", ownerKey: BOB_KEY }), null);
+  assert.equal(jobs.claimNext({ id: "dev_bbbbbbbbbbbb", name: "PC", ownerKey: null }).job.id, created.id);
 });
 
 test("two or three computers asking at the same moment never both get the same capture", async () => {
@@ -491,7 +501,7 @@ test("a computer paired by someone else is not shown, not counted as connected, 
   const status = (as) => api(app.base, "GET", "/api/capture/status", { as }).then((r) => r.json);
   assert.equal((await status(ALICE)).companion.connected, true);
   assert.equal((await status(CAROL)).companion.connected, false, "another person's computer does not make this person look connected");
-  assert.equal((await status(null)).companion.connected, true, "a caller nobody can tell apart sees every computer");
+  assert.equal((await status(null)).companion.connected, false, "a caller nobody can tell apart does not see a computer a person paired");
   assert.deepEqual((await api(app.base, "GET", "/api/capture/devices", { as: CAROL })).json.devices, []);
   assert.equal((await api(app.base, "GET", "/api/capture/devices", { as: ALICE })).json.devices.length, 1);
 
@@ -878,14 +888,14 @@ test("computers not seen for a day are dropped from memory, every map stays boun
   const four = pair("CONTOSO-PC-4");
   store.heartbeat(four, {});
   assert.deepEqual(store.memoryStats(), { live: 1, persistedSeen: 1, commands: 0 }, "the three that went quiet, and the request nobody took, are forgotten");
-  assert.equal(store.listDevices().length, 4, "their saved records stay, so they are seen again when they come back");
+  assert.equal(store.listDevices({ ownerKey: ALICE_KEY }).length, 4, "their saved records stay, so they are seen again when they come back");
   store.heartbeat(one, {});
   assert.equal(store.memoryStats().live, 2);
 
   assert.equal(store.hasPendingCommands("dev_nobody0000"), false);
   assert.equal(store.memoryStats().commands, 0, "asking about a computer with no request does not remember it");
   store.queueCommand(four, { type: "setup-account", product: "copilot-studio" });
-  assert.equal(store.revokeDevice(four), true);
+  assert.equal(store.revokeDevice(four, { ownerKey: ALICE_KEY }), true);
   assert.deepEqual(store.memoryStats(), { live: 1, persistedSeen: 1, commands: 0 }, "a disconnected computer leaves nothing in any map");
 
   const crowded = createPairingStore({ dir: tmp("pairing-cap-"), now: () => clock });

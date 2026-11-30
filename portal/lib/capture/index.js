@@ -16,6 +16,7 @@ import { BAKED_CAPTURED_SCREENSHOTS_DIR, describeCapturedScreenshotsLocation, ge
 import { detectBrowserAvailability } from "../../../tools/screenshot-capture/lab-runner.mjs";
 import { productLabel } from "../../../tools/screenshot-capture/auth.mjs";
 import { validateTargets, missingRequirements } from "../../../tools/screenshot-capture/targets.mjs";
+import { setExtraHosts } from "../../../tools/screenshot-capture/host-allowlist.mjs";
 import { summarizeMissing } from "./classify.js";
 import { ACCOUNT_MIN_COMPANION, PRODUCT_ID_RE } from "./account.js";
 import { HANDOFF_MIN_COMPANION, creationState, requestedAgentSource, resolveAgentSource, withoutOwnAgentTargets } from "./agent-source.js";
@@ -118,6 +119,9 @@ export function createCapturePlatform({
   scheduleBlobSync = null,
 } = {}) {
   const captureDir = path.join(dataDir || resolvePortalDataDir(env), "capture");
+  // Hosts the person who runs this portal added for a sovereign cloud, from the portal's own environment: never from a request or a saved setting.
+  const extraHosts = setExtraHosts(String(env.PORTAL_EXTRA_CAPTURE_HOSTS || ""));
+  if (extraHosts.rejected.length) logger?.(`[capture] PORTAL_EXTRA_CAPTURE_HOSTS: not used (not a host name, or too broad): ${extraHosts.rejected.join(", ")}.`);
   const capturedDirs = () => ({ primary: capturedScreenshotsDir(env), search: capturedScreenshotsDirs(env) });
   const pairing = createPairingStore({ dir: captureDir, now });
   const jobs = createJobStore({ dir: captureDir, now, productLabel });
@@ -185,7 +189,8 @@ export function createCapturePlatform({
 
   /** The short capability summary every lab screenshot status carries. */
   function capabilities() {
-    const status = pairing.status();
+    // A summary for the whole portal (is any computer connected), not a list for one person: it names no one and no address.
+    const status = pairing.status({ all: true });
     return {
       companionConnected: status.connected,
       companionLastSeenAt: status.lastSeenAt,

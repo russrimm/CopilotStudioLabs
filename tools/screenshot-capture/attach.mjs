@@ -14,6 +14,12 @@
 // companion at a time; the browser process is ended when the companion closes it, stops, or crashes; and while it runs the
 // profile folder holds a small record of the browser's process number and port (see profile-guard.mjs), which is how a
 // browser left behind by a crash is recognized as this companion's own and used again instead of started twice.
+//
+// Why a port and not a pipe (security finding S16, decided): Playwright's own launcher (--launch=playwright) talks to its browser over
+// --remote-debugging-pipe and opens no port, but it refuses any other debugging switch and starts the browser with the automation
+// switches this launcher exists to avoid. `connectOverCDP` can only connect to an address, so an ordinary browser process needs a
+// debugging port. The port is picked by the operating system on every start, listens on this computer only, is never opened to web pages
+// (no --remote-allow-origins), and goes away with the browser. A person who does not want a port runs with --launch=playwright.
 
 import { spawn as nodeSpawn } from "node:child_process";
 import fs from "node:fs";

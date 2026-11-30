@@ -82,20 +82,20 @@ test("an interrupted navigation is retried with a pause, a closed browser never 
   const sleeps = [];
   const sleep = async (ms) => sleeps.push(ms);
   const flaky = createFakeApp({ screens: {}, gotoFailure: (_u, attempt) => (attempt < 2 ? new Error("page.goto: net::ERR_ABORTED") : null) });
-  await gotoWithRetry(flaky.page, "https://x.test/", { sleep });
+  await gotoWithRetry(flaky.page, "https://copilotstudio.microsoft.com/", { sleep });
   assert.deepEqual([flaky.log.goto.length, sleeps], [3, [1000, 3000]], "two retries, with a growing pause");
 
   const dead = createFakeApp({ screens: {}, gotoFailure: () => new Error("page.goto: net::ERR_ABORTED") });
-  await assert.rejects(gotoWithRetry(dead.page, "https://x.test/", { sleep: instant }), /ERR_ABORTED/);
+  await assert.rejects(gotoWithRetry(dead.page, "https://copilotstudio.microsoft.com/", { sleep: instant }), /ERR_ABORTED/);
   assert.equal(dead.log.goto.length, 3, "it gives up after two retries");
 
   const closed = createFakeApp({ screens: {}, gotoFailure: () => new Error("page.goto: Target page, context or browser has been closed") });
-  await assert.rejects(gotoWithRetry(closed.page, "https://x.test/", { sleep: instant }), BrowserClosedError);
+  await assert.rejects(gotoWithRetry(closed.page, "https://copilotstudio.microsoft.com/", { sleep: instant }), BrowserClosedError);
   assert.equal(closed.log.goto.length, 1, "no retry for a window that is gone");
 
   const landed = createFakeApp({ screens: {}, gotoFailure: () => Object.assign(new Error("net::ERR_ABORTED"), {}) });
-  landed.state.current = "https://x.test/start";
-  await gotoWithRetry(landed.page, "https://x.test/start", { sleep: instant });
+  landed.state.current = "https://copilotstudio.microsoft.com/start";
+  await gotoWithRetry(landed.page, "https://copilotstudio.microsoft.com/start", { sleep: instant });
   assert.equal(landed.log.goto.length, 1, "an interrupted navigation that already landed counts as done");
 });
 

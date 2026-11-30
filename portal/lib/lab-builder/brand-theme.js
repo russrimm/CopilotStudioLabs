@@ -13,6 +13,7 @@
 import { PRODUCT_NAME, currentProductName } from "../product-name.js";
 import { plainText } from "./plain-text.js";
 import { normalizeSharepointSiteName, validateSharepointSiteUrl } from "./sharepoint-site.js";
+import { checkTargetAddress } from "../../../tools/screenshot-capture/targets.mjs";
 
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/g;
 
@@ -295,7 +296,12 @@ export function validateBrandFields(input, fields) {
     if (!has(key)) continue;
     const checked = validateHttpsUrl(src[key]);
     if (!checked.valid) errors[key] = `${FIELD_LABELS[key]}: ${checked.error}`;
-    else values[key] = checked.url;
+    else {
+      // An address the companion will open must be on a Microsoft product site for what it is (the same rule the companion applies on its own computer).
+      const onList = ENVIRONMENT_URL_FIELDS.includes(key) && checked.url ? checkTargetAddress(key, checked.url) : { ok: true };
+      if (onList.ok) values[key] = checked.url;
+      else errors[key] = onList.error;
+    }
   }
 
   for (const key of EMAIL_FIELDS) {

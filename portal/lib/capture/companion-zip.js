@@ -26,6 +26,7 @@ export const COMPANION_FILES = Object.freeze([
   "tools/screenshot-capture/locator.mjs",
   "tools/screenshot-capture/readiness.mjs",
   "tools/screenshot-capture/targets.mjs",
+  "tools/screenshot-capture/host-allowlist.mjs",
   "tools/screenshot-capture/harness.mjs",
   "tools/screenshot-capture/harness-run.mjs",
   "tools/screenshot-capture/causes.mjs",

@@ -17,7 +17,8 @@ import { noteRecipeFailure, prepareScratchShot } from "./scratch.mjs";
 import { PANELS, landmarkNote } from "./automation.mjs";
 import { scoreLabels } from "./image-verify.mjs";
 import { resolveAutonomy } from "./guard.mjs";
-import { briefError, BrowserClosedError, classifyBrowserError, navigateWithSignIn, settleAddress } from "./lifecycle.mjs";
+import { briefError, BrowserClosedError, checkNavigationTarget, classifyBrowserError, navigateWithSignIn, settleAddress } from "./lifecycle.mjs";
+import { blockedAddressMessage, ignoredAddressMessage } from "./host-allowlist.mjs";
 import { recipeKeyForShot, toSharePayload, validateSharedRecipe } from "./recipes.mjs";
 import { startRecorder } from "./recorder.mjs";
 import { findControls, openNavigationItem, revealLabel } from "./locator.mjs";
@@ -34,10 +35,12 @@ import {
   REQUIREMENTS,
   addressForHarness,
   assessLanding,
+  checkEnvAddress,
   describePage,
   maskedPath,
   missingRequirements,
   parseCopilotStudioAddress,
+  targetEnvProduct,
   targetValuesFromJob,
   withoutOwnAgent,
 } from "./targets.mjs";
@@ -326,24 +329,35 @@ async function openCopilotStudio({ page, shot, session, env, effectiveMode, gate
 }
 
 /** Open a screen that is an address of its own (admin centers, a SharePoint site, a project). */
-async function openAddress({ page, shot, env, gate, trace, log, sleep, steps }) {
+export async function openAddress({ page, shot, env, gate, trace, log, sleep, steps }) {
   const route = shot.capture.route;
-  const override = route.urlEnv ? env?.[route.urlEnv] : null;
-  const url = override && /^https:\/\/\S+$/.test(override) ? override : route.url;
+  const candidate = route.urlEnv ? env?.[route.urlEnv] : null;
+  // The person's own address (a tenant's SharePoint site, a Foundry project) is used only when it is on a Microsoft product site for what it is for.
+  const checked = candidate ? checkEnvAddress(route.urlEnv, candidate) : null;
+  const override = checked?.ok && /^https:\/\/\S+$/.test(candidate) ? candidate : null;
+  if (candidate && !override) {
+    log?.(`  ${ignoredAddressMessage({ label: checked?.label, host: checked?.host })}`);
+    trace?.event("address-ignored", { setting: route.urlEnv, host: checked?.host || "" });
+  }
+  const url = override || route.url;
   if (!url || !/^https:\/\//i.test(url)) return { ok: true, partial: true };
+  const target = checkNavigationTarget(url);
+  if (!target.ok) {
+    trace?.event("navigation-blocked", { reason: "open-product-address", host: target.host, rule: target.reason, how: "asked" });
+    return failure("failed", "address-blocked", blockedAddressMessage(target.host), {});
+  }
   log?.(`  → Opening ${redactedAddress(url)}`);
   const before = maskedPath(page.url());
   const nav = await navigateWithSignIn({ page, url, gate, sleep, trace, log, reason: "open-product-address" });
   if (!nav.ok) return { signIn: nav.signIn };
-  const landed = await settleAddress(page, { sleep });
+  const landed = await settleAddress(page, { sleep, trace, log });
   record(steps, { action: "open", label: shot.capture.path?.[0] || "the page", ok: true, found: true, urlBefore: before, urlAfter: maskedPath(landed) });
   let expect = shot.capture.expect;
   if (override && expect) {
-    try {
-      expect = { ...expect, host: new URL(override).host };
-    } catch {
-      // Keep the plan's own host.
-    }
+    // The expected host comes from the product table, never from the address that was used: a different address cannot change what counts as the right place.
+    const product = targetEnvProduct(route.urlEnv) || String(shot.capture.product || shot.product || shot.authProfile || "");
+    const { host: _planHost, ...rest } = expect;
+    expect = { ...rest, product };
   }
   return { ok: true, landing: assessLanding(landed, expect ? { ...expect, strict: true } : null) };
 }

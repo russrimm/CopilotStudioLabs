@@ -16,8 +16,11 @@ import { getActiveBrand, readCustomization, resolveLabBrand } from "../branding-
 import { normalizeBrand } from "../lab-builder/brand-theme.js";
 import {
   REQUIREMENTS,
+  SAVED_TARGET_NOT_ALLOWED,
   TARGET_FIELDS,
   TARGET_FIELD_IDS,
+  checkEnvAddress,
+  checkTargetAddress,
   targetEnvFromValues,
   targetTextFromValues,
   validateTargetValue,
@@ -31,17 +34,21 @@ const SOURCE_LABELS = { request: "this capture", lab: "this lab", "lab-site": "t
  * @param {object|null} [options.profile] a stored brand profile to use instead of the lab's or the active one
  * @param {NodeJS.ProcessEnv} [options.env]
  * @param {{targets?: object, env?: object}} [options.request]
- * @returns {{values: Record<string, string>, sources: Record<string, string>, extraEnv: Record<string, string>}}
+ * @returns {{values: Record<string, string>, sources: Record<string, string>, extraEnv: Record<string, string>, rejected: Record<string, {source: string, message: string}>}}
+ *   `rejected` lists a saved address that is not on a Microsoft product site (it is never used).
  */
 export function resolveCaptureTargets({ manifest = null, profile = null, env = process.env, request = {} } = {}) {
   const values = {};
   const sources = {};
+  const rejected = {};
   const set = (id, value, source) => {
     if (values[id] || value === undefined || value === null || value === "") return;
     const checked = validateTargetValue(id, value);
     if (checked.ok && checked.value) {
       values[id] = checked.value;
       sources[id] = source;
+    } else if (!checked.ok && !checkTargetAddress(id, value).ok && !rejected[id]) {
+      rejected[id] = { source, message: SAVED_TARGET_NOT_ALLOWED };
     }
   };
 
@@ -55,6 +62,8 @@ export function resolveCaptureTargets({ manifest = null, profile = null, env = p
 
   const custom = manifest ? readCustomization(manifest) : null;
   for (const [id, value] of Object.entries(custom?.captureTargets || {})) set(id, value, "lab");
+  // A saved lab address that is not on a Microsoft product site was dropped when it was read; it is still reported.
+  for (const id of Object.keys(custom?.rejectedCaptureTargets || {})) if (!rejected[id]) rejected[id] = { source: "lab", message: SAVED_TARGET_NOT_ALLOWED };
 
   // A profile named in the request replaces the lab's own snapshot and the active profile, but the lab's own site (Step 7) still counts.
   const brand = profile
@@ -72,10 +81,10 @@ export function resolveCaptureTargets({ manifest = null, profile = null, env = p
 
   for (const field of TARGET_FIELDS) if (field.env) set(field.id, env?.[field.env], "server");
 
-  // Request variables that are not capture settings (a custom CAPTURE_* address) are passed through as they are.
+  // Request variables that are not capture settings (a custom CAPTURE_* address) are passed through as they are, when they are on a Microsoft product site.
   const extraEnv = {};
-  for (const [name, value] of Object.entries(request.env || {})) if (!known.has(name)) extraEnv[name] = value;
-  return { values, sources, extraEnv };
+  for (const [name, value] of Object.entries(request.env || {})) if (!known.has(name) && checkEnvAddress(name, value).ok) extraEnv[name] = value;
+  return { values, sources, extraEnv, rejected };
 }
 
 /** What a job carries: addresses as CAPTURE_* variables and names as settings. */
@@ -101,6 +110,8 @@ export function describeCaptureTargets(resolved, shots = []) {
     value: resolved.values[field.id] || "",
     source: resolved.sources[field.id] || null,
     sourceLabel: SOURCE_LABELS[resolved.sources[field.id]] || null,
+    // A saved address that is not on a Microsoft product site is never used; say so next to the setting, with where it is saved.
+    ...(resolved.rejected?.[field.id] ? { error: resolved.rejected[field.id].message, errorSourceLabel: SOURCE_LABELS[resolved.rejected[field.id].source] || null } : {}),
   }));
   const requirements = [];
   const counts = new Map();

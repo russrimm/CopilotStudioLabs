@@ -122,7 +122,8 @@ test("the preview host is Copilot Studio too: it is the same environment, never 
   const agent = parseCopilotStudioAddress(`${preview}/bots/${BOT}/overview`);
   assert.deepEqual([agent.ok, agent.host, agent.hostKind, agent.envId, agent.botId, agent.section], [true, "copilotstudio.preview.microsoft.com", "classic", ENV, BOT, "overview"]);
   assert.equal(parseCopilotStudioAddress(`${base}/agents`).hostKind, "default");
-  assert.equal(parseCopilotStudioAddress("https://copilotstudio.preview.microsoft.com.example.com/environments/x").hostKind, null, "a look-alike host is on neither experience host");
+  assert.equal(parseCopilotStudioAddress("https://copilotstudio.preview.microsoft.com.example.com/environments/x").ok, false, "a look-alike host is not Copilot Studio at all");
+  assert.equal(parseCopilotStudioAddress("https://copilotstudio.attacker.example/environments/x/bots/y").ok, false, "copilotstudio.<any domain> is not Copilot Studio");
   assert.equal(parseCopilotStudioAddress("https://example.com/environments/x/bots/y").ok, false);
   assert.equal(sameEnvironment(`${base}/agents`, `${preview}/bots/${BOT}/overview`), true, "the same environment on the other host");
   assert.equal(sameEnvironment(`${base}/agents`, `https://copilotstudio.preview.microsoft.com/environments/${BOT}/home`), false, "another environment is still another environment");

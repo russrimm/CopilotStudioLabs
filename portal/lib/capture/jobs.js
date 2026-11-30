@@ -18,10 +18,10 @@ import path from "node:path";
 
 import { cleanText, readJson, writeJsonAtomic } from "./store-util.js";
 import { cleanAccount, cleanNeedsAccount } from "./account.js";
-import { canServe, cleanOwnerKey, mineFlag } from "./owner.js";
+import { canSee, canServe, cleanOwnerKey, mineFlag } from "./owner.js";
 import { CAUSES, causeForVerification, describeCause } from "../../../tools/screenshot-capture/causes.mjs";
 import { sanitizeSetupEvidence } from "../../../tools/screenshot-capture/image-verify.mjs";
-import { REQUIREMENTS, effectiveModeFor, missingRequirements, targetValuesFromJob, validateTargets } from "../../../tools/screenshot-capture/targets.mjs";
+import { REQUIREMENTS, checkEnvAddress, effectiveModeFor, missingRequirements, targetValuesFromJob, validateTargets } from "../../../tools/screenshot-capture/targets.mjs";
 import { BLOCKERS, STAGES, normalizeAgentSource } from "../../../tools/screenshot-capture/walkthrough.mjs";
 import { fallbackReason } from "./agent-source.js";
 
@@ -92,6 +92,12 @@ export function validateCaptureEnv(env) {
       if (url.protocol !== "https:" || url.username || url.password || !url.hostname) throw new Error("bad");
     } catch {
       errors.push(`${name} must be an https URL without a user name or password.`);
+      continue;
+    }
+    // The address must be on a Microsoft product site for what it is for (the computer checks again before it opens anything).
+    const onList = checkEnvAddress(name, value);
+    if (!onList.ok) {
+      errors.push(onList.error || `${name} must be an address on a Microsoft product site.`);
       continue;
     }
     clean[name] = value;
@@ -616,7 +622,7 @@ export function createJobStore({
     const signedIn = new Set(signedInProducts);
     const cutoff = now() - SIGN_IN_NEED_MAX_AGE_MS;
     for (const job of readAll()
-      .filter((j) => canServe(j.ownerKey, viewerOwnerKey))
+      .filter((j) => canSee(j.ownerKey, viewerOwnerKey))
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
       .slice(0, 20)
       .map((j) => summarize(j, productLabel))) {
@@ -641,8 +647,9 @@ export function createJobStore({
    * Give a device its next job. A device that asks again while it still holds
    * an unfinished job gets that job back (a restarted companion resumes it).
    *
-   * A computer paired by a person (`device.ownerKey`) only takes jobs that person started, or jobs with no owner. A computer
-   * paired before owners existed has no owner and takes any job: the migration rule, so nothing already paired stops working.
+   * A computer takes only the jobs of its own owner (`canServe` in owner.js): one paired by a person takes that person's jobs, and one
+   * paired with no owner takes jobs with no owner. A job another owner started is never given to it. A computer paired before owners
+   * existed is adopted by its person first (`adoptLegacyDevices` in pairing.js), so nothing already paired is left without an owner.
    *
    * Choosing the job and saving the claim happen in one synchronous run, so two computers asking at the same moment can never
    * both get the same job.
