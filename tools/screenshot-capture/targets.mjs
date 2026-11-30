@@ -13,6 +13,7 @@
 
 import { cleanExpectedLabels } from "./labels.mjs";
 import { CLASSIC_EXPERIENCE_HOST, DEFAULT_EXPERIENCE_HOST, experienceHostKind, experienceOriginFor } from "./harness.mjs";
+import { allowedHostsFor, checkAddress, isProductHost, SAVED_ADDRESS_NOT_ALLOWED } from "./host-allowlist.mjs";
 
 // ── Settings ───────────────────────────────────────────────────────────────
 
@@ -46,12 +47,66 @@ export function envNameForField(id) {
   return targetField(id)?.env || null;
 }
 
-const COPILOT_STUDIO_HOST_RE = /(?:^|\.)copilotstudio\./i;
 const COPILOT_STUDIO_HOST_TEXT = `${DEFAULT_EXPERIENCE_HOST} or ${CLASSIC_EXPERIENCE_HOST}`;
+
+/** Whether a host is Copilot Studio itself (the two hosts, anchored, plus any the person added on their own computer). */
+const isCopilotStudioHost = (host) => isProductHost(host, "copilot-studio-address");
+
+/** The product whose hosts a setting's address must be on. The two Copilot Studio address settings must be on Copilot Studio itself. */
+function hostProductOf(field) {
+  return field.family === "copilot-studio" ? "copilot-studio-address" : field.product;
+}
+
+/** A few of a product's hosts, as written, for a message ("*.sharepoint.com, admin.microsoft.com"). */
+function exampleHosts(product, count = 3) {
+  const list = allowedHostsFor(product);
+  const listed = new Set(list);
+  const picks = list.filter((entry) => !(entry.startsWith("*.") && listed.has(entry.slice(2))));
+  return picks.slice(0, count).join(", ");
+}
+
+/**
+ * Whether a saved or supplied address for a setting is on the hosts its product allows. The same check the portal makes when an
+ * address is saved and the computer makes before it opens one. An empty value passes (it means "not set").
+ * @returns {{ok: boolean, host?: string, error?: string}}
+ */
+export function checkTargetAddress(id, raw) {
+  const field = targetField(id);
+  if (!field || field.kind !== "url" || !String(raw ?? "").trim()) return { ok: true };
+  const checked = checkAddress(String(raw).trim(), { product: hostProductOf(field) });
+  if (checked.ok) return { ok: true, host: checked.host };
+  return { ok: false, host: checked.host, error: addressError(field, checked) };
+}
+
+function addressError(field, checked) {
+  if (checked.reason === "host-not-allowed") {
+    const where = field.family === "copilot-studio" ? `a Copilot Studio address (${COPILOT_STUDIO_HOST_TEXT})` : `an address on a Microsoft product site (${exampleHosts(hostProductOf(field))})`;
+    return `${field.label} must be ${where}. ${checked.host} is not one.`;
+  }
+  if (checked.reason === "not-a-host-name") return `${field.label} must use a Microsoft product site name, not an IP number or a made-up name.`;
+  if (checked.reason === "port") return `${field.label} must not name a port.`;
+  return `${field.label} must be a web address that starts with https://.`;
+}
+
+/** What a person reads for an address that is already saved but is not allowed. */
+export const SAVED_TARGET_NOT_ALLOWED = SAVED_ADDRESS_NOT_ALLOWED;
+
+/**
+ * Check an address a job carries in a CAPTURE_* variable: a variable that is one of the settings is checked against its product's hosts, any
+ * other against every product's. `label` names the setting for a message.
+ * @returns {{ok: boolean, host?: string, label: string, error?: string}}
+ */
+export function checkEnvAddress(name, raw) {
+  const field = TARGET_FIELDS.find((f) => f.env === name);
+  if (field) return { ...checkTargetAddress(field.id, raw), label: field.label };
+  const checked = checkAddress(String(raw ?? "").trim(), {});
+  return checked.ok ? { ok: true, host: checked.host, label: "" } : { ok: false, host: checked.host, error: checked.message, label: "" };
+}
 
 /**
  * Check one setting. An empty value is valid and means "not set". Addresses must be https without a user name or
- * password; Copilot Studio addresses must be Copilot Studio; an agent address must point at an agent.
+ * password and must be on the hosts the setting's product uses (see host-allowlist.mjs); Copilot Studio addresses must
+ * be Copilot Studio; an agent address must point at an agent.
  * @returns {{ok: boolean, value: string, error?: string}}
  */
 export function validateTargetValue(id, raw) {
@@ -74,8 +129,9 @@ export function validateTargetValue(id, raw) {
   if (url.protocol !== "https:") return { ok: false, value: "", error: `${field.label} must start with https://. Other addresses are not used.` };
   if (url.username || url.password) return { ok: false, value: "", error: `Remove the user name and password from the ${field.label.toLowerCase()}.` };
   if (!url.hostname || !url.hostname.includes(".")) return { ok: false, value: "", error: `${field.label} must be a full web address.` };
+  const onList = checkTargetAddress(id, text);
+  if (!onList.ok) return { ok: false, value: "", error: onList.error };
   if (field.family === "copilot-studio") {
-    if (!COPILOT_STUDIO_HOST_RE.test(url.hostname)) return { ok: false, value: "", error: `${field.label} must be a Copilot Studio address (${COPILOT_STUDIO_HOST_TEXT}).` };
     if (field.agent && !parseCopilotStudioAddress(text).botId) {
       return { ok: false, value: "", error: "That address does not point at an agent. Open your agent in Copilot Studio and copy the address from the address bar." };
     }
@@ -120,11 +176,16 @@ export function targetTextFromValues(values) {
   return out;
 }
 
-/** Settings as a job carries them: addresses in `env`, names in `text`. */
+/** The product a CAPTURE_* variable is for, or "" for a variable that is not one of the settings. */
+export function targetEnvProduct(name) {
+  return TARGET_FIELDS.find((f) => f.env === name)?.product || "";
+}
+
+/** Settings as a job carries them: addresses in `env`, names in `text`. An address that is not on a Microsoft product site for its setting is left out. */
 export function targetValuesFromJob(env, text) {
   const values = {};
   for (const field of TARGET_FIELDS) {
-    if (field.env && typeof env?.[field.env] === "string" && env[field.env]) values[field.id] = env[field.env];
+    if (field.env && typeof env?.[field.env] === "string" && env[field.env] && checkTargetAddress(field.id, env[field.env]).ok) values[field.id] = env[field.env];
     if (field.kind === "text" && typeof text?.[field.id] === "string" && text[field.id]) values[field.id] = text[field.id];
   }
   return values;
@@ -215,7 +276,7 @@ export function parseCopilotStudioAddress(raw) {
   } catch {
     return { ok: false };
   }
-  if (url.protocol !== "https:" || !COPILOT_STUDIO_HOST_RE.test(url.hostname)) return { ok: false };
+  if (url.protocol !== "https:" || url.username || url.password || url.port || !isCopilotStudioHost(url.hostname)) return { ok: false };
   const segs = url.pathname.split("/").filter(Boolean);
   const out = { ok: true, origin: url.origin, host: url.hostname, hostKind: experienceHostKind(url.hostname), envId: null, botId: null, area: null, section: null, envBase: null, agentBase: null };
   if (segs[0] !== "environments" || !segs[1]) return out;
@@ -352,6 +413,16 @@ export function assessLanding(finalUrl, expect) {
       return { state: paths.includes(parsed.section || "overview") ? "match" : "mismatch", page, expected };
     }
     return { state: !parsed.botId && paths.includes(parsed.area) ? "match" : "mismatch", page, expected };
+  }
+  // An address the person gave (a tenant's own site, a project) is judged by the product's own hosts, never by the host that address names:
+  // the expected host comes from the product table, so a changed address cannot change what counts as landing in the right place.
+  if (expect.family === "url" && expect.product) {
+    try {
+      const url = new URL(finalUrl);
+      return { state: isProductHost(url.hostname, expect.product) ? "match" : "mismatch", page, expected };
+    } catch {
+      return { state: "unknown", page, expected };
+    }
   }
   if (expect.family === "url" && expect.host) {
     try {

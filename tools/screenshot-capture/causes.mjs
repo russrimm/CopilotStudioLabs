@@ -10,6 +10,7 @@ export const CAUSES = Object.freeze({
   "sign-in": { code: "sign-in", title: "Sign-in needed", fix: "Sign in in the companion's browser window, then retake.", fixAction: "retry", tone: "warn" },
   "needs-account": { code: "needs-account", title: "Signed in to the wrong account", fix: "Choose which account to use: sign in with the account that owns your agent or site (for example your demo tenant), then retake.", fixAction: "account", tone: "warn" },
   "wrong-screen": { code: "wrong-screen", title: "The wrong screen was open", fix: "Retake with “Retake guided”, or check the agent address in Capture settings.", fixAction: "guided", tone: "warn" },
+  "address-blocked": { code: "address-blocked", title: "The address is not a Microsoft product site", fix: "The computer did not open it. Replace the address in Capture settings with one on a Microsoft product site, then retake.", fixAction: "settings", tone: "warn" },
   "control-not-found": { code: "control-not-found", title: "A control could not be found", fix: "Use “Retake guided” and open the screen yourself.", fixAction: "guided", tone: "warn" },
   "blank-page": { code: "blank-page", title: "The page did not finish loading", fix: "Retake it. If it keeps happening, check that the page opens in the companion's browser.", fixAction: "retry", tone: "warn" },
   "navigation-failed": { code: "navigation-failed", title: "The page could not be opened", fix: "Check your connection and retake.", fixAction: "retry", tone: "warn" },

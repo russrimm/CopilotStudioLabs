@@ -36,6 +36,8 @@ const FAILED_WINDOW_MS = 10 * 60 * 1000;
 const REVOKED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const KNOWN_PLATFORMS = new Set(["win32", "darwin", "linux"]);
 const PRODUCT_ID_RE = /^[a-z0-9-]{1,60}$/;
+/** 2: every computer that was paired with no owner (before owners existed, or by a caller nobody could identify) is marked `legacy`. */
+const STORE_SCHEMA = 2;
 
 function sha256(value) {
   return createHash("sha256").update(value).digest();
@@ -111,10 +113,17 @@ export function createPairingStore({
 
   const load = () => {
     const state = readJson(file, null);
+    const devices = Array.isArray(state?.devices) ? state.devices : [];
+    // The migration from schema 1: a computer with no owner key was paired before owners existed. It is marked once, so it can be told apart
+    // from a computer that is deliberately ownerless (paired after this change by a caller with no identity) and is adopted by its person
+    // the first time they use the portal from the computer that runs it (see adoptLegacyDevices).
+    if (state && !(Number(state.schema) >= STORE_SCHEMA)) {
+      for (const device of devices) if (!cleanOwnerKey(device.ownerKey)) device.legacy = true;
+    }
     return {
-      schema: 1,
+      schema: STORE_SCHEMA,
       codes: Array.isArray(state?.codes) ? state.codes : [],
-      devices: Array.isArray(state?.devices) ? state.devices : [],
+      devices,
     };
   };
 
@@ -123,6 +132,14 @@ export function createPairingStore({
     state.codes = state.codes.filter((c) => c.expiresAt > t).slice(-MAX_ACTIVE_CODES);
     state.devices = state.devices.filter((d) => !d.revokedAt || t - Date.parse(d.revokedAt) < REVOKED_RETENTION_MS);
     writeJsonAtomic(file, state);
+  }
+
+  // A file from before the schema change is rewritten once, now, so the marks are on disk before anything else touches it.
+  try {
+    const stored = readJson(file, null);
+    if (stored && !(Number(stored.schema) >= STORE_SCHEMA)) save(load());
+  } catch {
+    // Read only or locked: the marks are applied on every read until a later write succeeds.
   }
 
   /**
@@ -246,7 +263,7 @@ export function createPairingStore({
   /** Record that a companion is alive, what it reports, and what it is signed in to. Omitted fields keep their last value. */
   function heartbeat(deviceId, info = {}) {
     const t = now();
-    const previous = live.get(deviceId) || listDevices({ includeRevoked: true }).find((d) => d.id === deviceId) || {};
+    const previous = live.get(deviceId) || listDevices({ includeRevoked: true, all: true }).find((d) => d.id === deviceId) || {};
     const entry = {
       lastSeenAt: new Date(t).toISOString(),
       touchedAt: t,
@@ -302,7 +319,7 @@ export function createPairingStore({
     const list = freshCommands(deviceId).filter((c) => !(c.type === entry.type && c.product === entry.product));
     list.push(entry);
     commands.set(deviceId, list);
-    const known = live.get(deviceId) || listDevices({ includeRevoked: true }).find((d) => d.id === deviceId) || null;
+    const known = live.get(deviceId) || listDevices({ includeRevoked: true, all: true }).find((d) => d.id === deviceId) || null;
     const base = known ? { lastSeenAt: known.lastSeenAt, companionVersion: known.companionVersion, signedInProducts: known.signedInProducts, busy: known.busy, account: known.account ?? null } : {};
     live.set(deviceId, { ...base, touchedAt: now(), accountSetup: { id, product: entry.product, state: "requested", message: "Waiting for your computer to open the sign-in window." } });
     pruneMemory();
@@ -322,18 +339,19 @@ export function createPairingStore({
   }
 
   /**
-   * The paired computers. With `ownerKey`, only those that work for that person: their own, and any paired before owners
-   * existed. Without one (a caller nobody can tell apart), every computer.
+   * The paired computers that work for `ownerKey`, and no others: a person's own, or, for a caller with no owner, those paired with no owner.
+   * A caller never sees another owner's computers. `all: true` is for the portal's own bookkeeping (a heartbeat, a summary of how many
+   * computers are connected); nothing a caller sends can turn it on.
    */
-  function listDevices({ includeRevoked = false, ownerKey = null } = {}) {
+  function listDevices({ includeRevoked = false, ownerKey = null, all = false } = {}) {
     const t = now();
     return load()
-      .devices.filter((d) => (includeRevoked || !d.revokedAt) && canServe(d.ownerKey, ownerKey))
+      .devices.filter((d) => (includeRevoked || !d.revokedAt) && (all === true || canServe(d.ownerKey, ownerKey)))
       .map((d) => publicDevice(d, { now: t, onlineMs, live: live.get(d.id) }))
       .sort((a, b) => String(b.lastSeenAt || b.createdAt).localeCompare(String(a.lastSeenAt || a.createdAt)));
   }
 
-  /** Disconnect a computer. A computer another person paired is left alone (reported as not found). */
+  /** Disconnect a computer. A computer another owner paired is left alone (reported as not found). */
   function revokeDevice(deviceId, { ownerKey = null } = {}) {
     const state = load();
     const device = state.devices.find((d) => d.id === String(deviceId));
@@ -346,9 +364,31 @@ export function createPairingStore({
     return true;
   }
 
+  /**
+   * The migration for computers paired before owners existed. Such a computer has no owner, so it would serve nobody; the first person who
+   * uses the portal from the computer that runs it (a request from this computer, see `isLocalRequest` in owner.js, with an owner key) takes
+   * it over, once. Never called for a request that came over the network. Returns how many computers were adopted.
+   */
+  function adoptLegacyDevices({ ownerKey = null } = {}) {
+    const owner = cleanOwnerKey(ownerKey);
+    if (!owner) return 0;
+    const state = load();
+    let adopted = 0;
+    for (const device of state.devices) {
+      if (device.legacy === true && !device.revokedAt && !cleanOwnerKey(device.ownerKey)) {
+        device.ownerKey = owner;
+        delete device.legacy;
+        device.adoptedAt = new Date(now()).toISOString();
+        adopted += 1;
+      }
+    }
+    if (adopted) save(state);
+    return adopted;
+  }
+
   /** What the portal shows: is a companion connected, since when, and signed in to which products. */
-  function status({ ownerKey = null } = {}) {
-    const devices = listDevices({ ownerKey });
+  function status({ ownerKey = null, all = false } = {}) {
+    const devices = listDevices({ ownerKey, all });
     const connected = devices.filter((d) => d.connected);
     const lastSeenAt = devices.map((d) => d.lastSeenAt).filter(Boolean).sort().pop() || null;
     // Which account the screenshots come from, from the computer that checked in most recently and said (older companions do not).
@@ -370,5 +410,5 @@ export function createPairingStore({
   /** How many computers each in-memory map holds (for tests and diagnostics). */
   const memoryStats = () => ({ live: live.size, persistedSeen: persistedSeen.size, commands: commands.size });
 
-  return { createCode, exchangeCode, authenticate, heartbeat, listDevices, revokeDevice, status, queueCommand, takeCommands, hasPendingCommands, memoryStats };
+  return { createCode, exchangeCode, authenticate, heartbeat, listDevices, revokeDevice, adoptLegacyDevices, status, queueCommand, takeCommands, hasPendingCommands, memoryStats };
 }

@@ -477,7 +477,7 @@ test("runJob reports sign-in needs, rejected images, and missing browsers withou
     client,
     claimed: claimedJob([
       baseShot({ filename: "ok.png" }),
-      baseShot({ filename: "signin.png", startUrl: "https://needs-signin.example.com/", steps: [{ action: "navigate", url: "https://needs-signin.example.com/" }, { action: "screenshot" }] }),
+      baseShot({ filename: "signin.png", startUrl: "https://copilotstudio.microsoft.com/needs-signin", steps: [{ action: "navigate", url: "https://copilotstudio.microsoft.com/needs-signin" }, { action: "screenshot" }] }),
     ]),
     home,
     playwright: fake.playwright,

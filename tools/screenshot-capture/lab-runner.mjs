@@ -34,7 +34,7 @@ import { classifyUrl, createAuthGate, redactedAddress } from "./auth.mjs";
 import { createCaptureSession, runCaptureShot } from "./capture-run.mjs";
 import { DESTRUCTIVE_LABEL_RE, blockedInstructionReason, blockedLabelReason } from "./guard.mjs";
 import { detectInstalledBrowsers } from "./browsers.mjs";
-import { navigateWithSignIn } from "./lifecycle.mjs";
+import { guardBrowserContext, navigateWithSignIn } from "./lifecycle.mjs";
 import { NAVIGATION_ROLES, findControls } from "./locator.mjs";
 import { resolveShotUrl, resolveStartUrl } from "./manifests.mjs";
 import { readinessBudgets, waitUntilReady } from "./readiness.mjs";
@@ -903,6 +903,7 @@ export async function runGeneratedLabCapture(options = {}) {
         }
 
         const page = context.pages()[0] || (await context.newPage());
+        guardBrowserContext(context);
         // One sign-in gate per product profile: the person is asked once, and a failed sign-in stops the rest of this profile.
         const signInGate = createAuthGate({
           product: profile,

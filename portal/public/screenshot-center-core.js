@@ -1274,6 +1274,7 @@ function scTargetFields(targets) {
       value: typeof field.value === "string" ? field.value.slice(0, 2048) : "",
       set: field.set === true,
       sourceLabel: scText(field.sourceLabel, 80).replace(/^from\s+/i, ""),
+      error: scText(field.error, 200),
     }));
 }
 

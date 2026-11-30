@@ -38,21 +38,22 @@ import { blockedInstructionReason, blockedLabelReason, resolveAutonomy } from ".
 import { deleteOldSignIn, describeHomeState, migrateLegacyHome, oldSignInAdvice, resolveHome, syncedHomeMessage } from "./home.mjs";
 import { EVIDENCE_VERSION, verifyImage } from "./image-verify.mjs";
 import { detectBrowserAvailability, executePlaywrightLabShot, loadPlaywrightModule } from "./lab-runner.mjs";
-import { briefError, classifyBrowserError, ensureLivePage, gotoWithRetry, watchContext } from "./lifecycle.mjs";
+import { briefError, checkNavigationTarget, classifyBrowserError, ensureLivePage, gotoWithRetry, guardBrowserContext, watchContext } from "./lifecycle.mjs";
+import { ignoredAddressMessage, setExtraHosts } from "./host-allowlist.mjs";
 import { UNSAFE_PROFILE_MESSAGE, createProfileWaiter, isDefaultBrowserDir, isProfileInUseFailure } from "./profile-guard.mjs";
 import { dryRunPlan } from "./dry-run.mjs";
 import { createPracticeRegistry, summarizeCreated, writePracticeReport } from "./practice.mjs";
 import { createRecipeStore } from "./recipes.mjs";
 import { applyRedaction, burnCalloutMarkers, clearOverlays, collectVisibleLabels, readPageSignals, scrubSensitiveText } from "./redact.mjs";
 import { diagnosisLines, signInReport } from "./signin-diagnosis.mjs";
-import { effectiveModeFor, maskedAddress, targetField, targetValuesFromJob, validateTargetValue } from "./targets.mjs";
+import { checkEnvAddress, effectiveModeFor, maskedAddress, targetField, targetValuesFromJob, validateTargetValue } from "./targets.mjs";
 import { createTrace, traceFilePath } from "./trace.mjs";
 import { normalizeAgentSource, orderCreationFirst, resolveStage } from "./walkthrough.mjs";
 import { HARNESS_LABELS, harnessPlan } from "./harness.mjs";
 import { forgetClassicPage, harnessGapMessage, orderByHarness, wantedHarness, workPageOf } from "./harness-run.mjs";
 import { startAgainLines } from "./start-hint.mjs";
 
-export const COMPANION_VERSION = "1.8.4";
+export const COMPANION_VERSION = "1.8.5";
 export const MIN_NODE_MAJOR = 20;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_NAME = ".companion.json";
@@ -91,6 +92,7 @@ Options:
   --launch=auto|attach|playwright   How Edge or Chrome is started. attach (the default for them) starts your normal browser and connects to it, which keeps work sign-in working; playwright uses the automation launcher
   --callouts=sidecar|burn|none   Numbered callouts: save positions only (default), draw them on the image, or skip
   --mask=<text>[,<text>]         Extra text to hide (for example your tenant name)
+  --allow-host=<host>            Advanced: also open this Microsoft host, for a sovereign cloud (for example --allow-host=*.sharepoint.us). Repeat it or separate hosts with commas. Only you can set this: the portal cannot. COMPANION_EXTRA_HOSTS in this computer's environment does the same
   --no-redact                    Do not hide account details (not recommended)
   --headless                     No visible window. It cannot sign in, so use it only for public pages and automated checks
   --background                   Run in a hidden window when a sign-in is already saved; a visible window opens if the product asks you to sign in again
@@ -112,7 +114,7 @@ Options:
 `;
 }
 
-const parseDefaults = () => ({ watch: true, once: false, waitSec: 0, callouts: null, maskTerms: [], redact: true, intervalSec: 4, signInWaitSec: SIGN_IN_WAIT_MS / 1000, verbose: false, browser: "auto", launch: "auto", debug: false, trace: null, forgetSignin: null, accountMode: null, setupAccount: null });
+const parseDefaults = () => ({ watch: true, once: false, waitSec: 0, callouts: null, maskTerms: [], allowHosts: [], redact: true, intervalSec: 4, signInWaitSec: SIGN_IN_WAIT_MS / 1000, verbose: false, browser: "auto", launch: "auto", debug: false, trace: null, forgetSignin: null, accountMode: null, setupAccount: null });
 
 export function parseArgs(argv = []) {
   const opts = parseDefaults();
@@ -218,7 +220,10 @@ export function parseArgs(argv = []) {
       if (!["sidecar", "burn", "none"].includes(v)) opts.error = `--callouts must be sidecar, burn, or none (got "${v}").`;
       else opts.callouts = v;
     } else if ((v = valued("mask")) !== undefined) opts.maskTerms.push(...String(v).split(",").map((t) => t.trim()).filter(Boolean));
-    else opts.error = `I do not know the option "${arg}". Run with --help to see the options.`;
+    else if ((v = valued("allow-host")) !== undefined) {
+      if (!v || v === true) opts.error = "--allow-host needs a host name, for example --allow-host=*.sharepoint.us.";
+      else opts.allowHosts.push(...String(v).split(/[\s,;]+/).filter(Boolean));
+    } else opts.error = `I do not know the option "${arg}". Run with --help to see the options.`;
   }
   if (opts.once) opts.watch = false;
   return opts;
@@ -501,21 +506,30 @@ export function createPortalClient({ portal, token = null, fetchImpl = globalThi
 const mimeFor = (filename) => (/\.jpe?g$/i.test(filename) ? "image/jpeg" : /\.webp$/i.test(filename) ? "image/webp" : "image/png");
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Only CAPTURE_* variables with https addresses are used from a job. */
-export function jobEnvironment(jobEnv, base = process.env) {
+/**
+ * Only CAPTURE_* variables with https addresses are used from a job, and only when the address is on a Microsoft product site for what the
+ * variable is for (see host-allowlist.mjs). Any other address is left out and, when `rejected` is an array, listed in it as
+ * `{name, label, host}`: the portal's address is a request, and this computer decides.
+ */
+export function jobEnvironment(jobEnv, base = process.env, { rejected = null } = {}) {
   const env = { ...base };
   for (const [name, value] of Object.entries(jobEnv || {})) {
-    if (/^CAPTURE_[A-Z0-9_]{1,80}$/.test(name) && /^https:\/\/\S+$/.test(String(value))) env[name] = value;
+    if (!/^CAPTURE_[A-Z0-9_]{1,80}$/.test(name) || !/^https:\/\/\S+$/.test(String(value))) continue;
+    const checked = checkEnvAddress(name, value);
+    if (checked.ok) env[name] = value;
+    else if (Array.isArray(rejected)) rejected.push({ name, label: checked.label || "", host: checked.host || "" });
   }
   return env;
 }
+
+/** The one sentence a person reads when an address the portal sent was left out is built in host-allowlist.mjs (`ignoredAddressMessage`). */
 
 /** Keep allowed actions only, and drop any step aimed at a control that deletes something, signs in or out, or switches the account. */
 export function safeSteps(steps) {
   const kept = [];
   for (const step of Array.isArray(steps) ? steps : []) {
     if (!ALLOWED_ACTIONS.has(step?.action)) continue;
-    if (step.action === "navigate" && !/^https:\/\//i.test(String(step.url || ""))) continue;
+    if (step.action === "navigate" && (!/^https:\/\//i.test(String(step.url || "")) || !checkNavigationTarget(step.url).ok)) continue;
     if (["stepThrough", "click", "clickBestEffort"].includes(step.action)) {
       if (blockedInstructionReason(step.instruction)) continue;
       const labels = (Array.isArray(step.labels) ? step.labels : step.label ? [step.label] : []).filter((l) => !blockedLabelReason(l));
@@ -592,6 +606,8 @@ export async function openProfile({ playwright, home, profile, kinds, headless =
         }
       }
       if (!context) context = await launchBrowser({ playwright, kind, dir, headless, inPrivate });
+      // Every tab is watched, so a redirect to an address that is not a Microsoft product site is noticed (see lifecycle.mjs).
+      guardBrowserContext(context);
       if (how === "attach") {
         const pages = typeof context.pages === "function" ? context.pages() : [];
         await closeStrayTabs(context, pages.find((p) => /^about:blank/i.test(String(p.url?.() || ""))) || pages[0] || null, { trace });
@@ -732,7 +748,8 @@ export async function captureShot({ page, shot, assetsDir, screenshotsDir, env, 
 export async function runJob({ client, claimed, home, playwright, options = {}, log = console.log, shouldStop = () => false, sleepFn = sleep, heartbeatMs = HEARTBEAT_MS }) {
   const { job } = claimed;
   const shots = Array.isArray(claimed.shots) ? claimed.shots : [];
-  const env = jobEnvironment(claimed.env);
+  const rejectedAddresses = [];
+  const env = jobEnvironment(claimed.env, process.env, { rejected: rejectedAddresses });
   const targets = jobTargets(claimed.targets);
   const jobOptions = job.options || {};
   const jobMode = JOB_MODES.includes(options.mode) ? options.mode : JOB_MODES.includes(jobOptions.mode) ? jobOptions.mode : "smart";
@@ -791,6 +808,13 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
   const note = (message) => client.progress(job.id, { message }).then((r) => { if (r?.cancelRequested) state.cancelled = true; }).catch(() => {});
   // What the person is told while the capture browser is busy also reaches the portal's live progress.
   const waiting = (message) => void note(message);
+  // An address the portal sent that is not on a Microsoft product site is left out: said once on the console and once in the job's log, never silently used.
+  for (const entry of rejectedAddresses) {
+    const sentence = ignoredAddressMessage(entry);
+    log(`  ${sentence}`);
+    trace?.event("address-ignored", { setting: entry.name, host: entry.host });
+    waiting(sentence);
+  }
   const report = async (shot, status, message, error = null, extra = {}) => {
     const reply = await client.progress(job.id, { shot: { filename: shot.filename, status, message, error, ...extra } });
     if (reply?.cancelRequested) state.cancelled = true;
@@ -1101,7 +1125,9 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
               trace?.event("browser-closed", { shot: shot.filename });
               break;
             }
-            result = { status: "failed", cause: classifyBrowserError(err) === "transient" ? "navigation-failed" : "unknown", error: briefError(err) };
+            result = classifyBrowserError(err) === "blocked"
+              ? { status: "failed", cause: "address-blocked", error: err.message }
+              : { status: "failed", cause: classifyBrowserError(err) === "transient" ? "navigation-failed" : "unknown", error: briefError(err) };
           }
           trace?.event("shot-result", { shot: shot.filename, status: result.status, code: result.code, cause: result.cause || null });
           const extra = { cause: result.cause || undefined, ...common, ...(result.detail?.path ? { path: result.detail.path } : {}), steps: summarizeSteps(result.executedSteps), setup: setupEvidence(result.detail?.setup) || undefined, outcome: result.status === "captured" ? plainOutcome(result.detail, result.executedSteps, effective) : undefined };
@@ -1486,6 +1512,11 @@ export async function runCompanion(argv = process.argv.slice(2), deps = {}) {
 
   log(`Local Capture Companion ${COMPANION_VERSION}`);
 
+  // Hosts this person allowed on their own computer (a sovereign cloud). Read here, at startup, from this computer's own environment and
+  // command line: no job, setting, or portal message can add to it. Each run starts from this list, never from an earlier one.
+  const extraHosts = setExtraHosts([...String((deps.env || process.env).COMPANION_EXTRA_HOSTS || "").split(/[\s,;]+/), ...(opts.allowHosts || [])]);
+  if (extraHosts.entries.length) log(`  Also allowed on this computer, because you added them: ${extraHosts.entries.join(", ")}.`);
+  if (extraHosts.rejected.length) log(`  Not used (not a host name, or too broad): ${extraHosts.rejected.join(", ")}.`);
   if (opts.dryRunPlan) {
     const plan = dryRunPlan(opts.dryRunPlan);
     for (const line of plan.lines) log(line);

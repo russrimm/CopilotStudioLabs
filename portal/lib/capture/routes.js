@@ -38,7 +38,7 @@ import { isJobId } from "./jobs.js";
 import { isKeptPictureName } from "./kept-pictures.js";
 import { createStreamGate, createUploadGate } from "./limits.js";
 import { EXPORT_ZIP_NAME, MAX_IMPORT_ZIP_BYTES, buildLibraryExport, importLibraryZip } from "./library-transfer.js";
-import { ownerOf } from "./owner.js";
+import { isLocalRequest, ownerOf } from "./owner.js";
 import { TOKEN_PREFIX } from "./pairing.js";
 import { buildPairingCommands } from "./start-command.js";
 import { MAX_UPLOAD_BYTES } from "./verify-upload.js";
@@ -209,10 +209,26 @@ export function registerCaptureRoutes(app, deps = {}) {
 
   // ── Browser-facing routes ─────────────────────────────────────────────────
 
+  /**
+   * The migration for computers paired before owners existed: the first person who uses the portal from the computer that runs it takes them
+   * over. A request that came over the network (or through a proxy) never does, so a portal on the internet leaves them with no owner, and they
+   * serve nobody until they are paired again. Returns how many were adopted.
+   */
+  function adoptLegacyDevices(req) {
+    const owner = ownerOf(req);
+    return owner && isLocalRequest(req) ? pairing.adoptLegacyDevices({ ownerKey: owner }) : 0;
+  }
+
   app.post("/api/capture/pair", (req, res) => {
     if (pairLimited(req, res)) return;
-    // The computer paired with this code works for whoever asked for it (see owner.js).
-    const issued = pairing.createCode({ createdBy: actor(req), ownerKey: ownerOf(req) });
+    // A code is tied to the person who asks for it, so the computer paired with it works for that person only (see owner.js). A caller that
+    // cannot be told apart (no sign-in and no browser id) may ask only from the computer that runs the portal, never over the network.
+    const owner = ownerOf(req);
+    if (!owner && !isLocalRequest(req)) {
+      return res.status(400).json({ error: "Open the portal in your browser to get a pairing code. A code belongs to the person who asks for it, and this request does not say who that is.", code: "owner-required" });
+    }
+    adoptLegacyDevices(req);
+    const issued = pairing.createCode({ createdBy: actor(req), ownerKey: owner });
     syncAfter(res);
     const portalUrl = `${req.protocol}://${req.get("host")}`;
     res.status(201).json({ ...issued, portalUrl, ...buildPairingCommands({ portalUrl, code: issued.code }) });
@@ -220,6 +236,7 @@ export function registerCaptureRoutes(app, deps = {}) {
 
   app.get("/api/capture/status", async (req, res) => {
     try {
+      if (adoptLegacyDevices(req)) syncAfter(res);
       res.json(await platform.statusPayload({ localRequest: isLoopback(req), ownerKey: ownerOf(req) }));
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -227,6 +244,7 @@ export function registerCaptureRoutes(app, deps = {}) {
   });
 
   app.get("/api/capture/devices", (req, res) => {
+    if (adoptLegacyDevices(req)) syncAfter(res);
     res.json({ devices: pairing.listDevices({ ownerKey: ownerOf(req) }) });
   });
 
@@ -243,6 +261,7 @@ export function registerCaptureRoutes(app, deps = {}) {
     syncAfter(res);
     const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
     try {
+      adoptLegacyDevices(req);
       const result = platform.queueJob(body, { createdBy: actor(req), ownerKey: ownerOf(req) });
       res.status(result.status).json(result.body);
     } catch (err) {
@@ -278,6 +297,7 @@ export function registerCaptureRoutes(app, deps = {}) {
     if (manageLimited(req, res)) return;
     const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
     try {
+      if (adoptLegacyDevices(req)) syncAfter(res);
       const result = platform.requestAccountSetup(body, { ownerKey: ownerOf(req) });
       res.status(result.status).json(result.body);
     } catch (err) {

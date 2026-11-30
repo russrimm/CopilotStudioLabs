@@ -1177,7 +1177,8 @@ function scBuildCaptureSettings(labId, model) {
     fieldset.appendChild(scEl("legend", { text: group.name }));
     const grid = scEl("div", { class: "sc-adv-grid" });
     for (const field of group.fields) {
-      const source = field.set ? (field.sourceLabel ? `From ${field.sourceLabel}.` : "Set.") : "Not set yet.";
+      // A saved address that is not on a Microsoft product site is never used: the sentence replaces the usual "From ..." note.
+      const source = field.error || (field.set ? (field.sourceLabel ? `From ${field.sourceLabel}.` : "Set.") : "Not set yet.");
       grid.appendChild(scBuildTargetInput(labId, field, { scope: "settings", showHelp: true, source }));
     }
     fieldset.appendChild(grid);

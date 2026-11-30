@@ -4101,7 +4101,8 @@ profile, a lab manifest, or a `customization` record to the `CAPTURE_*` variable
 screenshot capture tool already reads. A lab manifest is read whole, so the lab's own SharePoint
 site (Review and build) is used even when the lab has no customization. Capture jobs use the fuller
 resolver in `portal/lib/capture/targets.js` (see **Where to capture** above), which also adds the lab's own
-capture settings and the names. Only `https://` values are returned and blank
+capture settings and the names. Only `https://` values on a Microsoft product site (see **Companion hardening** below)
+are returned and blank
 values are omitted:
 
 | Field | Variable |
@@ -4892,6 +4893,41 @@ Companion routes (capture token; `pair` needs no token, only the code):
 | `POST` | `/api/capture/companion/jobs/:id/complete` | `{ message, fatalError?, paused?: { reason: "browser-closed" \| "stopped" \| "browser-busy", message }, account?, needsAccount?: { product, code: "windows-account" \| "wrong-account" \| "unverified", message } }` ends the job as `done`, `failed`, or `cancelled` and refreshes the lab's files. With `paused`, the shots that did not run become `paused` (resumable) instead of `skipped`; `browser-busy` (companion 1.6.1: the capture browser's profile is held by a window the companion will not close) gives them the cause `browser-busy`. `account` and `needsAccount` are stored on the job's result (flags and one sentence, never an address or a name). |
 
 A token failure is 401 with `code` `token-missing`, `token-invalid`, `token-expired`, or `token-revoked`.
+
+### Companion hardening: what the portal can and cannot make the computer do (companion 1.8.5)
+
+The companion runs on a person's own computer and opens pages with that person's saved sign-in, so what the portal may ask of it is limited on that computer, not in the portal.
+
+**What the portal can ask.** Open a Microsoft product page for a capture, wait, dismiss banners, and click an exact-name navigation item or tab (and, only when the person allowed it in the portal **and** this computer agreed, build and use a practice agent). **What it cannot do.** Make the computer open an address that is not a Microsoft product site, add to the list of allowed sites, type into a tenant page, click anything the safety guard never allows, or read a password, cookie, or browser profile. An address in a capture setting, a brand profile, a job request, or a plan is only a request.
+
+**The allow-list.** One module, `tools/screenshot-capture/host-allowlist.mjs`, has the Microsoft product sites for each product. The portal reads it when an address is **saved** (capture settings, brand profiles, job requests: a refusal says *`<address host>` is not a Microsoft product site* and names the sites that are), and the companion reads it **before every navigation** and **after** it (every address a redirect passed through and the page the browser ended on). A host matches whole, at label boundaries, in lowercase: `copilotstudio.microsoft.com` and its subdomains, never `evilcopilotstudio.microsoft.com` or `copilotstudio.microsoft.com.attacker.example`. An address with a user name, a port, an IP number, a single-label or trailing-dot name, a non-ASCII look-alike (it becomes punycode and matches nothing), or a scheme other than `https` is refused.
+
+| Product | Hosts (each also allows its subdomains unless it starts with `*.`) |
+|---|---|
+| Copilot Studio (the two address settings) | `copilotstudio.microsoft.com`, `copilotstudio.preview.microsoft.com` |
+| Copilot Studio (screens) | the two above, `web.powerva.microsoft.com`, `powerva.microsoft.com`, `make.powerapps.com`, `make.preview.powerapps.com`, `make.powerautomate.com`, `make.preview.powerautomate.com` |
+| Agent Builder | `m365.cloud.microsoft`, `copilot.cloud.microsoft`, `microsoft365.com`, `office.com`, `copilot.microsoft.com`, `teams.microsoft.com` |
+| Microsoft 365 Copilot hub | `m365.cloud.microsoft`, `admin.cloud.microsoft`, `admin.microsoft.com`, `copilot.cloud.microsoft`, `microsoft365.com`, `office.com`, `purview.microsoft.com`, `admin.teams.microsoft.com` |
+| SharePoint | `*.sharepoint.com`, `*.sharepoint-df.com`, `admin.microsoft.com`, `admin.cloud.microsoft`, `m365.cloud.microsoft`, `microsoft365.com` |
+| Power Platform | the Power Apps and Power Automate maker hosts, `admin.powerplatform.microsoft.com`, `copilotstudio.microsoft.com`, `powerapps.com`, `powerplatform.microsoft.com` |
+| Microsoft Foundry | `ai.azure.com`, `oai.azure.com`, `portal.azure.com`, `copilotstudio.microsoft.com`, `m365.cloud.microsoft` |
+
+A customer's own SharePoint site (`contoso.sharepoint.com`) and Foundry project (`ai.azure.com`) are on these hosts, so they still work. The list is what the recipes use (a test checks every address in the feature-tour recipes), and everything the safety guard (`guard.mjs`) allowed for a product is still allowed, except that a bare `azure.com` no longer stands for every tenant's `*.cloudapp.azure.com`. A tenant name under `*.sharepoint.com` is the tenant's own, so the list cannot tell one tenant from another; a lookalike *tenant* is still a Microsoft-hosted SharePoint site behind Microsoft sign-in.
+
+What happens when an address is not allowed:
+
+- **On save** the portal refuses it with a plain sentence and writes nothing.
+- **Already saved** (before this version): it is never used, and the setting shows *This address is not allowed. Replace it in Capture settings.* Saving the setting again drops it.
+- **In a job** the computer leaves a setting's address out, says *Ignored the `<setting>` the portal sent: `<host>` is not a Microsoft product site. Replace it in Capture settings.* on its console and in the job's log, and uses the plan's own address. An address in the plan itself ends that step as *The portal asked the computer to open an address that is not a Microsoft product site (`<host>`). It was not opened.* (cause `address-blocked`).
+- **After a redirect** the page is blanked and the step stops with *The page was sent to an address that is not a Microsoft product site (`<host>`). It was closed.* The expected landing host always comes from the product table, never from the address that was used. A step that starts on Microsoft sign-in may go on to the company's own identity provider (federated sign-in works); nothing else may leave the list. Requests are not intercepted (turning interception on switches the browser's cache off), so a redirect is judged as soon as the browser reports it and again right after the navigation; a person who navigates by hand in a guided capture is not interrupted.
+
+**Sovereign clouds (for example `.us` or `.cn` hosts).** Add them deliberately, on the computer that runs the companion: set `COMPANION_EXTRA_HOSTS` (names or `*.name` patterns separated by commas) in that computer's environment, or start the companion with `--allow-host=*.sharepoint.us`. A pattern for a whole country or public suffix (`*.us`, `*.co.uk`) is refused. The portal, which validates the same addresses when they are saved, reads `PORTAL_EXTRA_CAPTURE_HOSTS` from its own environment, set by whoever runs the portal. Neither list can be changed from a request, a setting, or a job.
+
+**Who a computer works for.** A pairing code belongs to the person who asked for it (the signed-in person, else the browser's id), and no owner means no service across owners: a computer paired by a person takes only that person's captures; a computer paired with no owner takes only captures with no owner; and nobody lists, counts, or disconnects another owner's computers. A request that cannot be told apart (no sign-in and no browser id) may ask for a code only from the computer that runs the portal, never over the network (`owner-required`). `ownerOf(req)` in `portal/lib/capture/owner.js` is the one place a request's owner comes from. The shared capture list is unchanged (anyone can see a lab's progress; `mine` says whose it is).
+
+**Computers paired before owners existed.** The first time the pairing store opens a file from an older version (schema 1), it marks each computer that has no owner `legacy` and rewrites the file (schema 2); nothing else about the computer changes and its token keeps working. A legacy computer works for nobody until it is adopted. The first person who uses the portal **from the computer that runs it** (a loopback socket, a loopback `Host` header, no proxy or sign-in header, and an owner key) takes every legacy computer over, once, by listing computers, opening the capture status, queuing a capture, or asking for a code. A request over the network never adopts, so on a portal on the internet a legacy computer stays unused: pair it again. If you use more than one browser, or both `localhost` and `127.0.0.1`, a legacy computer belongs to the first one; pair again from the browser you use.
+
+**The debugging port.** Edge and Chrome are started as ordinary processes and connected to over a debugging port, because Playwright's `connectOverCDP` can only connect to an address (a pipe is possible only for the browser Playwright launches itself, which is `--launch=playwright`). The port is chosen by the operating system on each start, listens on `127.0.0.1` only, is not open to web pages (`--remote-allow-origins` is never set), and goes away with the browser. To use no port at all, run the companion with `--launch=playwright`.
 
 ---
 

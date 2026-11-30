@@ -17,6 +17,7 @@
 //     blocks the next shot.
 
 import { authorizeStep, classifyControl, describeControlForGate, isAccountDialogTitle, isAllowedUrl, normalizeControlName, TIER } from "./guard.mjs";
+import { judgeNavigation } from "./host-allowlist.mjs";
 import { writeDiagnostic } from "./diagnostics.mjs";
 import { BrowserClosedError, classifyBrowserError, isBrowserClosedError } from "./lifecycle.mjs";
 import { readinessProbeInPage } from "./readiness.mjs";
@@ -548,6 +549,15 @@ export function attachPageGuards(page, { trace = null } = {}) {
   page.on("popup", (popup) => {
     if (popupsAllowed.has(page)) {
       trace?.event("popup-kept", { why: "classic-switch" });
+      // The tab the switch opens is kept only while it is a Microsoft product site.
+      Promise.resolve(popup.waitForLoadState?.("domcontentloaded", { timeout: 20_000 }))
+        .then(() => {
+          const verdict = judgeNavigation({ url: popup.url?.() || "", from: page.url?.() || "" });
+          if (verdict.allow) return null;
+          trace?.event("popup-closed", { why: "not-a-product-site", host: verdict.host });
+          return popup.close();
+        })
+        .catch(() => {});
       return;
     }
     trace?.event("popup-closed", {});

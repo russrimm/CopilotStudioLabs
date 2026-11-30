@@ -17,7 +17,7 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { writeJsonAtomic } from "./concurrency/atomic-file.js";
 import { withLockedFileSync } from "./concurrency/json-update.js";
 import { resolveGeneratedLabsDir, resolvePortalDataDir, resolvePortalUploadsDir } from "./storage-config.js";
-import { validateTargets } from "../../tools/screenshot-capture/targets.mjs";
+import { checkTargetAddress, validateTargets } from "../../tools/screenshot-capture/targets.mjs";
 import { normalizeAgentSource } from "../../tools/screenshot-capture/walkthrough.mjs";
 import {
   BRAND_FONTS,
@@ -645,6 +645,12 @@ function sanitizeCaptureTargets(input) {
   return Object.fromEntries(Object.entries(checked.values).filter(([, value]) => value));
 }
 
+/** The saved addresses that are not on a Microsoft product site: they are never used, and the capture settings say so. */
+function rejectedCaptureTargets(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+  return Object.fromEntries(Object.entries(input).filter(([id, value]) => typeof value === "string" && value.trim() && !checkTargetAddress(id, value).ok && checkTargetAddress(id, value).error).map(([id]) => [id, true]));
+}
+
 /** Read and sanitize `manifest.customization`; returns null when the lab has none. */
 export function readCustomization(manifest) {
   const raw = manifest && typeof manifest === "object" ? manifest.customization : null;
@@ -652,6 +658,7 @@ export function readCustomization(manifest) {
   const snapshot = raw.profileSnapshot && typeof raw.profileSnapshot === "object" ? raw.profileSnapshot : null;
   const overrides = sanitizeOverrides(raw.overrides).values;
   const captureTargets = sanitizeCaptureTargets(raw.captureTargets);
+  const rejectedTargets = rejectedCaptureTargets(raw.captureTargets);
   const captureAgentSource = normalizeAgentSource(raw.captureAgentSource);
   return {
     version: 1,
@@ -660,6 +667,7 @@ export function readCustomization(manifest) {
     profileSnapshot: snapshot ? { ...pickProfileBrandFields(normalizeBrand(snapshot)), id: snapshot.id, name: cleanText(snapshot.name), snapshotAt: snapshot.snapshotAt || null } : null,
     overrides,
     ...(Object.keys(captureTargets).length ? { captureTargets } : {}),
+    ...(Object.keys(rejectedTargets).length ? { rejectedCaptureTargets: rejectedTargets } : {}),
     ...(captureAgentSource ? { captureAgentSource } : {}),
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : null,
   };
@@ -896,12 +904,13 @@ export function buildCaptureEnv(profileOrCustomization, { env = process.env } = 
     brand = normalizeBrand(input || {});
   }
 
+  // Only addresses on a Microsoft product site for what they are for leave here (the companion checks again on the person's own computer).
   const out = {};
   for (const field of ENVIRONMENT_URL_FIELDS) {
     const value = brand[field];
-    if (typeof value === "string" && value && /^https:\/\//i.test(value)) out[CAPTURE_ENV_MAP[field]] = value;
+    if (typeof value === "string" && value && /^https:\/\//i.test(value) && checkTargetAddress(field, value).ok) out[CAPTURE_ENV_MAP[field]] = value;
   }
   const site = brand.labSiteUrl || brand.sharepointSiteUrl || brand.defaultSharepointSiteUrl;
-  if (site && /^https:\/\//i.test(site)) out[CAPTURE_ENV_MAP.sharepointSiteUrl] = site;
+  if (site && /^https:\/\//i.test(site) && checkTargetAddress("sharepointSiteUrl", site).ok) out[CAPTURE_ENV_MAP.sharepointSiteUrl] = site;
   return out;
 }
