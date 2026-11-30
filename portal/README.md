@@ -58,7 +58,7 @@ docker build -t copilot-labs-portal -f portal/Dockerfile .
 docker run -p 3005:3005 --env-file portal/.env copilot-labs-portal
 ```
 
-`portal/Dockerfile` builds on `node:24-alpine`, runs as the non-root `node` user on `HOST=0.0.0.0` and `PORT=3005`, and configures a container `HEALTHCHECK` against `http://127.0.0.1:3005/healthz`.
+`portal/Dockerfile` builds on a pinned `node:24.22.3-alpine3.24` image (tag and digest; Dependabot proposes updates), runs as the non-root `node` user on `HOST=0.0.0.0` and `PORT=3005`, and configures a container `HEALTHCHECK` against `http://127.0.0.1:3005/healthz`.
 
 The image copies `portal/`, `labs/`, `docs/feature-tour/screenshots/`, `tools/feature-tour/`, and `tools/screenshot-capture/`, minus what `.dockerignore` excludes (tests, `node_modules`, `.env` files, and a developer's `.auth/`, `.companion.json`, and `.captures/` folders, so no sign-in or pairing token can end up in an image). The portal builds the Local Capture Companion download (`GET /api/capture/companion.zip`) from those folders at request time. `portal/test/container-readiness.test.js` stages only those paths, boots the server, and checks that the Screenshot Center scripts, the brand profile routes, and a complete, secret-free companion download are served.
 
@@ -72,7 +72,8 @@ The recommended cloud deployment uses [Azure Developer CLI (`azd`)](https://lear
   - Log Analytics Workspace and Application Insights (`APPLICATIONINSIGHTS_CONNECTION_STRING`)
   - Azure Container Registry (`adminUserEnabled: false`)
   - User-Assigned Managed Identity + System-Assigned Managed Identity granted `AcrPull` on ACR (keyless image pull, no admin credentials, no circular dependency)
-  - Container Apps Managed Environment and the `portal` Container App (`targetPort: 3005`, external HTTPS ingress, `0.5` vCPU / `1Gi` RAM, `1`–`3` HTTP-scaled replicas, `/healthz` health check)
+  - Container Apps Managed Environment and the `portal` Container App (`targetPort: 3005`, external HTTPS ingress, `0.5` vCPU / `1Gi` RAM, exactly one replica, startup, liveness and readiness probes on `/healthz`)
+  - Storage account with a private Blob container for the durable copy of the labs, blob and container soft delete (14 days) and blob versioning. Restore, backup and verification steps: [`../docs/data-protection-and-recovery.md`](../docs/data-protection-and-recovery.md)
 
 Run the two-step deployment from the **repository root**:
 
@@ -88,7 +89,7 @@ azd deploy
 ```
 
 > [!NOTE]
-> `infra/main.bicep` defaults `portalAuthDisabled` to `true` (`PORTAL_AUTH_DISABLED=true`) for demo and evaluation environments. Before exposing a shared deployment to untrusted networks, configure Entra ID authentication (see [`../docs/app-registration-setup.md`](../docs/app-registration-setup.md)) and set `azd env set AZURE_PORTAL_AUTH_DISABLED false` prior to `azd provision`. Use `azd down` to delete provisioned resources.
+> `infra/main.bicep` defaults `portalAuthDisabled` to `true` (`PORTAL_AUTH_DISABLED=true`) and `portalAllowOpen` to `true` (`PORTAL_ALLOW_OPEN=true`), so a fresh deployment is **open to anyone who has its address**: demo only. The switches are `azd env set AZURE_PORTAL_AUTH_DISABLED <true|false>` and `azd env set AZURE_PORTAL_ALLOW_OPEN <true|false>`; `infra/main.parameters.json` passes both through, and they take effect at the next `azd provision`. To require sign-in, follow [`../docs/portal-sign-in-runbook.md`](../docs/portal-sign-in-runbook.md): setting `AZURE_ENTRA_CLIENT_ID` adds Container Apps built-in Microsoft Entra sign-in in front of the portal and turns both switches off for you. Setting `AZURE_PORTAL_AUTH_DISABLED false` alone gives nobody a way to sign in, and setting `AZURE_PORTAL_ALLOW_OPEN false` while sign-in is off makes the portal refuse to start. Use `azd down` to delete provisioned resources.
 
 ### Alternative: Azure App Service (Web App for Containers)
 
@@ -107,17 +108,22 @@ az webapp create \
 All configuration is provided through environment variables (see `.env.template`).
 
 > [!IMPORTANT]
-> The current browser client does not acquire or attach Microsoft Entra bearer tokens. An auth-enabled shared deployment therefore requires an authenticated reverse-proxy/BFF integration or a browser MSAL implementation. Do not work around this by setting `PORTAL_AUTH_DISABLED=true` outside loopback-only local development.
+> The browser page does not acquire or attach Microsoft Entra bearer tokens, so `PORTAL_AUTH_MODE=bearer` (the default) is for API callers that already hold a token. For a shared deployment, put Azure Container Apps built-in Microsoft Entra authentication in front of the portal and set `PORTAL_AUTH_MODE=container-apps`; the template does both when `entraClientId` is set (see [`../docs/portal-sign-in-runbook.md`](../docs/portal-sign-in-runbook.md)). Do not work around this by setting `PORTAL_AUTH_DISABLED=true` on a reachable address: the server refuses to start that way unless `PORTAL_ALLOW_OPEN=true` is also set, which is for short demos only.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `PORT` | No | Portal port (default: `3005`) |
-| `HOST` | No | Listener address (default: `127.0.0.1`; container image and Container Apps use `0.0.0.0`) |
+| `HOST` | No | Listener address (default: `127.0.0.1`; container image and Container Apps use `0.0.0.0`). On a loopback address (`127.0.0.1`, `localhost`, `::1`) the portal answers only requests whose `Host` header is `localhost`, `127.0.0.1` or `[::1]` (a web page cannot reach it through DNS rebinding); other names get `421` |
+| `PORTAL_ALLOWED_HOSTS` | Optional | Comma-separated extra `Host` names to answer on a loopback address, for example a dev tunnel or a Codespaces forwarded name. Ignored on a reachable address |
 | `PORTAL_BASE_URL` | For approval links | Public portal URL used for approval callback and review links |
-| `PORTAL_AUTH_DISABLED` | Local / demo only | Set to `true` to bypass Entra bearer-token authentication (`requireAuth()`); keep disabled (`false`) on shared production listeners |
+| `PORTAL_AUTH_DISABLED` | Local / demo only | Set to `true` to bypass Entra bearer-token authentication (`requireAuth()`); keep disabled (`false`) on shared production listeners. Default: sign-in on |
+| `PORTAL_ALLOW_OPEN` | Demo only | The server refuses to start when `PORTAL_AUTH_DISABLED=true` and `HOST` is not a loopback address, unless this is exactly `true`. Default: unset (refuse). A loopback `HOST` needs no extra setting. The startup log says plainly what open mode means |
+| `PORTAL_AUTH_MODE` | For authenticated deployment | `bearer` (default): an Entra access token in `Authorization: Bearer`. `container-apps`: the portal sits behind Azure Container Apps built-in authentication and reads the identity it adds (`X-MS-CLIENT-PRINCIPAL*`). Those headers are trusted **only** in this mode; never set it on a listener that is reachable without that feature. Any other value stops the server at start |
 | `PORTAL_API_AUDIENCE` | For authenticated deployment | Expected Entra access-token audience (`aud` claim, e.g. `api://<AZURE_CLIENT_ID>`) |
 | `PORTAL_ALLOWED_USERS` | Optional | Comma-separated user allowlist (`upn` / `preferred_username`) |
 | `PORTAL_ALLOWED_GROUPS` | Optional | Comma-separated Entra group object-ID allowlist |
+| `PORTAL_ADMIN_USERS` | Optional | Comma-separated user principal names that are portal administrators. The app role `Portal.Admin` also makes an administrator. On your own computer with sign-in off, you are the administrator; on a reachable address with sign-in off, nobody is |
+| `PORTAL_ADMIN_GROUPS` | Optional | Comma-separated Entra group object IDs whose members are portal administrators |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Optional | Azure Application Insights connection string (set automatically by `infra/main.bicep` on Container Apps) |
 | **Azure / Entra ID** | | |
 | `AZURE_TENANT_ID` | For Graph email / delegated auth | Entra tenant ID |
@@ -204,12 +210,12 @@ All configuration is provided through environment variables (see `.env.template`
 | `STEP_VALIDATION_RATE_MAX` | No | Runs that can be started per window (default: `20`) |
 | `STEP_VALIDATION_RATE_WINDOW_MS` | No | Start rate-limit window (default: `3600000`) |
 | **Feature Flags** | | |
-| `ENABLE_GRAPH_EMAIL` | Optional | Force/enable Graph email usage |
-| `ENABLE_AZURE_DEPLOY` | Optional | Enable Azure deployment workflows |
+| `ENABLE_GRAPH_EMAIL` | Optional | `true` or `false`: whether `POST /api/email` exists (404 when off). Unset: on for a portal on your own computer (listening on a loopback address, not behind Container Apps sign-in), off for anything deployed. Any signed-in person may use it, to themselves or an allow-listed address |
+| `ENABLE_AZURE_DEPLOY` | Optional | `true` or `false`: whether the Azure provisioning (`/api/provision`) and Key Vault (`/api/keyvault`) routes exist (404 when off). Same default as above. They are administrator-only even when on |
 
 ## API Endpoints
 
-All `/api/*` routes pass through `requireAuth()` unless `PORTAL_AUTH_DISABLED=true` is set for local development or demo evaluation.
+All `/api/*` routes pass through `requireAuth()` unless `PORTAL_AUTH_DISABLED=true` is set for local development or demo evaluation. Only the routes that prove themselves are exempt (the approval callback, the AI sign-in callback, and the Local Capture Companion's own routes). Administrator routes (`/api/provision/*`, `/api/keyvault/*`, `/api/pp/*` except the approval callback, writes to `/api/agent-chat/config`, and the full `/api/config`) answer `403` to anyone who is not a portal administrator; `GET /api/me` says who you are and what the page should offer. An unexpected server failure answers `500` with one plain sentence and a request id; the detail is in the server log under that id.
 
 ### Health Check
 
@@ -445,7 +451,7 @@ portal/
 │   └── vendor/
 │       └── mermaid.min.js     Mermaid diagram renderer
 ├── data/                  Runtime data (feedback, branding and brand profiles, approvals, agent config, saved lab drafts)
-├── Dockerfile             Production container build (node:24-alpine, port 3005, /healthz)
+├── Dockerfile             Production container build (pinned node 24 alpine image, port 3005, /healthz)
 ├── docker-compose.yml     Local container orchestration
 └── .env.template          Configuration template
 ```

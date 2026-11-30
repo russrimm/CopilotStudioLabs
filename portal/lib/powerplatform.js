@@ -5,12 +5,25 @@
  * All calls use delegated (user) permissions via device code auth.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { acquireTokenDeviceCode, SCOPES } from "./auth.js";
 
 const BAP_BASE = "https://api.bap.microsoft.com";
 const PP_BASE = "https://api.powerplatform.com";
 const DISPLAY_NAME_MAX_LEN = 128;
 const DISPLAY_NAME_RE = /^[A-Za-z0-9 _.,'()\-]+$/;
+// A Power Platform environment id is a GUID, or "Default-" and a GUID.
+const ENVIRONMENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
+
+export function isValidEnvironmentId(value) {
+  return typeof value === "string" && ENVIRONMENT_ID_RE.test(value);
+}
+
+/** The BAP address of one environment. The id is encoded and checked, so it can never add a path segment or a query. */
+export function adminEnvironmentUrl(envId, query) {
+  if (!isValidEnvironmentId(envId)) throw new Error("Invalid environment id.");
+  return `${BAP_BASE}/providers/Microsoft.BusinessAppPlatform/scopes/admin/environments/${encodeURIComponent(envId)}?${query}`;
+}
 
 export function assertDisplayName(value) {
   const trimmed = String(value ?? "").trim();
@@ -27,22 +40,45 @@ export function assertDisplayName(value) {
 }
 
 // ── Auth state for SSE progress ─────────────────────────────────────────────
+// The sign-in code for Power Platform belongs to the administrator whose request started the sign-in. Another caller who
+// polls never receives it (it used to go to whoever asked first). The routes run inside runForCaller(), which names the caller.
+const callerContext = new AsyncLocalStorage();
 let pendingDeviceCode = null;
 
-export function getPendingDeviceCode() {
-  const code = pendingDeviceCode;
+/** Run `fn` (and everything it awaits) on behalf of one caller. `callerKey` is a stable string for that person. */
+export function runForCaller(callerKey, fn) {
+  return callerContext.run({ callerKey: String(callerKey || "") }, fn);
+}
+
+/** The pending sign-in code for this caller, once; null when there is none or it belongs to someone else. */
+export function getPendingDeviceCode(callerKey = callerContext.getStore()?.callerKey ?? "") {
+  if (!pendingDeviceCode) return null;
+  if (Date.parse(pendingDeviceCode.code.expiresAt) < Date.now()) {
+    pendingDeviceCode = null;
+    return null;
+  }
+  if (pendingDeviceCode.callerKey !== String(callerKey || "")) return null;
+  const { code } = pendingDeviceCode;
   pendingDeviceCode = null;
   return code;
 }
 
-async function getToken(scopes) {
-  return acquireTokenDeviceCode(scopes, (response) => {
-    pendingDeviceCode = {
+/** Remember a sign-in code for the caller whose request started the sign-in (the MSAL callback calls this). */
+export function recordDeviceCode(response) {
+  pendingDeviceCode = {
+    callerKey: callerContext.getStore()?.callerKey ?? "",
+    code: {
       userCode: response.userCode,
       verificationUri: response.verificationUri,
       message: response.message,
       expiresAt: new Date(Date.now() + (response.expiresInSeconds || 900) * 1000).toISOString(),
-    };
+    },
+  };
+}
+
+async function getToken(scopes) {
+  return acquireTokenDeviceCode(scopes, (response) => {
+    recordDeviceCode(response);
     console.log(`\n🔐 ${response.message}\n`);
   });
 }
@@ -94,10 +130,7 @@ export async function listEnvironments() {
  * Get details of a single environment.
  */
 export async function getEnvironment(envId) {
-  return ppFetch(
-    `${BAP_BASE}/providers/Microsoft.BusinessAppPlatform/scopes/admin/environments/${envId}?api-version=2021-04-01&$expand=properties.capacity`,
-    SCOPES.BAP
-  );
+  return ppFetch(adminEnvironmentUrl(envId, "api-version=2021-04-01&$expand=properties.capacity"), SCOPES.BAP);
 }
 
 /**
@@ -130,14 +163,12 @@ export async function createEnvironment({ displayName, location = "unitedstates"
  * Delete a Power Platform environment.
  */
 export async function deleteEnvironment(envId) {
+  const url = adminEnvironmentUrl(envId, "api-version=2021-04-01");
   const token = await getToken(SCOPES.BAP);
-  const res = await fetch(
-    `${BAP_BASE}/providers/Microsoft.BusinessAppPlatform/scopes/admin/environments/${envId}?api-version=2021-04-01`,
-    {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
-    }
-  );
+  const res = await fetch(url, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
   if (!res.ok && res.status !== 202) {
     throw new Error(`Delete failed: ${res.status} ${await res.text()}`);
   }

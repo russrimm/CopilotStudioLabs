@@ -105,6 +105,7 @@ export function registerUseCaseRoutes(app, deps = {}) {
     } catch (err) {
       if (err instanceof UseCaseRequestError) return res.status(err.status).json({ error: err.message });
       console.error("use-cases: generation failed:", err?.message || err);
+      (res.locals ||= {}).plainError = true; // already plain: the server-error mask must leave it as it is
       return res.status(500).json({ error: "Could not generate use cases." });
     }
   });

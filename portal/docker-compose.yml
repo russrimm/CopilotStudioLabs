@@ -4,12 +4,15 @@ services:
       context: ..
       dockerfile: portal/Dockerfile
     ports:
-      - "${PORT:-3005}:3005"
+      # Published on this computer only. The portal in the container listens on 0.0.0.0, so sign-in off needs
+      # PORTAL_ALLOW_OPEN=true; that is safe here because nothing outside this computer can reach the published port.
+      - "127.0.0.1:${PORT:-3005}:3005"
     env_file:
       - .env
     environment:
       - NODE_ENV=production
       - HOST=0.0.0.0
+      - PORTAL_ALLOW_OPEN=${PORTAL_ALLOW_OPEN:-true}
     restart: unless-stopped
     volumes:
       # Mount labs for live updates (optional — remove for production)

@@ -279,7 +279,8 @@ The repository ships a complete [Azure Developer CLI (`azd`)](https://learn.micr
 - **Monitoring (`infra/modules/monitoring.bicep`)** — Log Analytics Workspace (`log-<token>`) and Application Insights (`appi-<token>`), wired into the container via `APPLICATIONINSIGHTS_CONNECTION_STRING`.
 - **Azure Container Registry (`infra/modules/container-registry.bicep`)** — Basic SKU ACR with `adminUserEnabled: false` (no admin passwords).
 - **Managed Identity & RBAC (`infra/modules/identity.bicep`, `infra/modules/acr-pull-role.bicep`)** — A User-Assigned Managed Identity granted `AcrPull` on ACR *before* the Container App is created (avoiding circular dependencies), plus `AcrPull` granted to the Container App's System-Assigned Managed Identity (`SystemAssigned, UserAssigned`).
-- **Container Apps Environment & `portal` App (`infra/modules/container-app.bicep`)** — External HTTPS ingress targeting port `3005` (`PORT=3005`, `HOST=0.0.0.0`, `0.5` vCPU / `1Gi` memory, HTTP auto-scaling from `1` to `3` replicas) backed by [`portal/Dockerfile`](./portal/Dockerfile) (`node:24-alpine`, non-root `node` user) and unauthenticated readiness probe `GET /healthz`.
+- **Container Apps Environment & `portal` App (`infra/modules/container-app.bicep`)** — External HTTPS ingress targeting port `3005` (`PORT=3005`, `HOST=0.0.0.0`, `0.5` vCPU / `1Gi` memory, exactly one replica because the working copy of the labs lives on local disk and is mirrored to Azure Blob) backed by [`portal/Dockerfile`](./portal/Dockerfile) (pinned `node:24.22.3-alpine3.24` image, non-root `node` user) with startup, liveness and readiness probes on the unauthenticated `GET /healthz`.
+- **Storage (`infra/modules/storage.bicep`)** — Private Blob container `portalstate` that holds the durable copy of the generated labs and pictures, with blob soft delete and container soft delete (14 days) and blob versioning, so a deleted or overwritten lab can be restored. Optional budget alert, log retention and audit logs are in `infra/modules/budget.bicep`, `monitoring.bicep` and `diagnostics.bicep`. How to restore, back up, and verify all of it: [`docs/data-protection-and-recovery.md`](./docs/data-protection-and-recovery.md). To report a security problem, see [`SECURITY.md`](./SECURITY.md).
 
 ### Two-step deployment workflow
 
@@ -296,7 +297,19 @@ azd provision
 azd deploy
 ```
 
-`azd provision` outputs `SERVICE_PORTAL_URI` (your live `https://<app>.<region>.azurecontainerapps.io` endpoint). By default, `infra/main.bicep` sets `portalAuthDisabled = true` (`PORTAL_AUTH_DISABLED=true`) for frictionless evaluation and demos; for shared or production environments, configure Entra ID authentication ([`docs/app-registration-setup.md`](./docs/app-registration-setup.md)) and set `azd env set AZURE_PORTAL_AUTH_DISABLED false` before provisioning. Run `azd down` when you want to tear down the resource group.
+`azd provision` outputs `SERVICE_PORTAL_URI` (your live `https://<app>.<region>.azurecontainerapps.io` endpoint).
+
+**Sign-in is off by default, and the portal is then open to anyone who has its address.** Three settings control this. Each is an `azd env` value that the Bicep parameter file (`infra/main.parameters.json`) passes through; none of them has any effect until you run `azd provision` again.
+
+| `azd env set` name | Bicep parameter | Default | What it does |
+|---|---|---|---|
+| `AZURE_PORTAL_AUTH_DISABLED` | `portalAuthDisabled` | `true` | `true` leaves the portal open (`PORTAL_AUTH_DISABLED=true`). `false` turns sign-in on; without `AZURE_ENTRA_CLIENT_ID` (below) nothing in front of the portal can sign anyone in, so every API call answers 401. |
+| `AZURE_PORTAL_ALLOW_OPEN` | `portalAllowOpen` | `true` | **Demo only.** `true` lets the portal start with sign-in off on the public address (`PORTAL_ALLOW_OPEN=true`). Set it to `false` once sign-in is on: the portal then refuses to start open, so an open deployment cannot happen by accident. |
+| `AZURE_ENTRA_CLIENT_ID` | `entraClientId` | empty | When set, the template adds Container Apps built-in Microsoft Entra sign-in in front of the portal, turns the two settings above off for you, and makes the portal trust the identity the platform adds. Empty creates no sign-in configuration. Optional companions: `AZURE_ENTRA_CLIENT_SECRET`, `AZURE_ENTRA_TENANT_ID`, `AZURE_PORTAL_ALLOWED_USERS`, `AZURE_PORTAL_ALLOWED_GROUPS`. |
+| `AZURE_PORTAL_ADMIN_USERS`, `AZURE_PORTAL_ADMIN_GROUPS` | `portalAdminUsers`, `portalAdminGroups` | empty | Who is a portal administrator (besides the `Portal.Admin` app role). Administrators alone can use the Azure, Key Vault and Power Platform areas; everyone else gets 403. |
+| `AZURE_ENABLE_AZURE_DEPLOY`, `AZURE_ENABLE_GRAPH_EMAIL` | `enableAzureDeploy`, `enableGraphEmail` | `false` | Switch on Azure provisioning and Key Vault, and sending labs by email. Off: those routes answer 404. |
+
+Follow [`docs/portal-sign-in-runbook.md`](./docs/portal-sign-in-runbook.md) to create the app registration, set these values, deploy, verify, and roll back. Run `azd down` when you want to tear down the resource group.
 
 **AI writing is off in this deployment.** `infra/main.bicep` sets `AI_GENERATION=off` (`aiGeneration`), so the optional **Write with AI** control on the Review and build step never appears and no one can spend anyone's Copilot allowance. The GitHub Copilot SDK ships in the image as an optional dependency and is only loaded when AI is asked for. To turn on a mode, see [Deploying](./docs/ai-writing.md#deploying): the app then gets 1 vCPU and 2Gi, because the SDK runtime is about 200 MB.
 

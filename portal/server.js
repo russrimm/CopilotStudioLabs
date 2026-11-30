@@ -56,6 +56,7 @@ import { getIndustries, getRoles, getScenario, getSuggestedConfig } from "./lib/
 import { registerUseCaseRoutes, USE_CASE_JSON_BODY_LIMIT, USE_CASE_JSON_PATHS } from "./lib/use-cases/routes.js";
 import { getFeaturesByCategory, getFeatures, getHarnesses, LEVELS, validateCatalog } from "./lib/lab-builder/catalog.js";
 import { planLab } from "./lib/lab-builder/planner.js";
+import { UnknownTopicsError, withUnknownTopicDetails } from "./lib/lab-builder/missing-topics.js";
 import { recommend } from "./lib/lab-builder/recommend.js";
 import { getConcepts } from "./lib/lab-builder/concepts.js";
 import { defaultDifferencesFor } from "./lib/lab-builder/differences.js";
@@ -79,7 +80,7 @@ import { buildAttachmentContentDisposition } from "./lib/lab-builder/topic-docum
 import { normalizeDecisions } from "./lib/lab-builder/blockers.js";
 import { createRateLimiter, positiveIntFromEnv } from "./lib/rate-limit.js";
 import { createBuildQueue, BuildQueueError, isTicket } from "./lib/concurrency/build-queue.js";
-import { createVisitorCheck, readClientId, visitorKey } from "./lib/concurrency/visitor.js";
+import { createVisitorCheck, readClientId, signedInIdentity, visitorKey } from "./lib/concurrency/visitor.js";
 import { createAi } from "./lib/ai/index.js";
 import { registerAiRoutes } from "./lib/ai/routes.js";
 import { AiError } from "./lib/ai/errors.js";
@@ -131,7 +132,7 @@ import {
 import {
   listEnvironments, getEnvironment, createEnvironment, deleteEnvironment,
   getSecureScore, getRecommendations, applyRemediation, getTenantSettings,
-  getPendingDeviceCode,
+  getPendingDeviceCode, isValidEnvironmentId, runForCaller,
 } from "./lib/powerplatform.js";
 import {
   approveRequest,
@@ -144,7 +145,10 @@ import {
   toPublicApprovalRequest,
 } from "./lib/approvals.js";
 import { getCurrentUser, clearTokens } from "./lib/auth.js";
-import { requireAuth, authConfigSummary } from "./lib/require-auth.js";
+import { requireAuth, authConfigSummary, portalAuth, SIGN_IN_URL, SIGN_OUT_URL } from "./lib/require-auth.js";
+import { createHostGuard, envFlag, evaluateOpenMode, parseAllowedHosts } from "./lib/open-guard.js";
+import { createGates } from "./lib/access.js";
+import { installServerErrorMask, sendServerError, serverErrorHandler } from "./lib/server-errors.js";
 import { loadAgentChatConfig, saveAgentChatConfig } from "./lib/agent-chat.js";
 
 const app = express();
@@ -162,6 +166,21 @@ function trustProxySetting(raw) {
 app.set("trust proxy", trustProxySetting(process.env.PORTAL_TRUST_PROXY));
 const PORT = process.env.PORT || 3005;
 const HOST = process.env.HOST || "127.0.0.1";
+const startupAuth = authConfigSummary();
+if (startupAuth.problems.length > 0) {
+  console.error(`\nRefusing to start: ${startupAuth.problems.join(" ")}\n`);
+  process.exit(1);
+}
+// Sign-in off on an address other computers can reach is refused unless PORTAL_ALLOW_OPEN=true says it is on purpose.
+const openMode = evaluateOpenMode({
+  host: HOST,
+  authDisabled: !startupAuth.enabled,
+  allowOpen: envFlag(process.env.PORTAL_ALLOW_OPEN) === true,
+});
+if (!openMode.ok) {
+  console.error(`\n${openMode.message}\n`);
+  process.exit(1);
+}
 const PROVISION_JOB_RETENTION_MS = 60 * 60 * 1000;
 const LABS_ROUTE = "/labs";
 const labsRoot = resolve(import.meta.dirname, "..", "labs");
@@ -390,17 +409,27 @@ function serializeProvisionJob(job) {
 // Load secrets from Key Vault before starting (falls back to .env)
 const kvResult = await loadSecretsFromKeyVault();
 
-app.use((_req, res, next) => {
+// Loopback only: answer just the names of this computer, so a web page cannot reach the portal through DNS rebinding.
+app.disable("x-powered-by");
+app.use(createHostGuard({ bindHost: HOST, extraHosts: parseAllowedHosts(process.env.PORTAL_ALLOWED_HOSTS) }));
+
+app.use((req, res, next) => {
+  // No script-src on purpose: index.html has dozens of inline on* handlers, so a strict script-src would break the page.
+  // Adding one means moving those handlers to addEventListener first (see docs/portal-sign-in-runbook.md, "What is not covered").
   res.setHeader(
     "Content-Security-Policy",
     "base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
   );
+  // req.secure follows X-Forwarded-Proto from the Container Apps ingress (see PORTAL_TRUST_PROXY above).
+  if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=31536000");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("Permissions-Policy", "camera=(), geolocation=(), microphone=(), payment=(), usb=()");
   next();
 });
+// An unexpected failure answers with one plain sentence and a request id; the detail goes to the log (lib/server-errors.js).
+installServerErrorMask(app);
 
 // A saved draft can list thousands of sub-topic ids, so its routes take a larger body than the rest of /api/lab-builder.
 // This parser must come first: the one below skips a request that is already parsed.
@@ -467,10 +496,48 @@ app.get("/healthz", (_req, res) => {
   });
 });
 
-// All /api/* routes require an Entra ID bearer token. The middleware
-// internally exempts capability-token callback paths (e.g. approval links
-// delivered by email) that authenticate themselves.
+// All /api/* routes require sign-in: an Entra ID bearer token, or (PORTAL_AUTH_MODE=container-apps) the identity that
+// Container Apps built-in authentication adds. The middleware exempts only the exact routes that authenticate
+// themselves (see AUTH_EXEMPT_ROUTES in lib/require-auth.js).
 app.use("/api", requireAuth());
+
+const gates = createGates({ auth: portalAuth() });
+
+/** GET /api/me — who the portal thinks you are. No secrets: the header and the tabs a person sees follow it. */
+app.get("/api/me", (req, res) => {
+  const auth = portalAuth();
+  const platformSignIn = auth.config.mode === "container-apps" && !auth.config.disabled;
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    signedIn: Boolean(req.user),
+    name: req.user ? req.user.name || req.user.upn || "" : "",
+    isAdmin: auth.isAdmin(req),
+    authMode: auth.config.disabled ? "none" : auth.config.mode,
+    signInUrl: platformSignIn ? SIGN_IN_URL : null,
+    signOutUrl: platformSignIn ? SIGN_OUT_URL : null,
+    features: gates.features(),
+  });
+});
+
+// Administrator routes. Each answers 403 with one sentence to anyone who is not a portal administrator; the two that spend
+// the portal's own Azure or mail credentials also need their switch on (ENABLE_AZURE_DEPLOY, ENABLE_GRAPH_EMAIL; off when
+// deployed unless set) and answer 404 when it is off. See lib/access.js. The switch is checked first, so a route that is off
+// does not say whether the caller is an administrator.
+app.use("/api/provision", gates.requireFeature("azureDeploy"), gates.requireAdmin);
+app.use("/api/keyvault", gates.requireFeature("azureDeploy"), gates.requireAdmin);
+// /api/pp is the Power Platform administration and the approval workflow. The one exception is the approval callback, which
+// carries its own capability token for the person or system that was sent the link.
+app.use("/api/pp", (req, res, next) => {
+  if (/^\/approval-callback\/?$/i.test(req.path)) return next();
+  return gates.requireAdmin(req, res, (err) => {
+    if (err) return next(err);
+    // The sign-in code for Power Platform is handed only to the administrator whose request started the sign-in.
+    return runForCaller(signedInIdentity(req.user) || "local", next);
+  });
+});
+// Everyone may read the assistant's connection (the chat panel needs it); only an administrator may change or remove it.
+app.use("/api/agent-chat/config", gates.requireAdminToWrite);
+app.use("/api/email", gates.requireFeature("graphEmail"));
 
 const MUTATING_API_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 app.use("/api", (req, res, next) => {
@@ -561,7 +628,7 @@ const authSummary = authConfigSummary();
 const ai = createAi({
   env: process.env,
   bindHost: HOST,
-  authEnabled: authSummary.enabled && authSummary.tenantConfigured && authSummary.audienceConfigured,
+  authEnabled: authSummary.ready,
   dataDir: dataRoot,
   logger: (line) => console.info(line),
 });
@@ -677,7 +744,8 @@ registerDraftRoutes(app, { dataDir: dataRoot, authEnabled: authConfigSummary().e
  */
 app.post("/api/lab-builder/recommend", (req, res) => {
   try {
-    res.json(recommend(req.body || {}, learnContext(getTopicService())));
+    const learn = learnContext(getTopicService());
+    res.json(withUnknownTopicDetails(recommend(req.body || {}, learn), learn));
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -742,6 +810,7 @@ app.post("/api/lab-builder/preview", (req, res) => {
       warnings: plan.warnings,
     });
   } catch (err) {
+    if (err instanceof UnknownTopicsError) return res.status(422).json({ error: err.message, unknownTopics: err.unknownTopics });
     res.status(400).json({ error: err.message });
   }
 });
@@ -933,6 +1002,9 @@ app.post("/api/lab-builder/generate", async (req, res) => {
       if (!res.writableEnded) res.status(504).json({ error: buildTimeoutMessage });
     } else if (err instanceof AiError) {
       if (!res.writableEnded) res.status(err.status).json({ error: err.message, code: err.code });
+    } else if (err instanceof UnknownTopicsError) {
+      // Some topics the page selected are no longer in the list: say which, so the page can remove them and ask again.
+      if (!res.writableEnded) res.status(422).json({ error: err.message, unknownTopics: err.unknownTopics });
     } else if (!res.writableEnded && !controller.signal.aborted) {
       res.status(400).json({ error: err.message });
     }
@@ -1967,14 +2039,16 @@ function checkEmailRateLimit(userKey) {
 
 /** POST /api/email — Email lab package to allowlisted recipients */
 app.post("/api/email", async (req, res) => {
-  // Require an authenticated caller — tenant SMTP/Graph credentials must never
-  // be reachable by anonymous clients.
-  const user = await getCurrentUser();
-  if (!user?.username) {
+  // Require a known caller: tenant SMTP/Graph credentials must never be reachable by anonymous clients. "Yourself" is the
+  // address of the person who made this request (their sign-in), never whichever account last signed in to the portal's
+  // Power Platform tools. Only the person at the computer that runs the portal, with sign-in off, falls back to that account.
+  let callerAddress = req.user?.upn || null;
+  if (!callerAddress && gates.isLocalAdmin(req)) callerAddress = (await getCurrentUser())?.username || null;
+  if (!callerAddress) {
     return res.status(401).json({ error: "Authentication required." });
   }
 
-  const rate = checkEmailRateLimit(user.username.toLowerCase());
+  const rate = checkEmailRateLimit(callerAddress.toLowerCase());
   if (!rate.allowed) {
     res.setHeader("Retry-After", String(rate.retryAfterSec));
     return res.status(429).json({
@@ -1997,8 +2071,8 @@ app.post("/api/email", async (req, res) => {
       ? [req.body.to]
       : [];
   const allowlist = parseRecipientAllowlist();
-  const recipients = (requestedTo.length ? requestedTo : [user.username])
-    .filter((addr) => isRecipientAllowed(addr, user.username, allowlist));
+  const recipients = (requestedTo.length ? requestedTo : [callerAddress])
+    .filter((addr) => isRecipientAllowed(addr, callerAddress, allowlist));
 
   if (!recipients.length) {
     return res.status(403).json({
@@ -2043,9 +2117,17 @@ app.post("/api/email", async (req, res) => {
   }
 });
 
-/** GET /api/config — Return current deployment configuration (non-secret) */
-app.get("/api/config", (_req, res) => {
-  res.json({
+/** GET /api/config — Return current deployment configuration (non-secret). An administrator gets all of it; anyone else only what the page needs to decide what to show, with no mail host or sender, resource group, app name or storage path. */
+app.get("/api/config", (req, res) => {
+  if (!gates.isAdmin(req)) {
+    const auth = portalAuth();
+    return res.json({
+      admin: false,
+      auth: { enabled: !auth.config.disabled, mode: auth.config.disabled ? "none" : auth.config.mode },
+      features: gates.features(),
+    });
+  }
+  return res.json({
     portal: {
       port: PORT,
       nodeVersion: process.version,
@@ -2232,6 +2314,12 @@ app.post("/api/keyvault/sync", async (_req, res) => {
 
 // ── Power Platform Admin API Routes ─────────────────────────────────────────
 
+/** Who to record for an action: the signed-in person, else (sign-in off, on this computer) the account signed in to the Power Platform tools. */
+async function actingUser(req) {
+  if (req.user?.upn) return { username: req.user.upn, name: req.user.name || req.user.upn };
+  return gates.isLocalAdmin(req) ? getCurrentUser() : null;
+}
+
 /** GET /api/pp/auth/status — Check auth status and pending device codes */
 app.get("/api/pp/auth/status", async (_req, res) => {
   const user = await getCurrentUser();
@@ -2261,6 +2349,7 @@ app.get("/api/pp/environments", async (_req, res) => {
 
 /** GET /api/pp/environments/:id — Get environment details */
 app.get("/api/pp/environments/:id", async (req, res) => {
+  if (!isValidEnvironmentId(req.params.id)) return res.status(400).json({ error: "Invalid environment id." });
   try {
     const env = await getEnvironment(req.params.id);
     res.json(env);
@@ -2311,7 +2400,7 @@ app.post("/api/pp/approval-requests", async (req, res) => {
   if (!displayName) return res.status(400).json({ error: "displayName is required" });
 
   try {
-    const user = await getCurrentUser();
+    const user = await actingUser(req);
     const portalUrl = process.env.PORTAL_BASE_URL || `${req.protocol}://${req.get("host")}`;
     const requestRecord = await submitRequest({
       displayName,
@@ -2361,7 +2450,7 @@ app.get("/api/pp/approval-requests/:id", (req, res) => {
 /** POST /api/pp/approval-requests/:id/approve — Approve and provision */
 app.post("/api/pp/approval-requests/:id/approve", async (req, res) => {
   try {
-    const user = await getCurrentUser();
+    const user = await actingUser(req);
     const requestRecord = await approveRequest(
       req.params.id,
       user?.username || req.body?.decidedBy || "portal-approver",
@@ -2383,7 +2472,7 @@ app.post("/api/pp/approval-requests/:id/approve", async (req, res) => {
 /** POST /api/pp/approval-requests/:id/reject — Reject request */
 app.post("/api/pp/approval-requests/:id/reject", async (req, res) => {
   try {
-    const user = await getCurrentUser();
+    const user = await actingUser(req);
     const requestRecord = await rejectRequest(
       req.params.id,
       user?.username || req.body?.decidedBy || "portal-approver",
@@ -2438,7 +2527,7 @@ app.get("/api/pp/approval-callback", async (req, res) => {
   } catch (err) {
     const pending = getPendingDeviceCode();
     if (pending) return res.status(401).send("Authentication required in the portal before approving this request.");
-    res.status(500).send(err.message);
+    sendServerError(req, res, err, { text: true });
   }
 });
 
@@ -2467,8 +2556,10 @@ app.post("/api/pp/approval-callback", async (req, res) => {
 
     res.json({ success: true, request: result, environment: result.environment || null });
   } catch (err) {
-    const pending = getPendingDeviceCode();
-    if (pending) return res.status(401).json({ authRequired: true, deviceCode: pending });
+    // This caller holds only a callback token: the Power Platform sign-in code is never handed to it.
+    if (getPendingDeviceCode()) {
+      return res.status(401).json({ authRequired: true, error: "A portal administrator must sign in to Power Platform in the portal first." });
+    }
     const status = err.message.includes("not found") ? 404 : err.message.includes("Invalid callback token") ? 401 : 500;
     res.status(status).json({ error: err.message });
   }
@@ -2476,6 +2567,7 @@ app.post("/api/pp/approval-callback", async (req, res) => {
 
 /** DELETE /api/pp/environments/:id — Delete an environment */
 app.delete("/api/pp/environments/:id", async (req, res) => {
+  if (!isValidEnvironmentId(req.params.id)) return res.status(400).json({ error: "Invalid environment id." });
   try {
     const result = await deleteEnvironment(req.params.id);
     res.json(result);
@@ -2544,6 +2636,8 @@ app.use((err, _req, res, next) => {
     error: err.type === "entity.too.large" ? "Request body is too large." : "Invalid request body.",
   });
 });
+// Anything else that reaches here answers with the plain sentence and a request id, never a stack trace.
+app.use(serverErrorHandler());
 
 // ── Start ───────────────────────────────────────────────────────────────────
 await initBlobPersistence();
@@ -2568,17 +2662,19 @@ try {
 const server = app.listen(PORT, HOST, () => {
   const auth = authConfigSummary();
   console.log(`\n⚡ Dynamic Microsoft Training and Lab Generator Portal running at http://${HOST}:${PORT}`);
-  console.log(
-    `   Auth: ${auth.enabled ? "enabled" : "DISABLED"} ` +
-    `(tenant: ${auth.tenantConfigured ? "set" : "MISSING"}, ` +
-    `audience: ${auth.audienceConfigured ? "set" : "MISSING"})`,
-  );
-  if (HOST === "0.0.0.0" && !auth.enabled) {
-    console.warn(
-      "⚠️  Listener bound to 0.0.0.0 with auth DISABLED. " +
-      "This exposes an unauthenticated Azure CLI to the network.",
+  if (auth.mode === "container-apps") {
+    console.log(
+      `   Auth: enabled, platform sign-in (PORTAL_AUTH_MODE=container-apps; tenant check: ${auth.tenantConfigured ? "on" : "OFF, AZURE_TENANT_ID is not set"}). ` +
+      "The X-MS-CLIENT-PRINCIPAL headers are trusted, so this portal must only be reachable through Container Apps built-in authentication.",
+    );
+  } else {
+    console.log(
+      `   Auth: ${auth.enabled ? "enabled" : "DISABLED"} ` +
+      `(tenant: ${auth.tenantConfigured ? "set" : "MISSING"}, ` +
+      `audience: ${auth.audienceConfigured ? "set" : "MISSING"})`,
     );
   }
+  if (openMode.state === "open") console.warn(openMode.message);
   if (getTopicService().startAutoRefresh()) console.log("   Learn topic list: scheduled refresh is on");
   console.log("");
   // Read the labs into the list cache a lab at a time, so the first visit does not stall the portal.

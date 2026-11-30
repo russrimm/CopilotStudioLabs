@@ -41,6 +41,7 @@ export function registerDraftRoutes(app, { dataDir, authEnabled = false, createR
     } catch (err) {
       if (err instanceof DraftError) return res.status(err.status).json({ error: err.message, code: err.code });
       console.error("[lab-builder] drafts:", err?.code || err?.message || err);
+      (res.locals ||= {}).plainError = true; // already plain: the server-error mask must leave it as it is
       return res.status(500).json({ error: "Your drafts could not be read or saved just now. Try again in a moment." });
     }
   };

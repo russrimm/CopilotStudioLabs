@@ -12,8 +12,39 @@ param location string
 @description('Optional override for the resource group name')
 param resourceGroupName string = ''
 
-@description('Disable bearer-token API gate for open demo/testing deployments')
+@description('Turns portal sign-in OFF (PORTAL_AUTH_DISABLED=true), which leaves the portal open to anyone who has its address. Set through azd with `azd env set AZURE_PORTAL_AUTH_DISABLED false`. Turning it off without Entra sign-in (entraClientId) makes the portal answer every API call with 401, so set entraClientId first. See docs/portal-sign-in-runbook.md.')
 param portalAuthDisabled bool = true
+
+@description('DEMO ONLY. Allows the portal to start with sign-in off on an address other computers can reach (PORTAL_ALLOW_OPEN=true). The default is true so an existing deployment keeps working exactly as it does today. Set `azd env set AZURE_PORTAL_ALLOW_OPEN false` once sign-in is on: the portal then refuses to start open, which makes an accidental open deployment impossible.')
+param portalAllowOpen bool = true
+
+@description('Application (client) ID of the Microsoft Entra app registration that signs people in to the portal. Empty (the default) creates no sign-in configuration, so the deployment behaves exactly as it did before. When set, the template adds Container Apps built-in Microsoft Entra authentication in front of the portal, turns PORTAL_AUTH_DISABLED and PORTAL_ALLOW_OPEN off, and makes the portal trust the identity the platform adds. See docs/portal-sign-in-runbook.md.')
+param entraClientId string = ''
+
+@description('Directory (tenant) ID whose people may sign in. Empty means the tenant that runs this deployment.')
+param entraTenantId string = ''
+
+@secure()
+@description('Client secret of the Entra app registration, stored as a Container Apps secret (never written to a file). Optional: without it, sign-in uses the ID-token (implicit) flow, which Microsoft documents but recommends avoiding; a secret is the recommended setup. Create it with the shortest lifetime you can renew.')
+param entraClientSecret string = ''
+
+@description('Comma-separated user principal names allowed to use the portal (PORTAL_ALLOWED_USERS). Empty allows everyone the Entra app registration lets in.')
+param portalAllowedUsers string = ''
+
+@description('Comma-separated Entra group object IDs allowed to use the portal (PORTAL_ALLOWED_GROUPS). Empty allows everyone the Entra app registration lets in. A person in more than 200 groups cannot be checked this way; prefer app role assignment on the registration.')
+param portalAllowedGroups string = ''
+
+@description('Comma-separated user principal names that are portal administrators (PORTAL_ADMIN_USERS). The Entra app role Portal.Admin also makes an administrator. Administrators can use the Azure, Key Vault and Power Platform areas; everyone else gets 403 there. Without sign-in nobody is an administrator on this deployment.')
+param portalAdminUsers string = ''
+
+@description('Comma-separated Entra group object IDs whose members are portal administrators (PORTAL_ADMIN_GROUPS). Subject to the 200-group limit described above.')
+param portalAdminGroups string = ''
+
+@description('Turns on Azure provisioning and Key Vault routes (ENABLE_AZURE_DEPLOY). Off by default: the routes answer 404. Administrators only, even when on.')
+param enableAzureDeploy bool = false
+
+@description('Turns on sending labs by email (ENABLE_GRAPH_EMAIL). Off by default: the route answers 404.')
+param enableGraphEmail bool = false
 
 @allowed([
   'off'
@@ -74,6 +105,49 @@ var tags = {
   project: 'copilot-studio-labs-portal'
 }
 
+// Data protection and operations. Every default keeps today's behavior, except that blob soft delete,
+// container soft delete and blob versioning are now on. See docs/data-protection-and-recovery.md.
+@minValue(1)
+@maxValue(365)
+@description('Days a deleted or overwritten blob stays recoverable (blob soft delete)')
+param blobSoftDeleteDays int = 14
+
+@minValue(1)
+@maxValue(365)
+@description('Days a deleted container stays recoverable (container soft delete)')
+param containerSoftDeleteDays int = 14
+
+@description('Keep earlier versions of a blob each time it is overwritten or deleted')
+param enableBlobVersioning bool = true
+
+@allowed([
+  'Learning'
+  'Enforced'
+])
+@description('Storage perimeter access mode. Keep Learning until docs/data-protection-and-recovery.md says the portal is allowed in; Enforced can lock the portal out of its storage.')
+param storagePerimeterAccessMode string = 'Learning'
+
+@description('Public IPv4 ranges (CIDR) allowed through the storage perimeter, for example your workstation. Empty adds no rule.')
+param storagePerimeterAllowedIpRanges array = []
+
+@minValue(30)
+@maxValue(730)
+@description('Days the Log Analytics workspace keeps data')
+param logRetentionDays int = 30
+
+@description('Send blob write and delete logs and registry events to Log Analytics')
+param enableDiagnostics bool = true
+
+@description('Send storage perimeter access decisions to Log Analytics (needed before switching the perimeter to Enforced)')
+param enablePerimeterAccessLogs bool = true
+
+@minValue(0)
+@description('Monthly budget for the resource group. 0 creates no budget.')
+param budgetAmount int = 0
+
+@description('Email addresses for budget alerts. Empty creates no budget.')
+param budgetAlertEmails array = []
+
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: !empty(resourceGroupName) ? resourceGroupName : '${abbrs.resourceGroup}${environmentName}'
   location: location
@@ -88,6 +162,7 @@ module monitoring './modules/monitoring.bicep' = {
     tags: tags
     logAnalyticsName: '${abbrs.logAnalyticsWorkspace}${resourceToken}'
     applicationInsightsName: '${abbrs.applicationInsights}${resourceToken}'
+    logRetentionDays: logRetentionDays
   }
 }
 
@@ -120,6 +195,11 @@ module storage './modules/storage.bicep' = {
     tags: tags
     nspName: 'nsp-${resourceToken}'
     principalId: portalIdentity.outputs.principalId
+    blobSoftDeleteDays: blobSoftDeleteDays
+    containerSoftDeleteDays: containerSoftDeleteDays
+    enableBlobVersioning: enableBlobVersioning
+    perimeterAccessMode: storagePerimeterAccessMode
+    perimeterAllowedIpRanges: storagePerimeterAllowedIpRanges
   }
 }
 
@@ -155,6 +235,16 @@ module portal './modules/container-app.bicep' = {
     containerRegistryLoginServer: containerRegistry.outputs.loginServer
     applicationInsightsConnectionString: monitoring.outputs.applicationInsightsConnectionString
     portalAuthDisabled: portalAuthDisabled
+    portalAllowOpen: portalAllowOpen
+    entraClientId: entraClientId
+    entraTenantId: entraTenantId
+    entraClientSecret: entraClientSecret
+    portalAllowedUsers: portalAllowedUsers
+    portalAllowedGroups: portalAllowedGroups
+    portalAdminUsers: portalAdminUsers
+    portalAdminGroups: portalAdminGroups
+    enableAzureDeploy: enableAzureDeploy
+    enableGraphEmail: enableGraphEmail
     aiGeneration: aiGeneration
     aiAllowedModels: aiAllowedModels
     aiPublicUrl: aiPublicUrl
@@ -192,6 +282,30 @@ module storageBlobRole './modules/storage-blob-role.bicep' = {
   }
 }
 
+// Audit logs and the optional budget alert. Each is new and independent of the portal, and the budget
+// module is skipped entirely until budgetAmount and budgetAlertEmails are both set.
+module diagnostics './modules/diagnostics.bicep' = {
+  name: 'diagnostics'
+  scope: rg
+  params: {
+    workspaceId: monitoring.outputs.logAnalyticsWorkspaceId
+    storageAccountName: storage.outputs.storageAccountName
+    registryName: containerRegistry.outputs.name
+    perimeterName: storage.outputs.networkSecurityPerimeterName
+    enableDiagnostics: enableDiagnostics
+    enablePerimeterAccessLogs: enablePerimeterAccessLogs
+  }
+}
+
+module budget './modules/budget.bicep' = if (budgetAmount > 0 && !empty(budgetAlertEmails)) {
+  name: 'budget'
+  scope: rg
+  params: {
+    budgetAmount: budgetAmount
+    budgetAlertEmails: budgetAlertEmails
+  }
+}
+
 output AZURE_LOCATION string = location
 output AZURE_TENANT_ID string = tenant().tenantId
 output AZURE_RESOURCE_GROUP string = rg.name
@@ -201,3 +315,5 @@ output AZURE_STORAGE_ACCOUNT_NAME string = storage.outputs.storageAccountName
 output AZURE_CONTAINER_APPS_ENVIRONMENT_NAME string = portal.outputs.environmentName
 output SERVICE_PORTAL_NAME string = portal.outputs.name
 output SERVICE_PORTAL_URI string = portal.outputs.uri
+// The redirect URI to register on the Entra app registration (see docs/portal-sign-in-runbook.md)
+output PORTAL_SIGN_IN_REDIRECT_URI string = '${portal.outputs.uri}/.auth/login/aad/callback'

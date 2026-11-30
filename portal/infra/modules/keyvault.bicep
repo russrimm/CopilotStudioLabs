@@ -15,6 +15,12 @@ param secretsOfficerPrincipalId string = ''
 @description('Enable RBAC authorization (recommended over access policies)')
 param enableRbac bool = true
 
+@description('Turn on purge protection. IRREVERSIBLE: once on it can never be turned off, and a deleted vault or secret cannot be purged before its soft-delete retention ends. Leave false for throwaway lab environments.')
+param enablePurgeProtection bool = false
+
+@description('Optional Log Analytics workspace resource ID. When set, Key Vault audit events (AuditEvent) are sent there.')
+param logAnalyticsWorkspaceId string = ''
+
 // ── Key Vault ─────────────────────────────────────────────────────────────
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
   name: name
@@ -29,7 +35,22 @@ resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
     enableRbacAuthorization: enableRbac
     enableSoftDelete: true
     softDeleteRetentionInDays: 7
-    enablePurgeProtection: false
+    // Never send false: once a vault has purge protection the service rejects false, so null leaves the setting untouched.
+    enablePurgeProtection: enablePurgeProtection ? true : null
+  }
+}
+
+resource vaultDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (!empty(logAnalyticsWorkspaceId)) {
+  name: 'send-to-log-analytics'
+  scope: vault
+  properties: {
+    workspaceId: logAnalyticsWorkspaceId
+    logs: [
+      {
+        category: 'AuditEvent'
+        enabled: true
+      }
+    ]
   }
 }
 

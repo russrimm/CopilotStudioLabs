@@ -246,6 +246,11 @@ function visibleTabs() {
   return [...document.querySelectorAll(".tab")].filter((tab) => !tab.hidden);
 }
 
+// A tab the signed-in person may not use is never offered (portal-session.js decides; the server enforces it too).
+function tabAvailable(name) {
+  return !(window.portalAccess && window.portalAccess.tabAvailable(name) === false);
+}
+
 function setupTabs() {
   document.querySelectorAll(".tab").forEach((tab) => {
     tab.addEventListener("click", () => setActiveTab(tab.dataset.tab));
@@ -293,7 +298,7 @@ const lastTabByGroup = {};
 function showTabGroup(group, activeTabName) {
   const info = TAB_GROUPS[group];
   document.querySelectorAll(".tab").forEach((tab) => {
-    tab.hidden = tab.dataset.group !== group;
+    tab.hidden = tab.dataset.group !== group || !tabAvailable(tab.dataset.tab);
   });
   document.querySelectorAll(".tab-group").forEach((button) => {
     if (button.dataset.group === group) button.setAttribute("aria-current", "page");
@@ -307,6 +312,7 @@ function showTabGroup(group, activeTabName) {
 }
 
 function setActiveTab(tabName, { updateHash = true } = {}) {
+  if (!tabAvailable(tabName)) tabName = DEFAULT_TAB;
   const target = document.querySelector(`.tab[data-tab="${tabName}"]`);
   if (!target) return;
   showTabGroup(target.dataset.group, tabName);
@@ -4734,6 +4740,8 @@ async function lbGenerate() {
   const status = document.getElementById("lb-status");
   const cancelBtn = document.getElementById("lb-cancel-btn");
   labBuilder.busy = true;
+  // A refused build from a moment ago is no longer the state of things once another build starts.
+  if (typeof lbMissingStartBuild === "function") lbMissingStartBuild();
   if (btn) btn.disabled = true;
   if (typeof lbSyncNavControls === "function") lbSyncNavControls();
 
@@ -4773,7 +4781,14 @@ async function lbGenerate() {
       } catch {
         data = {};
       }
-      if (!res.ok) throw new Error(data.error || (typeof lbBuildFailureText === "function" ? lbBuildFailureText(res.status) : `Request failed (${res.status})`));
+      if (!res.ok) {
+        // The server no longer has some topics this page selected: name them and offer one button to remove them and build again.
+        if (res.status === 422 && Array.isArray(data.unknownTopics) && data.unknownTopics.length && typeof lbMissingOnBuildProblem === "function" && lbMissingOnBuildProblem(data)) {
+          if (status) status.textContent = "";
+          return;
+        }
+        throw new Error(data.error || (typeof lbBuildFailureText === "function" ? lbBuildFailureText(res.status) : `Request failed (${res.status})`));
+      }
 
       if (data.status === "cancelled") {
         if (status) status.textContent = "";
@@ -4796,6 +4811,7 @@ async function lbGenerate() {
       }
 
       lbShowResult(data);
+      if (typeof lbMissingReset === "function") lbMissingReset();
       lbGen.opened = data.labId;
       if (data.replacedLabId) {
         lbGenCloseOpened(data.replacedLabId);

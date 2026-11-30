@@ -540,9 +540,10 @@ experiment never costs you a draft.
 lists, a topic that moved to another level, a product, industry, department, harness or brand profile that was removed, or a
 sub-topic Microsoft Learn dropped. On resume the wizard drops only what no longer exists and says so in plain words, in the same
 calm style as the level-change notice, for example: *1 topic you chose is no longer listed in the catalog or on Microsoft Learn, so
-it was left out: "Name".* Everything that still exists is exactly as you saved it, and nothing is changed silently. If no
-topic is left on a late step, the draft opens on **Topics** and says why. If every product is gone it opens on **Product** and asks
-you to choose one. A draft file that cannot be read, or that a newer version of the portal wrote, is listed with a plain message and
+it was left out: "Name". Pick another topic if you still need that subject.* Everything that still exists is exactly as you saved it, and nothing is changed silently. The draft file itself is not
+rewritten until you save again. If no
+topic is left on a late step, the draft opens on **Topics** and says why; on an earlier step it says *None of the topics in this draft are in the Microsoft Learn topic list anymore*. If every product is gone it opens on **Product** and asks
+you to choose one. A topic that was taken out is also named on **Review and build** (see *When a selected topic leaves the list* under [Dynamic topics from Microsoft Learn](#dynamic-topics-from-microsoft-learn)). A draft file that cannot be read, or that a newer version of the portal wrote, is listed with a plain message and
 cannot be resumed; its file is never changed, and you can delete it.
 
 **Unsaved work (autosave).** While you work, the page quietly keeps one copy of the wizard, about two seconds after you stop
@@ -4178,6 +4179,31 @@ the **Show** filter narrows the list to new, updated, or moved topics. New topic
 are never pre-selected. The Customer Conversation harness becomes selectable when
 discovery finds topics for it.
 
+**When a selected topic leaves the list.** A topic can leave the list while it is still selected: a saved draft, a tab left
+open across a refresh, or a lab opened with **Edit selections** can name a topic the list no longer has. Nobody has to hunt for
+it. The next time the wizard asks for the recommendation (a draft resumes, the Topics step opens, **Refresh from Microsoft
+Learn** finishes, **Review and build** opens), the topic is taken out of the selection and named once, by its title (the title the
+page knew, else the one in the committed lists, else a readable name made from its id): *The topic "Name" is no longer in the
+Microsoft Learn topic list, so it was taken out of your lab. Pick another topic if you still need that subject.* It shows in the
+status slot on Topics and as one plain line above the topics on **Review and build**, with a **Choose another topic** link. When a
+current topic holds the same article, or has nearly the same title in the same product, the page also offers it (*Add "Name"
+instead?*); it is never added on its own. The count, the time estimate, and **Your lab so far** follow the selection. The server
+backs this up: `POST /api/lab-builder/recommend` returns `unknownSelected` (`id`, `title`, `known`, and a `replacement` when one is
+plausible) next to its older `Unknown topic ... was ignored` warning, and a build or preview that still names only topics from
+Microsoft Learn that the list lacks answers **HTTP 422** with `{ error, unknownTopics: [{ id, title? }] }`. The sentence says
+which topics (*These topics are no longer in the Microsoft Learn topic list: A, B. Remove them and build again.*); the page shows it with
+one button, **Remove it and build** (it removes exactly those topics and builds again with nothing else changed), and a quiet **Choose
+another topic** link. A mistyped id that is not from Microsoft Learn keeps the plain 400 (`Unknown feature id(s): ...`).
+
+**One list for the wizard and the planner.** The wizard reads its lists from the topic service, and the planner reads them from the
+topic registry in `topic-store.js`. A refresh of the Copilot Studio list used to leave the registry knowing only that list, so every
+topic of another product (and every topic you added from Microsoft Learn) was still listed in the wizard but failed at build time
+with *Unknown feature id*, even though the article was still on Microsoft Learn. After a refresh the service now hands the registry
+every list it serves. **A refresh cannot shrink the list because of a temporary problem.** An unreachable Microsoft Learn, an
+invalid result, or a result with fewer than 10 topics is never saved; a partial run carries earlier topics forward; and a result that
+would drop more than 40 percent of a list that has at least 20 topics is not saved either, with a plain message. The same smaller list
+a second time is believed, so a real reorganization of the documentation still gets through.
+
 **Generating a lab for a new topic.** A new topic becomes a feature with no curated
 steps, so the lab says so: the module is marked **[Unverified]**, its steps are read
 from the Learn article by the same derivation path as catalog features (and by the
@@ -4544,9 +4570,9 @@ the server log, never the manifest — and the output is exportable by design.
 | `GET` | `/api/lab-builder/topics` | The static catalog merged with topics discovered on Microsoft Learn: each entry has `source` (`catalog` or `learn`), `status` (`current`, `updated`, `stale`, `new`), harnesses, and URLs, plus `refreshedAt`, `ageMs`, `stale`, `offline`, and per-harness covered, new, and stale counts. Serves the cache or snapshot immediately and revalidates in the background when stale. |
 | `POST` | `/api/lab-builder/topics/refresh` | Re-read the topic list from Microsoft Learn. Takes an empty `{}` body (anything else is HTTP 400). Limited to 6 refreshes per user per hour (`LAB_BUILDER_TOPICS_RATE_MAX`); answers 429 with `Retry-After` when rate limited, spaced too closely, or paused by the circuit breaker, 503 when refreshing is turned off, and 502 when Microsoft Learn failed. Every failure still returns the last good list. |
 | `POST` | `/api/lab-builder/topics/export` | Every topic and sub-topic for the chosen products at every level, as `csv`, `markdown`, or `json` (a file) or `dataset` (rows). Body `{ products, harness?, industry?, departments?, format, selectedIds?, requiredIds?, excludedSubtopics? }`, at most 64 KB; 400 for invalid input, 429 after 60 per user per hour. See [Export All Topics](#export-all-topics). |
-| `POST` | `/api/lab-builder/recommend` | Topics at the chosen level, grouped by concept, for `{ industry, departments, level, harness, selected?, excluded?, excludedSubtopics? }`, each with `selected`, `recommended`, `required`, `thirdPartyConnector`, `optionalFor`, `related` (`requires` and `requiredBy`, each with where it shows up), `reasons`, and, for a Microsoft Learn topic, its complete `learn.subtopics` (with `included`; see [Sub-topics](#sub-topics)). Nothing is selected unless the vertical or a department points at it (`preselectedIds`); `recommendedIds` lists every 1st-party topic the rules suggest, selected or not (`thirdPartyConnector` modules remain `selected: false` and `recommended: false` unless explicitly included in `selected`). Also returns `prerequisites` (lower-level topics included as recaps, with `neededBy`, `reason`, and recap `minutes`), `levelUnknown` (Learn topics whose level could not be resolved), `filter` (`level`, `label`, `shown`, `droppedSelections`), and `totals` (`selectedCount`, `prerequisiteCount`, `minutes`, `subtopicCount`, `subtopicTotal`), plus `selectedSubtopicIds`. A `selected` list that names other levels is filtered, not trusted. An unknown `excludedSubtopics` id is HTTP 400. Read-only. |
+| `POST` | `/api/lab-builder/recommend` | Topics at the chosen level, grouped by concept, for `{ industry, departments, level, harness, selected?, excluded?, excludedSubtopics? }`, each with `selected`, `recommended`, `required`, `thirdPartyConnector`, `optionalFor`, `related` (`requires` and `requiredBy`, each with where it shows up), `reasons`, and, for a Microsoft Learn topic, its complete `learn.subtopics` (with `included`; see [Sub-topics](#sub-topics)). Nothing is selected unless the vertical or a department points at it (`preselectedIds`); `recommendedIds` lists every 1st-party topic the rules suggest, selected or not (`thirdPartyConnector` modules remain `selected: false` and `recommended: false` unless explicitly included in `selected`). Also returns `prerequisites` (lower-level topics included as recaps, with `neededBy`, `reason`, and recap `minutes`), `levelUnknown` (Learn topics whose level could not be resolved), `filter` (`level`, `label`, `shown`, `droppedSelections`), and `totals` (`selectedCount`, `prerequisiteCount`, `minutes`, `subtopicCount`, `subtopicTotal`), plus `selectedSubtopicIds`. A `selected` list that names other levels is filtered, not trusted. A selected topic the list does not have is left out of the selection and listed in `unknownSelected` (with its title). An unknown `excludedSubtopics` id is HTTP 400. Read-only. |
 | `POST` | `/api/lab-builder/preview` | Plan a lab (ordering, timing, warnings) without generating it. With a `level`, topics from other levels are dropped (`droppedOutOfLevel`), and each module has a `role` of `level` or `prerequisite`. Accepts `excludedSubtopics`; each module with sub-topics returns all of them under `subtopics` with `included`, and the response echoes `excludedSubtopics`. |
-| `POST` | `/api/lab-builder/generate` | Build the lab, write it (including per-topic `.docx` and `.pptx` files in `topics/` named per lab) to `generated-labs/`, and return markdown, `topicDocuments`, and validation. Accepts `excludedSubtopics` (saved in the manifest, see [Sub-topics](#sub-topics)). Optional `replaceLabId` (an existing generated lab) deletes that lab only after the new one was built and passed validation, and carries its notes over; a failed or canceled build leaves it alone. The response has `replacedLabId` when that happened. Optional `brandProfileId` and `overrides` snapshot a [brand profile](#brand-profiles-and-lab-customization) into `manifest.customization` so the lab is born customized. Optional `ai` (`{ enabled, provider, model, scope }`) asks an AI model to reword parts of the lab and its decks; see [AI writing](#ai-writing-optional). It is refused (403, `code: "off"`) on a server where AI is off, and an unknown `model` is HTTP 400. |
+| `POST` | `/api/lab-builder/generate` | Build the lab, write it (including per-topic `.docx` and `.pptx` files in `topics/` named per lab) to `generated-labs/`, and return markdown, `topicDocuments`, and validation. Accepts `excludedSubtopics` (saved in the manifest, see [Sub-topics](#sub-topics)). Optional `replaceLabId` (an existing generated lab) deletes that lab only after the new one was built and passed validation, and carries its notes over; a failed or canceled build leaves it alone. The response has `replacedLabId` when that happened. Optional `brandProfileId` and `overrides` snapshot a [brand profile](#brand-profiles-and-lab-customization) into `manifest.customization` so the lab is born customized. Optional `ai` (`{ enabled, provider, model, scope }`) asks an AI model to reword parts of the lab and its decks; see [AI writing](#ai-writing-optional). It is refused (403, `code: "off"`) on a server where AI is off, and an unknown `model` is HTTP 400. A request that names only topics from Microsoft Learn that the list no longer has is refused with HTTP 422 and `{ error, unknownTopics: [{ id, title? }] }` (the preview route answers the same way); any other unknown topic id is a plain 400. |
 | `GET` | `/api/lab-builder/generated` | List previously generated labs: title, notes, dates, products, vertical, level, harness, estimated minutes, topic count, `topicDocumentCount`, validation counts, `screenshots`, `learnDrift` (`status`, `lastCheckedAt`, `driftedModuleCount`, `driftedModules`, `missingScreenshotCount`, `moduleCount`), and `selections` (null for labs built before choices were saved). |
 | `GET` | `/api/lab-builder/learn-drift` | Return cached fleet-wide Microsoft Learn drift posture across all saved generated labs (`lastBulkScanAt`, `counts`, and per-lab `learnDrift` summaries) without making network requests. Also mounted at `/api/generated-labs/learn-drift`. |
 | `POST` | `/api/lab-builder/learn-drift/scan` | Bulk scan saved generated labs (all labs or an explicit `labIds` subset) against live Microsoft Learn documentation with bounded concurrency (`concurrency = 3`), optionally refreshing drifted steps, standalone HTML, and per-topic `.docx`/`.pptx` files when `autoUpdate: true`, and persisting `learn-drift-fleet.json`. Also mounted at `/api/generated-labs/learn-drift/scan`. |
@@ -5221,30 +5247,32 @@ with conditional writes (`If-Match`); the lab library to shared storage that eve
 rate limits and the build queue to a shared store (Redis or a table); and the capture claim to an atomic operation there. Until
 then, scale up (more CPU and memory) rather than out.
 
-### Real sign-in (not turned on here)
+### Real sign-in (Container Apps built-in authentication)
 
-The portal's `requireAuth()` (`portal/lib/require-auth.js`) accepts a **bearer token** (`Authorization: Bearer`, an Entra JWT checked
-against the tenant's keys), and the page never sends one, so turning sign-in on today (`PORTAL_AUTH_DISABLED` unset, with
-`AZURE_TENANT_ID` and `PORTAL_API_AUDIENCE`) would refuse every call from the page. `requireAuth()` does **not** read the identity
-headers that Container Apps built-in authentication adds (`X-MS-CLIENT-PRINCIPAL`, `X-MS-CLIENT-PRINCIPAL-ID`,
-`X-MS-CLIENT-PRINCIPAL-NAME`). Two ways to turn it on:
+Sign-in for a deployed portal is Azure Container Apps built-in authentication ("Easy Auth") with Microsoft Entra, in front of the
+portal. The browser keeps the platform's session cookie, so the page has no sign-in code of its own; when a call fails because the
+session ended, `portal/public/portal-session.js` shows one sentence and a Sign in link. The portal's `requireAuth()`
+(`portal/lib/require-auth.js`) has two modes, chosen with `PORTAL_AUTH_MODE`:
 
-1. **Container Apps built-in authentication ("Easy Auth"), the smaller change.** Add a `Microsoft.App/containerApps/authConfigs`
-   resource (`current`) to `infra/modules/container-app.bicep` with the Microsoft Entra provider (an app registration whose redirect
-   URI is `https://<fqdn>/.auth/login/aad/callback` and whose secret is a container app secret), `unauthenticatedClientAction:
-   RedirectToLoginPage`, and excluded paths for `/healthz`, `/api/capture/companion/*` (the companion uses its own capture token), and
-   `/api/pp/approval-callback`. In the portal, add a middleware that, only when a setting such as `PORTAL_AUTH_MODE=easyauth` is on,
-   builds `req.user` (`oid`, `tid`, `upn`) from the decoded `X-MS-CLIENT-PRINCIPAL` header (and applies `PORTAL_ALLOWED_USERS` and
-   `PORTAL_ALLOWED_GROUPS` to its claims). **Never trust those headers unless the platform sets them**: with built-in authentication
-   off, a caller can send them. Then drafts, limits, and capture jobs are keyed by the signed-in person with no other change
-   (`ownerKeyFor`, `visitorKey`, and `ownerOf` already prefer a signed-in identity over the browser id), and `registerDraftRoutes`
-   already receives `authEnabled`.
-2. **Bearer tokens from the page.** Add MSAL.js to the page, acquire a token for `api://<app id>`, and send it on every call (the
-   `client-id.js` fetch wrapper is the place), keeping `requireAuth()` as it is. A larger change to the page, with no platform
-   dependency.
+- `bearer` (the default): an Entra JWT in `Authorization: Bearer`, checked against the tenant's keys, for API callers. The page
+  never sends one.
+- `container-apps`: reads the identity headers that Container Apps adds (`X-MS-CLIENT-PRINCIPAL`, `-ID`, `-NAME`; decoded and
+  checked in `portal/lib/identity.js`, including the tenant), applies `PORTAL_ALLOWED_USERS` and `PORTAL_ALLOWED_GROUPS` to its
+  claims, and builds `req.user` (`oid`, `tid`, `upn`, `name`, `roles`, `groups`). **Those headers are trusted only in this mode**:
+  in every other mode a caller could send them, so they are ignored. Drafts, limits, and capture jobs are keyed by the signed-in
+  person with no other change (`ownerKeyFor`, `visitorKey`, and `ownerOf` already prefer a signed-in identity over the browser id).
+  Because a session cookie now carries the identity, a write that a browser marks as coming from another site is refused
+  (`isCrossSiteWrite`).
 
-Either way, set `PORTAL_AUTH_DISABLED` off, check `/api/config` for the auth summary, and re-run the harness with a sign-in stub. The
-owner of the portal decides; nothing here turns it on.
+`infra/modules/container-app.bicep` creates the `Microsoft.App/containerApps/authConfigs` resource (`current`) only when
+`entraClientId` is set (`azd env set AZURE_ENTRA_CLIENT_ID <id>`), with `unauthenticatedClientAction: RedirectToLoginPage` and
+excluded paths for `/healthz` and `/api/capture/companion/*` (the companion authenticates with its own capture token). The approval
+callback (`/api/pp/approval-callback`) is not excluded, so it needs a session too. The steps, checks, and rollback are in
+[`portal-sign-in-runbook.md`](./portal-sign-in-runbook.md). The Bicep and the server are tested with fake identity headers; nothing
+has run against a real Entra tenant.
+
+The alternative, MSAL.js in the page with a token for `api://<app id>` on every call (the `client-id.js` fetch wrapper is the place),
+was not chosen: it is more page code and token handling for the same result.
 
 ### What this does not cover
 
@@ -5260,7 +5288,7 @@ prevent one person from deleting another's lab.
 
 By default in local development, the portal stores generated labs under `generated-labs/`, portal JSON state (`branding.json`, `brand-profiles.json`, `approval-config.json`, `approval-requests.json`, `agent-chat-config.json`, `feedback.json`, and `lab-builder/topics-cache.json`) under `portal/data/`, and uploaded branding logos under `portal/public/uploads/`. A person's [saved drafts](#save-your-progress-and-resume-later) are one JSON file each under `lab-builder/drafts/<owner>/` in that data folder (`<owner>` is a one-way hash of the signed-in identity, a one-way hash of the browser's own id with sign-in off, or `local` for a caller that sends neither), plus an `unsaved.json` autosave slot, so they follow the same persistence, Blob mirror, and backups as everything else there.
 
-In Azure Container Apps (`infra/main.bicep`), `infra/modules/storage.bicep` provisions an SFI-compliant StorageV2 account (`Standard_LRS`, TLS 1.2+, HTTPS-only, `allowSharedKeyAccess: false`, `allowBlobPublicAccess: false`, `publicNetworkAccess: 'SecuredByPerimeter'`) with a private Blob container (`portalstate`), a Network Security Perimeter (`nsp-<token>`, `defaultProfile`, same-subscription `allow-same-subscription` Inbound access rule, and `storage-assoc` in `Learning` mode), and passwordless Microsoft Entra Managed Identity RBAC (`Storage Blob Data Contributor`). No storage account keys or SMB `AzureFile` mounts are used.
+In Azure Container Apps (`infra/main.bicep`), `infra/modules/storage.bicep` provisions an SFI-compliant StorageV2 account (`Standard_LRS`, TLS 1.2+, HTTPS-only, `allowSharedKeyAccess: false`, `allowBlobPublicAccess: false`, `publicNetworkAccess: 'SecuredByPerimeter'`) with a private Blob container (`portalstate`) that has blob soft delete and container soft delete (14 days) and blob versioning turned on (restore steps in [`data-protection-and-recovery.md`](./data-protection-and-recovery.md)), a Network Security Perimeter (`nsp-<token>`, `defaultProfile`, same-subscription `allow-same-subscription` Inbound access rule, and `storage-assoc` in `Learning` mode by default; the `storagePerimeterAccessMode` parameter changes it), and passwordless Microsoft Entra Managed Identity RBAC (`Storage Blob Data Contributor`). No storage account keys or SMB `AzureFile` mounts are used.
 
 When `AZURE_STORAGE_BLOB_ENDPOINT` is set, `portal/lib/blob-persistence.js` hydrates `generated-labs/`, `data/`, `uploads/`, and `screenshots/` into `PORTAL_STORAGE_ROOT` (`/app/portal-storage`, pre-created and owned by `node:node` in `portal/Dockerfile`) before the server starts listening, and coalesces mutating `/api` writes (`POST`, `PUT`, `PATCH`, `DELETE`) back to Azure Blob Storage in the background using Managed Identity bearer tokens (`IDENTITY_ENDPOINT` in Container Apps or Azure IMDS). If Azure RBAC is still propagating on first boot, startup proceeds non-fatally and never deletes pre-existing remote blobs while unhydrated.
 
@@ -5378,6 +5406,13 @@ missing; set `DRAFTS_DEMO_DIR` to also save screenshots of each moment).
 step and state in headless Chromium (light and dark, 1440 and 360 wide) and checks that the status area shows one message at a time
 (it skips itself when Playwright or Chromium is missing). `portal/test/lab-builder-review-step-browser.test.js` keeps Review and
 build short and calm and pins the request its **Build my lab** button sends (also skipped without Playwright or Chromium).
+A selected topic that leaves the list has three test files. `portal/test/lab-builder-missing-topics.test.js` covers the server: a refresh
+of one list keeps every other list buildable, a refresh that loses most of a list is not saved (and the same smaller list twice is),
+the titles and replacements, the planner's `UnknownTopicsError`, and HTTP 422 from the real routes. `portal/test/lab-builder-missing-topics-ui.test.js`
+runs the real wizard, drafts, and missing-topics scripts against the fake DOM (a resumed draft, a list that changes under an open
+page, **Refresh from Microsoft Learn**, a refused build, and a refused preview). `portal/test/lab-builder-missing-topics-browser.test.js`
+restores a draft in headless Chromium, walks to **Review and build**, checks the plain line and that **Build my lab** sends no
+missing id, and checks **Remove it and build** against a stubbed 422 and then a real build.
 
 The monthly catalog check is tested with the rest of the accuracy tooling:
 
