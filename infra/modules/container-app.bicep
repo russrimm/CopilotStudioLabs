@@ -31,8 +31,11 @@ param containerRegistryLoginServer string
 @description('Application Insights connection string')
 param applicationInsightsConnectionString string = ''
 
-@description('Whether bearer-token API auth is disabled for open demo access')
+@description('Whether portal sign-in is off (PORTAL_AUTH_DISABLED), which leaves the portal open to anyone with the address')
 param portalAuthDisabled bool = true
+
+@description('DEMO ONLY. Lets the portal start with sign-in off on a reachable address (PORTAL_ALLOW_OPEN). When false, the portal refuses to start open.')
+param portalAllowOpen bool = true
 
 @description('Azure subscription ID exposed to portal config view')
 param azureSubscriptionId string = ''
@@ -179,6 +182,10 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
             {
               name: 'PORTAL_AUTH_DISABLED'
               value: portalAuthDisabled ? 'true' : 'false'
+            }
+            {
+              name: 'PORTAL_ALLOW_OPEN'
+              value: portalAllowOpen ? 'true' : 'false'
             }
             {
               name: 'AZURE_SUBSCRIPTION_ID'

@@ -57,19 +57,27 @@ function expectedIssuers() {
 }
 
 /**
- * Route paths (prefixes) that MUST remain unauthenticated because they
- * carry their own capability token (e.g. approval callback links delivered
- * out-of-band by email).
+ * Routes that MUST remain reachable without a bearer token because they carry their own proof (a capability token or a
+ * one-time `state`), listed as full paths with the methods that may skip the check. Everything else needs sign-in.
+ *   - /api/pp/approval-callback: approval links and webhooks delivered out of band; the request carries a callback token.
+ *   - /api/ai/auth/callback: GitHub sends a visitor back here after they approve AI writing sign-in. The request proves
+ *     itself with a one-time `state` this server issued and the browser's own session cookie (portal/lib/ai/github-auth.js).
  */
-const AUTH_EXEMPT_PREFIXES = [
-  "/api/pp/approval-callback",
-  // GitHub sends a visitor back here after they approve AI writing sign-in. The request proves itself with a one-time
-  // `state` this server issued and the browser's own session cookie (portal/lib/ai/github-auth.js).
-  "/api/ai/auth/callback",
-];
+const AUTH_EXEMPT_ROUTES = new Map([
+  ["/api/pp/approval-callback", new Set(["GET", "POST"])],
+  ["/api/ai/auth/callback", new Set(["GET"])],
+]);
 
-function isExempt(path) {
-  return AUTH_EXEMPT_PREFIXES.some((p) => path === p || path.startsWith(p + "?") || path.startsWith(p + "/"));
+/** The full path of a request, without the query string. `req.path` is relative to the mount point (`/api`), so it never carries the prefix. */
+function fullPath(req) {
+  return String(req.originalUrl || `${req.baseUrl || ""}${req.path || ""}`).split("?")[0];
+}
+
+/** True only for the exact routes above (one trailing slash allowed), with the listed methods. */
+export function isAuthExempt(req) {
+  const path = fullPath(req);
+  const methods = AUTH_EXEMPT_ROUTES.get(path.length > 1 ? path.replace(/\/$/, "") : path);
+  return Boolean(methods && methods.has(String(req.method || "").toUpperCase()));
 }
 
 /**
@@ -85,7 +93,7 @@ const CAPTURE_COMPANION_PATH_RE = /^\/api\/capture\/companion\/[A-Za-z0-9_-]+(?:
 
 export function isCaptureCompanionRequest(req) {
   if (!CAPTURE_COMPANION_METHODS.has(String(req.method || "").toUpperCase())) return false;
-  const pathname = String(req.originalUrl || `${req.baseUrl || ""}${req.path || ""}`).split("?")[0];
+  const pathname = fullPath(req);
   return pathname.startsWith(CAPTURE_COMPANION_PREFIX) && CAPTURE_COMPANION_PATH_RE.test(pathname) && !pathname.includes("..");
 }
 
@@ -115,7 +123,7 @@ export function requireAuth() {
       "(or AZURE_CLIENT_ID) are required. All /api/* requests will be rejected.",
     );
     return (req, res, next) => {
-      if (isExempt(req.path) || isCaptureCompanionRequest(req)) return next();
+      if (isAuthExempt(req) || isCaptureCompanionRequest(req)) return next();
       res.status(500).json({ error: "Portal authentication is not configured on the server." });
     };
   }
@@ -124,7 +132,7 @@ export function requireAuth() {
   const jwkSet = getJwks();
 
   return async (req, res, next) => {
-    if (isExempt(req.path) || isCaptureCompanionRequest(req)) return next();
+    if (isAuthExempt(req) || isCaptureCompanionRequest(req)) return next();
 
     const header = req.headers.authorization || "";
     const [scheme, token] = header.split(" ");

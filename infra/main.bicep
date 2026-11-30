@@ -12,8 +12,11 @@ param location string
 @description('Optional override for the resource group name')
 param resourceGroupName string = ''
 
-@description('Disable bearer-token API gate for open demo/testing deployments')
+@description('Turns portal sign-in OFF (PORTAL_AUTH_DISABLED=true), which leaves the portal open to anyone who has its address. Set through azd with `azd env set AZURE_PORTAL_AUTH_DISABLED false`. Turning it off without Entra sign-in (entraClientId) makes the portal answer every API call with 401, so set entraClientId first. See docs/portal-sign-in-runbook.md.')
 param portalAuthDisabled bool = true
+
+@description('DEMO ONLY. Allows the portal to start with sign-in off on an address other computers can reach (PORTAL_ALLOW_OPEN=true). The default is true so an existing deployment keeps working exactly as it does today. Set `azd env set AZURE_PORTAL_ALLOW_OPEN false` once sign-in is on: the portal then refuses to start open, which makes an accidental open deployment impossible.')
+param portalAllowOpen bool = true
 
 @allowed([
   'off'
@@ -155,6 +158,7 @@ module portal './modules/container-app.bicep' = {
     containerRegistryLoginServer: containerRegistry.outputs.loginServer
     applicationInsightsConnectionString: monitoring.outputs.applicationInsightsConnectionString
     portalAuthDisabled: portalAuthDisabled
+    portalAllowOpen: portalAllowOpen
     aiGeneration: aiGeneration
     aiAllowedModels: aiAllowedModels
     aiPublicUrl: aiPublicUrl

@@ -88,7 +88,7 @@ azd deploy
 ```
 
 > [!NOTE]
-> `infra/main.bicep` defaults `portalAuthDisabled` to `true` (`PORTAL_AUTH_DISABLED=true`) for demo and evaluation environments. Before exposing a shared deployment to untrusted networks, configure Entra ID authentication (see [`../docs/app-registration-setup.md`](../docs/app-registration-setup.md)) and set `azd env set AZURE_PORTAL_AUTH_DISABLED false` prior to `azd provision`. Use `azd down` to delete provisioned resources.
+> `infra/main.bicep` defaults `portalAuthDisabled` to `true` (`PORTAL_AUTH_DISABLED=true`) and `portalAllowOpen` to `true` (`PORTAL_ALLOW_OPEN=true`), so a fresh deployment is **open to anyone who has its address**: demo only. The switches are `azd env set AZURE_PORTAL_AUTH_DISABLED <true|false>` and `azd env set AZURE_PORTAL_ALLOW_OPEN <true|false>`; `infra/main.parameters.json` passes both through, and they take effect at the next `azd provision`. Setting `AZURE_PORTAL_AUTH_DISABLED false` alone does not give anyone a way to sign in (the browser page has no sign-in code yet), and setting `AZURE_PORTAL_ALLOW_OPEN false` while sign-in is off makes the portal refuse to start. Use `azd down` to delete provisioned resources.
 
 ### Alternative: Azure App Service (Web App for Containers)
 
@@ -107,14 +107,16 @@ az webapp create \
 All configuration is provided through environment variables (see `.env.template`).
 
 > [!IMPORTANT]
-> The current browser client does not acquire or attach Microsoft Entra bearer tokens. An auth-enabled shared deployment therefore requires an authenticated reverse-proxy/BFF integration or a browser MSAL implementation. Do not work around this by setting `PORTAL_AUTH_DISABLED=true` outside loopback-only local development.
+> The current browser client does not acquire or attach Microsoft Entra bearer tokens. An auth-enabled shared deployment therefore requires an authenticated reverse-proxy/BFF integration or a browser MSAL implementation. Do not work around this by setting `PORTAL_AUTH_DISABLED=true` on a reachable address: the server refuses to start that way unless `PORTAL_ALLOW_OPEN=true` is also set, which is for short demos only.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `PORT` | No | Portal port (default: `3005`) |
-| `HOST` | No | Listener address (default: `127.0.0.1`; container image and Container Apps use `0.0.0.0`) |
+| `HOST` | No | Listener address (default: `127.0.0.1`; container image and Container Apps use `0.0.0.0`). On a loopback address (`127.0.0.1`, `localhost`, `::1`) the portal answers only requests whose `Host` header is `localhost`, `127.0.0.1` or `[::1]` (a web page cannot reach it through DNS rebinding); other names get `421` |
+| `PORTAL_ALLOWED_HOSTS` | Optional | Comma-separated extra `Host` names to answer on a loopback address, for example a dev tunnel or a Codespaces forwarded name. Ignored on a reachable address |
 | `PORTAL_BASE_URL` | For approval links | Public portal URL used for approval callback and review links |
-| `PORTAL_AUTH_DISABLED` | Local / demo only | Set to `true` to bypass Entra bearer-token authentication (`requireAuth()`); keep disabled (`false`) on shared production listeners |
+| `PORTAL_AUTH_DISABLED` | Local / demo only | Set to `true` to bypass Entra bearer-token authentication (`requireAuth()`); keep disabled (`false`) on shared production listeners. Default: sign-in on |
+| `PORTAL_ALLOW_OPEN` | Demo only | The server refuses to start when `PORTAL_AUTH_DISABLED=true` and `HOST` is not a loopback address, unless this is exactly `true`. Default: unset (refuse). A loopback `HOST` needs no extra setting. The startup log says plainly what open mode means |
 | `PORTAL_API_AUDIENCE` | For authenticated deployment | Expected Entra access-token audience (`aud` claim, e.g. `api://<AZURE_CLIENT_ID>`) |
 | `PORTAL_ALLOWED_USERS` | Optional | Comma-separated user allowlist (`upn` / `preferred_username`) |
 | `PORTAL_ALLOWED_GROUPS` | Optional | Comma-separated Entra group object-ID allowlist |

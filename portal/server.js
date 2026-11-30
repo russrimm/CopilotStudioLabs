@@ -145,6 +145,7 @@ import {
 } from "./lib/approvals.js";
 import { getCurrentUser, clearTokens } from "./lib/auth.js";
 import { requireAuth, authConfigSummary } from "./lib/require-auth.js";
+import { createHostGuard, envFlag, evaluateOpenMode, parseAllowedHosts } from "./lib/open-guard.js";
 import { loadAgentChatConfig, saveAgentChatConfig } from "./lib/agent-chat.js";
 
 const app = express();
@@ -162,6 +163,16 @@ function trustProxySetting(raw) {
 app.set("trust proxy", trustProxySetting(process.env.PORTAL_TRUST_PROXY));
 const PORT = process.env.PORT || 3005;
 const HOST = process.env.HOST || "127.0.0.1";
+// Sign-in off on an address other computers can reach is refused unless PORTAL_ALLOW_OPEN=true says it is on purpose.
+const openMode = evaluateOpenMode({
+  host: HOST,
+  authDisabled: !authConfigSummary().enabled,
+  allowOpen: envFlag(process.env.PORTAL_ALLOW_OPEN) === true,
+});
+if (!openMode.ok) {
+  console.error(`\n${openMode.message}\n`);
+  process.exit(1);
+}
 const PROVISION_JOB_RETENTION_MS = 60 * 60 * 1000;
 const LABS_ROUTE = "/labs";
 const labsRoot = resolve(import.meta.dirname, "..", "labs");
@@ -390,11 +401,19 @@ function serializeProvisionJob(job) {
 // Load secrets from Key Vault before starting (falls back to .env)
 const kvResult = await loadSecretsFromKeyVault();
 
-app.use((_req, res, next) => {
+// Loopback only: answer just the names of this computer, so a web page cannot reach the portal through DNS rebinding.
+app.disable("x-powered-by");
+app.use(createHostGuard({ bindHost: HOST, extraHosts: parseAllowedHosts(process.env.PORTAL_ALLOWED_HOSTS) }));
+
+app.use((req, res, next) => {
+  // No script-src on purpose: index.html has dozens of inline on* handlers, so a strict script-src would break the page.
+  // Adding one means moving those handlers to addEventListener first (see docs/portal-sign-in-runbook.md, "What is not covered").
   res.setHeader(
     "Content-Security-Policy",
     "base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
   );
+  // req.secure follows X-Forwarded-Proto from the Container Apps ingress (see PORTAL_TRUST_PROXY above).
+  if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=31536000");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
@@ -2573,12 +2592,7 @@ const server = app.listen(PORT, HOST, () => {
     `(tenant: ${auth.tenantConfigured ? "set" : "MISSING"}, ` +
     `audience: ${auth.audienceConfigured ? "set" : "MISSING"})`,
   );
-  if (HOST === "0.0.0.0" && !auth.enabled) {
-    console.warn(
-      "⚠️  Listener bound to 0.0.0.0 with auth DISABLED. " +
-      "This exposes an unauthenticated Azure CLI to the network.",
-    );
-  }
+  if (openMode.state === "open") console.warn(openMode.message);
   if (getTopicService().startAutoRefresh()) console.log("   Learn topic list: scheduled refresh is on");
   console.log("");
   // Read the labs into the list cache a lab at a time, so the first visit does not stall the portal.

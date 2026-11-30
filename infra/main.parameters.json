@@ -9,7 +9,10 @@
       "value": "${AZURE_LOCATION}"
     },
     "portalAuthDisabled": {
-      "value": true
+      "value": "${AZURE_PORTAL_AUTH_DISABLED=true}"
+    },
+    "portalAllowOpen": {
+      "value": "${AZURE_PORTAL_ALLOW_OPEN=true}"
     },
     "aiGeneration": {
       "value": "off"
