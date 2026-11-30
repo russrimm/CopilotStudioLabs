@@ -11,7 +11,7 @@ import { matchKey, normalizeLearnUrl } from "./topic-sanitize.js";
 import { findKnownTopic } from "./topic-store.js";
 
 const STOP_WORDS = new Set(["a", "an", "and", "or", "the", "of", "to", "in", "for", "with", "on", "your", "you", "how", "use", "using", "about"]);
-const SIMILAR_ENOUGH = 0.6;
+const SIMILAR_ENOUGH = 0.75;
 
 const pageKey = (url) => matchKey(normalizeLearnUrl(url) || url);
 
@@ -39,6 +39,9 @@ function similarity(a, b) {
   const right = titleWords(b);
   const shared = [...left].filter((word) => right.has(word)).length;
   if (shared < 2) return 0;
+  const different = left.size + right.size - 2 * shared;
+  // One title holds every word of the other and adds at most two ("Agents overview" and "Agents and extensibility overview").
+  if (shared === Math.min(left.size, right.size) && different <= 2) return 1;
   return shared / new Set([...left, ...right]).size;
 }
 

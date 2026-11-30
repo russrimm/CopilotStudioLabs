@@ -193,6 +193,8 @@ test("a replacement is offered only when a current topic holds the same article 
   assert.equal(similar.id, "learn-new");
 
   assert.equal(findReplacement(old, { topics: [topic("learn-other", "Publish an agent to the Teams store")], features: [] }), null, "an unrelated topic is not offered");
+  assert.equal(findReplacement(old, { topics: [topic("learn-convert", "Convert your declarative agent to a custom engine agent")], features: [] }), null, "nor one that shares some words but is about something else");
+  assert.equal(findReplacement({ ...old, title: "Agents overview" }, { topics: [topic("learn-wider", "Agents and extensibility overview")], features: [] })?.id, "learn-wider", "a title that only adds a word or two is the same subject");
   assert.equal(findReplacement(old, { topics: [topic("learn-other-product", "Compare declarative agents and custom engine agents", { product: "ai-foundry" })], features: [] }), null, "nor one from another product");
   assert.equal(findReplacement(old, { topics: [], features: [{ id: "catalog-feature", name: "Agents compared", docUrls: [old.urls[0]] }] })?.id, "catalog-feature", "a catalog feature that now covers the article is offered");
 });
