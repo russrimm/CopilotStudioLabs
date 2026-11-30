@@ -74,6 +74,49 @@ var tags = {
   project: 'copilot-studio-labs-portal'
 }
 
+// Data protection and operations. Every default keeps today's behavior, except that blob soft delete,
+// container soft delete and blob versioning are now on. See docs/data-protection-and-recovery.md.
+@minValue(1)
+@maxValue(365)
+@description('Days a deleted or overwritten blob stays recoverable (blob soft delete)')
+param blobSoftDeleteDays int = 14
+
+@minValue(1)
+@maxValue(365)
+@description('Days a deleted container stays recoverable (container soft delete)')
+param containerSoftDeleteDays int = 14
+
+@description('Keep earlier versions of a blob each time it is overwritten or deleted')
+param enableBlobVersioning bool = true
+
+@allowed([
+  'Learning'
+  'Enforced'
+])
+@description('Storage perimeter access mode. Keep Learning until docs/data-protection-and-recovery.md says the portal is allowed in; Enforced can lock the portal out of its storage.')
+param storagePerimeterAccessMode string = 'Learning'
+
+@description('Public IPv4 ranges (CIDR) allowed through the storage perimeter, for example your workstation. Empty adds no rule.')
+param storagePerimeterAllowedIpRanges array = []
+
+@minValue(30)
+@maxValue(730)
+@description('Days the Log Analytics workspace keeps data')
+param logRetentionDays int = 30
+
+@description('Send blob write and delete logs and registry events to Log Analytics')
+param enableDiagnostics bool = true
+
+@description('Send storage perimeter access decisions to Log Analytics (needed before switching the perimeter to Enforced)')
+param enablePerimeterAccessLogs bool = true
+
+@minValue(0)
+@description('Monthly budget for the resource group. 0 creates no budget.')
+param budgetAmount int = 0
+
+@description('Email addresses for budget alerts. Empty creates no budget.')
+param budgetAlertEmails array = []
+
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: !empty(resourceGroupName) ? resourceGroupName : '${abbrs.resourceGroup}${environmentName}'
   location: location
@@ -88,6 +131,7 @@ module monitoring './modules/monitoring.bicep' = {
     tags: tags
     logAnalyticsName: '${abbrs.logAnalyticsWorkspace}${resourceToken}'
     applicationInsightsName: '${abbrs.applicationInsights}${resourceToken}'
+    logRetentionDays: logRetentionDays
   }
 }
 
@@ -120,6 +164,11 @@ module storage './modules/storage.bicep' = {
     tags: tags
     nspName: 'nsp-${resourceToken}'
     principalId: portalIdentity.outputs.principalId
+    blobSoftDeleteDays: blobSoftDeleteDays
+    containerSoftDeleteDays: containerSoftDeleteDays
+    enableBlobVersioning: enableBlobVersioning
+    perimeterAccessMode: storagePerimeterAccessMode
+    perimeterAllowedIpRanges: storagePerimeterAllowedIpRanges
   }
 }
 
@@ -189,6 +238,30 @@ module storageBlobRole './modules/storage-blob-role.bicep' = {
     storageAccountName: storage.outputs.storageAccountName
     principalId: portal.outputs.systemAssignedMIPrincipalId
     roleSeed: 'storage-blob-system'
+  }
+}
+
+// Audit logs and the optional budget alert. Each is new and independent of the portal, and the budget
+// module is skipped entirely until budgetAmount and budgetAlertEmails are both set.
+module diagnostics './modules/diagnostics.bicep' = {
+  name: 'diagnostics'
+  scope: rg
+  params: {
+    workspaceId: monitoring.outputs.logAnalyticsWorkspaceId
+    storageAccountName: storage.outputs.storageAccountName
+    registryName: containerRegistry.outputs.name
+    perimeterName: storage.outputs.networkSecurityPerimeterName
+    enableDiagnostics: enableDiagnostics
+    enablePerimeterAccessLogs: enablePerimeterAccessLogs
+  }
+}
+
+module budget './modules/budget.bicep' = if (budgetAmount > 0 && !empty(budgetAlertEmails)) {
+  name: 'budget'
+  scope: rg
+  params: {
+    budgetAmount: budgetAmount
+    budgetAlertEmails: budgetAlertEmails
   }
 }
 
