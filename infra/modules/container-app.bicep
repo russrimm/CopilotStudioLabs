@@ -163,6 +163,47 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
             cpu: json(aiOn ? '1.0' : '0.5')
             memory: aiOn ? '2Gi' : '1Gi'
           }
+          // The portal does not listen until it has restored its files from Blob (initBlobPersistence in server.js),
+          // so the startup probe is the only one that runs while that happens: 10 s + 10 x 30 s is about 5 minutes,
+          // longer than the 4 minutes of the default TCP startup probe. Liveness and readiness start after it passes.
+          // /healthz is answered from memory and local disk without any Azure call. Single replica: a failing
+          // readiness probe takes the only replica out of rotation, a failing liveness probe restarts it, so both
+          // tolerate a busy server for a minute or more.
+          probes: [
+            {
+              type: 'Startup'
+              httpGet: {
+                path: '/healthz'
+                port: 3005
+              }
+              initialDelaySeconds: 10
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 10
+            }
+            {
+              type: 'Liveness'
+              httpGet: {
+                path: '/healthz'
+                port: 3005
+              }
+              initialDelaySeconds: 10
+              periodSeconds: 30
+              timeoutSeconds: 10
+              failureThreshold: 5
+            }
+            {
+              type: 'Readiness'
+              httpGet: {
+                path: '/healthz'
+                port: 3005
+              }
+              initialDelaySeconds: 5
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 6
+            }
+          ]
           env: [
             {
               name: 'NODE_ENV'
