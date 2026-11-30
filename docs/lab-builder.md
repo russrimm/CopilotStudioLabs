@@ -229,7 +229,15 @@ arrow, Home, and End keys move among the tabs of the current area.
         shown inline. Level 100 is selected. This is the single source of truth for
         level: every later step shows, and the lab builds, only that level (see
         [The level filter](#the-level-filter)). A product with no topic at a level is
-        named under the choice, never silently dropped.
+        named under the choice, never silently dropped. One sentence under the choice says
+        what each chosen product has: "Contoso Agent Builder: 62 topics, 9 at Level 100,
+        51 at Level 200, and 2 at Level 300", so a count on the Product step that is larger
+        than the count at the chosen level is explained, never a mystery. Topics whose level
+        could not be worked out are named too, with where to find them (**Level unknown** in Topics).
+        Tailor it is never blank: a failed check says so in plain words with **Try again**
+        (the choices can still be made and **Next** still works), a product with no topic at any
+        level says "There is nothing to tailor yet" with one **Continue to Topics** button, and
+        a missing list of levels says so with **Try again**.
       - **Agent experience (harness)**: *Standard*, *Microsoft Copilot*, or *Customer
         Conversation* (preview), with *Standard* selected and a one-line explanation of
         what a harness is. This choice appears **only when a selected product has
@@ -283,7 +291,10 @@ arrow, Home, and End keys move among the tabs of the current area.
       add"), **Refreshers** (lower-level topics that a chosen topic builds on, included as short
       recaps; closed), **Optional connectors** (3rd-party connectors, never selected for you;
       closed), and **Level unknown** (Learn topics whose level could not be worked out; closed,
-      shown only when there are some). Groups with no topic for your answers share one closed line
+      shown only when there are some). When nothing is suggested (a product whose topics all come
+      from Microsoft Learn, such as one you added), **Also relevant** is the only group, so it is open
+      and named **Topics for this level**. A topic that no reviewed group holds is listed under *New
+      from Learn: not yet grouped*, and its row does not repeat that name. Groups with no topic for your answers share one closed line
       ("2 more groups have nothing for these answers") that says, when opened, whether the product
       or harness has no equivalent or the topic is not written yet. A group you opened stays open;
       a group you picked something in opens by itself; a search or a filter opens every group that
@@ -1093,6 +1104,14 @@ never disagree. `levels.js` holds the shared rules.
   group, never as same-level content. `selectedIds` holds only the level's own
   topics, so the wizard sends exactly those, and the planner re-derives the
   prerequisites.
+- **Every topic Learn gave a product is listed.** A discovered topic is listed under its concept
+  group when that group applies to a selected product. Discovery sorts pages with rules written for
+  Copilot Studio, and no concept names a product you added from Microsoft Learn, so a topic whose
+  concept does not apply to its own product has no group. Such a topic used to be dropped: the Product
+  step said "62 topics read from Microsoft Learn" while Tailor it said "No topics yet" at every level and
+  Topics was empty. `recommend()` now gives each of them a place in the *New from Learn: not yet grouped*
+  group, so `filter.shown` equals the sum of each product's `atLevel` (a test checks it for every
+  reviewed product and level, and for a product you added).
 - **Topics from Microsoft Learn.** A discovered topic uses the level in the
   snapshot (`declared`). Without a valid level, `resolveTopicLevel()` applies the
   same rubric as the table above to its address and title (300 first: custom
@@ -4432,6 +4451,15 @@ note say "Not confirmed in Microsoft Learn by this builder", topics added by lin
 [new topic rules](#dynamic-topics-from-microsoft-learn) (steps read from the article, start and result screenshot slots,
 no quiz), and the lab is the neutral `learn-product` deliverable: "Hands-on *topic* for a *Scenario* Pilot", with no
 agent, no architecture drawing, and no agent-style sample prompts.
+
+**The count on the card is the count the next steps use.** The card's number is how many topics Learn discovery saved for the
+product. **Tailor it** then counts the same topics at each level (its *Level* choice and one sentence such as "Contoso Agent Builder:
+62 topics, 9 at Level 100, 51 at Level 200, and 2 at Level 300"), and **Topics** lists the ones at the chosen level, open under
+**Topics for this level** because a product with no reviewed topics has no suggestions. A reviewed product's card also says how many
+topics Learn gave it beyond its reviewed ones ("Plus 38 topics read from Microsoft Learn, not reviewed by this tool"), so its total
+and the level counts add up. The product, its saved topic list (`topics-cache-<product id>.json`) and its
+topics survive a restart: both files live under `PORTAL_DATA_DIR/lab-builder`, which the Azure deployment mirrors to Blob storage
+under the `data/lab-builder/` prefix.
 
 **What *Added by you* means, and removing it.** A product you added is shown on the Product step as a card marked **Added by
 you**, and the card says what it is and where it came from, in plain lines and without extra boxes: "You added this from

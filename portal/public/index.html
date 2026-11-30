@@ -2027,6 +2027,10 @@
     .lb-tailor-head .lb-tailor-label { margin: 0; min-width: 110px; }
     .lb-tailor-select { min-width: min(100%, 260px); padding: 8px 10px; font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 8px; }
     .lb-tailor-hint { margin: 8px 0 0; font-size: 13px; color: var(--text-muted); }
+    #lb-level-found:empty { display: none; }
+    .lb-tailor-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; max-width: 780px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 14px; line-height: 1.5; }
+    .lb-tailor-status[hidden] { display: none; }
+    .lb-tailor-status p { margin: 0; flex: 1 1 260px; }
     .lb-tailor-help { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--text-muted); max-width: 70ch; }
     .lb-tailor-more { margin-top: 12px; font-size: 13px; }
     .lb-tailor-more > summary { cursor: pointer; width: fit-content; color: var(--link-color); font-weight: 600; }
@@ -6457,6 +6461,7 @@
             <div class="panel lb-pane" id="lb-pane-2" style="display: none;">
               <h3 id="lb-heading-2" tabindex="-1">Step 2 of 4: Tailor it</h3>
               <p class="lb-step-lead">Every choice here already has a default selected. Change only what matters for this customer.</p>
+              <div id="lb-tailor-status" class="lb-tailor-status" role="status" aria-live="polite" hidden></div>
               <div class="lb-tailor">
                 <div class="lb-tailor-row">
                   <div class="lb-tailor-head">
@@ -6478,6 +6483,7 @@
                   <span class="lb-tailor-label" id="lb-level-label">Level</span>
                   <div id="lb-level-options" class="lb-segmented"></div>
                   <p id="lb-level-hint" class="lb-tailor-hint"></p>
+                  <p id="lb-level-found" class="lb-tailor-hint"></p>
                   <div id="lb-level-notice-2" role="status" aria-live="polite"></div>
                 </div>
                 <div class="lb-tailor-row" id="lb-harness-row" role="radiogroup" aria-labelledby="lb-harness-label" hidden>

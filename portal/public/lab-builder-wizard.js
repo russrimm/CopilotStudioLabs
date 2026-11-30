@@ -981,25 +981,33 @@ function lbProductLevelCounts(product) {
   return entries.length ? entries.map((e) => `Level ${e.level}: ${e.count}`).join(", ") : "No topics yet";
 }
 
+/** A reviewed product also has topics read from Microsoft Learn, which the total above does not count: say how many, so the card and the later steps agree. */
+function lbLearnExtraRow(product) {
+  const count = Number(labBuilder.learn?.products?.[product?.id]?.newTopics);
+  if (!Number.isFinite(count) || count <= 0) return "";
+  return `<div class="lb-stat-total-row"><span class="lb-stat-chip">Plus <strong>${escapeHtml(count)}</strong> ${count === 1 ? "topic" : "topics"} read from Microsoft Learn, not reviewed by this tool.</span></div>`;
+}
+
 /** Scannable two-tier stat layout for a product card: headline total row + per-level breakdown grid. */
 function lbRenderProductStats(product) {
   const entries = lbProductLevelEntries(product);
   const derivedTotal = entries.reduce((sum, e) => sum + e.count, 0);
   const rawTotal = Number(product?.featureCount);
   const total = Number.isFinite(rawTotal) ? rawTotal : derivedTotal;
+  const learnRow = lbLearnExtraRow(product);
   if (total <= 0 && !entries.length) {
-    return `<div class="lb-product-stats"><div class="lb-stat-total-row"><span class="lb-stat-chip lb-stat-chip-empty">No topics yet<span class="sr-only">.</span></span></div></div>`;
+    return `<div class="lb-product-stats"><div class="lb-stat-total-row"><span class="lb-stat-chip lb-stat-chip-empty">No topics yet<span class="sr-only">.</span></span></div>${learnRow}</div>`;
   }
   const totalRow = `<div class="lb-stat-total-row"><span class="lb-stat-chip lb-stat-chip-total"><strong>${escapeHtml(total)}</strong> total ${total === 1 ? "topic" : "topics"}<span class="sr-only">.</span></span></div>`;
   if (!entries.length) {
-    return `<div class="lb-product-stats">${totalRow}</div>`;
+    return `<div class="lb-product-stats">${totalRow}${learnRow}</div>`;
   }
   const cols = Math.min(entries.length, 3);
   const levelTiles = entries.map((entry, idx) => {
     const punct = idx === entries.length - 1 ? "." : ",";
     return `<span class="lb-stat-chip lb-stat-chip-level"><span class="lb-stat-level-label">Level ${escapeHtml(entry.level)}<span class="sr-only">:</span></span> <strong>${escapeHtml(entry.count)}</strong><span class="sr-only">${punct}</span></span>`;
   });
-  return `<div class="lb-product-stats">${totalRow} <div class="lb-stat-level-grid lb-stat-level-grid-${cols}">${levelTiles.join(" ")}</div></div>`;
+  return `<div class="lb-product-stats">${totalRow} <div class="lb-stat-level-grid lb-stat-level-grid-${cols}">${levelTiles.join(" ")}</div>${learnRow}</div>`;
 }
 
 /** A product added from Learn has no reviewed topics: say how many topics Microsoft Learn gave it and what that means for its labs, or how to get them. */
@@ -1170,27 +1178,10 @@ function lbClearRoles() {
 }
 
 // ── Step 2: tailor it (level) ───────────────────────────────────────────────
-async function lbRenderLevels() {
+/** Draw the three level choices, each with its topic count when the check has one. */
+function lbDrawLevels(counts) {
   const el = document.getElementById("lb-level-options");
   if (!el) return;
-  const token = Symbol("levels");
-  labBuilder.levelsToken = token;
-  const counts = {};
-  const gaps = {};
-  if (lbSelectedProductList().length) {
-    try {
-      const recs = await Promise.all(labBuilder.levels.map((l) => lbRecommend({ level: l.level })));
-      if (labBuilder.levelsToken !== token) return;
-      labBuilder.levels.forEach((l, i) => {
-        counts[l.level] = recs[i].filter?.shown ?? 0;
-        // A selected product with nothing at this level is named, so a short list is never a mystery.
-        gaps[l.level] = (recs[i].products || []).filter((p) => !p.atLevel).map((p) => p.shortName);
-      });
-    } catch {
-      /* the counts are a nicety; the choice still works without them */
-    }
-  }
-  labBuilder.levelGaps = gaps;
   const focused = el.contains(document.activeElement) ? document.activeElement.value : null;
   el.innerHTML = labBuilder.levels
     .map((l) => {
@@ -1212,6 +1203,127 @@ async function lbRenderLevels() {
   if (focused) el.querySelector(`input[value="${focused}"]`)?.focus();
   lbRenderLevelHint();
   lbRenderLevelNotice();
+}
+
+/** A failed check in plain words: the portal's own sentence when it sent one, else that it did not answer properly. */
+function lbPlainReason(err) {
+  const text = String(err?.message || "").trim();
+  if (!text || err instanceof TypeError || err instanceof SyntaxError || /^(failed to fetch|load failed|networkerror)/i.test(text)) {
+    return "The portal did not answer as expected.";
+  }
+  return text.replace(/[.\s]*$/, ".");
+}
+
+async function lbRenderLevels() {
+  const el = document.getElementById("lb-level-options");
+  if (!el) return;
+  const token = Symbol("levels");
+  labBuilder.levelsToken = token;
+  const products = lbSelectedProductList();
+  // Without the list of levels there is nothing to choose, so the step says so instead of showing an empty row.
+  if (!labBuilder.levels.length) {
+    labBuilder.levelGaps = {};
+    labBuilder.levelCounts = {};
+    labBuilder.levelCheck = { ok: false, reload: true, reason: "The list of levels did not load." };
+    el.innerHTML = "";
+    lbRenderTailorStatus();
+    return;
+  }
+  // The choices are on screen at once, with the counts of the last check; the new counts replace them when they arrive.
+  lbDrawLevels(labBuilder.levelCounts || {});
+  if (!products.length) {
+    labBuilder.levelGaps = {};
+    labBuilder.levelCounts = {};
+    labBuilder.levelCheck = null;
+    lbRenderTailorStatus();
+    return;
+  }
+  const counts = {};
+  const gaps = {};
+  let check;
+  try {
+    const recs = await Promise.all(labBuilder.levels.map((l) => lbRecommend({ level: l.level })));
+    if (labBuilder.levelsToken !== token) return;
+    labBuilder.levels.forEach((l, i) => {
+      counts[l.level] = recs[i].filter?.shown ?? 0;
+      // A selected product with nothing at this level is named, so a short list is never a mystery.
+      gaps[l.level] = (recs[i].products || []).filter((p) => !p.atLevel).map((p) => p.shortName);
+    });
+    const first = recs[0] || {};
+    check = {
+      ok: true,
+      found: (first.products || []).map((p) => ({ id: p.id, name: p.shortName || p.name, byLevel: p.byLevel || {} })),
+      unknown: first.levelUnknown?.topics?.length || 0,
+      empty: recs.length > 0 && recs.every((r) => !r.filter?.shown) && !first.levelUnknown?.topics?.length,
+    };
+  } catch (err) {
+    if (labBuilder.levelsToken !== token) return;
+    check = { ok: false, reason: lbPlainReason(err) };
+  }
+  labBuilder.levelGaps = gaps;
+  labBuilder.levelCounts = counts;
+  labBuilder.levelCheck = check;
+  lbDrawLevels(counts);
+  lbRenderTailorStatus();
+}
+
+/** Ask the server for the levels again (Try again on a Tailor it step that has none), then check what each offers. */
+async function lbReloadLevels() {
+  try {
+    const res = await fetch("/api/lab-builder/features");
+    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    labBuilder.levels = (await res.json()).levels || [];
+  } catch {
+    labBuilder.levels = [];
+  }
+  return lbRenderLevels();
+}
+
+/** What each selected product has, per level, in one sentence per product: "Agent Builder: 62 topics, 9 at Level 100, 51 at Level 200, and 2 at Level 300." */
+function lbLevelFoundText(check) {
+  const sentences = (check.found || []).map((p) => {
+    const parts = [100, 200, 300].filter((level) => p.byLevel[level]).map((level) => `${p.byLevel[level]} at Level ${level}`);
+    const total = [100, 200, 300].reduce((sum, level) => sum + (p.byLevel[level] || 0), 0);
+    return total ? `${p.name}: ${total} ${total === 1 ? "topic" : "topics"}, ${lbJoinNames(parts)}.` : `${p.name}: no topics yet.`;
+  });
+  if (check.unknown) {
+    sentences.push(`${check.unknown} more ${check.unknown === 1 ? "topic" : "topics"} could not be matched to a level. You can still add ${check.unknown === 1 ? "it" : "them"} in Topics, under Level unknown.`);
+  }
+  return sentences.join(" ");
+}
+
+/**
+ * The one sentence that keeps Tailor it from ever being a blank page: a failed check says what happened and offers Try again;
+ * a product with no topics says there is nothing to tailor and offers the way on; a good check says what each product has.
+ */
+function lbRenderTailorStatus() {
+  const status = document.getElementById("lb-tailor-status");
+  const found = document.getElementById("lb-level-found");
+  const check = labBuilder.levelCheck;
+  const names = lbJoinNames(lbSelectedProductList().map(lbProductName));
+  if (found) found.textContent = check?.ok && !check.empty ? lbLevelFoundText(check) : "";
+  if (!status) return;
+  if (!check || (check.ok && !check.empty)) {
+    status.hidden = true;
+    status.innerHTML = "";
+    return;
+  }
+  status.hidden = false;
+  if (check.reload) {
+    status.innerHTML = `<p>${escapeHtml(check.reason)} You can still continue to Topics.</p>
+      <button type="button" class="btn btn-sm" data-tailor-retry>Try again</button>`;
+    status.querySelector("[data-tailor-retry]")?.addEventListener("click", () => lbReloadLevels());
+    return;
+  }
+  if (!check.ok) {
+    status.innerHTML = `<p>We could not check which topics each level has for ${escapeHtml(names)}. ${escapeHtml(check.reason)} You can still continue to Topics.</p>
+      <button type="button" class="btn btn-sm" data-tailor-retry>Try again</button>`;
+    status.querySelector("[data-tailor-retry]")?.addEventListener("click", () => lbRenderLevels());
+    return;
+  }
+  status.innerHTML = `<p>There is nothing to tailor yet: there are no topics at any level for ${escapeHtml(names)}.</p>
+    <button type="button" class="btn btn-sm btn-primary" data-tailor-continue>Continue to Topics</button>`;
+  status.querySelector("[data-tailor-continue]")?.addEventListener("click", () => lbNextStep());
 }
 
 /** One line under the level choice: what is selected, and which chosen product has nothing at it. */
@@ -1886,8 +1998,8 @@ function lbApplyLearn(data) {
   if (typeof lbMissingRemember === "function") lbMissingRemember(data.topics);
   lbRenderLearnBar();
   lbRenderHarnesses();
-  // A product added from Learn shows how many topics Microsoft Learn gave it, so its card follows the list.
-  if (labBuilder.products.some((p) => p.custom)) lbRenderProducts();
+  // A product added from Learn shows how many topics Microsoft Learn gave it, and a reviewed product how many more it has: the cards follow the list.
+  if (labBuilder.products.length) lbRenderProducts();
   if (typeof lbMineRender === "function") lbMineRender();
 }
 
@@ -2792,6 +2904,8 @@ const LB_GROUP_TITLES = {
   unknown: "Level unknown",
 };
 const LB_GROUP_ORDER = ["suggested", "also", "refreshers", "connectors", "unknown"];
+/** The concept id the server gives topics that no reviewed group holds (see recommend.js). */
+const LB_UNGROUPED = "uncategorized";
 
 function lbPriorityOf(t) {
   if (t.thirdPartyConnector) return "connectors";
@@ -2806,8 +2920,11 @@ function lbPriorityGroups(rec) {
   const names = new Map();
   for (const concept of rec.concepts || []) {
     names.set(concept.id, concept);
+    // Topics that belong to no group yet already say "New from Learn" in their badge, so the group name is not repeated on every row.
+    const named = concept.id !== LB_UNGROUPED;
     for (const t of concept.topics) {
       groups[lbPriorityOf(t)].push(t);
+      if (!named) continue;
       conceptOf.set(t.id, concept.name);
       conceptSummaryOf.set(t.id, concept.summary || "");
     }
@@ -2836,13 +2953,14 @@ function lbShownRows(key, rows, query = labBuilder.search) {
  * Whether a group is open. The person's own choice wins; a search or a filter opens every group that has a match. Otherwise
  * Suggested is open, and the other groups stay closed behind their count unless the person has picked something in them.
  */
-function lbGroupIsOpen(key, rows) {
+function lbGroupIsOpen(key, rows, hasSuggested = true) {
   if (lbForceGroupsOpen()) return true;
   if (key === "refreshers") return Boolean(labBuilder.prereqOpen);
   if (key === "unknown") return Boolean(labBuilder.unknownOpen) || rows.some((t) => t.selected);
   const choice = labBuilder.groupOpen.get(key);
   if (choice !== undefined) return choice;
-  return key === "suggested" || rows.some((t) => t.selected);
+  // With nothing suggested (a product whose topics all come from Microsoft Learn), the topics themselves are the first thing to see.
+  return key === "suggested" || (key === "also" && !hasSuggested) || rows.some((t) => t.selected);
 }
 
 /** The plain count beside a group's name; closed, it is the whole invitation ("45 more topics you can add"). */
@@ -2890,8 +3008,8 @@ function lbVisibleGroupRows(key, shown) {
 
 /** One priority group: a heading with its count, a plain text button pair for the whole group, and one flat list. */
 function lbGroupHtml(key, rows, shown, ctx) {
-  const open = lbGroupIsOpen(key, rows);
-  const title = LB_GROUP_TITLES[key];
+  const open = lbGroupIsOpen(key, rows, ctx.hasSuggested);
+  const title = key === "also" && !ctx.hasSuggested ? "Topics for this level" : LB_GROUP_TITLES[key];
   const headingId = `lb-group-title-${key}`;
   const idAttr = key === "refreshers" ? ' id="lb-prereq-group"' : key === "unknown" ? ' id="lb-unknown-group"' : "";
   const note = lbGroupNote(key, ctx.rec);
