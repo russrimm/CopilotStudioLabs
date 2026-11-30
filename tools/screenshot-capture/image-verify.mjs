@@ -305,6 +305,18 @@ export function sanitizeSetupEvidence(raw) {
 /** What the companion reports about a page from this version on: the page's own signals, and what masking found. Older companions report no `version`. */
 export const EVIDENCE_VERSION = 2;
 
+/** The one plain sentence a person reads when the names of people on a page may not all be hidden. */
+export const PEOPLE_NOT_MASKED_MESSAGE = "Some names on this page may not be hidden, so the picture is saved for review: check it for names and email addresses before you accept it.";
+
+/**
+ * Whether the companion's own report says the names of people were not all hidden: a column, picker, or list of people it found and could
+ * not fully cover, a layout of people it did not understand, or people rules that could not run. Older companions report none of these.
+ */
+export function peopleNotMasked(redaction) {
+  if (!redaction || redaction.applied !== true) return false;
+  return Number(redaction.people) > Number(redaction.peopleMasked || 0) || Number(redaction.unrecognized) > 0 || redaction.failed === true || Number(redaction.failed) === 1;
+}
+
 /** The one plain sentence a person reads when a picture arrives without the newer evidence. */
 export const OLD_COMPANION_MESSAGE = "Update your Local Capture Companion. Older versions cannot prove the screen, so their pictures are saved for review.";
 
@@ -335,6 +347,11 @@ export function sanitizeEvidence(raw) {
           controls: count(redaction.controls),
           lists: count(redaction.lists, 200),
           listsMasked: count(redaction.listsMasked, 200),
+          // Companion 1.8.6 and newer also report the regions of people's names it found and covered, the layouts of people it did not understand, and whether its people rules failed.
+          people: count(redaction.people, 200),
+          peopleMasked: count(redaction.peopleMasked, 200),
+          unrecognized: count(redaction.unrecognized, 200),
+          failed: redaction.failed === true || Number(redaction.failed) === 1,
         }
       : null,
     signals: signals
@@ -571,6 +588,7 @@ export function verifyImage(bytes, options = {}) {
     if (evidence.redaction && evidence.redaction.applied && Number(evidence.redaction.lists) > Number(evidence.redaction.listsMasked || 0)) {
       reasons.push(reason("list-not-masked", "warn", "This page lists recent items or chats, and the list was not hidden. Check the screenshot for names and titles."));
     }
+    if (peopleNotMasked(evidence.redaction)) reasons.push(reason("people-not-masked", "warn", PEOPLE_NOT_MASKED_MESSAGE));
     if (options.requireProof && evidence.version < EVIDENCE_VERSION) reasons.push(reason("old-companion", "warn", OLD_COMPANION_MESSAGE));
     // The harness the page was proven to be in. Only a companion's picture is judged (`requireProof`): the portal says which harness the slot
     // needs (`expectHarness`), an older companion proves none (saved for review), and a picture taken in the other harness is never saved.
