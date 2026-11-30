@@ -101,6 +101,13 @@ describe("portal deployment: Microsoft Entra sign-in (Container Apps built-in au
     assert.match(moduleText, /requireHttps: true/);
   });
 
+  test("every container probe path is excluded from sign-in, so a revision's probes never meet the login redirect", () => {
+    const excluded = /var entraExcludedPaths = \[([^\]]*)\]/.exec(moduleText)[1].split(/\s+/).filter(Boolean).map((item) => item.replace(/'/g, ""));
+    const probePaths = [...moduleText.matchAll(/path: '([^']+)'/g)].map((match) => match[1]);
+    assert.ok(probePaths.length >= 3, "startup, liveness and readiness probes are declared");
+    for (const path of probePaths) assert.ok(excluded.includes(path), `${path} is excluded from sign-in`);
+  });
+
   test("the client secret is a Container Apps secret referenced by name, and is never written into the template", () => {
     assert.match(moduleText, /@secure\(\)\s*@description\('[^']*'\)\s*param entraClientSecret string = ''/);
     assert.match(moduleText, /clientSecretSettingName: entraSecretName/);
