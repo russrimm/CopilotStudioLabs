@@ -88,7 +88,7 @@ azd deploy
 ```
 
 > [!NOTE]
-> `infra/main.bicep` defaults `portalAuthDisabled` to `true` (`PORTAL_AUTH_DISABLED=true`) and `portalAllowOpen` to `true` (`PORTAL_ALLOW_OPEN=true`), so a fresh deployment is **open to anyone who has its address**: demo only. The switches are `azd env set AZURE_PORTAL_AUTH_DISABLED <true|false>` and `azd env set AZURE_PORTAL_ALLOW_OPEN <true|false>`; `infra/main.parameters.json` passes both through, and they take effect at the next `azd provision`. Setting `AZURE_PORTAL_AUTH_DISABLED false` alone does not give anyone a way to sign in (the browser page has no sign-in code yet), and setting `AZURE_PORTAL_ALLOW_OPEN false` while sign-in is off makes the portal refuse to start. Use `azd down` to delete provisioned resources.
+> `infra/main.bicep` defaults `portalAuthDisabled` to `true` (`PORTAL_AUTH_DISABLED=true`) and `portalAllowOpen` to `true` (`PORTAL_ALLOW_OPEN=true`), so a fresh deployment is **open to anyone who has its address**: demo only. The switches are `azd env set AZURE_PORTAL_AUTH_DISABLED <true|false>` and `azd env set AZURE_PORTAL_ALLOW_OPEN <true|false>`; `infra/main.parameters.json` passes both through, and they take effect at the next `azd provision`. To require sign-in, follow [`../docs/portal-sign-in-runbook.md`](../docs/portal-sign-in-runbook.md): setting `AZURE_ENTRA_CLIENT_ID` adds Container Apps built-in Microsoft Entra sign-in in front of the portal and turns both switches off for you. Setting `AZURE_PORTAL_AUTH_DISABLED false` alone gives nobody a way to sign in, and setting `AZURE_PORTAL_ALLOW_OPEN false` while sign-in is off makes the portal refuse to start. Use `azd down` to delete provisioned resources.
 
 ### Alternative: Azure App Service (Web App for Containers)
 
@@ -107,7 +107,7 @@ az webapp create \
 All configuration is provided through environment variables (see `.env.template`).
 
 > [!IMPORTANT]
-> The current browser client does not acquire or attach Microsoft Entra bearer tokens. An auth-enabled shared deployment therefore requires an authenticated reverse-proxy/BFF integration or a browser MSAL implementation. Do not work around this by setting `PORTAL_AUTH_DISABLED=true` on a reachable address: the server refuses to start that way unless `PORTAL_ALLOW_OPEN=true` is also set, which is for short demos only.
+> The browser page does not acquire or attach Microsoft Entra bearer tokens, so `PORTAL_AUTH_MODE=bearer` (the default) is for API callers that already hold a token. For a shared deployment, put Azure Container Apps built-in Microsoft Entra authentication in front of the portal and set `PORTAL_AUTH_MODE=container-apps`; the template does both when `entraClientId` is set (see [`../docs/portal-sign-in-runbook.md`](../docs/portal-sign-in-runbook.md)). Do not work around this by setting `PORTAL_AUTH_DISABLED=true` on a reachable address: the server refuses to start that way unless `PORTAL_ALLOW_OPEN=true` is also set, which is for short demos only.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
@@ -117,6 +117,7 @@ All configuration is provided through environment variables (see `.env.template`
 | `PORTAL_BASE_URL` | For approval links | Public portal URL used for approval callback and review links |
 | `PORTAL_AUTH_DISABLED` | Local / demo only | Set to `true` to bypass Entra bearer-token authentication (`requireAuth()`); keep disabled (`false`) on shared production listeners. Default: sign-in on |
 | `PORTAL_ALLOW_OPEN` | Demo only | The server refuses to start when `PORTAL_AUTH_DISABLED=true` and `HOST` is not a loopback address, unless this is exactly `true`. Default: unset (refuse). A loopback `HOST` needs no extra setting. The startup log says plainly what open mode means |
+| `PORTAL_AUTH_MODE` | For authenticated deployment | `bearer` (default): an Entra access token in `Authorization: Bearer`. `container-apps`: the portal sits behind Azure Container Apps built-in authentication and reads the identity it adds (`X-MS-CLIENT-PRINCIPAL*`). Those headers are trusted **only** in this mode; never set it on a listener that is reachable without that feature. Any other value stops the server at start |
 | `PORTAL_API_AUDIENCE` | For authenticated deployment | Expected Entra access-token audience (`aud` claim, e.g. `api://<AZURE_CLIENT_ID>`) |
 | `PORTAL_ALLOWED_USERS` | Optional | Comma-separated user allowlist (`upn` / `preferred_username`) |
 | `PORTAL_ALLOWED_GROUPS` | Optional | Comma-separated Entra group object-ID allowlist |

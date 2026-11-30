@@ -65,8 +65,9 @@ describe("portal deployment: sign-in and open mode (infra/)", () => {
 
   test("the container gets PORTAL_ALLOW_OPEN and PORTAL_AUTH_DISABLED as explicit settings", () => {
     const module = read("infra", "modules", "container-app.bicep");
-    assert.match(module, /name: 'PORTAL_ALLOW_OPEN'\s+value: portalAllowOpen \? 'true' : 'false'/);
-    assert.match(module, /name: 'PORTAL_AUTH_DISABLED'\s+value: portalAuthDisabled \? 'true' : 'false'/);
+    assert.match(module, /name: 'PORTAL_ALLOW_OPEN'\s+value: effectiveAllowOpen \? 'true' : 'false'/);
+    assert.match(module, /name: 'PORTAL_AUTH_DISABLED'\s+value: effectiveAuthDisabled \? 'true' : 'false'/);
+    assert.match(module, /var effectiveAuthDisabled = portalAuthDisabled && !entraEnabled/);
   });
 
   test("the generated template carries both switches with the defaults that keep today's deployment working", { skip: skipBuild }, () => {
@@ -76,5 +77,62 @@ describe("portal deployment: sign-in and open mode (infra/)", () => {
     const names = collect(compiled, "name").filter((value) => typeof value === "string");
     assert.ok(names.includes("PORTAL_ALLOW_OPEN"), "PORTAL_ALLOW_OPEN is set on the container");
     assert.ok(names.includes("PORTAL_AUTH_DISABLED"), "PORTAL_AUTH_DISABLED is set on the container");
+  });
+});
+
+describe("portal deployment: Microsoft Entra sign-in (Container Apps built-in authentication)", () => {
+  const params = JSON.parse(read("infra", "main.parameters.json")).parameters;
+  const moduleText = read("infra", "modules", "container-app.bicep");
+
+  test("the parameter file passes the Entra values through azd, with no value of its own", () => {
+    assert.equal(params.entraClientId.value, "${AZURE_ENTRA_CLIENT_ID}");
+    assert.equal(params.entraTenantId.value, "${AZURE_ENTRA_TENANT_ID}");
+    assert.equal(params.entraClientSecret.value, "${AZURE_ENTRA_CLIENT_SECRET}");
+    assert.equal(params.portalAllowedUsers.value, "${AZURE_PORTAL_ALLOWED_USERS}");
+    assert.equal(params.portalAllowedGroups.value, "${AZURE_PORTAL_ALLOWED_GROUPS}");
+  });
+
+  test("the sign-in configuration exists only when an app registration is named, and excludes only the probe and the companion", () => {
+    assert.match(moduleText, /var entraEnabled = !empty\(entraClientId\)/);
+    assert.match(moduleText, /resource portalAuth 'Microsoft\.App\/containerApps\/authConfigs@[\d-]+' = if \(entraEnabled\)/);
+    const excluded = /var entraExcludedPaths = \[([^\]]*)\]/.exec(moduleText)[1].split(/\s+/).filter(Boolean);
+    assert.deepEqual(excluded, ["'/healthz'", "'/api/capture/companion/*'"]);
+    assert.match(moduleText, /unauthenticatedClientAction: 'RedirectToLoginPage'/);
+    assert.match(moduleText, /requireHttps: true/);
+  });
+
+  test("the client secret is a Container Apps secret referenced by name, and is never written into the template", () => {
+    assert.match(moduleText, /@secure\(\)\s*@description\('[^']*'\)\s*param entraClientSecret string = ''/);
+    assert.match(moduleText, /clientSecretSettingName: entraSecretName/);
+    assert.doesNotMatch(moduleText, /clientSecret:/);
+  });
+
+  test("the portal is told to trust the platform's identity only when the sign-in configuration is created", () => {
+    assert.match(moduleText, /name: 'PORTAL_AUTH_MODE'\s+value: entraEnabled \? 'container-apps' : 'bearer'/);
+    assert.match(moduleText, /var effectiveAuthDisabled = portalAuthDisabled && !entraEnabled/);
+    assert.match(moduleText, /var effectiveAllowOpen = portalAllowOpen && !entraEnabled/);
+  });
+
+  test("the generated template: authConfigs is conditional on entraClientId, the defaults create none, and the secret is a secure parameter", { skip: skipBuild }, () => {
+    assert.equal(compiled.parameters.entraClientId.defaultValue, "");
+    assert.equal(compiled.parameters.entraClientSecret.type, "securestring");
+    const portal = compiled.resources.find((resource) => resource.name === "portal");
+    const template = portal.properties.template;
+    assert.equal(template.variables.entraEnabled, "[not(empty(parameters('entraClientId')))]");
+    const auth = template.resources.filter((resource) => resource.type === "Microsoft.App/containerApps/authConfigs");
+    assert.equal(auth.length, 1);
+    assert.equal(auth[0].condition, "[variables('entraEnabled')]");
+    assert.match(auth[0].name, /'current'/);
+    assert.equal(auth[0].properties.platform.enabled, true);
+    assert.equal(auth[0].properties.globalValidation.unauthenticatedClientAction, "RedirectToLoginPage");
+    assert.deepEqual(template.variables.entraExcludedPaths, ["/healthz", "/api/capture/companion/*"]);
+    assert.equal(auth[0].properties.httpSettings.requireHttps, true);
+    const registration = auth[0].properties.identityProviders.azureActiveDirectory.registration;
+    assert.match(registration, /clientSecretSettingName/);
+    assert.doesNotMatch(JSON.stringify(auth[0]), /"clientSecret"/);
+    assert.match(registration, /openIdIssuer/);
+    // The container gets the mode, and the secret list only gains the Entra secret when a secret was given.
+    assert.ok(collect(template, "name").includes("PORTAL_AUTH_MODE"));
+    assert.equal(template.variables.entraUseSecret, "[and(variables('entraEnabled'), not(empty(parameters('entraClientSecret'))))]");
   });
 });

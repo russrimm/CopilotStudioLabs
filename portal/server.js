@@ -144,7 +144,7 @@ import {
   toPublicApprovalRequest,
 } from "./lib/approvals.js";
 import { getCurrentUser, clearTokens } from "./lib/auth.js";
-import { requireAuth, authConfigSummary } from "./lib/require-auth.js";
+import { requireAuth, authConfigSummary, portalAuth, SIGN_IN_URL, SIGN_OUT_URL } from "./lib/require-auth.js";
 import { createHostGuard, envFlag, evaluateOpenMode, parseAllowedHosts } from "./lib/open-guard.js";
 import { loadAgentChatConfig, saveAgentChatConfig } from "./lib/agent-chat.js";
 
@@ -163,10 +163,15 @@ function trustProxySetting(raw) {
 app.set("trust proxy", trustProxySetting(process.env.PORTAL_TRUST_PROXY));
 const PORT = process.env.PORT || 3005;
 const HOST = process.env.HOST || "127.0.0.1";
+const startupAuth = authConfigSummary();
+if (startupAuth.problems.length > 0) {
+  console.error(`\nRefusing to start: ${startupAuth.problems.join(" ")}\n`);
+  process.exit(1);
+}
 // Sign-in off on an address other computers can reach is refused unless PORTAL_ALLOW_OPEN=true says it is on purpose.
 const openMode = evaluateOpenMode({
   host: HOST,
-  authDisabled: !authConfigSummary().enabled,
+  authDisabled: !startupAuth.enabled,
   allowOpen: envFlag(process.env.PORTAL_ALLOW_OPEN) === true,
 });
 if (!openMode.ok) {
@@ -486,10 +491,25 @@ app.get("/healthz", (_req, res) => {
   });
 });
 
-// All /api/* routes require an Entra ID bearer token. The middleware
-// internally exempts capability-token callback paths (e.g. approval links
-// delivered by email) that authenticate themselves.
+// All /api/* routes require sign-in: an Entra ID bearer token, or (PORTAL_AUTH_MODE=container-apps) the identity that
+// Container Apps built-in authentication adds. The middleware exempts only the exact routes that authenticate
+// themselves (see AUTH_EXEMPT_ROUTES in lib/require-auth.js).
 app.use("/api", requireAuth());
+
+/** GET /api/me — who the portal thinks you are. No secrets: the header and the tabs a person sees follow it. */
+app.get("/api/me", (req, res) => {
+  const auth = portalAuth();
+  const platformSignIn = auth.config.mode === "container-apps" && !auth.config.disabled;
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    signedIn: Boolean(req.user),
+    name: req.user ? req.user.name || req.user.upn || "" : "",
+    isAdmin: auth.isAdmin(req),
+    authMode: auth.config.disabled ? "none" : auth.config.mode,
+    signInUrl: platformSignIn ? SIGN_IN_URL : null,
+    signOutUrl: platformSignIn ? SIGN_OUT_URL : null,
+  });
+});
 
 const MUTATING_API_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 app.use("/api", (req, res, next) => {
@@ -580,7 +600,7 @@ const authSummary = authConfigSummary();
 const ai = createAi({
   env: process.env,
   bindHost: HOST,
-  authEnabled: authSummary.enabled && authSummary.tenantConfigured && authSummary.audienceConfigured,
+  authEnabled: authSummary.ready,
   dataDir: dataRoot,
   logger: (line) => console.info(line),
 });
@@ -2587,11 +2607,18 @@ try {
 const server = app.listen(PORT, HOST, () => {
   const auth = authConfigSummary();
   console.log(`\n⚡ Dynamic Microsoft Training and Lab Generator Portal running at http://${HOST}:${PORT}`);
-  console.log(
-    `   Auth: ${auth.enabled ? "enabled" : "DISABLED"} ` +
-    `(tenant: ${auth.tenantConfigured ? "set" : "MISSING"}, ` +
-    `audience: ${auth.audienceConfigured ? "set" : "MISSING"})`,
-  );
+  if (auth.mode === "container-apps") {
+    console.log(
+      `   Auth: enabled, platform sign-in (PORTAL_AUTH_MODE=container-apps; tenant check: ${auth.tenantConfigured ? "on" : "OFF, AZURE_TENANT_ID is not set"}). ` +
+      "The X-MS-CLIENT-PRINCIPAL headers are trusted, so this portal must only be reachable through Container Apps built-in authentication.",
+    );
+  } else {
+    console.log(
+      `   Auth: ${auth.enabled ? "enabled" : "DISABLED"} ` +
+      `(tenant: ${auth.tenantConfigured ? "set" : "MISSING"}, ` +
+      `audience: ${auth.audienceConfigured ? "set" : "MISSING"})`,
+    );
+  }
   if (openMode.state === "open") console.warn(openMode.message);
   if (getTopicService().startAutoRefresh()) console.log("   Learn topic list: scheduled refresh is on");
   console.log("");

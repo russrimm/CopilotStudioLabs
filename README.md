@@ -302,10 +302,11 @@ azd deploy
 
 | `azd env set` name | Bicep parameter | Default | What it does |
 |---|---|---|---|
-| `AZURE_PORTAL_AUTH_DISABLED` | `portalAuthDisabled` | `true` | `true` leaves the portal open (`PORTAL_AUTH_DISABLED=true`). `false` turns the bearer-token check on, but the browser page has no sign-in code yet, so every API call answers 401 until Microsoft Entra sign-in is set up in front of the portal. |
+| `AZURE_PORTAL_AUTH_DISABLED` | `portalAuthDisabled` | `true` | `true` leaves the portal open (`PORTAL_AUTH_DISABLED=true`). `false` turns sign-in on; without `AZURE_ENTRA_CLIENT_ID` (below) nothing in front of the portal can sign anyone in, so every API call answers 401. |
 | `AZURE_PORTAL_ALLOW_OPEN` | `portalAllowOpen` | `true` | **Demo only.** `true` lets the portal start with sign-in off on the public address (`PORTAL_ALLOW_OPEN=true`). Set it to `false` once sign-in is on: the portal then refuses to start open, so an open deployment cannot happen by accident. |
+| `AZURE_ENTRA_CLIENT_ID` | `entraClientId` | empty | When set, the template adds Container Apps built-in Microsoft Entra sign-in in front of the portal, turns the two settings above off for you, and makes the portal trust the identity the platform adds. Empty creates no sign-in configuration. Optional companions: `AZURE_ENTRA_CLIENT_SECRET`, `AZURE_ENTRA_TENANT_ID`, `AZURE_PORTAL_ALLOWED_USERS`, `AZURE_PORTAL_ALLOWED_GROUPS`. |
 
-Run `azd down` when you want to tear down the resource group.
+Follow [`docs/portal-sign-in-runbook.md`](./docs/portal-sign-in-runbook.md) to create the app registration, set these values, deploy, verify, and roll back. Run `azd down` when you want to tear down the resource group.
 
 **AI writing is off in this deployment.** `infra/main.bicep` sets `AI_GENERATION=off` (`aiGeneration`), so the optional **Write with AI** control on the Review and build step never appears and no one can spend anyone's Copilot allowance. The GitHub Copilot SDK ships in the image as an optional dependency and is only loaded when AI is asked for. To turn on a mode, see [Deploying](./docs/ai-writing.md#deploying): the app then gets 1 vCPU and 2Gi, because the SDK runtime is about 200 MB.
 

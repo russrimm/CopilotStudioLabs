@@ -37,6 +37,22 @@ param portalAuthDisabled bool = true
 @description('DEMO ONLY. Lets the portal start with sign-in off on a reachable address (PORTAL_ALLOW_OPEN). When false, the portal refuses to start open.')
 param portalAllowOpen bool = true
 
+@description('Application (client) ID of the Entra app registration for sign-in. Empty creates no authConfigs resource. When set, Container Apps built-in authentication is added and the portal trusts the identity headers it injects (PORTAL_AUTH_MODE=container-apps).')
+param entraClientId string = ''
+
+@description('Directory (tenant) ID whose people may sign in. Empty means azureTenantId.')
+param entraTenantId string = ''
+
+@secure()
+@description('Client secret of the Entra app registration. Stored as a Container Apps secret and referenced by name; empty means the ID-token (implicit) flow.')
+param entraClientSecret string = ''
+
+@description('Comma-separated user principal names allowed to use the portal (PORTAL_ALLOWED_USERS)')
+param portalAllowedUsers string = ''
+
+@description('Comma-separated Entra group object IDs allowed to use the portal (PORTAL_ALLOWED_GROUPS)')
+param portalAllowedGroups string = ''
+
 @description('Azure subscription ID exposed to portal config view')
 param azureSubscriptionId string = ''
 
@@ -92,6 +108,22 @@ param aiByokApiKey string = ''
 var aiOn = aiGeneration != 'off'
 var aiUseGithubSecret = aiOn && !empty(aiGithubClientSecret)
 var aiUseByokKey = aiOn && !empty(aiByokApiKey)
+
+// Container Apps built-in authentication (Easy Auth) is created only when an Entra app registration is named.
+// With it on, sign-in is required by the platform (not the app), so the portal's own switches follow: sign-in on, open mode off.
+var entraEnabled = !empty(entraClientId)
+var entraTenant = !empty(entraTenantId) ? entraTenantId : azureTenantId
+var entraSecretName = 'microsoft-provider-authentication-secret'
+var entraUseSecret = entraEnabled && !empty(entraClientSecret)
+var effectiveAuthDisabled = portalAuthDisabled && !entraEnabled
+var effectiveAllowOpen = portalAllowOpen && !entraEnabled
+// Paths the platform lets through without a session: the readiness probe, and the Local Capture Companion, which runs on a
+// person's own computer and authenticates with its own device token (portal/lib/capture/routes.js). Nothing else is excluded.
+var entraExcludedPaths = [
+  '/healthz'
+  '/api/capture/companion/*'
+]
+
 var aiSecretList = concat(
   aiUseGithubSecret ? [
     {
@@ -103,6 +135,12 @@ var aiSecretList = concat(
     {
       name: 'ai-byok-api-key'
       value: aiByokApiKey
+    }
+  ] : [],
+  entraUseSecret ? [
+    {
+      name: entraSecretName
+      value: entraClientSecret
     }
   ] : []
 )
@@ -181,11 +219,24 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
             }
             {
               name: 'PORTAL_AUTH_DISABLED'
-              value: portalAuthDisabled ? 'true' : 'false'
+              value: effectiveAuthDisabled ? 'true' : 'false'
             }
             {
               name: 'PORTAL_ALLOW_OPEN'
-              value: portalAllowOpen ? 'true' : 'false'
+              value: effectiveAllowOpen ? 'true' : 'false'
+            }
+            {
+              // container-apps: trust the identity headers that Container Apps authentication adds. Only ever set together with the authConfigs resource below.
+              name: 'PORTAL_AUTH_MODE'
+              value: entraEnabled ? 'container-apps' : 'bearer'
+            }
+            {
+              name: 'PORTAL_ALLOWED_USERS'
+              value: portalAllowedUsers
+            }
+            {
+              name: 'PORTAL_ALLOWED_GROUPS'
+              value: portalAllowedGroups
             }
             {
               name: 'AZURE_SUBSCRIPTION_ID'
@@ -291,6 +342,47 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
             }
           }
         ]
+      }
+    }
+  }
+}
+
+// Container Apps built-in authentication (Easy Auth) with Microsoft Entra. Created only when entraClientId is set, so the
+// default deployment has no authConfigs resource at all.
+//   - Every request needs a session, except entraExcludedPaths. A browser without one is redirected to the Microsoft
+//     sign-in page; the portal page turns an API call that fails for that reason into one sentence and a Sign in link.
+//   - Only the tenant in the issuer URL can sign in. Who exactly (assignment required, the Portal.Admin role) is set on the
+//     Entra app registration; see docs/portal-sign-in-runbook.md.
+//   - requireHttps keeps the session cookie off plain http.
+resource portalAuth 'Microsoft.App/containerApps/authConfigs@2024-03-01' = if (entraEnabled) {
+  parent: containerApp
+  name: 'current'
+  properties: {
+    platform: {
+      enabled: true
+    }
+    globalValidation: {
+      unauthenticatedClientAction: 'RedirectToLoginPage'
+      excludedPaths: entraExcludedPaths
+    }
+    httpSettings: {
+      requireHttps: true
+    }
+    identityProviders: {
+      azureActiveDirectory: {
+        enabled: true
+        registration: union({
+          clientId: entraClientId
+          openIdIssuer: '${environment().authentication.loginEndpoint}${entraTenant}/v2.0'
+        }, entraUseSecret ? {
+          clientSecretSettingName: entraSecretName
+        } : {})
+        validation: {
+          allowedAudiences: [
+            entraClientId
+            'api://${entraClientId}'
+          ]
+        }
       }
     }
   }

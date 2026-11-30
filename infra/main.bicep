@@ -18,6 +18,22 @@ param portalAuthDisabled bool = true
 @description('DEMO ONLY. Allows the portal to start with sign-in off on an address other computers can reach (PORTAL_ALLOW_OPEN=true). The default is true so an existing deployment keeps working exactly as it does today. Set `azd env set AZURE_PORTAL_ALLOW_OPEN false` once sign-in is on: the portal then refuses to start open, which makes an accidental open deployment impossible.')
 param portalAllowOpen bool = true
 
+@description('Application (client) ID of the Microsoft Entra app registration that signs people in to the portal. Empty (the default) creates no sign-in configuration, so the deployment behaves exactly as it did before. When set, the template adds Container Apps built-in Microsoft Entra authentication in front of the portal, turns PORTAL_AUTH_DISABLED and PORTAL_ALLOW_OPEN off, and makes the portal trust the identity the platform adds. See docs/portal-sign-in-runbook.md.')
+param entraClientId string = ''
+
+@description('Directory (tenant) ID whose people may sign in. Empty means the tenant that runs this deployment.')
+param entraTenantId string = ''
+
+@secure()
+@description('Client secret of the Entra app registration, stored as a Container Apps secret (never written to a file). Optional: without it, sign-in uses the ID-token (implicit) flow, which Microsoft documents but recommends avoiding; a secret is the recommended setup. Create it with the shortest lifetime you can renew.')
+param entraClientSecret string = ''
+
+@description('Comma-separated user principal names allowed to use the portal (PORTAL_ALLOWED_USERS). Empty allows everyone the Entra app registration lets in.')
+param portalAllowedUsers string = ''
+
+@description('Comma-separated Entra group object IDs allowed to use the portal (PORTAL_ALLOWED_GROUPS). Empty allows everyone the Entra app registration lets in. A person in more than 200 groups cannot be checked this way; prefer app role assignment on the registration.')
+param portalAllowedGroups string = ''
+
 @allowed([
   'off'
   'per-user'
@@ -159,6 +175,11 @@ module portal './modules/container-app.bicep' = {
     applicationInsightsConnectionString: monitoring.outputs.applicationInsightsConnectionString
     portalAuthDisabled: portalAuthDisabled
     portalAllowOpen: portalAllowOpen
+    entraClientId: entraClientId
+    entraTenantId: entraTenantId
+    entraClientSecret: entraClientSecret
+    portalAllowedUsers: portalAllowedUsers
+    portalAllowedGroups: portalAllowedGroups
     aiGeneration: aiGeneration
     aiAllowedModels: aiAllowedModels
     aiPublicUrl: aiPublicUrl
@@ -205,3 +226,5 @@ output AZURE_STORAGE_ACCOUNT_NAME string = storage.outputs.storageAccountName
 output AZURE_CONTAINER_APPS_ENVIRONMENT_NAME string = portal.outputs.environmentName
 output SERVICE_PORTAL_NAME string = portal.outputs.name
 output SERVICE_PORTAL_URI string = portal.outputs.uri
+// The redirect URI to register on the Entra app registration (see docs/portal-sign-in-runbook.md)
+output PORTAL_SIGN_IN_REDIRECT_URI string = '${portal.outputs.uri}/.auth/login/aad/callback'
