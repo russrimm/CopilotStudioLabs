@@ -82,6 +82,46 @@ azd env set AZURE_PORTAL_ALLOWED_GROUPS "<group-object-id>"
 
 A person who belongs to more than 200 groups has no group list in their token, so a group limit cannot be checked for them and they are told so. Prefer assignment on the enterprise application.
 
+### Administrators
+
+Some areas of the portal spend the portal's own Azure, Key Vault, Power Platform or mail credentials: Azure resources (prerequisites, provisioning and Key Vault), Power Platform (environments, approval settings and decisions), the assistant's connection settings, and the full configuration view (deployment configuration, Key Vault, Azure / Entra ID, email and deployment target settings). Only a **portal administrator** may use them; everyone else gets `403 This needs a portal administrator.`, and the page does not offer them. Lab setup (choosing chapters and exporting them), the labs, the Lab Builder, brand profiles, the screenshot tools and the assistant chat stay open to everyone signed in. Name administrators in one of three ways (any of them is enough):
+
+1. **The `Portal.Admin` app role (recommended).** Add the role to the app registration, then assign it to yourself.
+
+   Create `roles.json` (replace the id with a new GUID from `[guid]::NewGuid()`):
+
+   ```json
+   [
+     {
+       "allowedMemberTypes": [ "User" ],
+       "description": "Can use the administrator areas of the portal.",
+       "displayName": "Portal administrator",
+       "id": "<new-guid>",
+       "isEnabled": true,
+       "value": "Portal.Admin"
+     }
+   ]
+   ```
+
+   ```powershell
+   az ad app update --id $clientId --app-roles "@roles.json"
+   ```
+
+   Then in the Entra admin center, Enterprise applications > **Training Lab Portal** > Users and groups > Add user/group, pick yourself and the **Portal administrator** role. The role is checked exactly (`Portal.Admin`).
+2. **By name.** `azd env set AZURE_PORTAL_ADMIN_USERS "<you@contoso.com>"` (comma-separated user principal names).
+3. **By group.** `azd env set AZURE_PORTAL_ADMIN_GROUPS "<group-object-id>"` (comma-separated; the 200-group limit above applies).
+
+Two switches also have to be on before the Azure and email routes exist at all, because they let the portal act with its own credentials. Both are **off** when the portal is deployed, and the routes answer `404` with one sentence:
+
+```powershell
+azd env set AZURE_ENABLE_AZURE_DEPLOY true   # Azure provisioning and Key Vault (administrators only)
+azd env set AZURE_ENABLE_GRAPH_EMAIL true    # send labs by email (any signed-in person, to themselves or an allow-listed address)
+```
+
+Note that the Container Apps image has no Azure CLI, so Azure provisioning from the deployed portal does not work even when switched on; it is meant for a portal on your own computer.
+
+Without sign-in nobody is an administrator on a deployed portal, so these areas are closed to everyone until sign-in is on.
+
 ## Step 3: tell azd
 
 ```powershell
@@ -165,6 +205,7 @@ az containerapp auth update --name <container-app-name> --resource-group <resour
 If you never set `AZURE_ENTRA_CLIENT_ID`, the deployment keeps today's behavior, plus the explicit `PORTAL_ALLOW_OPEN=true` flag and the hardened headers:
 
 - **Anyone who has the portal address can read, change and delete every lab and picture, change shared brand settings, and pair a computer to capture pictures.** There is no sign-in and no per-person ownership.
+- The administrator areas (Azure resources, Key Vault, Power Platform, approval settings and decisions, the assistant's connection settings, the full configuration view) answer 403 to everyone, because an open portal on a reachable address has no administrator. Azure provisioning, Key Vault and email are also off unless `AZURE_ENABLE_AZURE_DEPLOY` / `AZURE_ENABLE_GRAPH_EMAIL` is set to `true`.
 - AI writing stays off in the template (`aiGeneration` is `off`).
 - The startup log says `OPEN MODE` and what it means. Do not leave a deployment like this running for longer than a demo.
 

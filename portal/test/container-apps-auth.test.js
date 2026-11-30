@@ -243,7 +243,7 @@ describe("the real server behind Container Apps sign-in", () => {
 
     const me = await rawRequest(portal.base, "/api/me", { headers: principalHeaders({ roles: [] }) });
     assert.equal(me.status, 200);
-    assert.deepEqual(me.json, { signedIn: true, name: "Ada Example", isAdmin: false, authMode: "container-apps", signInUrl: "/.auth/login/aad", signOutUrl: "/.auth/logout" });
+    assert.deepEqual(me.json, { signedIn: true, name: "Ada Example", isAdmin: false, authMode: "container-apps", signInUrl: "/.auth/login/aad", signOutUrl: "/.auth/logout", features: { azureDeploy: false, graphEmail: false } });
     assert.equal(me.headers["cache-control"], "no-store");
 
     assert.equal((await rawRequest(portal.base, "/api/scenarios", { headers: principalHeaders() })).status, 200);

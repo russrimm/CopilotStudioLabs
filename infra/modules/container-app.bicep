@@ -53,6 +53,18 @@ param portalAllowedUsers string = ''
 @description('Comma-separated Entra group object IDs allowed to use the portal (PORTAL_ALLOWED_GROUPS)')
 param portalAllowedGroups string = ''
 
+@description('Comma-separated user principal names that are portal administrators (PORTAL_ADMIN_USERS)')
+param portalAdminUsers string = ''
+
+@description('Comma-separated Entra group object IDs whose members are portal administrators (PORTAL_ADMIN_GROUPS)')
+param portalAdminGroups string = ''
+
+@description('Azure provisioning and Key Vault routes (ENABLE_AZURE_DEPLOY). Off by default.')
+param enableAzureDeploy bool = false
+
+@description('Sending labs by email (ENABLE_GRAPH_EMAIL). Off by default.')
+param enableGraphEmail bool = false
+
 @description('Azure subscription ID exposed to portal config view')
 param azureSubscriptionId string = ''
 
@@ -237,6 +249,22 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
             {
               name: 'PORTAL_ALLOWED_GROUPS'
               value: portalAllowedGroups
+            }
+            {
+              name: 'PORTAL_ADMIN_USERS'
+              value: portalAdminUsers
+            }
+            {
+              name: 'PORTAL_ADMIN_GROUPS'
+              value: portalAdminGroups
+            }
+            {
+              name: 'ENABLE_AZURE_DEPLOY'
+              value: enableAzureDeploy ? 'true' : 'false'
+            }
+            {
+              name: 'ENABLE_GRAPH_EMAIL'
+              value: enableGraphEmail ? 'true' : 'false'
             }
             {
               name: 'AZURE_SUBSCRIPTION_ID'

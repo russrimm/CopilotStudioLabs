@@ -102,8 +102,10 @@ export async function launchPortal(env = {}, { expectExit = false } = {}) {
  */
 export function rawRequest(base, path, { method = "GET", headers = {}, body } = {}) {
   const url = new URL(path, base);
+  // The path is sent exactly as given: a URL object would resolve ".." and "%2e%2e" before the server ever saw them.
+  const target = path.startsWith("/") ? path : url.pathname + url.search;
   return new Promise((resolveRequest, reject) => {
-    const req = http.request({ host: url.hostname, port: url.port, path: url.pathname + url.search, method, headers }, (res) => {
+    const req = http.request({ host: url.hostname, port: url.port, path: target, method, headers }, (res) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
       res.on("end", () => {

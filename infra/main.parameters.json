@@ -29,6 +29,18 @@
     "portalAllowedGroups": {
       "value": "${AZURE_PORTAL_ALLOWED_GROUPS}"
     },
+    "portalAdminUsers": {
+      "value": "${AZURE_PORTAL_ADMIN_USERS}"
+    },
+    "portalAdminGroups": {
+      "value": "${AZURE_PORTAL_ADMIN_GROUPS}"
+    },
+    "enableAzureDeploy": {
+      "value": "${AZURE_ENABLE_AZURE_DEPLOY=false}"
+    },
+    "enableGraphEmail": {
+      "value": "${AZURE_ENABLE_GRAPH_EMAIL=false}"
+    },
     "aiGeneration": {
       "value": "off"
     },

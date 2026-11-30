@@ -34,6 +34,18 @@ param portalAllowedUsers string = ''
 @description('Comma-separated Entra group object IDs allowed to use the portal (PORTAL_ALLOWED_GROUPS). Empty allows everyone the Entra app registration lets in. A person in more than 200 groups cannot be checked this way; prefer app role assignment on the registration.')
 param portalAllowedGroups string = ''
 
+@description('Comma-separated user principal names that are portal administrators (PORTAL_ADMIN_USERS). The Entra app role Portal.Admin also makes an administrator. Administrators can use the Azure, Key Vault and Power Platform areas; everyone else gets 403 there. Without sign-in nobody is an administrator on this deployment.')
+param portalAdminUsers string = ''
+
+@description('Comma-separated Entra group object IDs whose members are portal administrators (PORTAL_ADMIN_GROUPS). Subject to the 200-group limit described above.')
+param portalAdminGroups string = ''
+
+@description('Turns on Azure provisioning and Key Vault routes (ENABLE_AZURE_DEPLOY). Off by default: the routes answer 404. Administrators only, even when on.')
+param enableAzureDeploy bool = false
+
+@description('Turns on sending labs by email (ENABLE_GRAPH_EMAIL). Off by default: the route answers 404.')
+param enableGraphEmail bool = false
+
 @allowed([
   'off'
   'per-user'
@@ -180,6 +192,10 @@ module portal './modules/container-app.bicep' = {
     entraClientSecret: entraClientSecret
     portalAllowedUsers: portalAllowedUsers
     portalAllowedGroups: portalAllowedGroups
+    portalAdminUsers: portalAdminUsers
+    portalAdminGroups: portalAdminGroups
+    enableAzureDeploy: enableAzureDeploy
+    enableGraphEmail: enableGraphEmail
     aiGeneration: aiGeneration
     aiAllowedModels: aiAllowedModels
     aiPublicUrl: aiPublicUrl

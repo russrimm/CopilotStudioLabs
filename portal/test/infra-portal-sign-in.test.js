@@ -113,7 +113,22 @@ describe("portal deployment: Microsoft Entra sign-in (Container Apps built-in au
     assert.match(moduleText, /var effectiveAllowOpen = portalAllowOpen && !entraEnabled/);
   });
 
+  test("the template names administrators and keeps the Azure and email routes off by default", () => {
+    assert.equal(params.portalAdminUsers.value, "${AZURE_PORTAL_ADMIN_USERS}");
+    assert.equal(params.portalAdminGroups.value, "${AZURE_PORTAL_ADMIN_GROUPS}");
+    assert.equal(params.enableAzureDeploy.value, "${AZURE_ENABLE_AZURE_DEPLOY=false}");
+    assert.equal(params.enableGraphEmail.value, "${AZURE_ENABLE_GRAPH_EMAIL=false}");
+    assert.match(moduleText, /param enableAzureDeploy bool = false/);
+    assert.match(moduleText, /param enableGraphEmail bool = false/);
+    assert.match(moduleText, /name: 'ENABLE_AZURE_DEPLOY'\s+value: enableAzureDeploy \? 'true' : 'false'/);
+    assert.match(moduleText, /name: 'ENABLE_GRAPH_EMAIL'\s+value: enableGraphEmail \? 'true' : 'false'/);
+    assert.match(moduleText, /name: 'PORTAL_ADMIN_USERS'\s+value: portalAdminUsers/);
+    assert.match(moduleText, /name: 'PORTAL_ADMIN_GROUPS'\s+value: portalAdminGroups/);
+  });
+
   test("the generated template: authConfigs is conditional on entraClientId, the defaults create none, and the secret is a secure parameter", { skip: skipBuild }, () => {
+    assert.equal(compiled.parameters.enableAzureDeploy.defaultValue, false);
+    assert.equal(compiled.parameters.enableGraphEmail.defaultValue, false);
     assert.equal(compiled.parameters.entraClientId.defaultValue, "");
     assert.equal(compiled.parameters.entraClientSecret.type, "securestring");
     const portal = compiled.resources.find((resource) => resource.name === "portal");

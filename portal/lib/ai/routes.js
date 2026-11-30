@@ -19,6 +19,8 @@ const CALLBACK_PAGE = (message) =>
 
 function sendError(res, err) {
   if (err instanceof AiError) return res.status(err.status).json({ error: err.message, code: err.code });
+  // This sentence is already plain and written for people: the server-error mask must not replace it.
+  (res.locals ||= {}).plainError = true;
   return res.status(500).json({ error: "AI writing hit a problem. Try again, or build without AI." });
 }
 

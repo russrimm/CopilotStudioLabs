@@ -79,7 +79,7 @@ import { buildAttachmentContentDisposition } from "./lib/lab-builder/topic-docum
 import { normalizeDecisions } from "./lib/lab-builder/blockers.js";
 import { createRateLimiter, positiveIntFromEnv } from "./lib/rate-limit.js";
 import { createBuildQueue, BuildQueueError, isTicket } from "./lib/concurrency/build-queue.js";
-import { createVisitorCheck, readClientId, visitorKey } from "./lib/concurrency/visitor.js";
+import { createVisitorCheck, readClientId, signedInIdentity, visitorKey } from "./lib/concurrency/visitor.js";
 import { createAi } from "./lib/ai/index.js";
 import { registerAiRoutes } from "./lib/ai/routes.js";
 import { AiError } from "./lib/ai/errors.js";
@@ -131,7 +131,7 @@ import {
 import {
   listEnvironments, getEnvironment, createEnvironment, deleteEnvironment,
   getSecureScore, getRecommendations, applyRemediation, getTenantSettings,
-  getPendingDeviceCode,
+  getPendingDeviceCode, isValidEnvironmentId, runForCaller,
 } from "./lib/powerplatform.js";
 import {
   approveRequest,
@@ -146,6 +146,8 @@ import {
 import { getCurrentUser, clearTokens } from "./lib/auth.js";
 import { requireAuth, authConfigSummary, portalAuth, SIGN_IN_URL, SIGN_OUT_URL } from "./lib/require-auth.js";
 import { createHostGuard, envFlag, evaluateOpenMode, parseAllowedHosts } from "./lib/open-guard.js";
+import { createGates } from "./lib/access.js";
+import { installServerErrorMask, sendServerError, serverErrorHandler } from "./lib/server-errors.js";
 import { loadAgentChatConfig, saveAgentChatConfig } from "./lib/agent-chat.js";
 
 const app = express();
@@ -425,6 +427,8 @@ app.use((req, res, next) => {
   res.setHeader("Permissions-Policy", "camera=(), geolocation=(), microphone=(), payment=(), usb=()");
   next();
 });
+// An unexpected failure answers with one plain sentence and a request id; the detail goes to the log (lib/server-errors.js).
+installServerErrorMask(app);
 
 // A saved draft can list thousands of sub-topic ids, so its routes take a larger body than the rest of /api/lab-builder.
 // This parser must come first: the one below skips a request that is already parsed.
@@ -496,6 +500,8 @@ app.get("/healthz", (_req, res) => {
 // themselves (see AUTH_EXEMPT_ROUTES in lib/require-auth.js).
 app.use("/api", requireAuth());
 
+const gates = createGates({ auth: portalAuth() });
+
 /** GET /api/me — who the portal thinks you are. No secrets: the header and the tabs a person sees follow it. */
 app.get("/api/me", (req, res) => {
   const auth = portalAuth();
@@ -508,8 +514,29 @@ app.get("/api/me", (req, res) => {
     authMode: auth.config.disabled ? "none" : auth.config.mode,
     signInUrl: platformSignIn ? SIGN_IN_URL : null,
     signOutUrl: platformSignIn ? SIGN_OUT_URL : null,
+    features: gates.features(),
   });
 });
+
+// Administrator routes. Each answers 403 with one sentence to anyone who is not a portal administrator; the two that spend
+// the portal's own Azure or mail credentials also need their switch on (ENABLE_AZURE_DEPLOY, ENABLE_GRAPH_EMAIL; off when
+// deployed unless set) and answer 404 when it is off. See lib/access.js. The switch is checked first, so a route that is off
+// does not say whether the caller is an administrator.
+app.use("/api/provision", gates.requireFeature("azureDeploy"), gates.requireAdmin);
+app.use("/api/keyvault", gates.requireFeature("azureDeploy"), gates.requireAdmin);
+// /api/pp is the Power Platform administration and the approval workflow. The one exception is the approval callback, which
+// carries its own capability token for the person or system that was sent the link.
+app.use("/api/pp", (req, res, next) => {
+  if (/^\/approval-callback\/?$/i.test(req.path)) return next();
+  return gates.requireAdmin(req, res, (err) => {
+    if (err) return next(err);
+    // The sign-in code for Power Platform is handed only to the administrator whose request started the sign-in.
+    return runForCaller(signedInIdentity(req.user) || "local", next);
+  });
+});
+// Everyone may read the assistant's connection (the chat panel needs it); only an administrator may change or remove it.
+app.use("/api/agent-chat/config", gates.requireAdminToWrite);
+app.use("/api/email", gates.requireFeature("graphEmail"));
 
 const MUTATING_API_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 app.use("/api", (req, res, next) => {
@@ -2006,14 +2033,16 @@ function checkEmailRateLimit(userKey) {
 
 /** POST /api/email — Email lab package to allowlisted recipients */
 app.post("/api/email", async (req, res) => {
-  // Require an authenticated caller — tenant SMTP/Graph credentials must never
-  // be reachable by anonymous clients.
-  const user = await getCurrentUser();
-  if (!user?.username) {
+  // Require a known caller: tenant SMTP/Graph credentials must never be reachable by anonymous clients. "Yourself" is the
+  // address of the person who made this request (their sign-in), never whichever account last signed in to the portal's
+  // Power Platform tools. Only the person at the computer that runs the portal, with sign-in off, falls back to that account.
+  let callerAddress = req.user?.upn || null;
+  if (!callerAddress && gates.isLocalAdmin(req)) callerAddress = (await getCurrentUser())?.username || null;
+  if (!callerAddress) {
     return res.status(401).json({ error: "Authentication required." });
   }
 
-  const rate = checkEmailRateLimit(user.username.toLowerCase());
+  const rate = checkEmailRateLimit(callerAddress.toLowerCase());
   if (!rate.allowed) {
     res.setHeader("Retry-After", String(rate.retryAfterSec));
     return res.status(429).json({
@@ -2036,8 +2065,8 @@ app.post("/api/email", async (req, res) => {
       ? [req.body.to]
       : [];
   const allowlist = parseRecipientAllowlist();
-  const recipients = (requestedTo.length ? requestedTo : [user.username])
-    .filter((addr) => isRecipientAllowed(addr, user.username, allowlist));
+  const recipients = (requestedTo.length ? requestedTo : [callerAddress])
+    .filter((addr) => isRecipientAllowed(addr, callerAddress, allowlist));
 
   if (!recipients.length) {
     return res.status(403).json({
@@ -2082,9 +2111,17 @@ app.post("/api/email", async (req, res) => {
   }
 });
 
-/** GET /api/config — Return current deployment configuration (non-secret) */
-app.get("/api/config", (_req, res) => {
-  res.json({
+/** GET /api/config — Return current deployment configuration (non-secret). An administrator gets all of it; anyone else only what the page needs to decide what to show, with no mail host or sender, resource group, app name or storage path. */
+app.get("/api/config", (req, res) => {
+  if (!gates.isAdmin(req)) {
+    const auth = portalAuth();
+    return res.json({
+      admin: false,
+      auth: { enabled: !auth.config.disabled, mode: auth.config.disabled ? "none" : auth.config.mode },
+      features: gates.features(),
+    });
+  }
+  return res.json({
     portal: {
       port: PORT,
       nodeVersion: process.version,
@@ -2271,6 +2308,12 @@ app.post("/api/keyvault/sync", async (_req, res) => {
 
 // ── Power Platform Admin API Routes ─────────────────────────────────────────
 
+/** Who to record for an action: the signed-in person, else (sign-in off, on this computer) the account signed in to the Power Platform tools. */
+async function actingUser(req) {
+  if (req.user?.upn) return { username: req.user.upn, name: req.user.name || req.user.upn };
+  return gates.isLocalAdmin(req) ? getCurrentUser() : null;
+}
+
 /** GET /api/pp/auth/status — Check auth status and pending device codes */
 app.get("/api/pp/auth/status", async (_req, res) => {
   const user = await getCurrentUser();
@@ -2300,6 +2343,7 @@ app.get("/api/pp/environments", async (_req, res) => {
 
 /** GET /api/pp/environments/:id — Get environment details */
 app.get("/api/pp/environments/:id", async (req, res) => {
+  if (!isValidEnvironmentId(req.params.id)) return res.status(400).json({ error: "Invalid environment id." });
   try {
     const env = await getEnvironment(req.params.id);
     res.json(env);
@@ -2350,7 +2394,7 @@ app.post("/api/pp/approval-requests", async (req, res) => {
   if (!displayName) return res.status(400).json({ error: "displayName is required" });
 
   try {
-    const user = await getCurrentUser();
+    const user = await actingUser(req);
     const portalUrl = process.env.PORTAL_BASE_URL || `${req.protocol}://${req.get("host")}`;
     const requestRecord = await submitRequest({
       displayName,
@@ -2400,7 +2444,7 @@ app.get("/api/pp/approval-requests/:id", (req, res) => {
 /** POST /api/pp/approval-requests/:id/approve — Approve and provision */
 app.post("/api/pp/approval-requests/:id/approve", async (req, res) => {
   try {
-    const user = await getCurrentUser();
+    const user = await actingUser(req);
     const requestRecord = await approveRequest(
       req.params.id,
       user?.username || req.body?.decidedBy || "portal-approver",
@@ -2422,7 +2466,7 @@ app.post("/api/pp/approval-requests/:id/approve", async (req, res) => {
 /** POST /api/pp/approval-requests/:id/reject — Reject request */
 app.post("/api/pp/approval-requests/:id/reject", async (req, res) => {
   try {
-    const user = await getCurrentUser();
+    const user = await actingUser(req);
     const requestRecord = await rejectRequest(
       req.params.id,
       user?.username || req.body?.decidedBy || "portal-approver",
@@ -2477,7 +2521,7 @@ app.get("/api/pp/approval-callback", async (req, res) => {
   } catch (err) {
     const pending = getPendingDeviceCode();
     if (pending) return res.status(401).send("Authentication required in the portal before approving this request.");
-    res.status(500).send(err.message);
+    sendServerError(req, res, err, { text: true });
   }
 });
 
@@ -2506,8 +2550,10 @@ app.post("/api/pp/approval-callback", async (req, res) => {
 
     res.json({ success: true, request: result, environment: result.environment || null });
   } catch (err) {
-    const pending = getPendingDeviceCode();
-    if (pending) return res.status(401).json({ authRequired: true, deviceCode: pending });
+    // This caller holds only a callback token: the Power Platform sign-in code is never handed to it.
+    if (getPendingDeviceCode()) {
+      return res.status(401).json({ authRequired: true, error: "A portal administrator must sign in to Power Platform in the portal first." });
+    }
     const status = err.message.includes("not found") ? 404 : err.message.includes("Invalid callback token") ? 401 : 500;
     res.status(status).json({ error: err.message });
   }
@@ -2515,6 +2561,7 @@ app.post("/api/pp/approval-callback", async (req, res) => {
 
 /** DELETE /api/pp/environments/:id — Delete an environment */
 app.delete("/api/pp/environments/:id", async (req, res) => {
+  if (!isValidEnvironmentId(req.params.id)) return res.status(400).json({ error: "Invalid environment id." });
   try {
     const result = await deleteEnvironment(req.params.id);
     res.json(result);
@@ -2583,6 +2630,8 @@ app.use((err, _req, res, next) => {
     error: err.type === "entity.too.large" ? "Request body is too large." : "Invalid request body.",
   });
 });
+// Anything else that reaches here answers with the plain sentence and a request id, never a stack trace.
+app.use(serverErrorHandler());
 
 // ── Start ───────────────────────────────────────────────────────────────────
 await initBlobPersistence();

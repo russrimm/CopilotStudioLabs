@@ -229,6 +229,7 @@ export function createAuth(env = process.env) {
       );
       return (req, res, next) => {
         if (isAuthExempt(req) || isCaptureCompanionRequest(req)) return next();
+        (res.locals ||= {}).plainError = true;
         res.status(500).json({ error: "Portal authentication is not configured on the server." });
       };
     }

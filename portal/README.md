@@ -121,6 +121,8 @@ All configuration is provided through environment variables (see `.env.template`
 | `PORTAL_API_AUDIENCE` | For authenticated deployment | Expected Entra access-token audience (`aud` claim, e.g. `api://<AZURE_CLIENT_ID>`) |
 | `PORTAL_ALLOWED_USERS` | Optional | Comma-separated user allowlist (`upn` / `preferred_username`) |
 | `PORTAL_ALLOWED_GROUPS` | Optional | Comma-separated Entra group object-ID allowlist |
+| `PORTAL_ADMIN_USERS` | Optional | Comma-separated user principal names that are portal administrators. The app role `Portal.Admin` also makes an administrator. On your own computer with sign-in off, you are the administrator; on a reachable address with sign-in off, nobody is |
+| `PORTAL_ADMIN_GROUPS` | Optional | Comma-separated Entra group object IDs whose members are portal administrators |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Optional | Azure Application Insights connection string (set automatically by `infra/main.bicep` on Container Apps) |
 | **Azure / Entra ID** | | |
 | `AZURE_TENANT_ID` | For Graph email / delegated auth | Entra tenant ID |
@@ -207,12 +209,12 @@ All configuration is provided through environment variables (see `.env.template`
 | `STEP_VALIDATION_RATE_MAX` | No | Runs that can be started per window (default: `20`) |
 | `STEP_VALIDATION_RATE_WINDOW_MS` | No | Start rate-limit window (default: `3600000`) |
 | **Feature Flags** | | |
-| `ENABLE_GRAPH_EMAIL` | Optional | Force/enable Graph email usage |
-| `ENABLE_AZURE_DEPLOY` | Optional | Enable Azure deployment workflows |
+| `ENABLE_GRAPH_EMAIL` | Optional | `true` or `false`: whether `POST /api/email` exists (404 when off). Unset: on for a portal on your own computer (listening on a loopback address, not behind Container Apps sign-in), off for anything deployed. Any signed-in person may use it, to themselves or an allow-listed address |
+| `ENABLE_AZURE_DEPLOY` | Optional | `true` or `false`: whether the Azure provisioning (`/api/provision`) and Key Vault (`/api/keyvault`) routes exist (404 when off). Same default as above. They are administrator-only even when on |
 
 ## API Endpoints
 
-All `/api/*` routes pass through `requireAuth()` unless `PORTAL_AUTH_DISABLED=true` is set for local development or demo evaluation.
+All `/api/*` routes pass through `requireAuth()` unless `PORTAL_AUTH_DISABLED=true` is set for local development or demo evaluation. Only the routes that prove themselves are exempt (the approval callback, the AI sign-in callback, and the Local Capture Companion's own routes). Administrator routes (`/api/provision/*`, `/api/keyvault/*`, `/api/pp/*` except the approval callback, writes to `/api/agent-chat/config`, and the full `/api/config`) answer `403` to anyone who is not a portal administrator; `GET /api/me` says who you are and what the page should offer. An unexpected server failure answers `500` with one plain sentence and a request id; the detail is in the server log under that id.
 
 ### Health Check
 
