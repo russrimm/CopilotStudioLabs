@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-20T05:54:35.229Z",
+  "generatedAt": "2026-11-30T06:38:20.510Z",
   "source": "microsoft-learn-mcp",
   "product": "m365-copilot-agent-builder",
   "catalogVersion": 1,
@@ -28,7 +28,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "d22c0afe756d263b"
     },
@@ -48,7 +48,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "be3e2485417d0d1f",
       "subtopics": [
@@ -83,7 +83,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "bb6ded986043095f"
     },
@@ -104,7 +104,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "9d5807b4e757340a"
     },
@@ -123,7 +123,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "ee8fe9840f0ecb58"
     },
@@ -142,7 +142,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "260bc51a728e935f"
     },
@@ -161,7 +161,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "547465316abdf0a7"
     },
@@ -180,7 +180,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "12afa6c1ef507467"
     },
@@ -199,7 +199,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "24f410875fcf070e"
     },
@@ -218,7 +218,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "27a34962ab1afe35"
     },
@@ -237,7 +237,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "7794e08f2cfd5cca"
     },
@@ -259,7 +259,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "ca7268621c744194"
     },
@@ -281,7 +281,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "f65c2306944d410c"
     },
@@ -302,7 +302,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "73e9bef2bd380e64"
     },
@@ -321,7 +321,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "01a4a9e2c0a1098d"
     },
@@ -340,7 +340,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "7b5c0d16f4ed68e9"
     },
@@ -359,7 +359,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "9794d88429ccbab6"
     },
@@ -378,7 +378,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "2734e573c368920f"
     },
@@ -397,7 +397,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "03342d6146d42e72"
     },
@@ -416,7 +416,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "fd521d2a70e21695"
     },
@@ -435,7 +435,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "255f2925fcadb801"
     },
@@ -454,7 +454,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "e15a89c59fd24cde"
     },
@@ -473,7 +473,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "cb470bd59e0fb1f0"
     },
@@ -492,7 +492,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "766a7c66d9b7dea9"
     },
@@ -511,7 +511,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "afe30b9691de457f"
     },
@@ -530,7 +530,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "73dae455d28b37c6"
     },
@@ -549,7 +549,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "7b2c356fa8df81eb"
     },
@@ -568,7 +568,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "c59a8945157c4e30"
     },
@@ -587,7 +587,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "d01428b854608b9b"
     },
@@ -606,7 +606,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "a2bf7aebe18c01d0"
     },
@@ -628,7 +628,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "ff882803dbb5b007"
     },
@@ -649,7 +649,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "179b34a001067f7e"
     },
@@ -668,7 +668,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "03ea54bd299a1437"
     },
@@ -687,7 +687,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "fc1270069c125959"
     },
@@ -706,7 +706,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "c561b2fe992b7ab9"
     },
@@ -725,7 +725,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "d0843a997bc7826d"
     },
@@ -744,7 +744,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "1bfbcc0c9ff17750"
     },
@@ -763,7 +763,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "ecba0322e0462eb2"
     },
@@ -785,7 +785,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "ae1bd923ebdc85e1"
     },
@@ -807,7 +807,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "3661f33263e5bfc2"
     },
@@ -826,7 +826,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "b27c7840fbf7ef02"
     },
@@ -845,7 +845,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "8eb4420e2c3eb2da"
     },
@@ -864,7 +864,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "9636f365c0e43227"
     },
@@ -883,7 +883,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "7132c3f99f91e64a"
     },
@@ -909,7 +909,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "15d986ba14f3821f"
     },
@@ -928,7 +928,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "432578f3c7f7be2c"
     },
@@ -947,7 +947,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "415dd841ad7b61e0"
     },
@@ -966,7 +966,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "d5fafd73dea331fe"
     },
@@ -974,22 +974,22 @@
       "id": "learn-microsoftteams-platform-toolkit-overview-agents-toolkit",
       "title": "Microsoft 365 Agents Toolkit",
       "product": "m365-copilot-agent-builder",
-      "summary": "Microsoft 365 Agents Toolkit is a suite of tools for building enterprise-ready agents and apps that work across Microsoft 365 Copilot, Teams, Office, web, and other third-party messaging channels.",
+      "summary": "Microsoft 365 Agents Toolkit is deprecated for Teams agent and app development, and TeamsFx SDK is fully deprecated for all scenarios.",
       "urls": [
         "https://learn.microsoft.com/microsoftteams/platform/toolkit/overview-agents-toolkit"
       ],
       "harnesses": [],
       "conceptId": "create-agent",
-      "availability": null,
+      "availability": "retired",
       "status": "covered",
       "featureIds": [
         "dca-toolkit-typespec-agent"
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ed453663dd598406"
+      "lastSeen": "2026-11-30",
+      "changedAt": "2026-11-30",
+      "contentHash": "042e7d050d5d0376"
     }
   ],
   "catalog": [
@@ -1121,9 +1121,9 @@
     },
     {
       "featureId": "dca-toolkit-typespec-agent",
-      "status": "current",
-      "contentHash": "95ddf00b226d1ce1",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "967067bfe912556c",
+      "changedAt": "2026-11-30",
       "missing": []
     },
     {
@@ -1203,8 +1203,8 @@
     "https://learn.microsoft.com/microsoft-agent-365/admin/agent-registry-overview": "d22c0afe756d263b",
     "https://learn.microsoft.com/microsoft-agent-365/admin/agent-settings": "6e35325a8f073c97",
     "https://learn.microsoft.com/microsoftteams/platform/toolkit": "ceb089a2ae7c6811",
-    "https://learn.microsoft.com/microsoftteams/platform/toolkit/overview-agents-toolkit": "ed453663dd598406"
+    "https://learn.microsoft.com/microsoftteams/platform/toolkit/overview-agents-toolkit": "042e7d050d5d0376"
   },
-  "listHash": "c1fc43e2fbdab5a7",
+  "listHash": "aa6fe1c85810aed8",
   "endpoint": "https://learn.microsoft.com/api/mcp"
 }

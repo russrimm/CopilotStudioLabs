@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-24T07:43:40.201Z",
+  "generatedAt": "2026-11-30T06:39:32.299Z",
   "source": "microsoft-learn-mcp",
   "product": "power-platform-ai-hub",
   "catalogVersion": 1,
   "partial": false,
   "partialReason": null,
   "stats": {
-    "calls": 116,
+    "calls": 117,
     "errors": 0,
-    "pagesRead": 30,
+    "pagesRead": 31,
     "searches": 12
   },
   "topics": [
@@ -28,7 +28,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "5ac69ae830edc9ea"
     },
@@ -49,7 +49,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "49fa4e861256b9b1"
     },
@@ -71,7 +71,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "d0455d207accf675"
     },
@@ -92,7 +92,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "f2ca8d7346a1d27c"
     },
@@ -111,7 +111,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "fa2b5e6a3adf2792"
     },
@@ -135,9 +135,9 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
-      "changedAt": null,
-      "contentHash": "fc048c75de5a9e0b"
+      "lastSeen": "2026-11-30",
+      "changedAt": "2026-11-30",
+      "contentHash": "c78db0045d7a86f9"
     },
     {
       "id": "learn-ai-builder-build-model",
@@ -156,7 +156,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "0f0108330f69d5ab"
     },
@@ -175,7 +175,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "3ab73734be9bee9c"
     },
@@ -196,7 +196,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "5402a0d4d67fe0ae"
     },
@@ -217,7 +217,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "b25315635f1c21b5"
     },
@@ -240,7 +240,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "3f817d9dfff704e8"
     },
@@ -261,7 +261,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "b6be2950d679c783"
     },
@@ -280,7 +280,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "74ec453668adefb8"
     },
@@ -299,7 +299,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "1d42317d4d567b99"
     },
@@ -318,7 +318,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "70127e53b360a62f"
     },
@@ -337,7 +337,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "6f31ee06ba2786b2"
     },
@@ -356,7 +356,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": "2026-11-24",
       "contentHash": "21700e23f80ebcb9"
     },
@@ -380,7 +380,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "6cf20f34ff2232f8"
     },
@@ -401,7 +401,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "8b3aa3aead1cbefd"
     },
@@ -420,7 +420,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "52090c9dd8f1797d"
     },
@@ -439,7 +439,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "62e94ce987fcc59d"
     },
@@ -458,7 +458,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "e06d6c54457fad8a"
     },
@@ -477,7 +477,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "df51ec8525a1404e"
     },
@@ -496,7 +496,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "420078ca19a468a5"
     },
@@ -519,7 +519,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "9cfcaab404e91b7b"
     },
@@ -538,7 +538,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "5a5e5d73aea8c78a"
     },
@@ -559,7 +559,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "7d9132be981c55c3"
     },
@@ -580,7 +580,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "77a5f1e941d22929"
     },
@@ -602,7 +602,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "a787e9f549908450"
     },
@@ -621,30 +621,30 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "9c1f4bff6b32fca2"
     },
     {
       "id": "learn-ai-builder-prebuilt-category-classification",
-      "title": "Category classification prebuilt model",
+      "title": "Category classification prebuilt model (preview)",
       "product": "power-platform-ai-hub",
-      "summary": "The prebuilt category classification model is a ready to use AI model that's configured to classify your text into categories that are useful for a specific business scenario. The first prebuilt category classification AI model is built around customer feedback uses.",
+      "summary": "[This topic is prerelease documentation and is subject to change.]",
       "urls": [
         "https://learn.microsoft.com/ai-builder/prebuilt-category-classification"
       ],
       "harnesses": [],
       "conceptId": "ai-consumption",
-      "availability": null,
+      "availability": "preview",
       "status": "covered",
       "featureIds": [
         "ppai-flow-classify-extract-route-text"
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
-      "changedAt": null,
-      "contentHash": "e6b628fd8cf7cda8"
+      "lastSeen": "2026-11-30",
+      "changedAt": "2026-11-30",
+      "contentHash": "82905b377c65ce22"
     },
     {
       "id": "learn-ai-builder-prebuilt-category-classification-pwr-automate",
@@ -663,7 +663,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "2ab8c49b9da10bfe"
     },
@@ -682,7 +682,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "6e830aeff67f7c92"
     },
@@ -701,7 +701,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "fab031d93b3c192e"
     },
@@ -722,9 +722,28 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "7ceed56d8ca62113"
+    },
+    {
+      "id": "learn-ai-builder-prebuilt-health-insurance-card",
+      "title": "Health insurance card processing prebuilt model (preview)",
+      "product": "power-platform-ai-hub",
+      "summary": "[This topic is prerelease documentation and is subject to change.]",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/prebuilt-health-insurance-card"
+      ],
+      "harnesses": [],
+      "conceptId": "model-orchestration",
+      "availability": "preview",
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-11-30",
+      "lastSeen": "2026-11-30",
+      "changedAt": null,
+      "contentHash": "87d0050698eebba7"
     },
     {
       "id": "learn-ai-builder-prebuilt-id-reader",
@@ -741,7 +760,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "7f82e8a5f0bb6ce8"
     },
@@ -760,7 +779,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "4fb414df8525bf6e"
     },
@@ -781,7 +800,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "b0029a0b2941c5e7"
     },
@@ -800,7 +819,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "aa72784993d2fbce"
     },
@@ -819,7 +838,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "36d247f9ea9ecd7e"
     },
@@ -838,9 +857,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
-      "changedAt": null,
-      "contentHash": "e54a71980be414cc"
+      "lastSeen": "2026-11-30",
+      "changedAt": "2026-11-30",
+      "contentHash": "21e90decf9591c33"
     },
     {
       "id": "learn-ai-builder-prebuilt-receipt-processing",
@@ -859,7 +878,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "b89a23326fbb48ab"
     },
@@ -880,7 +899,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "fae8d6e7efb3ffdc"
     },
@@ -899,7 +918,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "ec90392a0f4e7abf"
     },
@@ -918,7 +937,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "3b8f0e930d3c2685"
     },
@@ -939,7 +958,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "cc9e970020c50d46"
     },
@@ -958,7 +977,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "df70177da77accc0"
     },
@@ -977,7 +996,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "0258b73ed5e0ce1c"
     },
@@ -1001,7 +1020,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "6ecc82de2acd3b27"
     },
@@ -1020,7 +1039,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "63630e2935855c8b"
     },
@@ -1041,7 +1060,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "3f92f44a2dc08954"
     },
@@ -1060,9 +1079,32 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "9dc71299cbdfc62c"
+    },
+    {
+      "id": "learn-ai-builder-use-a-custom-prompt-in-flow",
+      "title": "Use your prompt in Power Automate",
+      "product": "power-platform-ai-hub",
+      "summary": "You can add a prompt as an action in a Power Automate flow so it's possible to generate text from it inside an automated process.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/use-a-custom-prompt-in-flow"
+      ],
+      "harnesses": [],
+      "conceptId": "ai-consumption",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "ppai-human-review-prompt-output",
+        "ppai-migrate-from-text-generation",
+        "ppai-use-prompt-in-flow-and-app"
+      ],
+      "level": 200,
+      "firstSeen": "2026-11-30",
+      "lastSeen": "2026-11-30",
+      "changedAt": null,
+      "contentHash": "97eb3017b76d3309"
     },
     {
       "id": "learn-ai-builder-use-a-prompt-to-read-document-identity",
@@ -1079,7 +1121,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "40ef8ea65750b719"
     },
@@ -1103,7 +1145,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "d39137601da361f0"
     },
@@ -1125,7 +1167,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "5e97d90486ed6768"
     },
@@ -1144,7 +1186,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "337babdcd0fd29fa"
     },
@@ -1163,7 +1205,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "baef7af72a746789"
     }
@@ -1178,9 +1220,9 @@
     },
     {
       "featureId": "ppai-agent-tools-prompt-and-flow",
-      "status": "current",
-      "contentHash": "5fc6b475121eda6e",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "f41d112c20c269e6",
+      "changedAt": "2026-11-30",
       "missing": []
     },
     {
@@ -1220,9 +1262,9 @@
     },
     {
       "featureId": "ppai-document-processing-model",
-      "status": "current",
-      "contentHash": "254e576e0a7cd7f2",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "94933b96243c5c8f",
+      "changedAt": "2026-11-30",
       "missing": []
     },
     {
@@ -1241,16 +1283,16 @@
     },
     {
       "featureId": "ppai-flow-add-ai-builder-actions",
-      "status": "current",
-      "contentHash": "edd44a0efd4cdb48",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "59d6eec313861880",
+      "changedAt": "2026-11-30",
       "missing": []
     },
     {
       "featureId": "ppai-flow-classify-extract-route-text",
-      "status": "current",
-      "contentHash": "1bb81bab72da94ac",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "b2d835d253340026",
+      "changedAt": "2026-11-30",
       "missing": []
     },
     {
@@ -1269,9 +1311,9 @@
     },
     {
       "featureId": "ppai-flow-reliable-ai-actions",
-      "status": "current",
-      "contentHash": "4dc3fc36bf848f02",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "3a473ca8995a2bbf",
+      "changedAt": "2026-11-30",
       "missing": []
     },
     {
@@ -1311,9 +1353,9 @@
     },
     {
       "featureId": "ppai-prebuilt-sentiment-analysis",
-      "status": "current",
-      "contentHash": "ea18dfbd1865f124",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "9fc12b449dc0e053",
+      "changedAt": "2026-11-30",
       "missing": []
     },
     {
@@ -1332,9 +1374,9 @@
     },
     {
       "featureId": "ppai-prompt-inputs-and-model-settings",
-      "status": "current",
-      "contentHash": "fcd257fc06a53522",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "f395f9f0ef85802a",
+      "changedAt": "2026-11-30",
       "missing": []
     },
     {
@@ -1352,7 +1394,7 @@
     "https://learn.microsoft.com/ai-builder/administer-consumption-report": "75cafee612d91901",
     "https://learn.microsoft.com/ai-builder/administer-licensing": "f2ca8d7346a1d27c",
     "https://learn.microsoft.com/ai-builder/ai-builder-architecture": "fa2b5e6a3adf2792",
-    "https://learn.microsoft.com/ai-builder/availability-region": "fc048c75de5a9e0b",
+    "https://learn.microsoft.com/ai-builder/availability-region": "c78db0045d7a86f9",
     "https://learn.microsoft.com/ai-builder/build-model": "0f0108330f69d5ab",
     "https://learn.microsoft.com/ai-builder/collect-images": "3ab73734be9bee9c",
     "https://learn.microsoft.com/ai-builder/create-form-processing-model": "5402a0d4d67fe0ae",
@@ -1385,17 +1427,18 @@
     "https://learn.microsoft.com/ai-builder/powerfx-in-powerapps": "77a5f1e941d22929",
     "https://learn.microsoft.com/ai-builder/prebuilt-azure-openai": "a787e9f549908450",
     "https://learn.microsoft.com/ai-builder/prebuilt-business-card": "9c1f4bff6b32fca2",
-    "https://learn.microsoft.com/ai-builder/prebuilt-category-classification": "e6b628fd8cf7cda8",
+    "https://learn.microsoft.com/ai-builder/prebuilt-category-classification": "82905b377c65ce22",
     "https://learn.microsoft.com/ai-builder/prebuilt-category-classification-pwr-automate": "2ab8c49b9da10bfe",
     "https://learn.microsoft.com/ai-builder/prebuilt-contract-processing": "6e830aeff67f7c92",
     "https://learn.microsoft.com/ai-builder/prebuilt-entity-extraction": "fab031d93b3c192e",
     "https://learn.microsoft.com/ai-builder/prebuilt-entity-extraction-pwr-automate": "7ceed56d8ca62113",
+    "https://learn.microsoft.com/ai-builder/prebuilt-health-insurance-card": "87d0050698eebba7",
     "https://learn.microsoft.com/ai-builder/prebuilt-id-reader": "7f82e8a5f0bb6ce8",
     "https://learn.microsoft.com/ai-builder/prebuilt-image-description": "4fb414df8525bf6e",
     "https://learn.microsoft.com/ai-builder/prebuilt-invoice-processing": "b0029a0b2941c5e7",
     "https://learn.microsoft.com/ai-builder/prebuilt-key-phrase": "aa72784993d2fbce",
     "https://learn.microsoft.com/ai-builder/prebuilt-language-detection": "36d247f9ea9ecd7e",
-    "https://learn.microsoft.com/ai-builder/prebuilt-overview": "e54a71980be414cc",
+    "https://learn.microsoft.com/ai-builder/prebuilt-overview": "21e90decf9591c33",
     "https://learn.microsoft.com/ai-builder/prebuilt-prompts": "08aa2da901835200",
     "https://learn.microsoft.com/ai-builder/prebuilt-receipt-processing": "b89a23326fbb48ab",
     "https://learn.microsoft.com/ai-builder/prebuilt-sentiment-analysis": "fae8d6e7efb3ffdc",
@@ -1427,7 +1470,7 @@
     "https://learn.microsoft.com/connectors/office365": "ae80cb74e207758d",
     "https://learn.microsoft.com/connectors/sharepointonline": "9bf086679aabe0fd",
     "https://learn.microsoft.com/microsoft-copilot-studio/add-inputs-prompt": "cdac58864713c022",
-    "https://learn.microsoft.com/microsoft-copilot-studio/add-tools-custom-agent": "d14d9530e22d305d",
+    "https://learn.microsoft.com/microsoft-copilot-studio/add-tools-custom-agent": "f57b421a6254bdff",
     "https://learn.microsoft.com/microsoft-copilot-studio/advanced-flow-create": "8d8e7bf23031242e",
     "https://learn.microsoft.com/microsoft-copilot-studio/advanced-use-flow": "0e65cf22f68ea572",
     "https://learn.microsoft.com/microsoft-copilot-studio/azure-openai-human-review": "0e47d4e7136c9964",
@@ -1441,9 +1484,9 @@
     "https://learn.microsoft.com/power-automate/fix-flow-failures": "dc28e32ddc912d6e",
     "https://learn.microsoft.com/power-automate/flows-designer": "482c4fa2f911004f",
     "https://learn.microsoft.com/power-automate/get-started-logic-flow": "fac78d862bf86ceb",
-    "https://learn.microsoft.com/power-automate/get-started-with-cloud-flows": "f8388bb4d468628f",
-    "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/error-handling": "f3da87a33379881c",
-    "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/implement-parallel-execution": "eb2721f57cc69eb0",
+    "https://learn.microsoft.com/power-automate/get-started-with-cloud-flows": "7eb256f06981aa4c",
+    "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/error-handling": "d05d0741e0be9afe",
+    "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/implement-parallel-execution": "2c83acdee710c3c1",
     "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/monitoring-and-alerting": "436e38f24b2af3a2",
     "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/test-cloud-flows": "502855d703bd144e",
     "https://learn.microsoft.com/power-automate/limits-and-config": "ff03aa8815dff2c4",
@@ -1451,6 +1494,6 @@
     "https://learn.microsoft.com/troubleshoot/power-platform/ai-builder/power-automate/dependency-timeout-error-when-using-a-form-processing-model-in-power-automate": "efeca2392d06ff33",
     "https://learn.microsoft.com/troubleshoot/power-platform/ai-builder/power-automate/too-many-requests-error-in-power-automate": "9d375d1a1a6963b8"
   },
-  "listHash": "b1f5aa463df3156b",
+  "listHash": "eda3a3100cebe51b",
   "endpoint": "https://learn.microsoft.com/api/mcp"
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-20T05:59:44.097Z",
+  "generatedAt": "2026-11-30T06:38:35.420Z",
   "source": "microsoft-learn-mcp",
   "product": "sharepoint-ai",
   "catalogVersion": 1,
@@ -28,7 +28,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "3b60b43202fae2f5"
     },
@@ -47,7 +47,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "160b170a318641e7"
     },
@@ -68,7 +68,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "2319b47401f6eb9d"
     },
@@ -76,7 +76,7 @@
       "id": "learn-microsoft-365-documentprocessing-create-a-classifier",
       "title": "Train an unstructured document processing model",
       "product": "sharepoint-ai",
-      "summary": "^ Applies to: ✓ Unstructured document processing ^",
+      "summary": "^ Applies to: Unstructured document processing ^",
       "urls": [
         "https://learn.microsoft.com/microsoft-365/documentprocessing/create-a-classifier"
       ],
@@ -87,7 +87,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "b523cca351ebe5e6"
     },
@@ -95,7 +95,7 @@
       "id": "learn-microsoft-365-documentprocessing-create-an-extractor",
       "title": "Create an extractor for document processing",
       "product": "sharepoint-ai",
-      "summary": "^ Applies to: ✓ Unstructured document processing ^",
+      "summary": "^ Applies to: Unstructured document processing ^",
       "urls": [
         "https://learn.microsoft.com/microsoft-365/documentprocessing/create-an-extractor"
       ],
@@ -106,7 +106,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "ba9e7a89194640a7"
     },
@@ -114,7 +114,7 @@
       "id": "learn-microsoft-365-documentprocessing-create-syntex-model",
       "title": "Create an enterprise model for document processing",
       "product": "sharepoint-ai",
-      "summary": "^ Applies to: ✓ All custom models ✓ All prebuilt models^",
+      "summary": "^ Applies to: All custom models All prebuilt models^",
       "urls": [
         "https://learn.microsoft.com/microsoft-365/documentprocessing/create-syntex-model"
       ],
@@ -125,7 +125,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "cf466f6e3ed61ef3"
     },
@@ -144,7 +144,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "75780baa1c28f581"
     },
@@ -163,7 +163,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "fd3808f3e948c673"
     },
@@ -182,7 +182,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "efd3a44658c0e03c"
     },
@@ -201,7 +201,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "487e09f5d86b136b"
     },
@@ -220,7 +220,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "1ea3b39b64c6cbd4"
     },
@@ -239,7 +239,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "1031408349ea768b"
     },
@@ -261,7 +261,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "5198dbd19b3e08e8"
     },
@@ -280,7 +280,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "79cb2e1088b6e4c2"
     },
@@ -301,7 +301,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "b5c2174ec98e4df1"
     },
@@ -320,7 +320,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "cea0a4d48763a93e"
     },
@@ -343,7 +343,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "99dde831e4a96cc0"
     },
@@ -362,7 +362,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "43fa774864e02830"
     },
@@ -381,7 +381,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "b77584b2af93c504"
     },
@@ -400,7 +400,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "ea638e1f768e96b9"
     },
@@ -419,7 +419,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "8342865dc9987ff5"
     },
@@ -438,7 +438,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "3f5b03a7f2888adb"
     },
@@ -457,7 +457,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "8473475969b3cc47"
     },
@@ -476,7 +476,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "1fb28142506548e5"
     },
@@ -495,7 +495,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "21943515648a34c9"
     },
@@ -514,7 +514,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "dad8440e61c49c4e"
     },
@@ -535,7 +535,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "11d3aca8b2426583"
     },
@@ -554,7 +554,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "0b305603db5c58d2"
     },
@@ -573,7 +573,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "5df403efac751836"
     },
@@ -595,7 +595,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "8950cdcccf511f82"
     },
@@ -616,7 +616,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "1fc86becfef5f938"
     },
@@ -635,7 +635,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "b7a417a2ec9106cd"
     },
@@ -654,7 +654,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "51a31e29256d9554"
     },
@@ -673,7 +673,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "78159f9993a0238f"
     },
@@ -695,7 +695,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-11-30",
       "changedAt": null,
       "contentHash": "bcc0e856e7f57b02"
     }
@@ -939,7 +939,7 @@
     "https://learn.microsoft.com/sharepoint/dev/spfx/publish-to-marketplace-overview": "1fb28142506548e5",
     "https://learn.microsoft.com/sharepoint/dev/spfx/release-1.24.0": "21943515648a34c9",
     "https://learn.microsoft.com/sharepoint/dev/spfx/release-1.24.1": "8857d9b4442691e9",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/roadmap": "7425dd7d89af87fe",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/roadmap": "7e3594df12bceb85",
     "https://learn.microsoft.com/sharepoint/dev/spfx/set-up-your-developer-tenant": "f3a8302cf227638c",
     "https://learn.microsoft.com/sharepoint/dev/spfx/set-up-your-development-environment": "471ef48f9c8495ac",
     "https://learn.microsoft.com/sharepoint/dev/spfx/sharepoint-framework-overview": "089a2ab928a06ab5",
@@ -997,6 +997,6 @@
     "https://learn.microsoft.com/sharepoint/what-s-new/new-and-improved-features-in-sharepoint-server-subscription-edition-22h2-release": "0d08aea3687da849",
     "https://learn.microsoft.com/sharepoint/what-s-new/new-and-improved-features-in-sharepoint-server-subscription-edition-23h1-release": "a07d770b4fb22752"
   },
-  "listHash": "fe9ffdb68e4b98fd",
+  "listHash": "6c127bce36781a44",
   "endpoint": "https://learn.microsoft.com/api/mcp"
 }
