@@ -99,8 +99,8 @@ const reply = (status, payload) => ({ ok: status >= 200 && status < 300, status,
 
 // ── The harness ─────────────────────────────────────────────────────────────
 
-function makeWizard(t) {
-  const snapshot = snapshotOf(TOPICS);
+function makeWizard(t, extraTopics = []) {
+  const snapshot = snapshotOf([...TOPICS, ...extraTopics]);
   setTopicSource({ source: "cache", snapshot });
   t.after(() => resetTopicSource());
   const learn = { topics: snapshot.topics, checks: [], updatedWindowDays: 30, now: Date.parse("2026-11-18T12:00:00Z") };
@@ -292,11 +292,11 @@ test("every sub-topic of every listed topic is its own checkbox inside a labeled
   assert.ok(h.parent(PLAIN.id).closest("label.lb-feature-main"), "and its checkbox is still its row's label");
   const parentRow = h.parent(ALPHA.id).closest(".lb-feature-parent");
   assert.ok(parentRow.contains(h.sub(subIds(ALPHA)[0])));
-  // The sub-topics sit in the row's details, closed until Details is pressed; the topic checkbox stays in the visible label.
-  const details = h.sub(subIds(ALPHA)[0]).closest(".lb-row-details");
-  assert.equal(details.id, `lb-row-details-${ALPHA.id}`);
-  assert.equal(details.hidden, true);
-  assert.equal(h.parent(ALPHA.id).closest(".lb-row-details"), null);
+  // The sub-topics sit in their own panel under the row, closed until the row's "N sub-topics" button is pressed; the topic checkbox stays in the visible label.
+  const panel = h.sub(subIds(ALPHA)[0]).closest(".lb-row-subs");
+  assert.equal(panel.id, `lb-row-subs-${ALPHA.id}`);
+  assert.equal(panel.hidden, true);
+  assert.equal(h.parent(ALPHA.id).closest(".lb-row-subs"), null);
   assert.equal(h.parent(ALPHA.id).getAttribute("aria-controls"), `lb-subtopics-${ALPHA.id}`);
   for (const input of h.qa("input[data-subtopic]")) {
     assert.ok(input.closest("label"), "each sub-topic checkbox has a label");
@@ -417,10 +417,10 @@ test("Select all, Clear, Back to suggested, and the group buttons all understand
   assert.equal(h.state("labBuilder.pickedAuto"), true);
   await h.toggle(h.sub(subIds(ALPHA)[0]));
   await h.toggle(h.sub(subIds(ALPHA)[1]));
-  const group = h.state(`labBuilder.rec.concepts.find((c) => c.topics.some((x) => x.id === ${JSON.stringify(ALPHA.id)})).id`);
+  const group = "also";
   h.run(`lbSetGroup(${JSON.stringify(group)}, true)`);
   await h.settle();
-  assert.equal(h.sub(subIds(ALPHA)[0]).checked, true, "Select group includes every sub-topic of its topics");
+  assert.equal(h.sub(subIds(ALPHA)[0]).checked, true, "Select all in this group includes every sub-topic of its topics");
   h.run(`lbSetGroup(${JSON.stringify(group)}, false)`);
   await h.settle();
   assert.equal(h.sub(subIds(ALPHA)[0]).checked, false);
@@ -434,7 +434,7 @@ test("the summary line, the count line, and the live region count sub-topics", a
   assert.equal(h.byId("lb-topic-count").textContent, `${shown} topics and ${SUBTOPIC_TOTAL} sub-topics for Level 200 (Intermediate).`, "the count line counts all of them while nothing narrows the list");
   assert.equal(h.byId("lb-topic-count").getAttribute("aria-live"), "polite");
   assert.equal(h.byId("lb-topic-summary").getAttribute("aria-live"), "polite");
-  assert.match(h.byId("lb-topic-summary").textContent, /^Suggested lab: \d+ topics?( \+ \d+ refreshers?)?, about .+\.$/);
+  assert.match(h.byId("lb-topic-summary").textContent, /^Suggested lab: \d+ topics?, about .+?( \(\d+ refreshers?\))?\.$/);
   assert.equal(h.byId("lb-topic-summary").textContent.includes("sub-topics included"), false, "no sub-topic count until a topic with sub-topics is selected");
   assert.doesNotMatch(PANES, /lb-topic-scorecard|lb-topic-scorebar/, "the scorecard is not part of the page");
 
@@ -457,17 +457,21 @@ test("a search reveals a sub-topic match under its topic, even in a collapsed li
   const h = makeWizard(t);
   await h.refresh();
   const search = h.byId("lb-topic-search");
+  const countBefore = h.byId("lb-topic-count").textContent;
   search.value = "zebra";
   search.dispatchEvent(new h.FakeEvent("input"));
   await h.settle();
   const cards = h.qa("input[data-topic]");
-  assert.deepEqual([...cards].map((input) => input.dataset.topic), [BIG.id], "only the topic holding the match is shown");
+  assert.deepEqual([...cards].filter((input) => !input.closest("[hidden]")).map((input) => input.dataset.topic), [BIG.id], "only the topic holding the match is shown");
+  assert.equal(h.byId("lb-topic-count").textContent, countBefore, "the spoken count does not change on each keystroke");
   const ninth = h.sub(subIds(BIG)[8]);
   assert.ok(ninth, "the ninth sub-topic is shown although the list is normally collapsed");
   const row = ninth.closest("li");
   assert.ok(row.classList.contains("lb-subtopic-match"));
   assert.match(row.textContent, /Matches your search/);
-  assert.equal(h.byId("lb-topic-count").textContent, `Showing 1 topic and 9 sub-topics for Level 200 (Intermediate) that match your search or filter (of ${h.state("labBuilder.rec.filter.shown")}).`);
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(h.byId("lb-topic-count").textContent, `Showing 1 topic and 9 sub-topics for Level 200 (Intermediate) that match your search or filter (of ${h.state("labBuilder.rec.filter.shown")}).`, "it is said once typing pauses");
+  assert.equal(h.byId("lb-topic-count").hidden, false, "and shown while a search narrows the list");
 });
 
 test("a sub-topic checkbox keeps keyboard focus when the list redraws, and the topic checkbox is a real checkbox", async (t) => {
@@ -539,7 +543,12 @@ test("Topics arrives with the suggested topics already selected, marked as the s
   for (const id of suggested) assert.ok(checked.has(id), `${id} is checked on arrival`);
   assert.match(h.byId("lb-topic-summary").textContent, /^Suggested lab: /);
   assert.equal(h.byId("lb-topic-intro").textContent, "Suggested for Level 200 (Intermediate): the usual starting topics. Uncheck anything you do not need.");
-  assert.equal(h.q("div.lb-row.checked label .lb-badge-recommended").textContent, "Suggested");
+  // The group says it is the suggestion, so no row repeats it.
+  const suggestedGroup = h.q('details[data-group="suggested"]');
+  assert.equal(suggestedGroup.open, true, "Suggested for your lab is open on arrival");
+  assert.equal(suggestedGroup.querySelector("summary h4").textContent, "Suggested for your lab");
+  assert.equal(suggestedGroup.querySelectorAll("li.lb-row.checked").length > 0, true);
+  assert.doesNotMatch(h.byId("lb-topic-groups").innerHTML, /lb-badge-recommended/);
 
   // Arriving again, or answering again on the same step, never replaces what is there.
   const calls = h.recommendCalls.length;
@@ -569,7 +578,7 @@ test("the person's own picks are not replaced when Topics opens", async (t) => {
   h.run("lbGoToStep(LB_STEP.tailor); lbGoToStep(LB_STEP.topics)");
   await h.settle();
   assert.deepEqual(h.state("[...labBuilder.picked]"), []);
-  assert.equal(h.byId("lb-topic-summary").textContent, "No topics selected yet. Choose Change to pick some.");
+  assert.equal(h.byId("lb-topic-summary").textContent, "No topics selected yet. Check a topic to add it.");
   assert.equal(h.byId("lb-topic-intro").textContent, "Level 200 (Intermediate) topics for the Standard harness.", "the intro stops calling it the suggestion");
 });
 
@@ -611,45 +620,63 @@ test("changing the level after an untouched suggestion shows no removed-picks no
   assert.equal(h.state("labBuilder.picked.has(" + JSON.stringify(box.dataset.topic) + ")"), false, "the topic they unchecked stays unchecked");
 });
 
-test("concept groups start collapsed with 'k of n selected, about T min', open when the person opens them, and open while a search is on", async (t) => {
+test("topics sit in priority groups: Suggested is open, the rest start closed behind a plain count, and a search opens every group with a match", async (t) => {
   const h = makeWizard(t);
   await h.refresh();
-  const groups = () => h.qa("details[data-concept]");
-  assert.ok(groups().length >= 3, "several groups render");
-  assert.equal(groups().every((group) => group.open === false), true, "every group starts collapsed");
-  assert.equal(h.qa("fieldset.lb-concept").length, 0);
+  const groups = () => h.qa("details[data-group]");
+  const group = (key) => h.q(`details[data-group="${key}"]`);
+  assert.deepEqual(
+    [...groups()].map((g) => g.dataset.group),
+    ["suggested", "also", "refreshers", "connectors", "muted"].filter((key) => group(key)),
+    "the groups come in order of importance",
+  );
+  assert.equal(group("suggested").open, true, "Suggested for your lab starts open");
+  assert.equal(group("also").open, false, "Also relevant starts closed");
+  assert.equal(group("also").querySelector("summary .lb-group-count").textContent.includes("more topic"), true);
+  assert.equal(h.qa("fieldset.lb-concept, details.lb-concept").length, 0, "there is no box per concept any more");
+  assert.equal(group("connectors").open, false, "optional connectors start closed");
+  assert.equal([...group("connectors").querySelectorAll("input[type=checkbox]")].filter((input) => input.checked).length, 0, "and none of them is selected for you");
+  assert.match(group("connectors").querySelector(".lb-group-count").textContent, /3rd-party connectors?, never selected for you$/);
 
-  const concepts = h.state("labBuilder.rec.concepts.filter((c) => c.topics.length).map((c) => ({ id: c.id, selected: c.selectedCount, total: c.topics.length, minutes: c.minutes }))");
-  for (const concept of concepts) {
-    const group = h.q(`details[data-concept="${concept.id}"]`);
-    if (!group) continue;
-    const minutes = concept.minutes ? `, about ${h.run(`lbFormatMinutes(${concept.minutes})`)}` : "";
-    assert.equal(group.querySelector(".lb-concept-count").textContent, `${concept.selected} of ${concept.total} selected${minutes}`);
-    assert.equal(group.querySelector("summary h4.lb-category-name").textContent.length > 0, true);
+  // The counts say what the data says, from the same rows.
+  const counts = h.state(`(() => { const { groups } = lbPriorityGroups(labBuilder.rec); return Object.fromEntries(Object.entries(groups).map(([key, rows]) => [key, { total: rows.length, selected: rows.filter((r) => r.selected).length }])); })()`);
+  assert.equal(group("suggested").querySelector(".lb-group-count").textContent, `${counts.suggested.selected} of ${counts.suggested.total} selected`);
+  assert.equal(group("also").querySelector(".lb-group-count").textContent, `${counts.also.total} more topics you can add`);
+  assert.equal(group("suggested").querySelectorAll("li.lb-row").length, counts.suggested.total);
+  assert.equal(group("also").querySelectorAll("li.lb-row").length, counts.also.total);
+
+  // Every group is a real list with a heading, and each row's checkbox has a label.
+  for (const g of groups()) {
+    const list = g.querySelector("ul.lb-topic-list, ul.lb-concept-muted-list");
+    assert.ok(list, `${g.dataset.group} is a list`);
+    assert.equal(list.getAttribute("aria-labelledby"), g.querySelector("summary h4").id, "named by its heading");
   }
-  assert.ok(concepts.some((c) => c.selected > 0 && c.minutes), "a group with suggested topics shows its time");
+  for (const input of h.qa("input[data-topic]")) assert.ok(input.closest("label"), "each checkbox has a label");
 
-  // Groups with no topic for these answers share one closed disclosure, not separate sections.
-  const muted = h.q("details.lb-concept-muted-group");
+  // Groups with no topic for these answers share one closed note, not separate sections.
+  const muted = group("muted");
   assert.ok(muted, "the empty groups are listed together");
   assert.equal(muted.open, false);
   assert.match(muted.querySelector("summary").textContent, /^\d+ more groups? (has|have) nothing for these answers$/);
   assert.equal(h.qa("li.lb-concept-muted").length > 0, true);
-  assert.equal(h.qa("li.lb-concept-muted").every((item) => item.closest("details.lb-concept-muted-group")), true, "each one is inside it");
-  assert.equal(h.qa("section.lb-concept-muted, div.lb-concept-muted").length, 0);
+  assert.equal(h.qa("li.lb-concept-muted").every((item) => item.closest("details.lb-group-muted")), true, "each one is inside it");
 
-  // Opening a group is remembered across a redraw; closing it forgets it.
-  const first = groups()[0];
-  const id = first.dataset.concept;
-  first.open = true;
-  first.dispatchEvent(new h.FakeEvent("toggle"));
-  assert.equal(h.state(`labBuilder.openGroups.has(${JSON.stringify(id)})`), true);
+  // Opening a group is remembered across a redraw; closing it is too.
+  const also = group("also");
+  also.open = true;
+  also.dispatchEvent(new h.FakeEvent("toggle"));
+  assert.equal(h.state(`labBuilder.groupOpen.get("also")`), true);
   h.run("lbRenderTopics()");
-  assert.equal(h.q(`details[data-concept="${id}"]`).open, true, "it is still open after the list redraws");
-  assert.equal(groups().filter((group) => group.open).length, 1, "and only that one");
-  h.q(`details[data-concept="${id}"]`).open = false;
-  h.q(`details[data-concept="${id}"]`).dispatchEvent(new h.FakeEvent("toggle"));
-  assert.equal(h.state("labBuilder.openGroups.size"), 0);
+  assert.equal(group("also").open, true, "it is still open after the list redraws");
+  group("suggested").open = false;
+  group("suggested").dispatchEvent(new h.FakeEvent("toggle"));
+  h.run("lbRenderTopics()");
+  assert.equal(group("suggested").open, false, "a group the person closed stays closed");
+  group("also").open = false;
+  group("also").dispatchEvent(new h.FakeEvent("toggle"));
+  group("suggested").open = true;
+  group("suggested").dispatchEvent(new h.FakeEvent("toggle"));
+  h.run("lbRenderTopics()");
 
   // A search opens every group that has a match, without remembering any of them.
   const search = h.byId("lb-topic-search");
@@ -657,64 +684,86 @@ test("concept groups start collapsed with 'k of n selected, about T min', open w
   search.dispatchEvent(new h.FakeEvent("input"));
   await h.settle();
   assert.ok(groups().length >= 1);
-  assert.equal(groups().every((group) => group.open), true, "every group with a match is open");
+  assert.equal(groups().every((g) => g.open), true, "every group with a match is open");
+  const remembered = h.state("[...labBuilder.groupOpen.entries()]");
   groups()[0].dispatchEvent(new h.FakeEvent("toggle"));
-  assert.equal(h.state("labBuilder.openGroups.size"), 0, "a group a search opened is not the person's choice");
+  assert.deepEqual(h.state("[...labBuilder.groupOpen.entries()]"), remembered, "a group a search opened is not the person's choice");
   search.value = "";
   search.dispatchEvent(new h.FakeEvent("input"));
   await h.settle();
-  assert.equal(groups().every((group) => group.open === false), true, "clearing the search closes them again");
+  assert.equal(group("also").open, false, "clearing the search closes it again");
 });
 
-test("a row shows only the checkbox, title, time, and one status chip; the long text lives in its details", async (t) => {
+test("a group with picks in it opens by itself, and a long group shows its first rows with a button for the rest", async (t) => {
+  // Twenty more Learn topics give Also relevant far more rows than a preview.
+  const h = makeWizard(t, Array.from({ length: 20 }, (_, index) => topic(`many-topic-${index + 1}`, `Many topic ${index + 1}`)));
+  await h.refresh();
+  assert.equal(h.q('details[data-group="also"]').open, false);
+  const alsoRows = h.qa("#lb-list-also li.lb-row");
+  assert.ok(alsoRows.length > 15, `a long group (${alsoRows.length} rows)`);
+  assert.equal(h.qa("#lb-list-also li.lb-row[hidden]").length, alsoRows.length - 12, "it shows its first twelve rows");
+  const more = h.q('button[data-group-more="also"]');
+  assert.equal(more.textContent, `Show ${alsoRows.length - 12} more topics`);
+  assert.equal(more.getAttribute("aria-expanded"), "false");
+  assert.equal(more.getAttribute("aria-controls"), "lb-list-also");
+
+  // Everything a person checks stays visible, and keeps the group open.
+  const hidden = [...h.qa("#lb-list-also li.lb-row[hidden]")][0];
+  const hiddenId = hidden.querySelector("input[data-topic]").dataset.topic;
+  h.run(`lbSetTopic(${JSON.stringify(hiddenId)}, true, false)`);
+  await h.settle();
+  h.run("labBuilder.groupOpen.clear(); lbRenderTopics()");
+  assert.equal(h.q('details[data-group="also"]').open, true, "a topic the person picked there keeps its group open");
+  assert.equal(h.parent(hiddenId).closest("li").hidden, false, "and the picked row is never hidden");
+
+  h.q('button[data-group-more="also"]').dispatchEvent(new h.FakeEvent("click"));
+  assert.equal(h.qa("#lb-list-also li.lb-row[hidden]").length, 0, "Show more shows them all");
+  const fewer = h.q('button[data-group-more="also"]');
+  assert.equal(fewer.textContent, "Show fewer");
+  assert.equal(fewer.getAttribute("aria-expanded"), "true");
+});
+
+test("a row shows the checkbox, title, one line, time, and its group; the long text lives in its details", async (t) => {
   const h = makeWizard(t);
   await h.refresh();
-  const rows = h.qa("div.lb-row");
+  h.run("labBuilder.showAllGroups.add('also'); lbRenderTopics()");
+  const rows = h.qa("li.lb-row");
   assert.ok(rows.length >= 5, "rows render");
   for (const row of rows) {
     const label = row.querySelector("label.lb-feature-main");
     assert.ok(label, "every row has its label");
     assert.equal(label.querySelectorAll("input[type=checkbox]").length, 1);
     assert.equal(label.querySelectorAll(".lb-row-title").length, 1);
-    assert.match(label.querySelector(".lb-row-meta").textContent, /^about \d+ min( · \d+ of \d+ sub-topics)?$/);
-    assert.ok(label.querySelectorAll(".lb-badge").length <= 1, "one chip at most");
-    assert.equal(label.querySelectorAll(".lb-badge-level, .lb-badge-time, .lb-badge-ga, .lb-badge-preview, .lb-feature-summary, .lb-topic-reason, a").length, 0, "no level or time pill, text, reason, or link in the visible row");
-    const toggle = row.querySelector("button.lb-row-toggle");
+    assert.equal(label.querySelectorAll(".lb-row-sub").length, 1, "one line says why or what");
+    assert.match(row.querySelector(".lb-row-meta").textContent, /^about \d+ min$/);
+    assert.ok(label.querySelectorAll(".lb-badge").length <= 2, "a harness tag and one status chip at most");
+    assert.equal(label.querySelectorAll(".lb-badge-level, .lb-badge-time, .lb-badge-ga, .lb-badge-preview, .lb-feature-summary, .lb-topic-reason, a").length, 0, "no level or time pill, reason box, or link in the visible row");
+    const toggle = row.querySelector("button[data-row-toggle]");
     assert.equal(toggle.textContent, "Details");
     assert.equal(toggle.getAttribute("aria-expanded"), "false");
     const panel = row.querySelector(".lb-row-details");
     assert.equal(toggle.getAttribute("aria-controls"), panel.id);
     assert.equal(panel.hidden, true, "details start closed");
-    assert.ok(panel.querySelector(".lb-feature-summary"), "the description is in the details");
   }
   assert.doesNotMatch(h.byId("lb-topic-groups").innerHTML, /Recommended for level \d+/, "the generic level reason is said once, in the intro");
   assert.doesNotMatch(h.byId("lb-topic-groups").innerHTML, /lb-badge-product|lb-product-pill/);
 
-  // The chip is the single most important status: Learn status, then Suggested.
-  const chipOf = (id) => h.parent(id).closest("label.lb-feature-main").querySelector(".lb-badge")?.textContent ?? null;
+  // The chip is the single most important status: Learn status first. Suggested and optional are said by the group.
+  const chipOf = (id) => h.parent(id).closest("li").querySelector(".lb-row-head .lb-badge")?.textContent ?? null;
   assert.equal(chipOf(ALPHA.id), "New from Learn");
   const suggested = h.state("labBuilder.rec.recommendedIds").find((id) => h.parent(id));
-  assert.equal(chipOf(suggested), "Suggested");
+  assert.equal(chipOf(suggested), null);
+  assert.match(h.byId(`lb-topic-desc-${ALPHA.id}`).textContent, /Alpha trigger is a topic from Microsoft Learn\./, "with nothing more specific to say, the line is the summary");
+  const sub = h.parent(ALPHA.id).closest("li").querySelector("button[data-subtopic-toggle]");
+  assert.equal(sub.textContent, "3 sub-topics");
+  assert.equal(sub.getAttribute("aria-expanded"), "false");
+  assert.equal(h.parent(ALPHA.id).closest("li").querySelector(".lb-row-concept").textContent.length > 0, true, "the row names its group of topics");
   const alphaDetails = h.byId(`lb-row-details-${ALPHA.id}`);
   assert.match(alphaDetails.textContent, /Source: Microsoft Learn\. Check each article before you teach it\./);
-  assert.match(h.byId(`lb-topic-desc-${ALPHA.id}`).textContent, /Alpha trigger is a topic from Microsoft Learn\./);
-  assert.equal(h.parent(ALPHA.id).closest("label").querySelector(".lb-row-meta").textContent.endsWith("· 0 of 3 sub-topics"), true);
-
-  // A topic the suggestion left out says so when it is shown, so the chip never hides a recommendation.
-  let dropped = null;
-  for (const id of h.state("labBuilder.rec.recommendedIds").filter((candidate) => h.parent(candidate))) {
-    await h.toggle(h.parent(id));
-    if (chipOf(id) === "Suggested, not selected") {
-      dropped = id;
-      break;
-    }
-    await h.toggle(h.parent(id));
-  }
-  assert.ok(dropped, "a suggested topic that nothing else needs can be unchecked");
-  assert.equal(chipOf(dropped), "Suggested, not selected");
+  assert.match(alphaDetails.textContent, /Topic group: /);
 });
 
-test("Details opens and closes a row, keeps its state across a redraw, and a search opens the row that holds a sub-topic match", async (t) => {
+test("Details opens and closes a row, keeps its state across a redraw, and a search opens the sub-topics that hold a match", async (t) => {
   const h = makeWizard(t);
   await h.refresh();
   const toggle = () => h.q(`button[data-row-toggle="${ALPHA.id}"]`);
@@ -741,22 +790,35 @@ test("Details opens and closes a row, keeps its state across a redraw, and a sea
   assert.equal(toggle().getAttribute("aria-expanded"), "false");
   assert.equal(h.state("labBuilder.openRows.size"), 0);
 
-  // A search that matches one of its sub-topics opens the row without making that the person's choice.
+  // The sub-topic list opens from its own quiet button, without a redraw, and stays open across one.
+  const subs = () => h.byId(`lb-row-subs-${ALPHA.id}`);
+  const subToggle = () => h.q(`button[data-subtopic-toggle="${ALPHA.id}"]`);
+  assert.equal(subs().hidden, true);
+  subToggle().dispatchEvent(new h.FakeEvent("click"));
+  assert.equal(subs().hidden, false);
+  assert.equal(subToggle().getAttribute("aria-expanded"), "true");
+  h.run("lbRenderTopics()");
+  assert.equal(subs().hidden, false, "it is still open after a redraw");
+  subToggle().dispatchEvent(new h.FakeEvent("click"));
+  assert.equal(subs().hidden, true);
+  assert.equal(h.state("labBuilder.openSubtopics.size"), 0);
+
+  // A search that matches one of its sub-topics opens the list without making that the person's choice.
   const search = h.byId("lb-topic-search");
   search.value = "examples";
   search.dispatchEvent(new h.FakeEvent("input"));
   await h.settle();
-  assert.equal(panel().hidden, false, "the matching sub-topic is visible");
-  assert.equal(h.state("labBuilder.openRows.size"), 0);
+  assert.equal(subs().hidden, false, "the matching sub-topic is visible");
+  assert.equal(h.state("labBuilder.openSubtopics.size"), 0);
   search.value = "";
   search.dispatchEvent(new h.FakeEvent("input"));
   await h.settle();
-  assert.equal(panel().hidden, true);
+  assert.equal(subs().hidden, true);
 
   // The same compact row serves the refreshers from lower levels.
   const refresher = h.q("#lb-prereq-group");
   if (refresher) {
-    const row = refresher.querySelector("div.lb-row");
+    const row = refresher.querySelector("li.lb-row");
     assert.equal(row.querySelector(".lb-badge-recap").textContent, "Refresher");
     assert.equal(row.querySelector("button.lb-row-toggle").textContent, "Details");
     assert.match(row.querySelector(".lb-row-details").textContent, /^[\s\S]*Why: /);
@@ -795,23 +857,15 @@ test("More ways to add topics holds Export All Topics, the Learn refresh bar, an
   }
 });
 
-test("Change opens and closes the search, filter, and choose-topics tools, and Back to suggested restores the suggestion", async (t) => {
+test("the search, filter, and choose-topics tools are always in the toolbar, and Back to suggested restores the suggestion", async (t) => {
   const h = makeWizard(t);
   await h.refresh();
   const tools = h.byId("lb-topic-tools");
-  const change = h.byId("lb-topic-change");
-  assert.equal(tools.hidden, true, "the tools start closed");
-  assert.equal(change.getAttribute("aria-expanded"), "false");
-  assert.equal(change.getAttribute("aria-controls"), "lb-topic-tools");
-  h.run("lbToggleTopicTools()");
-  assert.equal(tools.hidden, false);
-  assert.equal(change.getAttribute("aria-expanded"), "true");
-  assert.equal(h.document.activeElement, h.byId("lb-topic-search"), "focus moves to the search");
+  assert.equal(tools.hidden, false, "the tools are never tucked away");
+  assert.equal(h.byId("lb-topic-change"), h.byId("lb-topic-change"), "there is no Change button to open them");
+  assert.equal(PANES.includes('id="lb-topic-change"'), false);
   assert.deepEqual([...tools.querySelectorAll("button")].map((b) => b.textContent), ["Back to suggested", "Select all", "Clear"]);
   assert.equal(tools.querySelector("select#lb-topic-filter option[value=recommended]").textContent, "Suggested topics");
-  h.run("lbToggleTopicTools()");
-  assert.equal(tools.hidden, true);
-  assert.equal(change.getAttribute("aria-expanded"), "false");
 
   const suggested = h.state("labBuilder.rec.recommendedIds");
   const summary = h.byId("lb-topic-summary").textContent;
@@ -827,7 +881,8 @@ test("Change opens and closes the search, filter, and choose-topics tools, and B
 
   h.run("lbClearTopics()");
   await h.settle();
-  assert.equal(h.byId("lb-topic-summary").textContent, "No topics selected yet. Choose Change to pick some.");
+  assert.equal(h.byId("lb-topic-summary").textContent, "No topics selected yet. Check a topic to add it.");
+  assert.equal(h.byId("lb-topic-review-toggle").hidden, true, "with nothing selected there is nothing to review");
 
   h.run("lbSelectRecommended()");
   await h.settle();

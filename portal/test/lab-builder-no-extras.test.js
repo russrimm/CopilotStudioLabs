@@ -162,16 +162,18 @@ test("the wizard builds nothing before Topics, then arrives with the suggestion;
   assert.deepEqual(JSON.parse(run("JSON.stringify(lbRequest().features)")).sort(), [...recommended].sort(), "and the lab builds exactly what the list shows");
   assert.equal(element("lb-topic-intro").textContent, "Suggested for Level 100: the usual starting topics. Uncheck anything you do not need.");
   assert.match(element("lb-topic-summary").textContent, /^Suggested lab: \d+ topics?, about /);
-  assert.match(element("lb-topic-groups").innerHTML, /<span class="lb-badge lb-badge-recommended">Suggested<\/span>/);
+  assert.match(element("lb-topic-groups").innerHTML, /<details class="lb-group lb-group-suggested" data-group="suggested" open>/);
+  assert.doesNotMatch(element("lb-topic-groups").innerHTML, /lb-badge-recommended/, "the group says it is the suggestion, so no row repeats it");
   assert.match(element("lb-topic-groups").innerHTML, /\schecked\s/);
 
-  // Clear is a choice: nothing is selected, and the suggested topics say they are suggested but not selected.
+  // Clear is a choice: nothing is selected, and the suggested topics stay in their group, unchecked.
   run("lbClearTopics()");
   await settle();
   assert.equal(run("lbSelectedCount()"), 0);
   assert.deepEqual(JSON.parse(run("JSON.stringify(lbRequest().features)")), []);
-  assert.equal(element("lb-topic-summary").textContent, "No topics selected yet. Choose Change to pick some.");
-  assert.match(element("lb-topic-groups").innerHTML, /Suggested, not selected/);
+  assert.equal(element("lb-topic-summary").textContent, "No topics selected yet. Check a topic to add it.");
+  assert.match(element("lb-topic-groups").innerHTML, /<details class="lb-group lb-group-suggested" data-group="suggested" open>/);
+  assert.match(element("lb-topic-groups").innerHTML, /0 of \d+ selected/);
   assert.doesNotMatch(element("lb-topic-groups").innerHTML, /\schecked\s/);
 
   run("lbSelectRecommended()");
@@ -197,14 +199,15 @@ test("choosing an industry and a department adds their topics to the suggestion,
   const selected = new Set(JSON.parse(run("JSON.stringify(labBuilder.rec.selectedIds)")));
   for (const id of added) assert.ok(selected.has(id), `${id} is in the suggestion`);
 
-  // The intro says once what the suggestion follows; no row repeats the generic level reason.
+  // The intro says once what the suggestion follows; no row repeats the generic level reason, and a specific reason is the row's one line.
   assert.equal(element("lb-topic-intro").textContent, `Suggested for Level 300, with topics that follow Healthcare and ${department.name}. Uncheck anything you do not need.`);
   const html = element("lb-topic-groups").innerHTML;
   assert.doesNotMatch(html, /Recommended for level \d+/);
-  const row = html.split('<div class="lb-feature lb-row').find((chunk) => chunk.includes(`data-topic="${added[0]}"`));
+  const row = html.split('<li class="lb-feature lb-row').find((chunk) => chunk.includes(`data-topic="${added[0]}"`));
   assert.ok(row, "the topic the industry adds is listed");
   const visible = row.slice(0, row.indexOf("</label>"));
   const details = row.slice(row.indexOf('<div class="lb-row-details"'));
-  assert.doesNotMatch(visible, /Why:|Recommended for/, "the reason is not in the visible row");
-  assert.match(details, /<span class="lb-topic-reason">Why: [^<]*Recommended for (Healthcare|IT)/, "it is in the row's details");
+  assert.doesNotMatch(visible, /Why:/, "the details label is not in the visible row");
+  assert.match(visible, /<span id="lb-topic-desc-[^"]+" class="lb-row-sub">Recommended for (Healthcare|IT)/, "the one line under the title is the reason");
+  assert.match(details, /<span class="lb-topic-reason">Why: [^<]*Recommended for (Healthcare|IT)/, "and the details give it in full");
 });

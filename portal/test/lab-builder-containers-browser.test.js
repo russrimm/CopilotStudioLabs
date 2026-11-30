@@ -28,6 +28,12 @@ const TOP_LEVEL_LIMIT = 3;
  */
 const STEP4_BLOCK_LIMIT = 4;
 const STEP4_BLOCK_LIMIT_EDITING = 5;
+/**
+ * Topics is one flat list per priority group and a docked summary. In the default state it may show, besides its frame, the
+ * Suggested group, Also relevant, Refreshers, Optional connectors, one note for the groups with nothing, More ways to add topics,
+ * and the closed "How suggestions work". It used to show one group per concept (seventeen for Copilot Studio at Level 200).
+ */
+const STEP3_BLOCK_LIMIT = 7;
 const cleanups = [];
 const ctx = {};
 
@@ -172,6 +178,7 @@ function inspectContainers() {
     nested,
     library: visible(".lb-generated-section").filter(isContainer).map(label),
     panels: visible(".panel").map(label),
+    step3Blocks: visible("#lb-pane-3 fieldset, #lb-pane-3 details, #lb-pane-3 section").map(label),
     step4Blocks: visible("#lb-pane-4 fieldset, #lb-pane-4 details, #lb-pane-4 section").map(label),
     status: visible("#lb-status-slot > .lb-status").map((node) => node.id),
     banner: visible("#rh-banner").length,
@@ -228,7 +235,7 @@ async function toStep(page, step) {
   if (step >= 3 && current < 3) {
     await page.click("#lb-pane-2 .lb-nav-next");
     await page.waitForSelector("#lb-pane-3", { state: "visible" });
-    await page.waitForSelector("#lb-topic-groups details.lb-concept");
+    await page.waitForSelector("#lb-topic-groups details.lb-group");
     await page.waitForFunction(() => /^Suggested lab: \d+ topics?/.test(document.getElementById("lb-topic-summary").textContent));
   }
   if (step >= 4 && current < 4) {
@@ -253,6 +260,7 @@ for (const [name, viewport, theme] of [
         await page.waitForTimeout(150);
         const report = await page.evaluate(inspectContainers);
         assertCalm(report, `step ${step}, ${name}`);
+        if (step === 3) assert.ok(report.step3Blocks.length <= STEP3_BLOCK_LIMIT, `step 3, ${name}: ${report.step3Blocks.length} blocks (${report.step3Blocks.join(", ")}); the limit is ${STEP3_BLOCK_LIMIT}`);
         if (step === 4) assert.ok(report.step4Blocks.length <= STEP4_BLOCK_LIMIT, `step 4, ${name}: ${report.step4Blocks.length} blocks (${report.step4Blocks.join(", ")}); the limit is ${STEP4_BLOCK_LIMIT}`);
         if (step === 1) assert.equal(report.banner, 1, "the first-run banner is a slim line on a fresh install and is not boxed");
       }
