@@ -226,11 +226,15 @@ export function recommend(answers = {}, learn = {}) {
   // not listed here, and they come back only as prerequisites when a topic at
   // this level needs them.
   const offLevel = [];
+  const unknownSelected = [];
   if (explicit) {
     const resolvedSelected = [...new Set(toIdList(answers.selected, "selected").map(canonicalizeTopicId))];
     chosen = resolvedSelected.filter((id) => {
       const known = features.has(id);
-      if (!known) warnings.push(`Unknown topic "${id}" was ignored.`);
+      if (!known) {
+        warnings.push(`Unknown topic "${id}" was ignored.`);
+        unknownSelected.push(id);
+      }
       if (known && !inLevel(id) && !levelUnknown(id)) {
         offLevel.push(id);
         return false;
@@ -482,6 +486,8 @@ export function recommend(answers = {}, learn = {}) {
         .map((id) => ({ id, name: features.get(id).name, level: features.get(id).level })),
     },
     selectedIds: selectedTopicIds,
+    // Topics the learner's own selection named that the list does not have (the portal adds their titles).
+    unknownSelected,
     // The sub-topics the lab includes under the selected topics (all of them unless some were excluded).
     selectedSubtopicIds: subtopicsOfSelected.filter((s) => s.included).map((s) => s.id),
     // What the rules suggest for these answers, whether or not it is selected. Selecting it is the learner's act.
