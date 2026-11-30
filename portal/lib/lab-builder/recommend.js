@@ -376,15 +376,18 @@ export function recommend(answers = {}, learn = {}) {
     .filter(({ row, applicableElsewhere }) => row.topics.length || !applicableElsewhere)
     .map(({ row }) => row);
 
-  // Discovered topics that match no concept yet still get a home, so none is hidden.
-  const loose = (dynamicByConcept.get(UNCATEGORIZED) || []).filter((id) => (applies(id) || selectedIds.has(id)) && inLevel(id));
+  // Discovered topics that no concept row holds still get a home, so none is hidden. That is a topic whose concept is unknown
+  // and a topic whose concept does not list its product: a product a person added from Learn has no concept of its own, and the
+  // concept rules that sort a discovered topic are written for Copilot Studio, so they name concepts the product does not have.
+  const homed = new Set(conceptRows.flatMap((row) => row.topics.map((topic) => topic.id)));
+  const loose = [...dynamicTopics.keys()].filter((id) => (applies(id) || selectedIds.has(id)) && inLevel(id) && !homed.has(id));
   if (loose.length) {
     conceptRows.push(
       makeRow(
         {
           id: UNCATEGORIZED,
           name: "New from Learn: not yet grouped",
-          summary: "Topics found on Microsoft Learn that do not match a concept yet. They are unreviewed, so check each against its article.",
+          summary: "Topics found on Microsoft Learn that are not part of a reviewed group for these products yet. They are unreviewed, so check each against its article.",
           order: 999,
           products: selectedProducts,
           features: [],
