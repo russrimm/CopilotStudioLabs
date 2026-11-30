@@ -9,7 +9,37 @@
       "value": "${AZURE_LOCATION}"
     },
     "portalAuthDisabled": {
-      "value": true
+      "value": "${AZURE_PORTAL_AUTH_DISABLED=true}"
+    },
+    "portalAllowOpen": {
+      "value": "${AZURE_PORTAL_ALLOW_OPEN=true}"
+    },
+    "entraClientId": {
+      "value": "${AZURE_ENTRA_CLIENT_ID}"
+    },
+    "entraTenantId": {
+      "value": "${AZURE_ENTRA_TENANT_ID}"
+    },
+    "entraClientSecret": {
+      "value": "${AZURE_ENTRA_CLIENT_SECRET}"
+    },
+    "portalAllowedUsers": {
+      "value": "${AZURE_PORTAL_ALLOWED_USERS}"
+    },
+    "portalAllowedGroups": {
+      "value": "${AZURE_PORTAL_ALLOWED_GROUPS}"
+    },
+    "portalAdminUsers": {
+      "value": "${AZURE_PORTAL_ADMIN_USERS}"
+    },
+    "portalAdminGroups": {
+      "value": "${AZURE_PORTAL_ADMIN_GROUPS}"
+    },
+    "enableAzureDeploy": {
+      "value": "${AZURE_ENABLE_AZURE_DEPLOY=false}"
+    },
+    "enableGraphEmail": {
+      "value": "${AZURE_ENABLE_GRAPH_EMAIL=false}"
     },
     "aiGeneration": {
       "value": "off"

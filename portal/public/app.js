@@ -246,6 +246,11 @@ function visibleTabs() {
   return [...document.querySelectorAll(".tab")].filter((tab) => !tab.hidden);
 }
 
+// A tab the signed-in person may not use is never offered (portal-session.js decides; the server enforces it too).
+function tabAvailable(name) {
+  return !(window.portalAccess && window.portalAccess.tabAvailable(name) === false);
+}
+
 function setupTabs() {
   document.querySelectorAll(".tab").forEach((tab) => {
     tab.addEventListener("click", () => setActiveTab(tab.dataset.tab));
@@ -293,7 +298,7 @@ const lastTabByGroup = {};
 function showTabGroup(group, activeTabName) {
   const info = TAB_GROUPS[group];
   document.querySelectorAll(".tab").forEach((tab) => {
-    tab.hidden = tab.dataset.group !== group;
+    tab.hidden = tab.dataset.group !== group || !tabAvailable(tab.dataset.tab);
   });
   document.querySelectorAll(".tab-group").forEach((button) => {
     if (button.dataset.group === group) button.setAttribute("aria-current", "page");
@@ -307,6 +312,7 @@ function showTabGroup(group, activeTabName) {
 }
 
 function setActiveTab(tabName, { updateHash = true } = {}) {
+  if (!tabAvailable(tabName)) tabName = DEFAULT_TAB;
   const target = document.querySelector(`.tab[data-tab="${tabName}"]`);
   if (!target) return;
   showTabGroup(target.dataset.group, tabName);
