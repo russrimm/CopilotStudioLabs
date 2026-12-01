@@ -348,40 +348,98 @@ export async function maskSensitiveInPage({ selectors, pattern, flags, greetingS
     const ROW = "a[href],[role='link'],li,[role='listitem'],[role='treeitem'],[role='option'],[role='menuitem']";
     const CONTROL = "button,[role='button'],input,select,summary,[role='switch'],[role='tab']";
     // Whether the text of a node is in the picture: it has a box (a hidden element has none), what an ancestor clips is left out, and the box is inside the window.
-    const inPicture = (node) => {
+    const textBox = (node) => {
       const range = document.createRange();
       range.selectNodeContents(node);
-      const box = clipRect(range.getBoundingClientRect(), node.parentElement);
-      return Boolean(box) && box.width >= 2 && box.height >= 2 && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth;
+      return clipRect(range.getBoundingClientRect(), node.parentElement);
     };
+    const inPictureBox = (box) => Boolean(box) && box.width >= 2 && box.height >= 2 && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth;
+    const inPicture = (node) => inPictureBox(textBox(node));
+    // Text that a block already covers (the account button at the foot of a side bar, with its initials, its name, and its plan): nothing of it shows, and it is not a row.
+    const alreadyCovered = (box) =>
+      Boolean(box) &&
+      blocks.some((block) => {
+        const r = block.getBoundingClientRect();
+        const w = Math.min(box.right, r.right) - Math.max(box.left, r.left);
+        const h = Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top);
+        return w > 0 && h > 0 && w * h >= 0.9 * box.width * box.height;
+      });
+    // An account control (the account manager, a profile picture, a button named "<person>, Work account") is where a side bar's list of chats ends.
+    const isAccountControl = (el) =>
+      selectors.some((selector) => {
+        try {
+          return Boolean(el.closest(selector));
+        } catch {
+          return false;
+        }
+      });
+    const HEADINGS = "h1,h2,h3,h4,h5,h6,[role='heading']";
+    const tagCode = (el) => String(el.tagName || "x").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 16) || "x";
     const rowsAfter = (headNode, scope) => {
-      const out = { found: 0, viewFound: 0, viewCovered: 0, clean: false };
+      const out = { found: 0, viewFound: 0, viewCovered: 0, clean: false, end: "" };
       let stopped = false;
+      const stop = (clean, end) => {
+        out.clean = clean;
+        out.end = end;
+        stopped = true;
+      };
+      // Whether the next text that shows after position `from` is a row (a heading between two groups of rows is a label of the list, not its end).
+      const rowFollows = (from) => {
+        for (let j = from + 1; j < nodes.length; j += 1) {
+          const next = nodes[j];
+          const nextText = next.nodeValue.trim();
+          if (KEEP.test(nextText) || !inPicture(next)) continue;
+          return !headingRe.test(nextText) && !navHeadingRe.test(nextText) && Boolean(next.parentElement.closest(ROW)) && !next.parentElement.closest(HEADINGS) && (!scope || scope.contains(next));
+        }
+        return false;
+      };
       for (let i = nodes.indexOf(headNode) + 1; i < nodes.length; i += 1) {
         if (out.found >= 80) {
-          stopped = true;
+          stop(false, "walk-capped");
           break;
         }
         const node = nodes[i];
         const text = node.nodeValue.trim();
         const parent = node.parentElement;
-        if ((scope && !scope.contains(node)) || headingRe.test(text) || navHeadingRe.test(text)) {
-          out.clean = true;
-          stopped = true;
+        if (scope && !scope.contains(node)) {
+          stop(true, "left-landmark");
+          break;
+        }
+        if (headingRe.test(text) || navHeadingRe.test(text)) {
+          stop(true, "next-list");
           break;
         }
         if (KEEP.test(text)) continue;
-        const inHeading = Boolean(parent.closest("h1,h2,h3,h4,h5,h6,[role='heading']"));
-        if (!parent.closest(ROW) || inHeading) {
+        const inHeading = Boolean(parent.closest(HEADINGS));
+        if (!parent.closest(ROW)) {
+          const box = textBox(node);
+          // Text nobody can see (hidden, a screen reader's live region, scrolled out) is not part of the picture, and text a block already covers is not a row.
+          if (!inPictureBox(box) || alreadyCovered(box)) continue;
+          if (isAccountControl(parent)) {
+            stop(true, "account-control");
+            break;
+          }
           const control = inHeading ? null : parent.closest(CONTROL);
           if (control) {
             // A symbol, or a button inside a row that has one link, belongs to that row. A button with a word of its own among many links (Settings and more, an account button) is the footer of a side bar: the list is over.
             const links = control.parentElement ? control.parentElement.querySelectorAll("a[href],[role='link']").length : 0;
             if (!/\p{L}{3,}/u.test(text) || links === 1) continue;
-            out.clean = true;
+            stop(true, "control");
+            break;
           }
-          // Any other text (a heading, a paragraph) may or may not belong to the list, so the list is not proven to be over.
-          stopped = true;
+          if (inHeading) {
+            // Inside a side bar a heading between two groups of rows labels the group (Last month): the rows after it are part of the list. Anywhere else, rows right after a heading are not
+            // taken for part of it (a heading and a list of the page's own content), so the end is not proven; a heading with other content after it is where the list ends.
+            if (rowFollows(i)) {
+              if (scope) continue;
+              stop(false, "heading-then-rows");
+              break;
+            }
+            stop(true, "heading");
+            break;
+          }
+          // Any other text (a paragraph, a label) may or may not belong to the list, so the list is not proven to be over.
+          stop(false, `text-in-${tagCode(parent)}`);
           break;
         }
         const visibleNow = inPicture(node);
@@ -393,7 +451,10 @@ export async function maskSensitiveInPage({ selectors, pattern, flags, greetingS
         }
       }
       // The page ended: nothing follows the last row.
-      if (!stopped) out.clean = true;
+      if (!stopped) {
+        out.clean = true;
+        out.end = "end-of-page";
+      }
       return out;
     };
     const rowsUnder = (node) => {
@@ -412,20 +473,25 @@ export async function maskSensitiveInPage({ selectors, pattern, flags, greetingS
       if (isList && !old) continue;
       const walk = rowsUnder(node);
       const oldFound = Boolean(old && old.found);
+      // An empty list (a heading with only its own action under it, such as Add project here, before the next heading) has no rows to hide.
       if (!walk.viewFound && !oldFound) continue;
       // A list that is not in the picture (a hidden one, one scrolled out of the window) has nothing to hide there.
       if (!walk.viewFound && !inPicture(node) && !(old && old.drawn)) continue;
+      // Which list it is, for the trace: the first word of its own heading (a fixed list of words, never a page's text).
+      const kind = String(text.toLowerCase().match(/^[a-z]+/)?.[0] || "list").slice(0, 12);
       lists += 1;
       let masked;
+      let code = "";
       if (walk.viewFound) {
         masked = walk.viewCovered === walk.viewFound && (walk.clean || Boolean(old && old.drawn));
-        if (walk.viewCovered < walk.viewFound) issues.add("rows-not-covered");
-        else if (!masked) issues.add("list-end-unclear");
+        if (walk.viewCovered < walk.viewFound) code = `${kind}-rows-not-covered`;
+        else if (!masked) code = `${kind}-ended-${walk.end}`;
       } else {
         masked = Boolean(old.drawn);
-        if (!masked) issues.add("no-rows-reached");
+        if (!masked) code = `${kind}-no-rows-reached`;
       }
       if (masked) listsMasked += 1;
+      else issues.add(code.replace(/[^a-z0-9-]/g, "-").slice(0, 40));
     }
     // A table that lists the person's agents or files by when they were last opened: every body cell is covered, the header stays.
     for (const table of document.querySelectorAll("table,[role='grid'],[role='table']")) {
@@ -1021,7 +1087,7 @@ const MASK_ARGS = (terms, watch) => {
 const sumRedaction = (results) => {
   const total = (key) => results.reduce((sum, r) => sum + Number(r?.[key] || 0), 0);
   // Short codes that say why a list was not covered (a fixed list written in the page script); they go to the companion's trace, never to the portal.
-  const listIssues = [...new Set(results.flatMap((r) => (Array.isArray(r?.listIssues) ? r.listIssues : [])).filter((code) => /^[a-z][a-z-]{2,30}$/.test(code)))].slice(0, 6);
+  const listIssues = [...new Set(results.flatMap((r) => (Array.isArray(r?.listIssues) ? r.listIssues : [])).filter((code) => /^[a-z][a-z0-9-]{2,39}$/.test(code)))].slice(0, 6);
   return { masked: total("masked"), controls: total("controls"), lists: total("lists"), listsMasked: total("listsMasked"), people: total("people"), peopleMasked: total("peopleMasked"), unrecognized: total("unrecognized"), failed: results.some((r) => r?.failed) ? 1 : 0, listIssues };
 };
 

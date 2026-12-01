@@ -221,8 +221,8 @@ for (const [name, site] of VARIANTS) {
 
 test("Agent Builder, which has no direct address, is reached through the Agents menu and New agent; every screen nobody read stops with its reason. A SharePoint site is captured automatically", { skip, timeout: 240_000 }, async () => {
   // The pretend Microsoft 365 Copilot is shaped like the real one read on 2026-11-27 (fixtures/fake-m365-copilot-site.mjs): Agents is a side bar button that opens a flyout dialog with a New agent link.
-  // The side bar is the one of 2026-12-01 (Projects, Recent chats with a link and a More button per row, the account button): its lists must be covered in the picture, or the picture goes to review.
-  const m365 = createFakeM365CopilotSite({ sideBar: "deep" });
+  // The side bar is the one of the third real run (an empty Projects list, 11 Recent chats, the account control, an icon-only Settings button): its lists must be covered in the picture, or the picture goes to review.
+  const m365 = createFakeM365CopilotSite({ sideBar: "real" });
   const builder = await startScenario({ repoDir: REPO, siteInstance: m365, lab: { products: ["m365-copilot-agent-builder"], features: ["dca-agent-builder-first-agent", "dca-write-agent-instructions", "dca-agent-builder-knowledge"] } });
   try {
     await builder.call("PUT", "/api/capture/consent", READ_ONLY);

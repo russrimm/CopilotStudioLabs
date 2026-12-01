@@ -8,16 +8,16 @@ import assert from "node:assert/strict";
 import { collectVisibleLabels, applyRedaction, clearOverlays } from "../redact.mjs";
 import { verifyImage } from "../image-verify.mjs";
 import { detectBrowserAvailability, loadPlaywrightModule } from "../lab-runner.mjs";
-import { FAKE_CHAT_TITLES, FAKE_M365_NEW_AGENT_URL, FAKE_PROJECT_TITLES, createFakeM365CopilotSite } from "./fixtures/fake-m365-copilot-site.mjs";
+import { FAKE_CHAT_TITLES, FAKE_M365_NEW_AGENT_URL, FAKE_PROJECT_TITLES, FAKE_REAL_CHAT_TITLES, createFakeM365CopilotSite } from "./fixtures/fake-m365-copilot-site.mjs";
 
 const found = await detectBrowserAvailability();
 const playwright = found.playwrightInstalled ? await loadPlaywrightModule() : null;
 const skip = !found.available && "Playwright with Chromium is not installed";
 
-async function onPage(content, fn) {
+async function onPage(content, fn, { height = 900 } = {}) {
   const browser = await playwright.chromium.launch({ headless: true });
   try {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await browser.newContext({ viewport: { width: 1440, height } });
     let site = null;
     if (typeof content === "object") {
       site = createFakeM365CopilotSite({ homeDelayMs: 50, ...content });
@@ -80,13 +80,60 @@ for (const shape of ["chats", "deep", "sticky"]) {
   });
 }
 
+test("the side bar of the third real run (an empty Projects list with only Add project here, then 11 Recent chats, then the account control with its initials, name and plan, then icon-only Information and Settings buttons and a live region): the list is covered and reported as covered, whatever the markup", { skip, timeout: 120_000 }, async () => {
+  for (const shape of ["real", "real-flat"]) {
+    await onPage({ sideBar: shape }, async (page) => {
+      const evidence = await applyRedaction(page);
+      // Projects has no rows (its heading, its own action, then the next heading): there is nothing in it to cover, so only Recent is a list.
+      assert.equal(evidence.lists, 1, `${shape}: ${JSON.stringify(evidence)}`);
+      assert.equal(evidence.listsMasked, 1, `${shape}: ${JSON.stringify(evidence)}`);
+      assert.deepEqual(evidence.listIssues, [], shape);
+      for (const title of FAKE_REAL_CHAT_TITLES) assert.ok((await coverage(page, title)) > 0.9, `${shape}: "${title}" is covered`);
+      for (const word of ["Projects", "Add project here", "Recent", "Workspaces", "Library"]) assert.ok((await coverage(page, word)) < 0.2, `${shape}: "${word}" stays`);
+      // The account control is covered with everything in it (initials, name, plan): that is where the list ends, not text that may belong to it.
+      for (const word of ["AE", "Ada Example", "M365 Copilot (Premium)"]) assert.ok((await coverage(page, word)) > 0.9, `${shape}: "${word}" is covered`);
+      const checked = verifyImage(await page.screenshot(), { filename: "dca-new-agent-page.png", evidence: { version: 2, finalUrl: FAKE_M365_NEW_AGENT_URL, title: "Microsoft Copilot", visibleText: await collectVisibleLabels(page), redaction: evidence, signals: { signInVisible: false, accountControl: true }, capturedAt: "2026-12-01T00:00:00Z", executedSteps: 4 }, requireEvidence: true, requireRedaction: true });
+      assert.ok(!checked.reasons.some((r) => r.code === "list-not-masked"), `${shape}: ${JSON.stringify(checked.reasons)}`);
+      await clearOverlays(page);
+    }, { height: 1100 });
+  }
+});
+
+test("a heading inside a side bar that labels a group of rows (Last month) does not end the list: the rows after it are covered, and the heading stays", { skip, timeout: 120_000 }, async () => {
+  const page = `<body style="margin:0;font:15px Arial"><nav style="width:260px"><div><div><div><div><button type="button" aria-expanded="true">Recent</button></div></div></div></div><div><a href="/1">Quarterly planning notes</a></div><h3>Last month</h3><div><a href="/2">Budget decision summary</a></div><div><a href="/3">Meeting preparation draft</a></div></nav><main><h1>Get support on everyday work</h1></main></body>`;
+  await onPage(page, async (live) => {
+    const evidence = await applyRedaction(live);
+    assert.equal(evidence.lists, 1, JSON.stringify(evidence));
+    assert.equal(evidence.listsMasked, 1, JSON.stringify(evidence));
+    for (const title of FAKE_CHAT_TITLES) assert.ok((await coverage(live, title)) > 0.9, `"${title}" is covered, the ones after the group heading too`);
+    assert.ok((await coverage(live, "Last month")) < 0.2, "the group heading stays");
+    assert.ok((await coverage(live, "Get support on everyday work")) < 0.2, "the page's own heading stays");
+    await clearOverlays(live);
+  });
+});
+
+test("a chat row the walk never reaches is left uncovered and the list is not reported as covered (the picture goes to review): rows, then a visible paragraph, then more rows", { skip, timeout: 120_000 }, async () => {
+  const page = `<body style="margin:0;font:15px Arial"><nav style="width:300px"><div><div><div><div><div><button type="button" aria-expanded="true">Recent</button></div></div></div></div></div><div><a href="/1">Quarterly planning notes</a></div><div><a href="/2">Budget decision summary</a></div><p>Older chats are kept for thirty days</p><div><a href="/3">Meeting preparation draft</a></div></nav></body>`;
+  await onPage(page, async (live) => {
+    const evidence = await applyRedaction(live);
+    assert.equal(evidence.lists, 1, JSON.stringify(evidence));
+    assert.equal(evidence.listsMasked, 0, JSON.stringify(evidence));
+    assert.deepEqual(evidence.listIssues, ["recent-ended-text-in-p"]);
+    assert.ok((await coverage(live, "Budget decision summary")) > 0.9, "the rows it reached are covered");
+    assert.ok((await coverage(live, "Meeting preparation draft")) < 0.2, "a row after text that may belong to the list is not covered, and the list is not called covered");
+    const checked = verifyImage(await live.screenshot(), { filename: "x.png", evidence: { version: 2, finalUrl: FAKE_M365_NEW_AGENT_URL, title: "Microsoft Copilot", visibleText: ["Recent"], redaction: evidence, signals: { signInVisible: false, accountControl: true }, capturedAt: "2026-12-01T00:00:00Z", executedSteps: 1 }, requireEvidence: true, requireRedaction: true });
+    assert.ok(checked.reasons.some((r) => r.code === "list-not-masked"), "the picture goes to review");
+    await clearOverlays(live);
+  });
+});
+
 test("a list whose end the mask cannot prove (rows, then text that may belong to them, in a page with no side bar) is covered as far as it is known and saved for review, never reported as covered", { skip, timeout: 120_000 }, async () => {
   const page = `<body style="margin:0;font:15px Arial"><div><button type="button" aria-expanded="true">Recent</button><div><div><a href="/a">Quarterly planning notes</a></div><div><a href="/b">Budget decision summary</a></div></div><div style="width:1300px;height:600px">Get support on everyday work <button type="button">Skip</button></div></div></body>`;
   await onPage(page, async (live) => {
     const evidence = await applyRedaction(live);
     assert.equal(evidence.lists, 1);
     assert.equal(evidence.listsMasked, 0, `not proven to be over, so not reported as covered: ${JSON.stringify(evidence)}`);
-    assert.deepEqual(evidence.listIssues, ["list-end-unclear"]);
+    assert.deepEqual(evidence.listIssues, ["recent-ended-text-in-div"], "the trace says which list and what ended the walk");
     for (const title of FAKE_CHAT_TITLES.slice(0, 2)) assert.ok((await coverage(live, title)) > 0.9, `the rows it did reach are covered: ${title}`);
     assert.ok((await coverage(live, "Get support on everyday work")) < 0.2, "text outside the list is left alone");
     const checked = verifyImage(await live.screenshot(), { filename: "x.png", evidence: { version: 2, finalUrl: "https://copilot.cloud.microsoft/agents/new", title: "Microsoft Copilot", visibleText: ["Skip"], redaction: evidence, signals: { signInVisible: false, accountControl: true }, capturedAt: "2026-12-01T00:00:00Z", executedSteps: 1 }, requireEvidence: true, requireRedaction: true });
