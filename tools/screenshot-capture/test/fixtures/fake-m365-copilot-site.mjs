@@ -69,10 +69,11 @@ document.addEventListener('click',function(e){
  * @param {"dialog"|"none"} [options.flyout] what the side bar button Agents does: opens the dialog "Agents menu" (the real behavior), or nothing at all
  * @param {boolean} [options.newAgentLink] the Agents menu has the link "New agent" (the real behavior); false: it lists the agents and the link "More agents & plugins" only
  * @param {boolean} [options.startScreen] /agents/new draws the start screen (the real behavior); false: a page with neither the heading nor the message box
+ * @param {"current"|"previous"} [options.startLayout] "current" (default) is the start screen as it was on 2026-12-01 (no heading, a text box "What would you like help with"); "previous" is the one of 2026-11-27 (the heading "Build your own specialist agent", the text box "Message Agent Builder")
  * @param {boolean} [options.agentsLink] the OLD layout: Agents is a link to /agents (a page with a Create agent button in the main area) and there is no flyout
  */
 export function createFakeM365CopilotSite(options = {}) {
-  const config = { homeDelayMs: 250, flyout: "dialog", newAgentLink: true, startScreen: true, agentsLink: false, ...options };
+  const config = { homeDelayMs: 250, flyout: "dialog", newAgentLink: true, startScreen: true, startLayout: "current", agentsLink: false, ...options };
   const stats = { pages: [], writes: [], dangers: [], blocked: [], adminVisits: 0, redirects: 0, flyoutOpens: 0, directBuilderVisits: 0, newAgentVisits: 0, loginPages: 0 };
 
   const agentLinks = `<li><a href="/chat/agent/researcher">Researcher</a></li><li><a href="/chat/agent/writing-coach">Writing coach</a></li>`;
@@ -120,14 +121,23 @@ ${agents}
 
   const startScreen = () =>
     config.startScreen
-      ? shell(
-          "Microsoft Copilot",
-          `<button type="button" class="skip" data-act="skip">Skip</button><h1>Build your own specialist agent</h1>
+      ? config.startLayout === "previous"
+        ? shell(
+            "Microsoft Copilot",
+            `<button type="button" class="skip" data-act="skip">Skip</button><h1>Build your own specialist agent</h1>
 <div class="composer"><textarea aria-label="Message Agent Builder" placeholder="Message Agent Builder"></textarea><div class="row"><button type="button" data-act="add-sources">Add and manage sources</button><button type="button" data-act="dictation">Start dictation</button></div>
 <div role="tablist" class="strip" aria-label="Source filter">${["All", "Files", "Meetings", "Chats", "Channels", "Sites", "Fabric"].map((name, i) => `<button type="button" role="tab" aria-selected="${i === 0}" data-act="source-filter">${name}</button>`).join("")}</div></div>
 <div role="tablist" class="strip" aria-label="Agent list"><button type="button" role="tab" aria-selected="true" data-act="tab-templates">Templates</button><button type="button" role="tab" aria-selected="false" data-act="tab-my-agents">My agents</button></div>
 <div class="chips"><button type="button" class="card" data-act="template-plan-my-day">Plan My Day template</button><button type="button" class="card" data-act="template-project-delta-digest">Project Delta Digest template</button><button type="button" class="card" data-act="template-executive-briefing">Executive Briefing Agent template</button><button type="button" data-act="view-all">View all</button></div>`,
-        )
+          )
+        : // The screen of 2026-12-01 (diagnostic bundles of a real run): no "Build your own specialist agent" heading and no "Message Agent Builder" box.
+          shell(
+            "Microsoft Copilot",
+            `<button type="button" class="skip" data-act="skip">Skip</button><h2>Get support on everyday work</h2>
+<div class="composer"><textarea aria-label="What would you like help with" placeholder="What would you like help with?"></textarea><div class="row"><button type="button" data-act="add-sources">Add and manage sources</button><button type="button" data-act="dictation">Start dictation</button></div></div>
+<div role="tablist" class="strip" aria-label="Agent list"><button type="button" role="tab" aria-selected="true" data-act="tab-templates">Templates</button><button type="button" role="tab" aria-selected="false" data-act="tab-my-agents">My agents</button></div>
+<div class="chips"><button type="button" class="card" data-act="template-plan-my-day">Plan My Day template</button><button type="button" class="card" data-act="template-project-delta-digest">Project Delta Digest template</button><button type="button" class="card" data-act="template-executive-briefing">Executive Briefing Agent template</button><button type="button" data-act="view-all">See more Templates</button></div>`,
+          )
       : shell("Microsoft Copilot", `<h1>Something went wrong</h1><p>This page could not be shown.</p>`);
 
   const agentsPage = () => shell("Agents", `<h1>Agents</h1><div class="card"><b>Researcher</b></div><div class="card"><b>Writing coach</b></div><p><button type="button" data-act="create-agent">Create agent</button></p>`);

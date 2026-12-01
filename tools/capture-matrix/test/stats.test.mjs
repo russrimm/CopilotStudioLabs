@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { CAUSES } from "../../screenshot-capture/causes.mjs";
+import { REQUIREMENTS } from "../../screenshot-capture/targets.mjs";
 import { CAUSE_CLASS, CLASSES, PSEUDO_CAUSES, classOfCause, judgeShot, remediationOf, reviewReasonsOf, titleOfCause } from "../lib/classify.mjs";
-import { reasonKeyOf, reasonLabel, reviewKeyOf, stepIdOf } from "../lib/reasons.mjs";
+import { fallbackKeyOf, reasonKeyOf, reasonLabel, reviewKeyOf, stepIdOf } from "../lib/reasons.mjs";
 import { CLASSIC_UNSEEN_SLOTS, classicGapFor } from "../../screenshot-capture/scratch-recipes.mjs";
 import { AGENT_BUILDER_UNSEEN_SLOTS } from "../../screenshot-capture/recipes-builtin.mjs";
 import { PASS_GROUP, PASS_OVERALL, computeStats, computeVerdict, groupOf, percent } from "../lib/stats.mjs";
@@ -253,6 +254,41 @@ test("failure sentences become short keys from a fixed list, and unknown sentenc
   assert.match(reasonLabel("other"), /does not know/);
   assert.equal(stepIdOf({ setup: { failedStep: { id: "create-save" } } }), "create-save");
   assert.equal(stepIdOf({ setup: { failedStep: { id: "Has Spaces And Text" } } }), null);
+});
+
+test("the sentences of the real run 2 that were once a reason this tool did not know are each named, and a failure with no listed sentence still names its step or its cause", () => {
+  const real = {
+    "This screenshot needs your Foundry project address. Add it in Capture settings, then retake.": "setting:foundry-project",
+    "This screenshot needs your SharePoint site address. Add it in Capture settings, then retake.": "setting:sharepoint-site",
+    "This screenshot needs your SharePoint admin center address. Add it in Capture settings, then retake.": "setting:sharepoint-admin",
+    "This screenshot needs your Power Platform environment address. Add it in Capture settings, then retake.": "setting:power-platform-environment",
+    "This screenshot needs your admin center address. Add it in Capture settings, then retake.": "setting:m365-admin",
+    "No agent is open. Add the agent's address or name in Capture settings, then retake.": "setting:no-agent-open",
+    "The practice agent could not be created: after the computer used “More create options”, no menu opened, so “Agent, uses Copilot Credits” was not offered. Nothing was created, so this screenshot needs an agent address.": "create-menu-did-not-open",
+    "The practice agent could not be created (the page did something new), so this screenshot needs an agent address. Add it in Capture settings, then retake.": "create-failed-no-fallback",
+    "The address is the New agent page, but none of its start-screen controls (the message box “What would you like help with”, or the “Add and manage sources” button) is showing, so the computer did not take a picture of it.": "agent-builder-start-not-shown",
+    "The screen did not show what the computer expected (missing: Activity trace). The picture was saved so you can check it.": "screen-did-not-match",
+  };
+  for (const [text, key] of Object.entries(real)) {
+    assert.equal(reasonKeyOf(text), key, text);
+    assert.doesNotMatch(reasonLabel(key), /does not know/, key);
+  }
+  // Every requirement the portal can wait for has its own key, built from the table the portal reads.
+  for (const req of Object.values(REQUIREMENTS)) assert.equal(reasonKeyOf(`This screenshot needs your ${req.noun}. Add it in Capture settings, then retake.`), `setting:${req.id}`, req.id);
+
+  // A failure whose sentence is new is named by its recipe step, else by the portal's cause, and only a shot with neither stays unnamed.
+  const row = (extra) => shotsFromJob({ shots: [shotRow("a.png", "failed", { cause: "automation-failed", attempts: 1, ...extra })] })[0];
+  const byStep = row({ error: "Something the tool has never read", setup: { failedStep: { id: "ask-type" } } });
+  assert.equal(byStep.reasonKey, "step:ask-type");
+  assert.match(reasonLabel(byStep.reasonKey), /step “ask-type”/);
+  const byCause = row({ error: "Something the tool has never read" });
+  assert.equal(byCause.reasonKey, "cause:automation-failed");
+  assert.match(reasonLabel(byCause.reasonKey), /^A recipe step failed on a screen the computer should be able to set up|no more detail was reported/);
+  assert.doesNotMatch(reasonLabel(byCause.reasonKey), /does not know/);
+  const none = row({ cause: "unknown", status: "failed", error: "Something the tool has never read" });
+  assert.equal(none.reasonKey, "other", "no step and no known cause: nothing better to say");
+  assert.ok(!JSON.stringify([byStep, byCause]).includes("never read"), "the sentence itself is not kept");
+  assert.equal(fallbackKeyOf({ step: "Has Spaces", cause: "Not A Code" }), "other");
 });
 
 test("every screen the companion stops on for lack of a recipe is named by its own key, never as a reason this tool does not know", () => {

@@ -1395,8 +1395,17 @@ export function createExecutor(ctx) {
     }
     const findBudgetMs = step.findMs ?? (step.optional ? 2500 : ctx.findMs ?? 7000);
     let missing = false;
+    // Clicks (or typing) that were really made. Waiting for a control to show up does not use up the retries: a button that is drawn late and then swallows its first click
+    // (a real Agents list did this, twice in one run) still gets its second click.
+    let tries = 0;
     for (let attempt = 0; ; attempt += 1) {
       if (step.action !== "discard") await dismissInterruptions();
+      // A step that was clicked without a visible result may have worked late: when the control that makes it unnecessary is on the page now, it is done, and it is not clicked again (a menu button toggles).
+      if (attempt > 0 && step.skipIfPresent && (await presentAll(step.skipIfPresent))) {
+        record.status = "ok";
+        record.effect = "already there";
+        break;
+      }
       let ok = false;
       const attemptsBefore = record.attempts.length;
       switch (step.action) {
@@ -1450,8 +1459,12 @@ export function createExecutor(ctx) {
         await sleep(500);
         continue;
       }
-      if (attempt >= retries) break;
-      await sleep(400 * 2 ** attempt);
+      if (attempt >= retries && !lookedAt.some((a) => a.tried > 0)) break;
+      if (lookedAt.some((a) => a.tried > 0)) {
+        tries += 1;
+        if (tries > retries) break;
+      }
+      await sleep(400 * 2 ** Math.max(0, tries - 1));
     }
     if (record.status !== "ok" && !record.note && !state.halted) record.note = plainFailureNote(step, record, { missing, waitedMs: now() - started });
     if (record.status !== "ok") {

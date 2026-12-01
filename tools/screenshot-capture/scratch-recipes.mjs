@@ -71,8 +71,9 @@ export function createAgentOpenPlan(harness, { waitMs = CREATE_MENU_WAIT_MS } = 
     menuName,
     menu: [
       // The menu button is on the list before the list answers clicks (a real classic Agents list swallowed the first clicks, 2026-12-01, while the same menu opened by the next click of
-      // the Agents-list recipe), so a click that opens nothing is tried again: a short wait for the effect each time, and a few tries. Opening a menu changes nothing.
-      { id: "create-menu", action: "create", intent: "open", exact: true, say: "Opening More create options", note: "Opened the create options on the Agents list", target: T("button", menuName, [], "any"), expect: { menuItems: [option] }, findMs: waitMs, timeoutMs: 6000, retries: 3 },
+      // the Agents-list recipe), so a click that opens nothing is tried again: a short wait for the effect each time, and a few tries. Opening a menu changes nothing, and a menu that is
+      // already showing the option is not clicked again (the button toggles): `skipIfPresent` is read before every try.
+      { id: "create-menu", action: "create", intent: "open", exact: true, say: "Opening More create options", note: "Opened the create options on the Agents list", target: T("button", menuName, [], "any"), expect: { menuItems: [option] }, findMs: waitMs, timeoutMs: 6000, retries: 3, skipIfPresent: T("menuitem", option, [], "any") },
       { id: "create-option", action: "create", intent: "choose", exact: true, say: `Choosing ${option}`, note: `Chose ${option} to create the practice agent`, target: T("menuitem", option, [], "any"), timeoutMs: 10_000, retries: 0 },
     ],
     fallback: harness === MICROSOFT_COPILOT ? CREATE_AGENT_OPEN : null,
@@ -378,7 +379,9 @@ export function askSteps({ outOfScope = false, openTest = false, question = null
   const input = classic ? CLASSIC_CHAT_INPUT : CHAT_INPUT;
   const send = classic ? T("button", "Send", ["Send message", "Submit", "Submit message"], "any", CLASSIC_TEST_SECTION) : T("button", "Send", ["Send message", "Submit", "Submit message", "Send (Enter)", "Ask", "Send prompt"], "chat");
   return [
-    ...(openTest ? [{ id: "test-open", action: "open", intent: "open", say: "Opening the test pane", optional: true, target: T("button", "Test", ["Test your agent", "Test agent", "Open test pane", "Test pane"], "any"), skipIfPresent: input }] : []),
+    // A click on Test that the page swallows (the page is still drawing) opens no pane, and the step used to count any change of the page as "opened". The pane's own heading is the proof now, the click is tried
+    // again when it is not showing, and a box that is on the page by then ends the step without another click (the Test button toggles).
+    ...(openTest ? [{ id: "test-open", action: "open", intent: "open", say: "Opening the test pane", optional: true, target: T("button", "Test", ["Test your agent", "Test agent", "Open test pane", "Test pane"], "any"), skipIfPresent: input, ...(classic ? { expect: { text: [CLASSIC_TEST_SECTION] }, timeoutMs: 5000, retries: 2 } : {}) }] : []),
     // The Test panel's box is on the page before it takes typing (a real classic panel took about 7 seconds, and one step ran out of tries at 7.4 seconds while the next took 7.1), so the
     // box is waited for and tried again for as long as a slow panel needs; typing a sample question again only replaces what the box holds.
     { id: "ask-type", action: "type", intent: "type", say: "Typing a sample question in the test pane", target: input, text: { sample }, findMs: 25_000, patient: true },

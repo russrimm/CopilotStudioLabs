@@ -26,7 +26,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { parseAccountMode, readAccountRecord, readEdgeSignInPolicy, resolveOsAccount } from "./account-source.mjs";
 import { describeAccountState, describeAccount, browserShortName, verifyProductAccount } from "./account-guard.mjs";
-import { createAuthGate, forgetSignIn, listSignedInProducts, productLabel, profileDir, profileNamespace, readSignInStates, restoreSession, saveSession, SESSION_FILE } from "./auth.mjs";
+import { createAuthGate, forgetSignIn, listSignedInProducts, markSignInExpired, productLabel, profileDir, profileNamespace, readSignInStates, restoreSession, saveSession, SESSION_FILE } from "./auth.mjs";
 import { closeAllAttached, closeEarlierBrowser, closeStrayTabs, fitWindow, launchAttached, parseLaunchChoice, reconnectAttached, wantsAttach } from "./attach.mjs";
 import { browserLabel, chooseBrowsers, detectInstalledBrowsers, isMissingBrowserError, launchBrowser, launchPolicy, missingBrowserMessage, parseBrowserChoice } from "./browsers.mjs";
 import { createCaptureSession } from "./capture-run.mjs";
@@ -53,7 +53,7 @@ import { HARNESS_LABELS, harnessPlan } from "./harness.mjs";
 import { forgetClassicPage, harnessGapMessage, orderByHarness, wantedHarness, workPageOf } from "./harness-run.mjs";
 import { startAgainLines } from "./start-hint.mjs";
 
-export const COMPANION_VERSION = "1.8.7";
+export const COMPANION_VERSION = "1.8.8";
 export const MIN_NODE_MAJOR = 20;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_NAME = ".companion.json";
@@ -381,7 +381,7 @@ export function describeSignInState(home) {
   const yesNo = (value) => (value ? "yes" : "no");
   const lines = ["Sign-in on this computer:"];
   for (const entry of states) {
-    const verdict = entry.signedIn ? "signed in" : entry.profiles.some((p) => p.profilePresent) ? "not confirmed (no capture has worked yet)" : "not signed in";
+    const verdict = entry.signedIn ? "signed in" : entry.expired ? "expired (the product asked for a sign-in again: sign in once with --setup-account)" : entry.profiles.some((p) => p.profilePresent) ? "not confirmed (no capture has worked yet)" : "not signed in";
     lines.push(`  ${entry.label} (${entry.product}): ${verdict}`);
     for (const p of entry.profiles) {
       const last = p.lastCapturedAt ? p.lastCapturedAt.replace("T", " ").slice(0, 16) : "never";
@@ -933,6 +933,9 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
         graceMs: options.authGraceMs ?? 2500,
         confirmMs: options.authConfirmMs ?? 6000,
         firstLoadMs: options.authFirstLoadMs ?? 10_000,
+        publicPageMs: options.authPublicPageMs ?? 3000,
+        // The product's own public page is on the product's address: the page's own signals (a Sign in button and no account control) say the saved sign-in no longer works.
+        readSignals: (livePage) => readPageSignals(livePage),
         sleep: sleepFn,
         notify: ({ message }) => {
           log(`\n${message}`);
@@ -943,6 +946,18 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
       });
       let profileCaptured = false;
       let signInMessage = null;
+      // The product asked for a sign-in although one was saved: it is marked expired on this computer, so the heartbeat stops listing the product as signed in and the portal says "sign in once"
+      // before the next job. A picture captured with a new sign-in makes it good again.
+      let expiredMarked = false;
+      const expireSavedSignIn = () => {
+        if (!dir || expiredMarked) return;
+        expiredMarked = true;
+        try {
+          if (markSignInExpired({ dir })) trace?.event("sign-in-expired", { product: profile, code: gate.failed?.code || null });
+        } catch {
+          // A folder that cannot be written is not a reason to stop.
+        }
+      };
       let browserShotsStarted = 0;
       const session = createCaptureSession({ env, targets, autonomy, registry, recipes, home, terms, companionVersion: COMPANION_VERSION, agentSource, writeGapMs: options.writeGapMs, effectMs: options.effectMs, findMs: options.findMs, createMenuMs: options.createMenuMs, agentListMs: options.agentListMs });
       scratchSessions.push(session);
@@ -976,6 +991,7 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
           if (check?.signIn) {
             signInMessage = gate.describeFailure(browserShots.length);
             signInFailures.push({ product: profile, label, code: gate.failed?.code || "sign-in", diagnosis: gate.failed?.diagnosis || null });
+            expireSavedSignIn();
             log(`  ${signInMessage}`);
             if (gate.failed?.diagnosis && !diagnosisShown.has(profile)) {
               diagnosisShown.add(profile);
@@ -1145,6 +1161,7 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
             const remaining = browserShots.length - (browserShotsStarted - 1);
             signInMessage = gate.describeFailure(remaining);
             signInFailures.push({ product: profile, label, code: gate.failed.code, diagnosis: gate.failed.diagnosis || null });
+            expireSavedSignIn();
             tally.failed += 1;
             log(`  ${signInMessage}`);
             if (gate.failed.diagnosis && !diagnosisShown.has(profile)) {

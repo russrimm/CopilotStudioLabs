@@ -58,7 +58,7 @@ const PLAIN_FAILURES = Object.freeze({
   "agents-menu-shown": "The “Agents” button was clicked, but no dialog named “Agents menu” opened (on 2026-11-27 the button opened that flyout). Nothing was typed or sent. Use “Retake guided” and open Agent Builder yourself.",
   "new-agent-open": "The “Agents menu” is open, but it has no link named “New agent” that opened the New agent page (on 2026-11-27 that link went to /agents/new). Nothing was typed or sent. Use “Retake guided” and open Agent Builder yourself.",
   "builder-address": "The “New agent” link was clicked, but the address did not become the New agent page (/agents/new). Nothing was typed or sent. Use “Retake guided” and open Agent Builder yourself.",
-  "builder-start-shown": "The address is the New agent page, but neither its heading “Build your own specialist agent” nor its message box “Message Agent Builder” is showing, so the computer did not take a picture of it. Use “Retake guided” and open Agent Builder yourself.",
+  "builder-start-shown": "The address is the New agent page, but none of its start-screen controls (the message box “What would you like help with”, or the “Add and manage sources” button) is showing, so the computer did not take a picture of it. Use “Retake guided” and open Agent Builder yourself.",
 });
 
 /** One sentence that says what the computer could not do and what to do next. */

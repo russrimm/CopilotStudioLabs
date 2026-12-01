@@ -23,7 +23,7 @@ import {
   safeSteps,
   saveConfig,
 } from "../companion.mjs";
-import { classifyUrl, createAuthGate, forgetSignIn, productLabel, profileDir, readSignInStates, redactedAddress, restoreSession, saveSession } from "../auth.mjs";
+import { classifyUrl, createAuthGate, forgetSignIn, listSignedInProducts, markSignInExpired, productLabel, profileDir, readSignInStates, redactedAddress, restoreSession, saveSession } from "../auth.mjs";
 import { browserCandidates, chooseBrowsers, detectInstalledBrowsers, isMissingBrowserError, missingBrowserMessage, parseBrowserChoice } from "../browsers.mjs";
 import { blockedInstructionReason, blockedLabelReason, controlIsOffLimits, isAccountLink } from "../guard.mjs";
 import { executePlaywrightLabShot, isSignInRedirectUrl } from "../lab-runner.mjs";
@@ -131,6 +131,76 @@ test("a signed-in page whose address mentions the sign-in host is the product, w
   const gate = gateOf({ sleep });
   assert.deepEqual(await gate.ensureSignedIn(page, { phase: "check" }), { ok: true });
   assert.equal(state.tick, 0);
+});
+
+// ── The product's own public page: a saved sign-in that expired ──────────────
+
+test("a saved sign-in that expired ends on the product's public page: found at the first page check, before any shot, with one plain sentence and no waiting for a window", async () => {
+  const { page, sleep } = scriptedPage([[0, "https://ai.azure.com/home"]]);
+  const reads = [];
+  const events = [];
+  const gate = gateOf({ product: "ai-foundry", sleep, publicPageMs: 40, trace: { event: (name) => events.push(name) }, readSignals: async () => (reads.push(1), { signInVisible: true, accountControl: false, signedOut: true }) });
+  const result = await gate.ensureSignedIn(page, { phase: "navigate", target: "https://ai.azure.com/" });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "sign-in-page");
+  assert.equal(result.status, "auth-required");
+  assert.match(result.error, /^You are not signed in to Microsoft Foundry\. The page offers a Sign in button and shows no account\.$/);
+  assert.ok(reads.length >= 4, "the page was read again for a while, not once");
+  assert.ok(events.includes("public-page"));
+  assert.match(gate.describeFailure(3), /Sign in to Microsoft Foundry on your computer, then retry the 3 screenshots\./);
+  // The rest of the shots stop at once: the gate remembers.
+  assert.equal((await gate.ensureSignedIn(page, { phase: "screenshot" })).code, "sign-in-page");
+});
+
+test("a signed-in page that shows Sign in for a moment before its account control is drawn is the product, and a page that has not drawn at all is not judged", async () => {
+  const { page, sleep, state } = scriptedPage([[0, "https://ai.azure.com/home"]]);
+  const states = [{ signInVisible: true, accountControl: false, signedOut: true }, { signInVisible: true, accountControl: false, signedOut: true }, { signInVisible: false, accountControl: true, signedOut: false }];
+  let n = 0;
+  const gate = gateOf({ product: "ai-foundry", sleep, publicPageMs: 400, readSignals: async () => states[Math.min(n++, states.length - 1)] });
+  assert.deepEqual(await gate.ensureSignedIn(page, { phase: "navigate", target: "https://ai.azure.com/" }), { ok: true });
+  assert.equal(gate.state.signalsSeenIn, true, "an account control was seen, so the page is not read again");
+  const blank = gateOf({ product: "ai-foundry", sleep, publicPageMs: 400, readSignals: async () => ({ signInVisible: false, accountControl: false, signedOut: false }) });
+  assert.deepEqual(await blank.ensureSignedIn(page, { phase: "navigate", target: "https://ai.azure.com/" }), { ok: true });
+  assert.equal(blank.state.signalsSeenIn, false, "a page that shows nothing yet proves nothing");
+  assert.ok(state.tick >= 0);
+  // Without a reader (every older caller) nothing changes.
+  const plain = gateOf({ sleep });
+  assert.deepEqual(await plain.ensureSignedIn(page, { phase: "navigate", target: APP }), { ok: true });
+});
+
+test("a saved sign-in that the product no longer honors is marked expired: it stops being listed, is not restored, and is good again only after a picture is captured with a new one", async (t) => {
+  const home = tmpDir(t);
+  const dir = profileDir(home, "chromium", "ai-foundry", "separate");
+  const cookies = [{ name: "a", value: "1", domain: ".example.com", path: "/", expires: -1 }];
+  const fakeContext = { storageState: async () => ({ cookies }), addCookies: async () => {} };
+  let clock = Date.parse("2026-12-01T10:00:00Z");
+  const now = () => clock;
+  await saveSession({ context: fakeContext, dir, product: "ai-foundry", browser: "chromium", captured: true, now });
+  const listed = () => readSignInStates(home, { namespace: "separate" }).find((s) => s.product === "ai-foundry");
+  assert.equal(listed().signedIn, true);
+  assert.equal(listed().expired, false);
+  assert.deepEqual(listSignedInProducts(home, { namespace: "separate" }), ["ai-foundry"]);
+
+  clock += 60_000;
+  assert.equal(markSignInExpired({ dir, now }), true);
+  assert.equal(listed().signedIn, false, "the portal's list of signed-in products no longer has it");
+  assert.equal(listed().expired, true);
+  assert.deepEqual(listSignedInProducts(home, { namespace: "separate" }), []);
+  assert.equal((await restoreSession({ context: fakeContext, dir, now })).reason, "expired-sign-in", "the stale cookies are not put back");
+  assert.ok(describeSignInState(home).some((line) => /Microsoft Foundry.*expired/.test(line) || /expired/.test(line)));
+
+  // Saving cookies without a captured picture (a failed run) does not make it good again.
+  clock += 60_000;
+  await saveSession({ context: fakeContext, dir, product: "ai-foundry", browser: "chromium", captured: false, now });
+  assert.equal(listed().signedIn, false);
+  // A picture captured with a new sign-in does.
+  clock += 60_000;
+  await saveSession({ context: fakeContext, dir, product: "ai-foundry", browser: "chromium", captured: true, now });
+  assert.equal(listed().signedIn, true);
+  assert.equal(listed().expired, false);
+  assert.equal((await restoreSession({ context: fakeContext, dir, now })).reason, "ok");
+  // A product that was never signed in has nothing to mark.
+  assert.equal(markSignInExpired({ dir: profileDir(home, "chromium", "sharepoint-ai", "separate"), now }), false);
 });
 
 test("when sign-in does not finish, the wait ends once and every later check fails at once without waiting again", async () => {

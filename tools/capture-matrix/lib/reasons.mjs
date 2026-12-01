@@ -6,6 +6,8 @@
 import { BLOCKERS } from "../../screenshot-capture/walkthrough.mjs";
 import { CLASSIC_UNSEEN_SLOTS } from "../../screenshot-capture/scratch-recipes.mjs";
 import { AGENT_BUILDER_UNSEEN_SLOTS } from "../../screenshot-capture/recipes-builtin.mjs";
+import { REQUIREMENTS } from "../../screenshot-capture/targets.mjs";
+import { CAUSES } from "../../screenshot-capture/causes.mjs";
 
 const escapeRegExp = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const lead = (text, length = 100) => new RegExp(escapeRegExp(String(text).slice(0, length)), "i");
@@ -13,6 +15,10 @@ const slotName = (file) => String(file).replace(/\.[a-z]+$/i, "");
 
 /** The companion's own named stops (a person builds it, files, credits, another product, never seen...): matched by the first words of the sentence the source defines. */
 const BLOCKER_KEYS = Object.entries(BLOCKERS).map(([id, info]) => [`stops-${id}`, new RegExp(escapeRegExp(String(info.reason).slice(0, 48)), "i"), `Stops on purpose (${id.replace(/-/g, " ")})`]);
+
+// The settings a screenshot waits for: one key per requirement the portal knows, built from the very table it reads ("This screenshot needs your <noun>. Add it in Capture settings"),
+// so a new address the portal asks for is named the day it is added.
+const SETTING_KEYS = Object.values(REQUIREMENTS).map((req) => [`setting:${req.id}`, new RegExp(`needs your ${escapeRegExp(req.noun)}\\b`, "i"), `Not set in Capture settings: ${req.noun}`]);
 
 // The screens the companion stops on because no recipe was ever read from a real tenant: one key per slot, built from the very table the companion reads, so a new slot is named
 // the day it is added and nothing in a report is ever "a reason this tool does not know".
@@ -23,6 +29,14 @@ export const REASON_KEYS = Object.freeze([
   ...BLOCKER_KEYS,
   ...STANDARD_UNSEEN_KEYS,
   ...AGENT_BUILDER_UNSEEN_KEYS,
+  ...SETTING_KEYS,
+  // The run's own "no agent is open" (capture-run.mjs)
+  ["setting:no-agent-open", /No agent is open\./i, "No agent is open and none is set in Capture settings"],
+  // Agent Builder's start page and the screens a recipe checks after a step (autonomous.mjs, automation.mjs)
+  ["agent-builder-start-not-shown", /none of its start-screen controls|neither its heading/i, "Agent Builder: the New agent page showed none of its start controls"],
+  ["screen-did-not-match", /screen did not show what the computer expected/i, "The screen did not show the labels the recipe expected"],
+  // The create menu on the Agents list (executor.mjs `menuWhy`)
+  ["create-menu-did-not-open", /no menu opened, so/i, "The create menu did not open when its button was used"],
   // The other sentences `classicGapFor` and the practice-agent run give for a Standard screen they stop on (scratch-recipes.mjs, scratch.mjs)
   ["standard-harness-tag-error", /written for the Build, Preview, Evaluate, and Monitor tabs|Memory is a feature of the Microsoft Copilot harness|belongs to the Microsoft Copilot harness/i, "The screenshot is written for the other harness (a catalog tag error)"],
   ["standard-evaluation-form-unseen", /new evaluation form of a Standard/i, "Standard: the new evaluation form was never seen in the product"],
@@ -42,6 +56,7 @@ export const REASON_KEYS = Object.freeze([
   ["account-flyout-opened", /a dialog named “?Account|flyout/i, "The account flyout opened instead of the menu"],
   ["old-create-button-failed", /older “?New agent”? button did not work/i, "The older New agent button did not work either"],
   ["create-start-failed", /could not start creating the practice agent/i, "Creating the practice agent could not start"],
+  ["create-failed-no-fallback", /practice agent could not be created .*needs an agent address/i, "The practice agent could not be built, and no agent address is set to use instead"],
   ["create-control-not-found", /could not find a way to create an agent/i, "No way to create an agent was found"],
   ["name-field-not-found", /could not find the Name field/i, "The Name field was not found"],
   ["save-button-not-found", /could not find its Save button/i, "The Save button was not found"],
@@ -94,8 +109,22 @@ export function reasonLabel(key) {
   if (key === "other") return "A reason this tool does not know yet";
   const found = REASON_KEYS.find(([k]) => k === key);
   if (found) return found[2];
-  const check = typeof key === "string" && key.startsWith("check:") ? CHECK_LABELS[key.slice(6)] : null;
-  return check || "A reason this tool does not know yet";
+  if (typeof key === "string" && key.startsWith("check:") && CHECK_LABELS[key.slice(6)]) return CHECK_LABELS[key.slice(6)];
+  if (typeof key === "string" && key.startsWith("step:") && SAFE_CODE.test(key.slice(5))) return `The recipe stopped at its step “${key.slice(5)}” (the sentence it gave is not one this tool lists)`;
+  if (typeof key === "string" && key.startsWith("cause:") && SAFE_CODE.test(key.slice(6))) return `${CAUSES[key.slice(6)]?.title || CAUSES.unknown.title} (no more detail was reported)`;
+  return "A reason this tool does not know yet";
+}
+
+const SAFE_CODE = /^[a-z][a-z0-9-]{1,40}$/;
+
+/**
+ * A key for a failure whose sentence is not on the list above, so no failure in a report is ever "a reason this tool does not know":
+ * the recipe step that failed when the companion names one, else the portal's cause code. Both are short codes from fixed lists, never a sentence.
+ */
+export function fallbackKeyOf({ step, cause } = {}) {
+  if (typeof step === "string" && SAFE_CODE.test(step)) return `step:${step}`;
+  if (typeof cause === "string" && SAFE_CODE.test(cause) && cause !== "unknown") return `cause:${cause}`;
+  return "other";
 }
 
 /** The picture checks the portal reports for a picture that was taken but needs a person (its fixed code list), in plain words. */

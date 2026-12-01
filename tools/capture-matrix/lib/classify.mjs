@@ -40,6 +40,7 @@ export const CAUSE_CLASS = Object.freeze({
   "harness-gap": ["by-design", "The module is not written for the lab's harness, so no picture is taken in another harness."],
   "no-recipe": ["by-design", "No steps reach this screen yet, and the computer does not photograph a start page for a deeper screen."],
   "person-checks": ["by-design", "A picture was taken, and the recipe asks a person to confirm this kind of screen every time (a test trace, a citation, a refusal)."],
+  "needs-sign-in": ["configuration", "Every slot that started ended on a sign-in page: the saved sign-in no longer works. A person signs in once on the computer that runs the companion. No recipe can fix that, so these slots are counted in views B and C and left out of view A, like a product with no saved sign-in at all."],
   "skipped-by-you": ["interrupted", "The person skipped this screen."],
   // Interrupted.
   stopped: ["interrupted", "The person stopped the capture."],
@@ -65,6 +66,7 @@ export const CAUSE_CLASS = Object.freeze({
 
 /** What kind of work would fix a cause, for the verdict line. */
 export const REMEDIATION = Object.freeze({
+  "needs-sign-in": "a one-time sign-in (run the companion with --setup-account, then run again with --resume)",
   "sign-in": "sign-in readiness (check the saved sign-in before the first shot and say so plainly)",
   "needs-account": "account readiness (check the account before the run)",
   "wrong-screen": "navigation (fix the recipe or the address the shot opens)",
@@ -94,6 +96,7 @@ export function remediationOf(code) {
 /** Causes this tool adds to the portal's own (a result the portal reports as a review, which this tool judges apart). */
 export const PSEUDO_CAUSES = Object.freeze({
   "person-checks": "A picture was taken, and a person always confirms this kind of screen",
+  "needs-sign-in": "The saved sign-in no longer works: a one-time sign-in is needed",
 });
 
 /** The portal's own title for a cause, or this tool's title for the causes it adds. */

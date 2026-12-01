@@ -308,6 +308,55 @@ test("a combination for a product the companion has no saved sign-in for is not 
   }
 });
 
+test("a combination whose every started slot ended on a sign-in page is needs-sign-in: its slots leave view A, stay in views B and C, and a resume tries it again; a few sign-in slots among others stay failures", async () => {
+  const thePlan = planWith({ a: {}, b: {} });
+  const signedOut = (rows = finalRows) => (jobId, call) => (call <= 1 ? jobFrame(jobId, "queued", rows().map((r) => ({ ...r, status: "pending", attempts: 0 }))) : jobFrame(jobId, "done", rows(), { result: { needsSignIn: true } }));
+  const allOut = () => ["s1.png", "s2.png", "s3.png", "s4.png"].map((f) => shotRow(f, "auth-required", { cause: "sign-in", attempts: 1, error: `You are not signed in to Microsoft Foundry. The page offers a Sign in button and shows no account. ${SECRETS.email}` })).concat([shotRow("s5.png", "needs-you", { cause: "needs-you", attempts: 0 })]);
+  const some = () => finalRows({ "s1.png": { status: "auth-required", cause: "sign-in", error: "You are not signed in to Microsoft Copilot Studio." } });
+  let which = "all";
+  const run = harness({ job: (jobId, call, ctx) => signedOut(which === "all" ? allOut : some)(jobId, call) }, { thePlan, only: ["a"] });
+  try {
+    const results = await run.run();
+    const a = results.combinations[0];
+    assert.equal(a.status, "needs-sign-in");
+    assert.match(a.notes.join(" "), /All 4 slots that started ended on a sign-in page/);
+    assert.match(a.notes.join(" "), /--setup-account/);
+    assert.match(a.notes.join(" "), /--resume/);
+    const tried = a.shots.filter((s) => s.attempted);
+    assert.equal(tried.length, 4);
+    assert.ok(tried.every((s) => s.outcome === "configuration" && s.cause === "needs-sign-in" && s.class === "configuration"));
+    assert.ok(tried.every((s) => s.reasonKey === "sign-in-needed"), "the sentence is still named, not hidden");
+    assert.equal(results.stats.overall.attempted.slots, 0, "view A has none of them");
+    assert.equal(results.stats.overall.all.slots, 5, "view B counts every slot of the lab");
+    assert.ok(results.stats.causes.find((c) => c.cause === "needs-sign-in" && c.class === "configuration" && c.count === 4));
+    assert.ok(!RESUME_DONE.includes(a.status), "a resumed run builds it again");
+    assert.equal(run.portal.calls.filter((c) => c.name === "create-job").length, 1, "no second pass is queued for it");
+    assert.ok(!UNMEASURED_STATUSES.includes(a.status));
+    assert.deepEqual(findLeaks(run.read("report.md")), []);
+    assert.doesNotMatch(run.read("report.md") + run.read("results.json"), /jane\.doe/);
+  } finally {
+    run.done();
+  }
+  // One slot that hit a sign-in page among slots that worked is the computer misjudging a page: it stays a failure and stays in view A.
+  which = "some";
+  const mixed = harness({ job: normalJob(some) }, { thePlan, only: ["a"] });
+  try {
+    const a = (await mixed.run()).combinations[0];
+    assert.equal(a.status, "finished");
+    const hit = a.shots.find((s) => s.slot === "s1.png");
+    assert.deepEqual([hit.outcome, hit.cause], ["fail", "sign-in"]);
+  } finally {
+    mixed.done();
+  }
+  // A job that stopped before any slot because the browser was not signed in is the same state, not a broken run.
+  const before = harness({ job: (jobId, call) => (call <= 1 ? jobFrame(jobId, "queued", finalRows().map((r) => ({ ...r, status: "pending", attempts: 0 }))) : jobFrame(jobId, "failed", finalRows().map((r) => ({ ...r, status: "pending", attempts: 0 })), { result: { needsSignIn: true } })) }, { thePlan, only: ["a"] });
+  try {
+    assert.equal((await before.run()).combinations[0].status, "needs-sign-in");
+  } finally {
+    before.done();
+  }
+});
+
 test("capture on build follows the portal's own queue, and reports why it queued nothing", async () => {
   const thePlan = planWith({ onbuild: { captureOnBuild: true, scope: "missing" } });
   const queued = harness({}, { thePlan });
