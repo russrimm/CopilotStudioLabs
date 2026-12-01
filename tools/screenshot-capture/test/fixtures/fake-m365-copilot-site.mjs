@@ -73,9 +73,48 @@ nav.side .row a{flex:1;width:auto}
 nav.side .row button{flex:none;width:30px;text-align:center}
 nav.side .sec{margin:6px 0}
 nav.side .sticky{position:sticky;top:0;background:#efeef7}
+nav.side .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+nav.side .acct{display:flex;gap:8px;align-items:center;width:210px;padding:6px 10px;box-sizing:border-box;margin-top:10px}
 </style>`;
 
 const fakeRow = (title, kind) => `<div class="row"><a href="/${kind}/${encodeURIComponent(title)}">${esc(title)}</a><button type="button" aria-label="More"><span aria-hidden="true">&hellip;</span></button></div>`;
+
+/** Eleven made-up chat titles, the number of rows the real side bar showed in the picture of the third real run. */
+export const FAKE_REAL_CHAT_TITLES = Object.freeze(["Quarterly planning notes", "Budget decision summary", "Meeting preparation draft", "Customer call notes", "Roadmap questions", "Onboarding ideas", "Vendor comparison", "Weekly status update", "Training plan outline", "Release notes review", "Research summary"]);
+
+const FAKE_REAL_FOOTER = `<div role="status" class="sr">Chat list updated</div>
+<div tabindex="0" class="acct" aria-label="Ada Example, Work account"><span>AE</span><span>Ada Example</span><span>M365 Copilot (Premium)</span></div>
+<button type="button" aria-label="information"><span aria-hidden="true"></span></button>
+<button type="button" aria-label="Settings and more"><span aria-hidden="true"></span></button>`;
+
+/**
+ * The side bar as the real one looked in the picture of the third real run (11 Recent rows, the Projects heading with only Add project here and no project, an account control with its initials, name and plan, an
+ * information button and a Settings button that show only an icon, and a live region for screen readers). "real" puts the Recent header several wrappers away from its rows; "real-flat" keeps them together.
+ * @param {"real"|"real-flat"} shape
+ * @param {string} agents the markup of the Agents control
+ */
+export function fakeRealSideBar(shape, agents) {
+  const rows = FAKE_REAL_CHAT_TITLES.map((t) => fakeRow(t, "chat")).join("");
+  const toggle = (name) => `<button type="button" aria-expanded="true"><span>${name}</span></button>`;
+  const recent = shape === "real" ? `<div><div><div><div><div>${toggle("Recent")}</div></div></div></div></div>` : toggle("Recent");
+  return `${FAKE_SIDE_BAR_CSS}<nav class="side" aria-label="Side bar">
+<a href="/home" aria-label="Copilot, home">Copilot</a>
+<button type="button">Apps and more</button>
+<button type="button">Tasks</button>
+<button type="button">Collapse sidebar</button>
+<div role="tablist" aria-label="Mode"><button type="button" role="tab" aria-selected="true">Home</button><button type="button" role="tab" aria-selected="false">Code</button></div>
+<a href="/home">New</a>
+<a href="/search">Search</a>
+<a href="/library">Library</a>
+<a href="/automations">Automations</a>
+<a href="/plugins">Plugins</a>
+${agents}
+<a href="/workspaces">Workspaces</a>
+<div class="sec">${toggle("Projects")}<button type="button" aria-label="New project"><span aria-hidden="true"></span></button><button type="button">Add project here</button></div>
+<div class="sec">${recent}<div class="rows">${rows}</div></div>
+${FAKE_REAL_FOOTER}
+</nav>`;
+}
 
 /**
  * The side bar as the real one was read in the diagnostic bundles of 2026-12-01: the same links and buttons as the home page, then the button Projects (expanded) with New project and Add project here,
@@ -86,6 +125,7 @@ const fakeRow = (title, kind) => `<div class="row"><a href="/${kind}/${encodeURI
  * @param {string} agents the markup of the Agents control
  */
 export function fakeChatSideBar(shape, agents) {
+  if (shape === "real" || shape === "real-flat") return fakeRealSideBar(shape, agents);
   const projects = FAKE_PROJECT_TITLES.map((t) => fakeRow(t, "project")).join("");
   const chats = FAKE_CHAT_TITLES.map((t) => fakeRow(t, "chat")).join("");
   const toggle = (name) => `<button type="button" aria-expanded="true"><span>${name}</span></button>`;
@@ -118,7 +158,7 @@ ${sections}
 /**
  * @param {object} [options]
  * @param {number} [options.homeDelayMs] how long the start page shows a spinner before its side bar draws
- * @param {"simple"|"chats"|"deep"|"sticky"} [options.sideBar] the side bar: "simple" (default) has a Recent heading with two rows; the others are the side bar of 2026-12-01 with Projects and Recent chats (see fakeChatSideBar)
+ * @param {"simple"|"chats"|"deep"|"sticky"|"real"|"real-flat"} [options.sideBar] the side bar: "simple" (default) has a Recent heading with two rows; the others are the side bar of 2026-12-01 with Projects and Recent chats (see fakeChatSideBar and fakeRealSideBar)
  * @param {"dialog"|"none"} [options.flyout] what the side bar button Agents does: opens the dialog "Agents menu" (the real behavior), or nothing at all
  * @param {boolean} [options.newAgentLink] the Agents menu has the link "New agent" (the real behavior); false: it lists the agents and the link "More agents & plugins" only
  * @param {boolean} [options.startScreen] /agents/new draws the start screen (the real behavior); false: a page with neither the heading nor the message box
