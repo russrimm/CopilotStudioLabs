@@ -96,7 +96,9 @@ test("the design tokens are the sample deck's palette, fonts, sizes, and positio
   assert.equal(TYPE.cardHeading, 19);
   assert.equal(TYPE.label, 10);
   assert.equal(TYPE.footer, 10);
-  assert.ok(TYPE.bodyMin >= 12 && TYPE.bodyMax <= 16, "body text is 12 to 16 points");
+  assert.ok(TYPE.bodyMin >= 12 && TYPE.bodyMax <= 20, "body text is 12 to 20 points");
+  assert.deepEqual([...TYPE.grow], [...TYPE.grow].sort((a, b) => b - a), "the grow ladder runs largest first");
+  assert.ok(TYPE.grow[0] === TYPE.bodyMax && TYPE.grow.at(-1) >= TYPE.bodyMin, "the grow ladder stays inside the body range");
   assert.equal(GRID.margin, inch(0.6));
   assert.ok(Math.abs(GRID.contentW - inch(12.13)) < 5000, "content is 12.13 inches wide");
   assert.deepEqual([GRID.eyebrowY, GRID.titleY, GRID.footerY, GRID.top], [inch(0.42), inch(0.72), inch(7.08), inch(1.65)]);
@@ -506,9 +508,12 @@ test("a lab-day deck with a brand font no longer bolds all of its body text, and
   const share = runs.filter((r) => r.bold).length / runs.length;
   assert.ok(share < 0.6, `${(share * 100).toFixed(0)}% of lab-day runs are bold under a brand font (was every run)`);
   assert.deepEqual(checkPptxPackage(branded, { expectNotes: true }), []);
-  const plain = readDeck(renderMarkdownToPptxBuffer(lab.markdown, { title: lab.manifest.title, manifest: lab.manifest })).slides.map((s) => s.xml).join("\n");
-  assert.doesNotMatch(plain, /adec:decorative/, "the lab-day deck does not use the training design's decorative flag");
-  assert.doesNotMatch(plain, /10303F/, "or its navy");
+  const plainSlides = readDeck(renderMarkdownToPptxBuffer(lab.markdown, { title: lab.manifest.title, manifest: lab.manifest })).slides;
+  const plain = plainSlides.map((s) => s.xml).join("\n");
+  const plainShapes = plainSlides.flatMap((s) => parseAllShapes(s.xml));
+  assert.ok(plainShapes.some((s) => s.decorative), "the lab-day deck marks its backdrop bars and dividers decorative");
+  assert.ok(plainShapes.filter((s) => s.decorative).every((s) => s.runs.length === 0), "and only shapes with no text are marked decorative");
+  assert.doesNotMatch(plain, /10303F/, "and it does not use the training navy");
 });
 
 // ── Brand mapping ────────────────────────────────────────────────────────────

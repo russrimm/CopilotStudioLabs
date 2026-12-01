@@ -22,6 +22,7 @@
 
 import { SLIDE_CX, SLIDE_CY, blendHex, normalizeHexColor } from "./pptx-builder.js";
 import { DEFAULT_BRAND } from "./brand-theme.js";
+import { contrastRatio, fillForWhiteText, luminance, readableOn } from "./color-contrast.js";
 
 export const EMU_PER_INCH = 914400;
 export const inch = (n) => Math.round(n * EMU_PER_INCH);
@@ -55,7 +56,11 @@ export const SAMPLE_PALETTE = Object.freeze({
 
 export const FONTS = Object.freeze({ heading: "Segoe UI Semibold", body: "Segoe UI" });
 
-/** Type sizes in points. Body text sits between 12 and 16; labels and the footer at 10 and 11, as in the sample. */
+/**
+ * Type sizes in points. Body text sits between 12 and 20: 12 is the floor nothing goes under, and text grows toward 20 when a
+ * card has room, so a slide with little to say is set large rather than small in a big card. Labels and the footer are 10
+ * and 11, as in the sample.
+ */
 export const TYPE = Object.freeze({
   coverTitle: Object.freeze([48, 44, 40, 36, 32, 28]),
   contentTitle: Object.freeze([30, 26, 24, 22]),
@@ -67,9 +72,11 @@ export const TYPE = Object.freeze({
   footer: 10,
   label: 10,
   cardHeading: 19,
-  bodyMax: 16,
+  bodyMax: 20,
   bodyMin: 12,
-  caption: 11,
+  caption: 12,
+  /** Body sizes a card may grow through, largest first. */
+  grow: Object.freeze([20, 18, 17, 16, 15, 14]),
 });
 
 /** Line spacing (percent x 1000) for headings and body text. */
@@ -136,47 +143,9 @@ export const PARTS = Object.freeze({
 });
 
 // ── Contrast ─────────────────────────────────────────────────────────────────
+// The color math lives in color-contrast.js (shared with the topic-deck builder); these are re-exported for the tests and callers.
 
-function channelValue(hex, offset) {
-  const v = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
-  return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-}
-
-/** Relative luminance of a hex color: 0 (black) to 1 (white). */
-export function luminance(hex) {
-  const h = normalizeHexColor(hex);
-  return 0.2126 * channelValue(h, 0) + 0.7152 * channelValue(h, 2) + 0.0722 * channelValue(h, 4);
-}
-
-/** WCAG contrast ratio between two colors. */
-export function contrastRatio(a, b) {
-  const la = luminance(a);
-  const lb = luminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-}
-
-/**
- * `color` itself when it reads on every background at `min`; otherwise the nearest tone toward black (on light
- * backgrounds) or toward white (on dark ones) that does. The hue stays, so the look does not change.
- */
-export function readableOn(color, backgrounds, min = 4.5) {
-  const list = (Array.isArray(backgrounds) ? backgrounds : [backgrounds]).map((b) => normalizeHexColor(b));
-  const start = normalizeHexColor(color);
-  const passes = (c) => list.every((bg) => contrastRatio(c, bg) >= min);
-  if (passes(start)) return start;
-  const lightBackgrounds = list.reduce((sum, bg) => sum + luminance(bg), 0) / list.length > 0.4;
-  const toward = lightBackgrounds ? "000000" : "FFFFFF";
-  for (let step = 1; step <= 50; step += 1) {
-    const candidate = blendHex(start, toward, step * 0.02);
-    if (passes(candidate)) return candidate;
-  }
-  return toward;
-}
-
-/** A fill that carries white text at `min`: the color itself, or darkened just enough. */
-export function fillForWhiteText(color, min = 4.5) {
-  return readableOn(color, "FFFFFF", min);
-}
+export { contrastRatio, fillForWhiteText, luminance, readableOn };
 
 // ── Harness colors ───────────────────────────────────────────────────────────
 

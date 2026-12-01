@@ -6,7 +6,7 @@
  * title, divider, and closing slides with a coral bar and concentric circles; light content slides with an eyebrow, a
  * title, a footer, and a slide number in the same places; white cards with colored header bands; numbered circles;
  * chevron flows; tinted callouts; one table. Every graphic is a native shape. One idea per slide, generous margins,
- * body text between 12 and 16 points.
+ * body text between 12 and 20 points: it grows to use the room a card has and is never set under 12.
  *
  * Accessibility and fit: a real title placeholder on every slide, shapes in reading order (title, eyebrow, content,
  * then footer), a text description on every diagram group, purely decorative shapes marked decorative, and a measured
@@ -368,8 +368,22 @@ class Painter {
 
   /** Height of a card whose text needs `paragraphLists` (one list per column) below `top` EMU of header, clamped to what is left. */
   cardHeight(paragraphLists, innerW, { top = 0, bottomPad = inch(0.3), min = inch(2.2), max }) {
+    return clamp(this.needHeight(paragraphLists, innerW, { top, bottomPad }), Math.min(min, max), max);
+  }
+
+  /** Height a card needs for its tallest column of text, with no clamping. */
+  needHeight(paragraphLists, innerW, { top = 0, bottomPad = inch(0.3) } = {}) {
     const need = Math.max(...paragraphLists.map((list) => stackHeight(list, innerW, this.d) - Math.round((list[list.length - 1]?.spaceAfterPt ?? 0) * PT)));
-    return clamp(top + need + bottomPad, Math.min(min, max), max);
+    return top + need + bottomPad;
+  }
+
+  /**
+   * The largest size in `sizes` (largest first) at which `needAt(size)` fits `maxEmu`; the smallest when none does. Text grows
+   * to use the room a slide has, up to the top of the type scale, instead of sitting small in a big card.
+   */
+  pickSize(sizes, needAt, maxEmu) {
+    for (const size of sizes) if (needAt(size) <= maxEmu) return size;
+    return sizes[sizes.length - 1];
   }
 
   /** A layer of a stack: a solid rounded bar with a heading and a line of text, in white. */
@@ -596,24 +610,27 @@ const DRAW = {
     const contextH = p.calloutHeight(contextParagraphs, GRID.contentW);
     const inner = colW - GRID.pad * 2;
     const bandH = PARTS.bandHSmall;
-    const columns = [
-      { name: "Situation", fill: d.highlightFill, label: body.situationHeading, paragraphs: [p.para(body.situation, 16, { min: 13 })] },
+    const columnsAt = (size) => [
+      { name: "Situation", fill: d.highlightFill, label: body.situationHeading, paragraphs: [p.para(body.situation, size, { min: 13 })] },
       {
         name: "Helps",
         fill: d.accent,
         label: body.helpsHeading,
         paragraphs: body.helpsItems?.length
-          ? body.helpsItems.map((t) => p.para(plainText(t), 15, { bulletChar: "•", bulletColorHex: d.accent, after: 8, min: 13 }))
-          : [p.para(body.helps, 16, { min: 13 })],
+          ? body.helpsItems.map((t) => p.para(plainText(t), size, { bulletChar: "•", bulletColorHex: d.accent, after: 10, min: 13 }))
+          : [p.para(body.helps, size, { min: 13 })],
       },
     ];
     const avail = ctx.bottom - GRID.top - contextH - gap;
-    const h = p.cardHeight(columns.map((c) => c.paragraphs), inner, { top: bandH + inch(0.22), bottomPad: inch(0.3), min: inch(2.4), max: avail });
+    const top = bandH + inch(0.22);
+    const size = p.pickSize(TYPE.grow, (s) => p.needHeight(columnsAt(s).map((c) => c.paragraphs), inner, { top, bottomPad: inch(0.3) }), avail);
+    const columns = columnsAt(size);
+    const h = p.cardHeight(columns.map((c) => c.paragraphs), inner, { top, bottomPad: inch(0.3), min: inch(2.4), max: avail });
     columns.forEach((c, i) => {
       const x = GRID.margin + i * (colW + gap);
       p.card(c.name, x, GRID.top, colW, h);
-      p.band(c.name, x, GRID.top, colW, bandH, c.fill, c.label, { sizePt: 17 });
-      p.text(`${c.name} Text`, x + GRID.pad, GRID.top + bandH + inch(0.22), inner, h - bandH - inch(0.3), c.paragraphs);
+      p.band(c.name, x, GRID.top, colW, bandH, c.fill, c.label, { sizePt: 18 });
+      p.text(`${c.name} Text`, x + GRID.pad, GRID.top + top, inner, h - top - inch(0.1), c.paragraphs);
     });
     p.callout("Lab Context", GRID.margin, GRID.top + h + gap, GRID.contentW, contextH, contextParagraphs);
   },
@@ -691,8 +708,11 @@ const DRAW = {
     const cols = items.length <= 3 ? items.length : 2;
     const rows = Math.ceil(items.length / cols);
     const probe = gridCells(items.length, cols, { x: GRID.margin, y: top, cx: GRID.contentW, cy: ctx.bottom - top }, GRID.gap, 1);
-    const paragraphsOf = (item) => [p.head(item.head, 19, { after: 8, min: 15 }), p.para(item.text, 15, { min: 12 })];
-    const cellH = p.cardHeight(items.map(paragraphsOf), probe[0].cx - inch(0.28) - GRID.pad, { top: inch(0.18), bottomPad: inch(0.3), min: inch(1.6), max: Math.floor((ctx.bottom - top - GRID.gap * (rows - 1)) / rows) });
+    const paragraphsOf = (item, size) => [p.head(item.head, Math.min(22, size + 4), { after: 8, min: 15 }), p.para(item.text, size, { min: 12 })];
+    const innerW = probe[0].cx - inch(0.28) - GRID.pad;
+    const maxH = Math.floor((ctx.bottom - top - GRID.gap * (rows - 1)) / rows);
+    const size = p.pickSize(TYPE.grow.filter((s) => s <= 18), (s) => p.needHeight(items.map((item) => paragraphsOf(item, s)), innerW, { top: inch(0.18), bottomPad: inch(0.3) }), maxH);
+    const cellH = p.cardHeight(items.map((item) => paragraphsOf(item, size)), innerW, { top: inch(0.18), bottomPad: inch(0.3), min: inch(1.6), max: maxH });
     const cells = gridCells(items.length, cols, { x: GRID.margin, y: top, cx: GRID.contentW, cy: ctx.bottom - top }, GRID.gap, cellH);
     cells.forEach((c, i) => {
       const item = items[i];
@@ -700,7 +720,7 @@ const DRAW = {
       p.stripe(`Idea ${i + 1}`, c.x, c.y, cellH, d.accent);
       const x = c.x + inch(0.28);
       const w = c.cx - inch(0.28) - GRID.pad;
-      p.text(`Idea ${i + 1} Text`, x, c.y + inch(0.18), w, cellH - inch(0.3), paragraphsOf(item));
+      p.text(`Idea ${i + 1} Text`, x, c.y + inch(0.18), w, cellH - inch(0.3), paragraphsOf(item, size));
     });
   },
 
@@ -713,18 +733,25 @@ const DRAW = {
     const cols = n <= 4 ? n : 3;
     const rows = Math.ceil(n / cols);
     const bandH = rows > 1 ? inch(0.5) : PARTS.bandH;
-    const bodySize = rows > 1 ? 14 : 15;
     const probe = gridCells(n, cols, area, GRID.gap, 1);
     const maxRowH = Math.min(inch(4.4), Math.floor((area.cy - GRID.gap * (rows - 1)) / rows));
     const tight = rows > 1;
-    const cardH = p.cardHeight(nodes.map((nd) => [p.para(plainText(nd.plain), bodySize, { min: 12 })]), probe[0].cx - GRID.pad * 2, { top: bandH + inch(tight ? 0.14 : 0.18), bottomPad: inch(tight ? 0.18 : 0.3), min: inch(1.8), max: maxRowH });
+    const innerW = probe[0].cx - GRID.pad * 2;
+    const topPad = bandH + inch(tight ? 0.14 : 0.18);
+    const bottomPad = inch(tight ? 0.18 : 0.3);
+    const listFor = (size) => nodes.map((nd) => [p.para(plainText(nd.plain), size, { min: 12 })]);
+    const bodySize = p.pickSize(TYPE.grow.filter((s) => s <= (rows > 1 ? 18 : 20)), (s) => p.needHeight(listFor(s), innerW, { top: topPad, bottomPad }), maxRowH);
+    const cardH = p.cardHeight(listFor(bodySize), innerW, { top: topPad, bottomPad, min: inch(1.8), max: maxRowH });
     const cells = gridCells(n, cols, area, GRID.gap, cardH);
+    // Any room left over is split so the diagram sits a little above the middle, not stuck to the title.
+    const dy = Math.floor(Math.max(0, area.cy - (cardH * rows + GRID.gap * (rows - 1))) * 0.3);
     p.group("Building Blocks Diagram", slide.altText || nodes.map((b) => `${b.label}, ${plainText(b.plain)}`).join("; "), () => {
       cells.forEach((c, i) => {
         const node = nodes[i];
-        p.card(`Block ${i + 1}`, c.x, c.y, c.cx, cardH);
-        p.band(`Block ${i + 1}`, c.x, c.y, c.cx, bandH, d.accent, node.label, { sizePt: rows > 1 ? 17 : 19 });
-        p.text(`Block ${i + 1} Text`, c.x + GRID.pad, c.y + bandH + inch(tight ? 0.14 : 0.18), c.cx - GRID.pad * 2, cardH - bandH - inch(tight ? 0.2 : 0.3), [p.para(plainText(node.plain), bodySize, { min: 12 })]);
+        const y = c.y + dy;
+        p.card(`Block ${i + 1}`, c.x, y, c.cx, cardH);
+        p.band(`Block ${i + 1}`, c.x, y, c.cx, bandH, d.accent, node.label, { sizePt: rows > 1 ? 17 : 20 });
+        p.text(`Block ${i + 1} Text`, c.x + GRID.pad, y + topPad, c.cx - GRID.pad * 2, cardH - topPad - bottomPad + inch(0.1), [p.para(plainText(node.plain), bodySize, { min: 12 })]);
       });
     });
   },
@@ -741,17 +768,21 @@ const DRAW = {
     const rowGap = inch(0.3);
     const avail = ctx.bottom - GRID.top;
     const bandH = PARTS.bandHSmall + inch(0.02);
-    const maxH = Math.min(rows > 1 ? inch(2.5) : inch(3.8), Math.floor((avail - rowGap * (rows - 1)) / rows));
-    const cardH = p.cardHeight(steps.map((s) => [p.para(plainText(s.plain), 14, { min: 12 })]), w - inch(0.36), { top: bandH + inch(0.16), bottomPad: inch(0.28), min: inch(2.0), max: maxH });
+    const maxH = Math.min(rows > 1 ? inch(2.5) : inch(4.2), Math.floor((avail - rowGap * (rows - 1)) / rows));
+    const innerW = w - inch(0.36);
+    const listFor = (size) => steps.map((s) => [p.para(plainText(s.plain), size, { min: 12 })]);
+    const bodySize = p.pickSize(TYPE.grow.filter((s) => s <= (perRow >= 5 ? 16 : rows > 1 ? 16 : 18)), (s) => p.needHeight(listFor(s), innerW, { top: bandH + inch(0.16), bottomPad: inch(0.28) }), maxH);
+    const cardH = p.cardHeight(listFor(bodySize), innerW, { top: bandH + inch(0.16), bottomPad: inch(0.28), min: inch(2.0), max: maxH });
+    const dy = Math.floor(Math.max(0, avail - (cardH * rows + rowGap * (rows - 1))) * 0.3);
     p.group("How It Works Diagram", slide.altText || `Flow of ${n} steps: ${steps.map((s) => s.label).join(", then ")}.`, () => {
       steps.forEach((s, i) => {
         const col = i % perRow;
         const row = Math.floor(i / perRow);
         const x = GRID.margin + col * (w + gap);
-        const y = GRID.top + row * (cardH + rowGap);
+        const y = GRID.top + dy + row * (cardH + rowGap);
         p.card(`Step ${i + 1}`, x, y, w, cardH);
-        p.band(`Step ${i + 1}`, x, y, w, bandH, d.accent, `${i + 1}  ${s.label}`, { sizePt: perRow >= 5 ? 15 : 16 });
-        p.text(`Step ${i + 1} Text`, x + inch(0.18), y + bandH + inch(0.16), w - inch(0.36), cardH - bandH - inch(0.28), [p.para(plainText(s.plain), 14, { min: 12 })]);
+        p.band(`Step ${i + 1}`, x, y, w, bandH, d.accent, `${i + 1}  ${s.label}`, { sizePt: perRow >= 5 ? 15 : 17 });
+        p.text(`Step ${i + 1} Text`, x + inch(0.18), y + bandH + inch(0.16), innerW, cardH - bandH - inch(0.28), [p.para(plainText(s.plain), bodySize, { min: 12 })]);
         if (col < perRow - 1 && i < n - 1) p.chevron(`Step ${i + 1} Chevron`, x + w + (gap - PARTS.chevronW) / 2, y + (bandH - PARTS.chevronH) / 2, d.highlight);
       });
     });
@@ -782,17 +813,22 @@ const DRAW = {
     const { d } = p;
     const gap = GRID.gap;
     const colW = Math.floor((GRID.contentW - gap) / 2);
-    const bullets = (items, color) => items.map((t) => p.para(plainText(t), 15, { bulletChar: "•", bulletColorHex: color, after: 10, min: 12 }));
-    const columns = [
-      { name: "Good Fit", fill: d.accent, heading: body.useHeading, paragraphs: bullets(body.use, d.accent) },
-      { name: "Not A Fit", fill: d.highlightFill, heading: body.notHeading, paragraphs: bullets(body.not, d.highlightFill) },
+    const bullets = (items, color, size) => items.map((t) => p.para(plainText(t), size, { bulletChar: "•", bulletColorHex: color, after: 10, min: 12 }));
+    const columnsAt = (size) => [
+      { name: "Good Fit", fill: d.accent, heading: body.useHeading, paragraphs: bullets(body.use, d.accent, size) },
+      { name: "Not A Fit", fill: d.highlightFill, heading: body.notHeading, paragraphs: bullets(body.not, d.highlightFill, size) },
     ];
-    const h = p.cardHeight(columns.map((c) => c.paragraphs), colW - GRID.pad * 2, { top: PARTS.bandHSmall + inch(0.22), bottomPad: inch(0.3), min: inch(3.0), max: ctx.bottom - GRID.top });
+    const innerW = colW - GRID.pad * 2;
+    const top = PARTS.bandHSmall + inch(0.22);
+    const maxH = ctx.bottom - GRID.top;
+    const size = p.pickSize(TYPE.grow, (s) => p.needHeight(columnsAt(s).map((c) => c.paragraphs), innerW, { top, bottomPad: inch(0.3) }), maxH);
+    const columns = columnsAt(size);
+    const h = p.cardHeight(columns.map((c) => c.paragraphs), innerW, { top, bottomPad: inch(0.3), min: inch(3.0), max: maxH });
     columns.forEach((c, i) => {
       const x = GRID.margin + i * (colW + gap);
       p.card(c.name, x, GRID.top, colW, h);
       p.band(c.name, x, GRID.top, colW, PARTS.bandHSmall, c.fill, c.heading, { sizePt: 18 });
-      p.text(`${c.name} Text`, x + GRID.pad, GRID.top + PARTS.bandHSmall + inch(0.22), colW - GRID.pad * 2, h - PARTS.bandHSmall - inch(0.3), c.paragraphs);
+      p.text(`${c.name} Text`, x + GRID.pad, GRID.top + top, innerW, h - top - inch(0.1), c.paragraphs);
     });
   },
 
@@ -806,12 +842,11 @@ const DRAW = {
     // Each row is as tall as its text needs; when they do not all fit (a long list of words below), the text steps down
     // to 12 pt and the rows tighten, and then share what there is.
     const plan = (size, minRow, gap) => {
-      const needs = rows.map((item) => Math.max(minRow, Math.min(inch(1.3), stackHeight([p.para(item.text, size, { min: 12 })], textW, d, insets) + inch(0.06))));
+      const needs = rows.map((item) => Math.max(minRow, Math.min(inch(1.5), stackHeight([p.para(item.text, size, { min: 12 })], textW, d, insets) + inch(0.06))));
       return { size, gap, needs, total: needs.reduce((a, b) => a + b, 0) + gap * (rows.length - 1) };
     };
     const avail = ctx.bottom - GRID.top;
-    let layout = plan(14, inch(0.62), inch(0.12));
-    if (layout.total > avail) layout = plan(12, inch(0.46), inch(0.08));
+    const layout = [plan(18, inch(0.78), inch(0.14)), plan(16, inch(0.7), inch(0.14)), plan(14, inch(0.62), inch(0.12))].find((l) => l.total <= avail) || plan(12, inch(0.46), inch(0.08));
     const scale = Math.min(1, (avail - layout.gap * (rows.length - 1)) / (layout.total - layout.gap * (rows.length - 1)));
     let y = GRID.top;
     rows.forEach((item, i) => {
@@ -819,7 +854,7 @@ const DRAW = {
       const color = item.confirmed ? d.accent : d.highlightFill;
       p.card(`Fact ${i + 1}`, GRID.margin, y, GRID.contentW, rowH);
       p.stripe(`Fact ${i + 1}`, GRID.margin, y, rowH, color);
-      p.text(`${item.label} Label`, GRID.margin + inch(0.28), y, labelW, rowH, [p.head(item.label, layout.size === 14 ? 16 : 14, { color: item.confirmed ? d.accentText : d.highlightInk, min: 13 })], { anchor: "ctr" });
+      p.text(`${item.label} Label`, GRID.margin + inch(0.28), y, labelW, rowH, [p.head(item.label, layout.size >= 16 ? 18 : layout.size === 14 ? 16 : 14, { color: item.confirmed ? d.accentText : d.highlightInk, min: 13 })], { anchor: "ctr" });
       p.text(`${item.label} Text`, textX, y, textW, rowH, [p.para(item.text, layout.size, { min: 12 })], { anchor: "ctr", insets });
       y += rowH + layout.gap;
     });
@@ -831,14 +866,17 @@ const DRAW = {
     const cols = items.length > 3 ? 2 : 1;
     const rows = Math.ceil(items.length / cols);
     const gap = GRID.gap;
-    const cellH = Math.min(inch(1.5), Math.floor((ctx.bottom - GRID.top - gap * (rows - 1)) / rows));
+    const cellH = Math.min(inch(1.7), Math.floor((ctx.bottom - GRID.top - gap * (rows - 1)) / rows));
     const cells = gridCells(items.length, cols, { x: GRID.margin, y: GRID.top, cx: GRID.contentW, cy: ctx.bottom - GRID.top }, gap, cellH);
+    const textW = cells[0].cx - inch(0.28) - GRID.pad;
+    const listFor = (size) => items.map((item) => [p.head(item.term, size + 3, { color: d.accentText, after: 4, min: 14 }), p.para(`${item.plain}.`, size, { min: 12 })]);
+    const size = p.pickSize(TYPE.grow.filter((s) => s <= 18), (s) => p.needHeight(listFor(s), textW, { top: inch(0.1), bottomPad: inch(0.1) }), cellH);
     // Fill column by column so the order reads down the left and then the right.
     items.forEach((item, i) => {
       const c = cells[cols === 2 ? (i % rows) * 2 + Math.floor(i / rows) : i];
       p.card(`Term ${i + 1}`, c.x, c.y, c.cx, c.cy);
       p.stripe(`Term ${i + 1}`, c.x, c.y, c.cy, d.accent);
-      p.text(`Term ${i + 1} Text`, c.x + inch(0.28), c.y + inch(0.1), c.cx - inch(0.28) - GRID.pad, c.cy - inch(0.2), [p.head(item.term, 17, { color: d.accentText, after: 4, min: 14 }), p.para(`${item.plain}.`, 14, { min: 12 })], { anchor: "ctr" });
+      p.text(`Term ${i + 1} Text`, c.x + inch(0.28), c.y + inch(0.1), textW, c.cy - inch(0.2), listFor(size)[i], { anchor: "ctr" });
     });
   },
 
@@ -851,17 +889,24 @@ const DRAW = {
     const lead = inch(0.26) + size + inch(0.18);
     const fullW = GRID.contentW;
     const halfW = Math.floor((fullW - gap) / 2);
-    // Two columns; a last odd question spans the row. Each row is as tall as its tallest question needs.
-    const cards = qs.map((q, i) => {
-      const wide = qCols === 1 || (i === qs.length - 1 && qs.length % 2 === 1);
-      const w = wide ? fullW : halfW;
-      const paragraphs = [p.head(q.q, 16, { after: 6, min: 12 }), ...q.options.map((o, j) => p.para(`${LETTERS[j]}.  ${o}`, 14, { after: 3, min: 12 }))];
-      const need = stackHeight(paragraphs, w - lead - GRID.pad, d) - Math.round(3 * PT) + inch(0.34);
-      return { q, i, wide, w, paragraphs, need, row: qCols === 1 ? i : Math.floor(i / 2), col: qCols === 1 || wide ? 0 : i % 2 };
-    });
-    const rowCount = Math.max(...cards.map((c) => c.row)) + 1;
-    const needs = Array.from({ length: rowCount }, (_v, r) => Math.max(inch(1.3), ...cards.filter((c) => c.row === r).map((c) => c.need)));
-    const avail = ctx.bottom - GRID.top - gap * (rowCount - 1);
+    // Two columns; a last odd question spans the row. Each row is as tall as its tallest question needs; the options grow
+    // from 14 pt toward 18 pt while every row still fits.
+    const layoutAt = (optionPt) => {
+      const cards = qs.map((q, i) => {
+        const wide = qCols === 1 || (i === qs.length - 1 && qs.length % 2 === 1);
+        const w = wide ? fullW : halfW;
+        const paragraphs = [p.head(q.q, optionPt + 2, { after: 6, min: 12 }), ...q.options.map((o, j) => p.para(`${LETTERS[j]}.  ${o}`, optionPt, { after: 3, min: 12 }))];
+        const need = stackHeight(paragraphs, w - lead - GRID.pad, d) - Math.round(3 * PT) + inch(0.34);
+        return { q, i, wide, w, paragraphs, need, row: qCols === 1 ? i : Math.floor(i / 2), col: qCols === 1 || wide ? 0 : i % 2 };
+      });
+      const rowCount = Math.max(...cards.map((c) => c.row)) + 1;
+      const needs = Array.from({ length: rowCount }, (_v, r) => Math.max(inch(1.3), ...cards.filter((c) => c.row === r).map((c) => c.need)));
+      return { cards, rowCount, needs, total: needs.reduce((a, b) => a + b, 0) };
+    };
+    const rowsFor = layoutAt(14).rowCount;
+    const avail = ctx.bottom - GRID.top - gap * (rowsFor - 1);
+    const chosen = [18, 17, 16, 15].map(layoutAt).find((l) => l.total <= avail) || layoutAt(14);
+    const { cards, needs } = chosen;
     const scale = Math.min(1, avail / needs.reduce((a, b) => a + b, 0));
     const heights = needs.map((h) => Math.floor(h * scale));
     cards.forEach((c) => {
@@ -910,7 +955,7 @@ const DRAW = {
     const cols = links.length > 1 ? 2 : 1;
     const rows = Math.ceil(links.length / cols);
     const gap = GRID.gap;
-    const cellH = Math.min(inch(1.15), Math.floor((ctx.bottom - top - gap * (rows - 1)) / rows));
+    const cellH = Math.min(inch(1.35), Math.floor((ctx.bottom - top - gap * (rows - 1)) / rows));
     const cells = gridCells(links.length, cols, { x: GRID.margin, y: top, cx: GRID.contentW, cy: ctx.bottom - top }, gap, cellH);
     links.forEach((link, i) => {
       const c = cells[i];
@@ -924,8 +969,8 @@ const DRAW = {
         c.cx - inch(0.28) - GRID.pad,
         c.cy - inch(0.16),
         [
-          { runs: [{ text: title, url: link.url, colorHex: d.accentText, font: d.font.heading }], text: title, sizePt: 14, minPt: 12, spaceAfterPt: 4, lineSpacingPct: SPACING.body },
-          p.para(shortUrl(link.url), 12, { color: d.grayDark, min: 11 }),
+          { runs: [{ text: title, url: link.url, colorHex: d.accentText, font: d.font.heading }], text: title, sizePt: 16, minPt: 12, spaceAfterPt: 4, lineSpacingPct: SPACING.body },
+          p.para(shortUrl(link.url), 12, { color: d.grayDark, min: 12 }),
         ],
         { anchor: "ctr" },
       );
@@ -1020,19 +1065,24 @@ const DRAW = {
   day(p, slide, body, ctx) {
     const { d } = p;
     p.text("Intro", GRID.margin, GRID.top, GRID.contentW, inch(0.4), [p.para(body.intro, 15, { color: d.gray })], { anchor: "ctr" });
-    const rows = body.rows;
     const top = GRID.top + inch(0.55);
     const totals = [p.lead("Total:", `about ${body.totals.training} minutes of training, then about ${body.totals.handsOn} minutes hands-on.`, 15)];
     const totalsH = p.calloutHeight(totals, GRID.contentW);
-    const room = ctx.bottom - top - totalsH - GRID.gap - (body.more ? inch(0.35) : 0);
-    const rowH = clamp(Math.floor(room / (rows.length + 1)), inch(0.32), PARTS.tableRowH);
+    const room = ctx.bottom - top - totalsH - GRID.gap - inch(0.35);
+    // Rows never shrink under 0.34 in; when the list is longer than the room, the last ones fold into the "more topics" line.
+    const fitRows = Math.max(3, Math.floor(room / inch(0.34)) - 1);
+    const rows = body.rows.slice(0, fitRows);
+    const alreadyMore = Number.parseInt(String(body.more || "").match(/^(\d+)/)?.[1] || "0", 10);
+    const hidden = alreadyMore + (body.rows.length - rows.length);
+    const moreText = hidden ? `${hidden} more topics` : "";
+    const rowH = clamp(Math.floor(room / (rows.length + 1)), inch(0.34), PARTS.tableRowH);
     const colTrain = inch(2.0);
     const colHands = inch(2.0);
     const columns = [{ w: GRID.contentW - colTrain - colHands, align: "l" }, { w: colTrain, align: "l" }, { w: colHands, align: "l" }];
     const cy = p.table("Day Table", `Table of ${rows.length} topics with minutes of training and hands-on time.`, GRID.margin, top, columns, ["Topic", "Training", "Hands-on"], rows.map((r) => [r.label, `${r.training} min`, r.handsOn ? `${r.handsOn} min` : "see the lab"]), { rowH, sizePt: rowH < inch(0.4) ? 12 : 13 });
     let y = top + cy + inch(0.08);
-    if (body.more) {
-      p.text("Day More", GRID.margin, y, GRID.contentW, inch(0.3), [p.para(`…and ${body.more}`, 13, { color: d.gray })], { anchor: "ctr" });
+    if (moreText) {
+      p.text("Day More", GRID.margin, y, GRID.contentW, inch(0.3), [p.para(`…and ${moreText}`, 13, { color: d.gray })], { anchor: "ctr" });
       y += inch(0.35);
     }
     p.callout("Day Totals", GRID.margin, Math.min(y + GRID.gapSmall, ctx.bottom - totalsH), GRID.contentW, totalsH, totals);
@@ -1051,7 +1101,7 @@ const DRAW = {
     const colW = Math.floor((area.cx - colGap * (cols - 1)) / cols);
     const rowH = Math.min(inch(0.86), Math.floor((area.cy - gap * (perCol - 1)) / perCol));
     const harnessNames = rows.map((r) => (r.harness ? harnessShortName(r.harness) : ""));
-    const tagW = Math.max(0, ...harnessNames.map((name) => (name ? p.measureWidth(name, 11) + inch(0.4) : 0)));
+    const tagW = Math.max(0, ...harnessNames.map((name) => (name ? p.measureWidth(name, 12) + inch(0.4) : 0)));
     const minutesW = inch(0.9);
     rows.forEach((r, i) => {
       const col = Math.floor(i / perCol);
@@ -1066,7 +1116,7 @@ const DRAW = {
       const textX = x + inch(0.26) + size + inch(0.18);
       const textW = colW - (textX - x) - minutesW - (tagW ? tagW + inch(0.2) : 0) - inch(0.1);
       p.text(`Agenda ${r.n}`, textX, y, textW, rowH, [p.head(r.label, 16, { min: 12 })], { anchor: "ctr", insets: { l: 0, t: inch(0.03), r: 0, b: inch(0.03) } });
-      if (harnessNames[i]) p.pill(`Agenda ${r.n} Harness`, x + colW - minutesW - inch(0.1) - inch(0.05) - tagW, y + (rowH - inch(0.32)) / 2, harnessNames[i], colors.fill, { h: inch(0.32), sizePt: 11, w: tagW, line: colors.fill });
+      if (harnessNames[i]) p.pill(`Agenda ${r.n} Harness`, x + colW - minutesW - inch(0.1) - inch(0.05) - tagW, y + (rowH - inch(0.32)) / 2, harnessNames[i], colors.fill, { h: inch(0.32), sizePt: 12, w: tagW, line: colors.fill });
       p.text(`Agenda ${r.n} Minutes`, x + colW - minutesW - inch(0.1), y, minutesW, rowH, [p.para(`${r.minutes} min`, 13, { color: d.gray, align: "r" })], { anchor: "ctr" });
     });
     if (total.length) p.callout("Total", GRID.margin, ctx.bottom - totalH, GRID.contentW, totalH, total);
