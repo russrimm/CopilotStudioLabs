@@ -40,6 +40,10 @@ export const ACCOUNT_CONTROL_SELECTORS = Object.freeze([
   "[aria-label^='Switch environment' i]",
   "[aria-label*='current environment' i]",
   "button[aria-label*='profile' i][aria-label*='account' i]",
+  // The side bar of Microsoft 365 Copilot ends with a button named "<the person>, Work account" (also School and Personal), which shows the signed-in person's name.
+  "[aria-label$=', Work account' i]",
+  "[aria-label$=', School account' i]",
+  "[aria-label$=', Personal account' i]",
   "img[alt*='profile picture' i]",
   "[class*='userPhoto' i]",
   "[class*='AccountManager' i]",
@@ -86,6 +90,9 @@ export const ENVIRONMENT_NAME_SOURCE = "^.{1,60}\\s\\([Dd]efault\\)$";
 /** The heading of a list of a person's own items or chats: Recent, Your recent, Last opened, Pinned, Chat history, the dated groups of a history. */
 export const LIST_HEADING_SOURCE = "^(?:recents?|your recent(?: \\w+)?|recent (?:chats|agents|apps|items|files|conversations|searches)|recently (?:opened|used|visited)|last opened|pinned(?: chats| agents| items)?|chat history|conversation history|your chats|chats|conversations|yesterday|previous \\d+ days|last \\d+ days|earlier)$";
 
+/** The heading of a list of a person's own items that only counts inside a navigation landmark (a side bar): Copilot's Projects. Elsewhere "Projects" is an ordinary page heading. */
+export const NAV_LIST_HEADING_SOURCE = "^(?:projects|your projects)$";
+
 /** Replace anything sensitive in a string (used before text is sent to the portal as evidence). */
 export function scrubSensitiveText(text, terms = []) {
   return String(text ?? "")
@@ -114,7 +121,7 @@ export function scrubSensitiveText(text, terms = []) {
  * (1 when the people rules could not run or the page changed too often to keep covered). It must stay self-contained: Playwright
  * serializes it into the browser.
  */
-export async function maskSensitiveInPage({ selectors, pattern, flags, greetingSource, chipSource, planSource, environmentSource, listHeadingSource, people = null, watch = false }) {
+export async function maskSensitiveInPage({ selectors, pattern, flags, greetingSource, chipSource, planSource, environmentSource, listHeadingSource, navListHeadingSource = "^$", people = null, watch = false }) {
   const FILL = "#6b7280";
   const KEY = Symbol.for("capture.redaction.watch");
   const HEADER = 150;
@@ -290,9 +297,11 @@ export async function maskSensitiveInPage({ selectors, pattern, flags, greetingS
 
     // Lists of the person's own items: cover the item text and keep the layout (the heading, the rows, and the spacing stay).
     const headingRe = new RegExp(listHeadingSource, "i");
+    const navHeadingRe = new RegExp(navListHeadingSource, "i");
     const HEADING_TAG = /^H[1-6]$/;
     const isHeading = (el) => HEADING_TAG.test(el.tagName) || el.getAttribute("role") === "heading";
-    const KEEP = /^(?:see all|view all|show more|show less|more|clear|new chat|new agent|search|filter)$/i;
+    const KEEP = /^(?:see all|view all|show more|show less|more|clear|new chat|new agent|new project|add project(?: here)?|search|filter)$/i;
+    const issues = new Set();
     const coverTexts = (container, from, stopAtHeading = true, keep = KEEP, headingMatch = headingRe) => {
       let found = 0;
       let drawn = false;
@@ -331,12 +340,92 @@ export async function maskSensitiveInPage({ selectors, pattern, flags, greetingS
       const coverable = container && container !== document.body && small(container.getBoundingClientRect());
       return coverable ? coverTexts(container, node, true, keep, headingMatch) : { found: 1, drawn: false };
     };
+    // The rows that follow a list heading, read in the order the page shows them, wherever they sit in the page's markup: a heading in a side bar is often several wrappers away from its
+    // rows, so the nearest wrapper that holds two items is not always the list. A row is a link, a list item, a tree item, or an option; the walk stops at the next list heading, at
+    // a control that is not a row (the footer of a side bar), and at any other text. It reports whether it ended somewhere that proves the list is over, and how many of the rows
+    // that are in the picture it covered.
+    const LANDMARK = "nav,[role='navigation'],aside,[role='complementary']";
+    const ROW = "a[href],[role='link'],li,[role='listitem'],[role='treeitem'],[role='option'],[role='menuitem']";
+    const CONTROL = "button,[role='button'],input,select,summary,[role='switch'],[role='tab']";
+    // Whether the text of a node is in the picture: it has a box (a hidden element has none), what an ancestor clips is left out, and the box is inside the window.
+    const inPicture = (node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = clipRect(range.getBoundingClientRect(), node.parentElement);
+      return Boolean(box) && box.width >= 2 && box.height >= 2 && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth;
+    };
+    const rowsAfter = (headNode, scope) => {
+      const out = { found: 0, viewFound: 0, viewCovered: 0, clean: false };
+      let stopped = false;
+      for (let i = nodes.indexOf(headNode) + 1; i < nodes.length; i += 1) {
+        if (out.found >= 80) {
+          stopped = true;
+          break;
+        }
+        const node = nodes[i];
+        const text = node.nodeValue.trim();
+        const parent = node.parentElement;
+        if ((scope && !scope.contains(node)) || headingRe.test(text) || navHeadingRe.test(text)) {
+          out.clean = true;
+          stopped = true;
+          break;
+        }
+        if (KEEP.test(text)) continue;
+        const inHeading = Boolean(parent.closest("h1,h2,h3,h4,h5,h6,[role='heading']"));
+        if (!parent.closest(ROW) || inHeading) {
+          const control = inHeading ? null : parent.closest(CONTROL);
+          if (control) {
+            // A symbol, or a button inside a row that has one link, belongs to that row. A button with a word of its own among many links (Settings and more, an account button) is the footer of a side bar: the list is over.
+            const links = control.parentElement ? control.parentElement.querySelectorAll("a[href],[role='link']").length : 0;
+            if (!/\p{L}{3,}/u.test(text) || links === 1) continue;
+            out.clean = true;
+          }
+          // Any other text (a heading, a paragraph) may or may not belong to the list, so the list is not proven to be over.
+          stopped = true;
+          break;
+        }
+        const visibleNow = inPicture(node);
+        const drawn = coverNode(node, 0, node.nodeValue.length);
+        out.found += 1;
+        if (visibleNow) {
+          out.viewFound += 1;
+          if (drawn) out.viewCovered += 1;
+        }
+      }
+      // The page ended: nothing follows the last row.
+      if (!stopped) out.clean = true;
+      return out;
+    };
+    const rowsUnder = (node) => {
+      const scope = node.parentElement.closest(LANDMARK);
+      const bounded = rowsAfter(node, scope);
+      // Rows that sit outside the landmark that holds the heading (a heading in one region, its list in the next) are looked for in the page.
+      return scope && !bounded.found ? rowsAfter(node, null) : bounded;
+    };
     for (const node of nodes) {
-      if (!headingRe.test(node.nodeValue.trim())) continue;
-      const result = listUnder(node, KEEP, headingRe);
-      if (!result || !result.found) continue;
+      const text = node.nodeValue.trim();
+      const isList = headingRe.test(text);
+      // "Projects" is a list of the person's own items in a side bar (Copilot), and a page heading elsewhere (the Foundry projects list), so it counts only inside a navigation landmark.
+      const isNavList = !isList && navHeadingRe.test(text) && Boolean(node.parentElement.closest(LANDMARK)) && !node.parentElement.closest(IN_TABLE);
+      if (!isList && !isNavList) continue;
+      const old = isList ? listUnder(node, KEEP, headingRe) : null;
+      if (isList && !old) continue;
+      const walk = rowsUnder(node);
+      const oldFound = Boolean(old && old.found);
+      if (!walk.viewFound && !oldFound) continue;
+      // A list that is not in the picture (a hidden one, one scrolled out of the window) has nothing to hide there.
+      if (!walk.viewFound && !inPicture(node) && !(old && old.drawn)) continue;
       lists += 1;
-      if (result.drawn) listsMasked += 1;
+      let masked;
+      if (walk.viewFound) {
+        masked = walk.viewCovered === walk.viewFound && (walk.clean || Boolean(old && old.drawn));
+        if (walk.viewCovered < walk.viewFound) issues.add("rows-not-covered");
+        else if (!masked) issues.add("list-end-unclear");
+      } else {
+        masked = Boolean(old.drawn);
+        if (!masked) issues.add("no-rows-reached");
+      }
+      if (masked) listsMasked += 1;
     }
     // A table that lists the person's agents or files by when they were last opened: every body cell is covered, the header stays.
     for (const table of document.querySelectorAll("table,[role='grid'],[role='table']")) {
@@ -715,7 +804,7 @@ export async function maskSensitiveInPage({ selectors, pattern, flags, greetingS
         failedPeople = 1;
       }
     }
-    return { masked, controls, texts, lists, listsMasked, people: peopleFound, peopleMasked, unrecognized, failed: failedPeople };
+    return { masked, controls, texts, lists, listsMasked, people: peopleFound, peopleMasked, unrecognized, failed: failedPeople, listIssues: [...issues] };
   };
 
   // Keeping the page covered: any change covers again in the same task (a microtask runs before the browser paints), so no frame
@@ -922,6 +1011,7 @@ const MASK_ARGS = (terms, watch) => {
     planSource: PLAN_CHIP_SOURCE,
     environmentSource: ENVIRONMENT_NAME_SOURCE,
     listHeadingSource: LIST_HEADING_SOURCE,
+    navListHeadingSource: NAV_LIST_HEADING_SOURCE,
     people: { ...PEOPLE_ARGS },
     watch,
   };
@@ -930,7 +1020,9 @@ const MASK_ARGS = (terms, watch) => {
 /** What the frames reported, added up: counts are summed, `failed` is set when any frame could not run the people rules. */
 const sumRedaction = (results) => {
   const total = (key) => results.reduce((sum, r) => sum + Number(r?.[key] || 0), 0);
-  return { masked: total("masked"), controls: total("controls"), lists: total("lists"), listsMasked: total("listsMasked"), people: total("people"), peopleMasked: total("peopleMasked"), unrecognized: total("unrecognized"), failed: results.some((r) => r?.failed) ? 1 : 0 };
+  // Short codes that say why a list was not covered (a fixed list written in the page script); they go to the companion's trace, never to the portal.
+  const listIssues = [...new Set(results.flatMap((r) => (Array.isArray(r?.listIssues) ? r.listIssues : [])).filter((code) => /^[a-z][a-z-]{2,30}$/.test(code)))].slice(0, 6);
+  return { masked: total("masked"), controls: total("controls"), lists: total("lists"), listsMasked: total("listsMasked"), people: total("people"), peopleMasked: total("peopleMasked"), unrecognized: total("unrecognized"), failed: results.some((r) => r?.failed) ? 1 : 0, listIssues };
 };
 
 /**

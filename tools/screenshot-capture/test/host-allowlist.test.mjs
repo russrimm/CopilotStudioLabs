@@ -365,6 +365,6 @@ test("S16: the automation launcher (--launch=playwright) never opens a port: Pla
   }
 });
 
-test("the version is 1.8.8", () => {
-  assert.equal(COMPANION_VERSION, "1.8.8");
+test("the version is 1.8.9", () => {
+  assert.equal(COMPANION_VERSION, "1.8.9");
 });

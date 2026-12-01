@@ -135,14 +135,14 @@
       "whyItMatters": "Agent Builder is the fastest no-code way to tailor Microsoft 365 Copilot to a scenario. Learning to describe the agent, review its Configure tab, and test it on the Try it tab is the base for every other task.",
       "concepts": [
         "Agent Builder builds declarative agents by natural language, manual configuration on the **Configure** tab, or from a template. Natural language is available only when your Microsoft 365 language is one of the available languages.",
-        "The New agent start screen is a conversation, not a form: it shows the heading **Build your own specialist agent**, a message box named **Message Agent Builder** with **Add and manage sources**, a **Skip** button, and the **Templates** and **My agents** tabs. It has no **Describe** or **Configure** tab, although Learn still describes both. Where Learn and the screen differ, these steps follow the screen.",
+        "The New agent start screen is a conversation, not a form: it shows a message box named **What would you like help with** with **Add and manage sources**, a **Skip** button, the **Templates** and **My agents** tabs, and template buttons such as **Plan My Day template**. It has no **Describe** or **Configure** tab, although Learn still describes both. An earlier version of this screen showed the heading **Build your own specialist agent** and called the box **Message Agent Builder**; follow the name your screen shows. Where Learn and the screen differ, these steps follow the screen.",
         "The **Configure** tab holds Name (30 characters), Icon, Model, Description (1,000 characters), Instructions (8,000 characters), Knowledge, and Starter Prompts. Starter prompts have no minimum number.",
         "You can build agents from microsoft365.com/chat, office.com/chat, and the Teams desktop and web client, on both the Work and Web options. Agent Builder is not available on mobile.",
         "Agent Builder does not support authoring actions that integrate external services; copy the agent to Copilot Studio or choose a pro-code route."
       ],
       "steps": [
         "In Microsoft 365 Copilot, select **Agents** in the side bar, and then select **New agent** in the **Agents menu** that opens. Learn words this entry as **New agent** in the left pane, or as **Agents & Skills** then **New agent**; follow the name your side bar shows. Confirm you have a Microsoft 365 Copilot license or pay-as-you-go billing (see the licensing topic).",
-        "On the **Build your own specialist agent** screen, type in the **Message Agent Builder** box what the agent should do and who it helps, and send it.",
+        "On the New agent start screen, type in the **What would you like help with** box (earlier versions call it **Message Agent Builder**) what the agent should do and who it helps, and send it.",
         "Accept or adjust the refinements that Agent Builder suggests, and keep refining in chat. Select **Add and manage sources** in the chat box (Learn calls it the plus sign) to add knowledge sources.",
         "Open the **Configure** tab and review the prepopulated Name, Description, Instructions, Knowledge, and Starter Prompts.",
         "Prefer manual setup? Select **Skip** at the top right of the start screen instead (Learn calls it **Skip to configure**) and fill in the fields yourself.",
@@ -165,7 +165,7 @@
           "filename": "dca-new-agent-page.png",
           "section": "build",
           "instructions": [
-            "Show the New agent start screen in Microsoft 365 Copilot with the heading **Build your own specialist agent**, the **Skip** button, and the **Templates** tab, before you type a description in the message box."
+            "Show the New agent start screen in Microsoft 365 Copilot with the **What would you like help with** box, the **Skip** button, and the **Templates** tab, before you type a description in the message box."
           ]
         },
         {
@@ -441,7 +441,7 @@
       ],
       "steps": [
         "In Microsoft 365 Copilot, select **Agents** in the side bar (Learn calls it **Agents & Skills**), then **New agent** in the **Agents menu**.",
-        "In the **Message Agent Builder** text box, ask for a reusable workflow, for example an agent that writes release notes with a skill that groups changes into Features, Fixes, and Other and formats a Markdown changelog.",
+        "In the **What would you like help with** text box (earlier versions call it **Message Agent Builder**), ask for a reusable workflow, for example an agent that writes release notes with a skill that groups changes into Features, Fixes, and Other and formats a Markdown changelog.",
         "On the **Configure** tab, confirm a skill was created, then select it to review its details.",
         "If no skill was added, package one as a .zip containing SKILL.md (with name and description in the front matter) and any resources or scripts.",
         "On the **Configure** tab, expand **Skills**, select **Add**, and upload the complete .zip.",

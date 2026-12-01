@@ -53,7 +53,7 @@ import { HARNESS_LABELS, harnessPlan } from "./harness.mjs";
 import { forgetClassicPage, harnessGapMessage, orderByHarness, wantedHarness, workPageOf } from "./harness-run.mjs";
 import { startAgainLines } from "./start-hint.mjs";
 
-export const COMPANION_VERSION = "1.8.8";
+export const COMPANION_VERSION = "1.8.9";
 export const MIN_NODE_MAJOR = 20;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_NAME = ".companion.json";
@@ -689,6 +689,11 @@ export async function captureShot({ page, shot, assetsDir, screenshotsDir, env, 
         // The page can change after the first pass; the last pass is the one the picture shows, so its report replaces the first.
         const final = await clearOverlays(livePage);
         if (final && evidence.redaction) evidence.redaction = { ...evidence.redaction, ...final };
+        // What the mask covered, as counts and short codes only (never text), so a picture sent to review for an uncovered list can be explained from the trace.
+        if (evidence.redaction && trace && typeof trace.event === "function") {
+          const r = evidence.redaction;
+          trace.event("redaction", { shot: shot.filename, masked: r.masked, controls: r.controls, lists: r.lists, listsMasked: r.listsMasked, people: r.people, peopleMasked: r.peopleMasked, unrecognized: r.unrecognized, failed: r.failed, listIssues: r.listIssues });
+        }
       },
     };
     const outcome = await executePlaywrightLabShot({

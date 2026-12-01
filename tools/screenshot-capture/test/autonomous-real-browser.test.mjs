@@ -221,7 +221,8 @@ for (const [name, site] of VARIANTS) {
 
 test("Agent Builder, which has no direct address, is reached through the Agents menu and New agent; every screen nobody read stops with its reason. A SharePoint site is captured automatically", { skip, timeout: 240_000 }, async () => {
   // The pretend Microsoft 365 Copilot is shaped like the real one read on 2026-11-27 (fixtures/fake-m365-copilot-site.mjs): Agents is a side bar button that opens a flyout dialog with a New agent link.
-  const m365 = createFakeM365CopilotSite();
+  // The side bar is the one of 2026-12-01 (Projects, Recent chats with a link and a More button per row, the account button): its lists must be covered in the picture, or the picture goes to review.
+  const m365 = createFakeM365CopilotSite({ sideBar: "deep" });
   const builder = await startScenario({ repoDir: REPO, siteInstance: m365, lab: { products: ["m365-copilot-agent-builder"], features: ["dca-agent-builder-first-agent", "dca-write-agent-instructions", "dca-agent-builder-knowledge"] } });
   try {
     await builder.call("PUT", "/api/capture/consent", READ_ONLY);
@@ -230,6 +231,7 @@ test("Agent Builder, which has no direct address, is reached through the Agents 
     assertClean(out, { person: 7 });
     assert.equal(count(out.rows, "captured"), 1, out.lines.join("\n"));
     assert.equal(out.rows.find((r) => r.filename === "dca-new-agent-page.png").status, "captured");
+    assert.deepEqual(out.rows.find((r) => r.filename === "dca-new-agent-page.png").verification?.reasons || [], [], "no check asks a person to look at the picture (the lists of chats and projects were covered)");
     const stopped = out.rows.filter((r) => r.status === "needs-you");
     assert.deepEqual(stopped.map((r) => r.filename).sort(), ["dca-configure-tab-prepopulated.png", "dca-instructions-field.png", "dca-instructions-test-result.png", "dca-knowledge-section.png", "dca-knowledge-sources-added.png", "dca-knowledge-test-result.png", "dca-try-it-response.png"]);
     for (const row of stopped) {
