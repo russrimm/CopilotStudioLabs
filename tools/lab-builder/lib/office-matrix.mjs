@@ -191,7 +191,7 @@ const LARGE_LAB = {
   features: [
     "create-agent", "agent-instructions", "generative-orchestration", "model-selection", "publish-agent", "test-agent",
     "topics", "entities-variables", "adaptive-cards", "power-fx", "knowledge-sharepoint", "knowledge-files-web",
-    "connector-tools", "prompt-tools", "mcp-servers",
+    "connector-tools", "prompt-tools", "mcp-servers", "agent-flows", "connected-agents", "knowledge-dataverse", "alm-solutions",
   ],
   includeKnowledgeCheck: true,
 };

@@ -22,6 +22,7 @@ import {
   writeMatrixFiles,
 } from "../../tools/lab-builder/lib/office-matrix.mjs";
 import { prepareOpenXmlValidator, runOpenXmlValidator } from "../../tools/lab-builder/lib/openxml-validator.mjs";
+import { auditPptx, formatQaProblems } from "../../tools/lab-builder/lib/deck-qa.mjs";
 
 process.env.LAB_BUILDER_VENDOR_DOCS = "off";
 process.env.LAB_BUILDER_LINK_CHECK = "off";
@@ -129,6 +130,20 @@ test("every PPTX and DOCX export in the matrix passes the strict package checks"
     if (problems.length) failures.push(`${c.kind} ${c.id} (${c.label}):\n    ${[...new Set(problems)].slice(0, 6).join("\n    ")}`);
   }
   assert.deepEqual(failures, [], `\n${failures.join("\n")}`);
+});
+
+test("every PPTX in the matrix, the large decks included, passes the deck design QA (text fit, minimum size, overlap, alt text, contrast)", () => {
+  const problems = [];
+  let slides = 0;
+  let largest = 0;
+  for (const c of matrix.cases.filter((x) => x.kind === "pptx")) {
+    const report = auditPptx(c.buffer);
+    slides += report.slides;
+    largest = Math.max(largest, report.slides);
+    for (const p of report.problems) problems.push({ ...p, slide: `${c.id} ${p.slide}` });
+  }
+  assert.ok(slides > 2000 && largest >= 200, `${slides} slides audited, the largest deck has ${largest}`);
+  assert.deepEqual(problems, [], formatQaProblems(problems));
 });
 
 test("the matrix covers branding with PNG and JPEG logos, images, special characters, large decks, ZIP bundles, and facilitator guides", () => {
