@@ -13,8 +13,7 @@
 //
 // The verdict uses view A.
 
-import { CAUSES } from "../../screenshot-capture/causes.mjs";
-import { CAUSE_CLASS, classOfCause, remediationOf } from "./classify.mjs";
+import { CAUSE_CLASS, classOfCause, remediationOf, titleOfCause } from "./classify.mjs";
 import { reasonLabel } from "./reasons.mjs";
 
 export const PASS_OVERALL = 0.8;
@@ -89,7 +88,7 @@ export function computeStats(combinations, { dry = false } = {}) {
   for (const row of rows) {
     if (row.outcome === "success") continue;
     const key = row.outcome === "review" ? "needs-review" : row.cause || "unknown";
-    if (!causeRows.has(key)) causeRows.set(key, { cause: key, title: key === "needs-review" ? "A picture was taken and needs a person to accept it" : (CAUSES[key]?.title || CAUSES.unknown.title), class: key === "needs-review" ? "review" : classOfCause(key), count: 0, example: row.slot, products: new Set(), reasonKeys: new Map() });
+    if (!causeRows.has(key)) causeRows.set(key, { cause: key, title: key === "needs-review" ? "A picture was taken and needs a person to accept it" : titleOfCause(key), class: key === "needs-review" ? "review" : classOfCause(key), count: 0, example: row.slot, products: new Set(), reasonKeys: new Map() });
     const entry = causeRows.get(key);
     entry.count += 1;
     entry.products.add(groupOf(row));

@@ -144,7 +144,8 @@ export const BUILTIN_RECIPES = Object.freeze(
         { id: "agents-menu-shown", action: "verify", say: "Checking that the Agents menu dialog is open", target: { role: "dialog", name: "Agents menu", within: "any" }, skipIfPresent: AGENT_BUILDER_START_MARK, timeoutMs: 6000 },
         { id: "new-agent-open", action: "open-nav", say: "Opening New agent in the Agents menu", target: { role: "link", name: "New agent", within: "dialog" }, expect: { urlPath: "/agents/new" }, skipIfPresent: AGENT_BUILDER_START_MARK, timeoutMs: 12_000 },
         { id: "builder-address", action: "wait-for", say: "Checking that the address is the New agent page", expect: { urlPath: "/agents/new" }, timeoutMs: 15_000 },
-        { id: "builder-start-shown", action: "verify", say: "Checking that the New agent start screen is showing", target: { name: "Build your own specialist agent", alt: ["Message Agent Builder"], within: "any" }, timeoutMs: 20_000 },
+        // One long look instead of two: a second attempt of a check that only waits is the same wait again (a real run spent 40 seconds here, twice, and found neither control).
+        { id: "builder-start-shown", action: "verify", say: "Checking that the New agent start screen is showing", target: { name: "Build your own specialist agent", alt: ["Message Agent Builder"], within: "any" }, timeoutMs: 30_000, retries: 0 },
       ],
     },
   ].map((recipe) => Object.freeze({ ...recipe, steps: recipe.steps })),

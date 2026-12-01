@@ -325,6 +325,29 @@ function joinNames(names) {
 }
 
 /**
+ * Which products a job is about to open that the connected companion has no saved sign-in for. A product with no saved sign-in opens a browser window on the person's computer
+ * at its first screenshot and waits there (up to ten minutes) for the sign-in; saying so when the job is queued lets the person do it first, in one step, instead of finding
+ * the job stopped at a sign-in page. Null when every product is already signed in (or the shots open none).
+ * @param {object[]} shots the shots that will run (a shot held back for an address or left to a person is not one of them)
+ * @param {string[]} signedInProducts what the companion reports
+ */
+export function signInReadiness(shots, signedInProducts = [], labelFor = (id) => id) {
+  const signedIn = new Set(Array.isArray(signedInProducts) ? signedInProducts : []);
+  const counts = new Map();
+  for (const shot of Array.isArray(shots) ? shots : []) {
+    const id = shot?.authProfile || shot?.product || "copilot-studio";
+    if (!signedIn.has(id)) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  if (!counts.size) return null;
+  const products = [...counts].map(([id, count]) => ({ id, label: cleanText(labelFor(id), 80) || id, count }));
+  const names = joinNames(products.map((p) => p.label));
+  return {
+    products,
+    message: `Your computer has no saved sign-in for ${names} yet. The first screenshot opens a browser window and waits there for you to sign in (up to ten minutes). To do it first, select “Choose which account to use” in the Screenshot Center, sign in once, and then start the capture.`,
+  };
+}
+
+/**
  * Which products need a sign-in on the person's computer, from the shots that ended `auth-required`.
  * Returns null when no shot needs one. `message` is the sentence to show: what to do, then how many shots to retry.
  */
@@ -703,12 +726,17 @@ export function createJobStore({
       const status = SHOT_STATUSES.includes(shot.status) ? shot.status : null;
       if (row && status) {
         const wasTerminal = TERMINAL_SHOT_STATUSES.has(row.status);
+        const wasRunning = row.status === "running";
         if (!wasTerminal || status === row.status || status === "failed" || status === "auth-required" || status === "needs-account") {
           row.status = status;
         }
+        // The companion repeats "running" with each progress line ("Opening the Agents menu", "Typing a sample question"): only the first one is a start. Counting every line made a normal
+        // slot look as if it had been tried two or three times, and moved its start time to its last progress line.
         if (status === "running") {
-          row.attempts += 1;
-          row.startedAt = iso();
+          if (!wasRunning) {
+            row.attempts += 1;
+            row.startedAt = iso();
+          }
         } else if (TERMINAL_SHOT_STATUSES.has(status)) {
           row.finishedAt = iso();
           job.claim.resumes = 0;

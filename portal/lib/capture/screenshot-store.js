@@ -61,7 +61,7 @@ import {
 import { findLibrarySlot, isLibrarySlotName, labSlotFilenames, libraryShotIndex, listLibrarySlots, listUnrecordedLibraryPictures } from "./plan.js";
 import { cleanText, readJson, writeBytesAtomic, writeJsonAtomic } from "./store-util.js";
 import { summarizeVerification, verifyUpload } from "./verify-upload.js";
-import { HARNESS_SHORT, harnessGapMessage, harnessLabel, isSpecificHarness, libraryName, normalizeHarness, pictureFitsSlot, pictureHarnessLabel } from "../../../tools/screenshot-capture/harness.mjs";
+import { HARNESS_SHORT, harnessGapMessage, harnessHostProof, harnessLabel, isSpecificHarness, libraryName, normalizeHarness, pictureFitsSlot, pictureHarnessLabel } from "../../../tools/screenshot-capture/harness.mjs";
 import { derivedHarnessReasons, reviewStagedHarness, withHarnessReasons, wrongHarnessRefusal } from "./harness-review.js";
 
 const REFRESH_DELAY_MS = 2500;
@@ -543,7 +543,10 @@ export function createScreenshotStore({ generatedRoot, captureDir, capturedDirs,
     const need = normalizeHarness(slot?.harness);
     if (!isSpecificHarness(need)) return null;
     const proven = verification?.evidence?.harness;
-    return makeHarnessStamp(need, proven && proven.id === need ? "landmarks" : "person");
+    if (proven && proven.id === need) return makeHarnessStamp(need, "landmarks");
+    // A screen outside any agent has no landmarks: the companion's host proof is recorded as its own, weaker kind.
+    const hostProof = !proven && harnessHostProof({ wanted: need, reached: verification?.evidence?.harnessReached, finalUrl: verification?.evidence?.finalUrl });
+    return makeHarnessStamp(need, hostProof ? "host" : "person");
   }
 
   function commit(target, filename, bytes, { verification, source, capturedAt, callouts, defer, jobId = null, intent = "capture", extras = {} }) {

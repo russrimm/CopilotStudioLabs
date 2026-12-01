@@ -25,7 +25,8 @@ import { buildLabChecklist, renderChecklistMarkdown } from "../lib/capture/check
 import { buildDryPlan, formatDryPlan } from "../lib/capture/dry-plan.js";
 import { buildLabJobPlan, buildLibraryJobPlan, findLibrarySlot } from "../lib/capture/plan.js";
 import { assessPictures, FLAGS } from "../lib/capture/picture-integrity.js";
-import { sha256Hex, shareVerdict } from "../lib/capture/library-share.js";
+import { sha256Hex, makeHarnessStamp, harnessProofOf, shareVerdict } from "../lib/capture/library-share.js";
+import { reviewStagedHarness } from "../lib/capture/harness-review.js";
 import { buildLibraryExport, importLibraryZip } from "../lib/capture/library-transfer.js";
 import { verifyImage } from "../../tools/screenshot-capture/image-verify.mjs";
 import { makePng } from "../../tools/screenshot-capture/test/fixtures/png.mjs";
@@ -238,7 +239,7 @@ test("the capture plan carries each shot's harness, the switch step and the proo
   assert.equal(plan.shots.find((s) => s.filename === "create-agent-describe.png").capture.setup?.source, "builtin:cs.agents.create-options");
   assert.ok(!plan.shots.find((s) => s.filename === "copilot-studio-home.png").capture.setup, "a reused picture of the same feature opens no menu");
   assert.ok(!plan.shots.find((s) => s.filename === "agent-overview.png").capture.setup, "an agent screen is built by the walkthrough, not by a plan recipe");
-  assert.equal(plan.shots.find((s) => s.filename === "copilot-studio-home.png").capture.harness.proof, "None by content: this screen is outside the agent (Home or the Agents list), so only the address host is checked, and the picture is saved for review so a person accepts it.", "Home cannot be proven by what it shows");
+  assert.equal(plan.shots.find((s) => s.filename === "copilot-studio-home.png").capture.harness.proof, "None by content: this screen is outside the agent (Home or the Agents list), so the host of the experience it is taken in is checked instead, and that host proof is stamped on the picture.", "Home cannot be proven by what it shows");
   assert.match(plan.shots.find((s) => s.filename === "agent-overview.png").capture.harness.proof, /^A tab strip with Overview/);
   for (const shot of plan.shots) {
     assert.equal(shot.harness, "standard");
@@ -454,6 +455,25 @@ test("a picture is shared only when it is recorded as taken in the slot's harnes
   assert.equal(shareVerdict({ ...base, record: check("microsoft-copilot") }).code, "wrong-harness");
   assert.equal(shareVerdict({ ...base, record: { ...check("standard"), sha256: "someone-elses" } }).code, "harness-not-recorded", "a stamp belongs to exact bytes");
   assert.equal(shareVerdict({ ...base, slot: { product: "copilot-studio", harness: null }, record: check(null) }).ok, true, "a slot with no harness needs none");
+});
+
+test("a screen outside any agent taken on its experience's host is stamped by host, the portal reads its staged picture as fine, and an agent page still needs its landmarks", () => {
+  const host = "copilotstudio.preview.microsoft.com";
+  const reached = { version: 2, id: "standard", scope: "environment", host, via: "click-path", proven: false };
+  const staged = (finalUrl, harnessReached = reached) => ({ meta: { evidence: { finalUrl, ...(harnessReached ? { harnessReached } : {}) } } });
+  const home = reviewStagedHarness({ slotHarness: "standard", ...staged(`https://${host}/environments/e/home`) });
+  assert.deepEqual([home.code, home.source, home.found, home.canAccept], ["ok", "host", "standard", true]);
+  assert.equal(reviewStagedHarness({ slotHarness: "standard", ...staged(`https://${host}/environments/e/home`, null) }).code, "harness-unproven", "no record of how it was reached");
+  assert.equal(reviewStagedHarness({ slotHarness: "standard", ...staged("https://copilotstudio.microsoft.com/environments/e/home") }).code, "harness-unproven", "the picture is not on the host it was reached on");
+  assert.equal(reviewStagedHarness({ slotHarness: "standard", ...staged(`https://${host}/environments/e/bots/0f6c2d9a-3a54-4a64-8c61-5b1d7a2e9c11/overview`) }).code, "harness-unproven", "an agent page needs its landmarks");
+  // The stamp keeps its own kind, and a library slot accepts it like the others.
+  const stamp = makeHarnessStamp("standard", "host");
+  assert.equal(stamp.proof, "host");
+  const bytes = png(82);
+  const record = { sha256: sha256Hex(bytes), state: "accepted", level: "pass", ok: true, redaction: { applied: true, masked: 1 }, harness: stamp };
+  assert.equal(harnessProofOf(record, sha256Hex(bytes)), "host");
+  assert.equal(shareVerdict({ filename: "x.classic.png", bytes, slot: { product: "copilot-studio", harness: "standard" }, record, intent: "capture" }).ok, true);
+  assert.equal(makeHarnessStamp("standard", "made-up").proof, "person", "an unknown kind is never kept");
 });
 
 test("pictures saved under a plain name are listed as not recorded, never used, tagged with one click, and travel in the library ZIP as they are", async () => {

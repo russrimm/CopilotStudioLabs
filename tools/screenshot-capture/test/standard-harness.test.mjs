@@ -242,7 +242,7 @@ test("Settings links of a Standard agent are chosen by the words of the picture,
 
 test("one plain line says what is about to be taken: the harness, the host, the agent, and the proof", () => {
   assert.equal(takingLine({ wanted: "standard", address: "https://copilotstudio.preview.microsoft.com/environments/x/bots/y/overview", agentName: "Classic shots - Team", landmarks: ["Overview", "Knowledge", "Tools"] }), "Taking this picture in the Standard (Classic) harness: copilotstudio.preview.microsoft.com, agent Classic shots - Team, proof: Overview, Knowledge, Tools");
-  assert.equal(takingLine({ wanted: "standard", address: "https://copilotstudio.preview.microsoft.com/environments/x/agents", outsideAgent: true }), "Taking this picture in the Standard (Classic) harness: copilotstudio.preview.microsoft.com, no agent (a screen outside the agent), proof: none by content, so the picture is saved for review");
+  assert.equal(takingLine({ wanted: "standard", address: "https://copilotstudio.preview.microsoft.com/environments/x/agents", outsideAgent: true }), "Taking this picture in the Standard (Classic) harness: copilotstudio.preview.microsoft.com, no agent (a screen outside the agent), proof: none by content, so the host of the experience is checked instead");
   assert.equal(takingLine({ wanted: "microsoft-copilot", address: "https://copilotstudio.microsoft.com/environments/x/agents/y", landmarks: ["Build", "Preview", "Evaluate", "Monitor"] }), "Taking this picture in the Microsoft Copilot harness: copilotstudio.microsoft.com, agent (your own agent), proof: Build, Preview, Evaluate, Monitor");
   assert.equal(takingLine({ wanted: null }), "");
 });

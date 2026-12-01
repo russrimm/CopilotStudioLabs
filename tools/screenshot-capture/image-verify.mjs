@@ -13,7 +13,7 @@ import zlib from "node:zlib";
 import { cleanExpectedLabels, labelIsVisible, visibleWordSet } from "./labels.mjs";
 import { PLACEHOLDER_MESSAGE, detectPlaceholder } from "./placeholder-detect.mjs";
 import { assessLanding } from "./targets.mjs";
-import { HARNESS_LABELS, HARNESS_MIN_COMPANION, harnessReview, isSpecificHarness, normalizeHarness, sanitizeHarnessProof, sanitizeHarnessReached } from "./harness.mjs";
+import { HARNESS_LABELS, HARNESS_MIN_COMPANION, harnessHostProof, harnessReview, isSpecificHarness, normalizeHarness, sanitizeHarnessProof, sanitizeHarnessReached } from "./harness.mjs";
 
 export const IMAGE_LIMITS = Object.freeze({
   maxBytes: 8 * 1024 * 1024,
@@ -597,8 +597,9 @@ export function verifyImage(bytes, options = {}) {
     if (options.requireProof && isSpecificHarness(wantedHarness)) {
       if (!evidence.harness) {
         const review = harnessReview({ slotHarness: wantedHarness, proof: null, finalUrl: evidence.finalUrl });
+        // A screen outside any agent has no landmarks to read; it is accepted on the host proof (see harnessHostProof), never on the address alone.
         if (review.code === "wrong-harness") reasons.push(reason("wrong-harness", "fail", review.message));
-        else reasons.push(reason("harness-unproven", "warn", harnessUnprovenMessage({ wanted: wantedHarness, reached: evidence.harnessReached, addressAgrees: review.addressAgrees })));
+        else if (!harnessHostProof({ wanted: wantedHarness, reached: evidence.harnessReached, finalUrl: evidence.finalUrl })) reasons.push(reason("harness-unproven", "warn", harnessUnprovenMessage({ wanted: wantedHarness, reached: evidence.harnessReached, addressAgrees: review.addressAgrees })));
       } else if (evidence.harness.id !== wantedHarness) {
         reasons.push(reason("wrong-harness", "fail", `This picture was taken in the ${HARNESS_LABELS[evidence.harness.id]}, but this screenshot needs the ${HARNESS_LABELS[wantedHarness]}, so it was not saved.`));
       }

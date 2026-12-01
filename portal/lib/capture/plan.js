@@ -133,7 +133,7 @@ function toPlanShot(raw, { authProfile, product, startUrl, steps, callouts, inst
   const agent = agentDescriptor(src, capture, { agentSource, agentFallback, stage });
   // Whether the computer takes this shot by itself (and how), or the one reason it needs a person. A library slot is read with its slot description (its kind), as a lab's own shot is.
   const readAs = meta ? classifyShot({ ...full, product: product ?? src.product, callouts, instructions }, { values }) : capture;
-  let automation = sanitizeAutomation(describeAutomation({ ...full, product: product ?? src.product, callouts, instructions }, { capture: readAs, labels: expectedLabelsForShot({ callouts, instructions }, { extra: capture.landmarks || [] }) }));
+  let automation = sanitizeAutomation(describeAutomation({ ...full, product: product ?? src.product, callouts, instructions }, { capture: readAs, labels: expectedLabelsForShot({ callouts, instructions }, { extra: capture.landmarks || [] }), scratch: walkthroughBuilds }));
   // A screen deeper than the page its address opens, with no recipe (a shared or built-in one, or labels to open) to reach it, is not
   // photographed as it stands: the page that happens to be open is the product's start page. It is left to a person, for the same plain
   // reason the computer gives when it meets the shot (a from-scratch capture of Copilot Studio is the exception: its walkthrough builds the screen).

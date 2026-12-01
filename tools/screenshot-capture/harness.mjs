@@ -320,7 +320,7 @@ export const HARNESS_PROOF = Object.freeze({
 });
 
 /** The proof line of a shot whose screen is outside any agent (Home, the Agents list): its content proves nothing, so only the address host is checked. */
-export const HARNESS_PROOF_ENVIRONMENT = "None by content: this screen is outside the agent (Home or the Agents list), so only the address host is checked, and the picture is saved for review so a person accepts it.";
+export const HARNESS_PROOF_ENVIRONMENT = "None by content: this screen is outside the agent (Home or the Agents list), so the host of the experience it is taken in is checked instead, and that host proof is stamped on the picture.";
 
 /** The proof line a plan prints for one shot: the harness's landmark, or the host-only note for a screen outside any agent. */
 export function harnessProofFor(harness, scope = "agent") {
@@ -407,10 +407,10 @@ export const CREATE_OPTIONS = Object.freeze({
 /**
  * The rule for a screen outside any agent (Home, the Agents list). Such a screen looks the same in every harness and the "More options" menu is the same
  * everywhere, so NOTHING on it proves the harness. It is taken in the experience that matches the lab's harness (Standard: on the preview host after the
- * switch; Microsoft Copilot: on the default address), stamped with the address host and how the page was reached, and never counted as proven: it is
- * saved for review, so a person looks at it and accepts it.
+ * switch; Microsoft Copilot: on the default address), stamped with the address host and how the page was reached. When the picture's own address is on that host, the
+ * host proof (`harnessHostProof`) stands in for the landmarks it does not have; any other picture of such a screen is saved for review, so a person looks at it and accepts it.
  */
-export const ENVIRONMENT_SCREEN_RULE = "A screen outside the agent (Home, the Agents list) cannot be proven by what it shows. It is taken in the experience that matches the lab's harness (Standard (Classic): on copilotstudio.preview.microsoft.com after the switch; Microsoft Copilot: on copilotstudio.microsoft.com), stamped with the address host and how the page was reached, and saved for review so a person accepts it.";
+export const ENVIRONMENT_SCREEN_RULE = "A screen outside the agent (Home, the Agents list) cannot be proven by what it shows. It is taken in the experience that matches the lab's harness (Standard (Classic): on copilotstudio.preview.microsoft.com after the switch; Microsoft Copilot: on copilotstudio.microsoft.com) and stamped with the address host and how the page was reached. When the picture's own address is on that host, this host proof stands in for the landmarks it does not have (a weaker proof, given to these screens only; an agent page still needs its landmarks); otherwise it is saved for review so a person accepts it.";
 
 /**
  * What the capture plan says for a harness: the step that gets the page into it, and the landmark that proves it. `switch` is false for a
@@ -576,6 +576,31 @@ export function harnessReview({ slotHarness, proof = null, finalUrl = "" } = {})
     return { code: "harness-unproven", found: null, source: null, addressAgrees: true, message: "" };
   }
   return { code: "harness-unproven", found: null, source: null, addressAgrees: false, message: "" };
+}
+
+/**
+ * The host proof of a screen OUTSIDE any agent (Home, the Agents list and its create menu). Nothing on such a screen tells one harness from another
+ * (observed 2026-11-24: it looks the same in every experience), so it carries no landmarks and no picture of it can be wrong in a way a person could see. What can
+ * be shown is that the companion took it in the experience the lab needs: it reached the page by the harness's own path (the classic switch for Standard, the default
+ * address for Microsoft Copilot), and the picture's own final address is on the host of that experience (never an agent page, and never another host).
+ * This is a weaker proof than landmarks, so it is its own kind ("host"), it is given to these screens only, and an agent page (a tab strip, side navigation) still
+ * needs its landmarks. Standard and Microsoft Copilot only; Customer Conversation has no host of its own.
+ * @returns {{id: string, host: string, via: string}|null} null when the picture does not qualify (it then goes to review as before)
+ */
+export function harnessHostProof({ wanted, reached, finalUrl } = {}) {
+  const need = normalizeHarness(wanted);
+  if (need !== STANDARD && need !== MICROSOFT_COPILOT) return null;
+  const record = sanitizeHarnessReached(reached);
+  if (!record || record.id !== need) return null;
+  if (experienceHostKind(record.host) !== (need === STANDARD ? "classic" : "default")) return null;
+  let host;
+  try {
+    host = new URL(String(finalUrl ?? "").trim()).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (host !== record.host || harnessFromAddress(finalUrl)) return null;
+  return { id: need, host: record.host, via: record.via };
 }
 
 // ── Practice agent names (added by the companion) ──────────────────────────

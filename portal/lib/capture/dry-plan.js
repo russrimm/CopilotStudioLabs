@@ -59,7 +59,7 @@ export function buildDryPlan(plan) {
         objects.get(id).shots.push(shot.filename);
       }
     } else {
-      manual.push({ filename: shot.filename, caption: text(shot.caption, 160), ...harnessOf(shot), reason: shot.harnessGap ? "harness-gap" : a.reason || "unseen", reasonLabel: shot.harnessGap ? "The module is not written for the lab's harness" : a.reasonLabel || REASONS[a.reason]?.label || "", why: shot.harnessGap ? text(shot.harnessGapNote, 300) : a.why || "", steps: (a.manual || []).slice(0, 6) });
+      manual.push({ filename: shot.filename, caption: text(shot.caption, 160), ...harnessOf(shot), reason: shot.harnessGap ? "harness-gap" : a.reason || "unseen", reasonLabel: shot.harnessGap ? "The module is not written for the lab's harness" : a.reasonLabel || REASONS[a.reason]?.label || "", why: shot.harnessGap ? text(shot.harnessGapNote, 300) : a.why || "", ...(a.detail && !shot.harnessGap ? { specific: true } : {}), steps: (a.manual || []).slice(0, 6) });
     }
   }
   const reasons = Object.keys(REASONS)
@@ -129,7 +129,7 @@ export function formatDryPlan(dry) {
     for (const o of dry.objects) lines.push(`  - ${o.label}: ${o.shots.join(", ")}`);
   } else lines.push("", "Nothing is added to the practice agent for these screenshots beyond what the lab itself builds.");
   lines.push("", "Stays with a person:");
-  for (const m of dry.manual) lines.push(`  - ${m.filename}${m.harnessLabel ? ` (${m.harnessLabel})` : ""}: ${m.reasonLabel}`);
+  for (const m of dry.manual) lines.push(`  - ${m.filename}${m.harnessLabel ? ` (${m.harnessLabel})` : ""}: ${m.reasonLabel}${m.specific && m.why ? `. ${m.why}` : ""}`);
   if (dry.gaps.length) {
     lines.push("", "Not written for the lab's harness (reported, never captured in another harness):");
     for (const g of dry.gaps) lines.push(`  - ${g.filename}: ${g.note}`);

@@ -8,7 +8,8 @@ import { cleanup, main } from "../run.mjs";
 import { normalizePlan } from "../lib/plan.mjs";
 import { createPortalClient } from "../lib/portal-client.mjs";
 import { findLeaks, guardText, safeFilename, scrub } from "../lib/redact.mjs";
-import { createResultsStore } from "../lib/results-store.mjs";
+import { createResultsStore, RESUME_DONE } from "../lib/results-store.mjs";
+import { UNMEASURED_STATUSES } from "../lib/stats.mjs";
 import { PreflightError, preflight, runMatrix } from "../lib/runner.mjs";
 import { createClock, createFakePortal, jobFrame, shotRow } from "./fixtures/fake-portal.mjs";
 
@@ -285,6 +286,25 @@ test("a combination that needs the owner's own agent is skipped, with the way to
     assert.ok(!JSON.stringify(results).includes("Example agent"), "the agent's name is not saved");
   } finally {
     withAgent.done();
+  }
+});
+
+test("a combination for a product the companion has no saved sign-in for is not started, says what to do, and is tried again on resume", async () => {
+  // The pretend companion reports a saved sign-in for copilot-studio only.
+  const thePlan = planWith({ fdy: { products: ["ai-foundry"], harness: null }, cs: {} });
+  const run = harness({}, { thePlan });
+  try {
+    const results = await run.run();
+    const byId = Object.fromEntries(results.combinations.map((c) => [c.id, c]));
+    assert.equal(byId.fdy.status, "needs-sign-in");
+    assert.match(byId.fdy.notes[0], /no saved sign-in for ai-foundry/);
+    assert.match(byId.fdy.notes[0], /--setup-account/);
+    assert.equal(byId.cs.status, "finished", "a signed-in product is measured as usual");
+    assert.equal(run.portal.calls.filter((c) => c.name === "generate").length, 1, "no lab was built for the one that cannot sign in");
+    assert.ok(!UNMEASURED_STATUSES.includes("needs-sign-in"), "it is a missing setting, not a broken run");
+    assert.ok(!RESUME_DONE.includes("needs-sign-in"), "a resumed run tries it again");
+  } finally {
+    run.done();
   }
 });
 

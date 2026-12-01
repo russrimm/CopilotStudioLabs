@@ -5,10 +5,10 @@
 // change the owner's consent or capture settings, copy a picture, or keep any text from a page.
 
 import { CAUSES } from "../../screenshot-capture/causes.mjs";
-import { judgeShot, reviewReasonsOf } from "./classify.mjs";
+import { judgeShot, reviewReasonsOf, titleOfCause } from "./classify.mjs";
 import { generateRequest, jobRequest, needsOf, pickTopics, recommendRequests } from "./plan.mjs";
 import { safeCode, safeFilename, safePracticeName, scrub } from "./redact.mjs";
-import { reasonKeyOf, stepIdOf } from "./reasons.mjs";
+import { reasonKeyOf, reviewKeyOf, stepIdOf } from "./reasons.mjs";
 import { RESUME_DONE } from "./results-store.mjs";
 
 const TERMINAL_JOB = new Set(["done", "failed", "cancelled"]);
@@ -49,6 +49,12 @@ export function plannedMapOf(dryPlan) {
   return map;
 }
 
+/** The key of a picture that needs a person: its first picture check (a fixed code list), else what its notes say. */
+function checkKeyOrNotes(row, notes) {
+  const key = reviewKeyOf(reviewReasonsOf(row));
+  return key === "none" ? reasonKeyOf(...notes) : key;
+}
+
 /** The result rows of one job: only slot ids, statuses, cause codes, fixed-vocabulary reasons, counts, and seconds. */
 export function shotsFromJob(job, planned = new Map()) {
   return (Array.isArray(job?.shots) ? job.shots : []).map((row) => {
@@ -63,8 +69,8 @@ export function shotsFromJob(job, planned = new Map()) {
       outcome: judged.outcome,
       class: judged.class,
       cause: judged.cause ? safeCode(judged.cause, "unknown") : null,
-      reason: judged.cause ? CAUSES[judged.cause]?.title || CAUSES.unknown.title : null,
-      reasonKey: judged.outcome === "success" ? null : reasonKeyOf(...notes),
+      reason: judged.cause ? titleOfCause(judged.cause) : null,
+      reasonKey: judged.outcome === "success" ? null : judged.outcome === "review" || judged.cause === "person-checks" ? checkKeyOrNotes(row, notes) : reasonKeyOf(...notes),
       step: judged.outcome === "success" ? null : stepIdOf(row),
       review: judged.outcome === "review" ? reviewReasonsOf(row) : [],
       attempted: judged.attempted,
@@ -246,6 +252,15 @@ export async function runMatrix(opts) {
     if (!dry && !planOnly && need.ownAgent && !(tenant.agentName || tenant.agentUrl)) {
       entry.status = "skipped";
       entry.notes.push("Skipped: this combination uses your own existing agent, and no agent name or address was supplied (set CAPTURE_MATRIX_AGENT_NAME or CAPTURE_MATRIX_AGENT_URL).");
+      return;
+    }
+
+    // A product with no saved sign-in on the companion's computer would make its job wait for a person at a browser window (up to ten minutes before the first shot), and then
+    // fail, so the combination is not started: it needs a one-time sign-in first, and a later --resume run picks it up.
+    const unsigned = !dry && !planOnly && results.companion?.connected ? combo.products.filter((p) => !results.companion.signedInProducts.includes(p)) : [];
+    if (unsigned.length) {
+      entry.status = "needs-sign-in";
+      entry.notes.push(`Not started: the companion has no saved sign-in for ${unsigned.join(", ")}. Sign in once on the computer that runs the companion (start it with --setup-account, or capture one screenshot of that product by hand), then run again with --resume. Starting it now would hold the browser for up to ten minutes and end with every slot failing to sign in.`);
       return;
     }
 

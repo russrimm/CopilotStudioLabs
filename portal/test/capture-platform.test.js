@@ -32,7 +32,7 @@ import {
 } from "../lib/storage-config.js";
 import { isCaptureCompanionRequest } from "../lib/require-auth.js";
 import { createProfile } from "../lib/branding-profiles.js";
-import { createJobStore, normalizeJobRequest, validateCaptureEnv } from "../lib/capture/jobs.js";
+import { createJobStore, normalizeJobRequest, signInReadiness, validateCaptureEnv } from "../lib/capture/jobs.js";
 import { createPairingStore, normalizePairingCode } from "../lib/capture/pairing.js";
 import { buildLabJobPlan, buildLibraryJobPlan, sanitizePlanSteps } from "../lib/capture/plan.js";
 import { buildCompanionZip, COMPANION_FILES, COMPANION_LAUNCHER } from "../lib/capture/companion-zip.js";
@@ -513,6 +513,30 @@ test("job queue lifecycle persists claim, progress, results, events, and complet
   assert.equal(reopened.list().length, 1);
   assert.equal(reopened.get("job_0000000000000000"), null);
   assert.equal(reopened.get("../../etc/passwd"), null);
+});
+
+test("a shot is one attempt however many progress lines it reports, and its start time is its first", () => {
+  let clock = 1_700_000_000_000;
+  const store = createJobStore({ dir: tmp("jobs-attempts-"), now: () => clock });
+  const job = store.create({ target: { type: "lab", labId: "lab-a" }, scope: { mode: "missing", filenames: [], featureIds: [] }, env: {}, options: {}, plan: planShots(["a.png", "b.png"]), createdBy: "me@contoso.com" });
+  const device = { id: "dev_aaaaaaaaaaaa", name: "PC" };
+  store.claimNext(device);
+  const row = (name) => store.get(job.id).shots.find((s) => s.filename === name);
+  // The companion repeats "running" with each progress line while it works.
+  for (const text of ["Capturing.", "Opening the Agents menu", "Typing a sample question", "Waiting for the answer"]) {
+    store.reportProgress(job.id, device.id, { shot: { filename: "a.png", status: "running", message: text } });
+    clock += 5_000;
+  }
+  assert.equal(row("a.png").attempts, 1, "four progress lines are one attempt");
+  assert.equal(Date.parse(row("a.png").startedAt), 1_700_000_000_000, "it started at its first line, not its last");
+  store.recordShotResult(job.id, device.id, "a.png", { status: "captured", verification: { level: "pass" }, message: "ok" });
+  assert.equal(row("a.png").attempts, 1);
+  assert.equal(Date.parse(row("a.png").finishedAt) - Date.parse(row("a.png").startedAt), 20_000, "its length is the whole time it took");
+  // A shot that was paused and starts again is a second attempt.
+  store.reportProgress(job.id, device.id, { shot: { filename: "b.png", status: "running" } });
+  store.reportProgress(job.id, device.id, { shot: { filename: "b.png", status: "paused", cause: "browser-closed" } });
+  store.reportProgress(job.id, device.id, { shot: { filename: "b.png", status: "running" } });
+  assert.equal(row("b.png").attempts, 2);
 });
 
 test("job cancel stops a queued job now and a running job between shots; stale claims expire", () => {
@@ -1070,22 +1094,17 @@ test("the real companion code drives a whole job against the real portal over HT
   const home = tmp("e2e-companion-home-");
   const lines = [];
   const result = await runJob({ client, claimed, home, playwright: fake.playwright, log: (m) => lines.push(m), heartbeatMs: 60_000 });
-  assert.equal(result.tally.captured, 0, lines.join("\n"));
-  // Both pictures show a screen outside the agent (the Home page): no content proves which harness it was taken in, so each is saved for review and a person accepts it.
-  assert.equal(result.tally.needsReview, shots.length, lines.join("\n"));
+  assert.equal(result.tally.captured, shots.length, lines.join("\n"));
+  // Both pictures show a screen outside the agent (the Home page): no content proves which harness it was taken in, so the companion's host proof (the experience it took them in, on that
+  // experience's host) stands in for it, and the picture is saved with a stamp that says so.
+  assert.equal(result.tally.needsReview, 0, lines.join("\n"));
 
   const job = (await call(base, "GET", `/api/capture/jobs/${claimed.job.id}`)).json.job;
   assert.equal(job.status, "done");
-  assert.ok(job.shots.every((s) => s.status === "needs-review" && s.verification.redaction.applied && s.verification.reasons.some((r) => r.code === "harness-unproven")));
+  assert.ok(job.shots.every((s) => s.status === "captured" && s.verification.redaction.applied && !s.verification.reasons.some((r) => r.code === "harness-unproven")));
   let status = (await call(base, "GET", `/api/lab-builder/generated/${labId}/screenshots`)).json;
-  assert.equal(status.summary.captured, 0, "nothing is silently good");
-  assert.equal(status.summary.needsReview, shots.length);
-  for (const shot of shots) {
-    const accepted = await call(base, "POST", `/api/lab-builder/generated/${labId}/screenshots/${shot.filename}/accept`);
-    assert.equal(accepted.status, 200, accepted.text);
-  }
-  status = (await call(base, "GET", `/api/lab-builder/generated/${labId}/screenshots`)).json;
-  assert.equal(status.summary.captured, status.summary.total);
+  assert.equal(status.summary.captured, shots.length);
+  assert.equal(status.summary.needsReview, 0);
   assert.ok(status.shots.every((s) => s.captureSource === "companion" && s.verification.finalUrl.startsWith("https://")));
   assert.ok(existsSync(join(labDir, "screenshots", `${shots[0].filename.replace(/\.[^.]+$/, "")}.callouts.json`)) || claimed.shots.every((s) => !s.callouts.length), "callout positions are stored next to the lab's screenshots");
   assert.match(readFileSync(join(labDir, "index.html"), "utf8"), /data:image\/png;base64,/);
@@ -1108,6 +1127,18 @@ test("the hide-the-window choice reaches the companion exactly as the person mad
     await call(base, "POST", `/api/capture/jobs/${claimed.job.id}/cancel`);
     assert.equal((await companion.complete(claimed.job.id)).json.job.status, "cancelled");
   }
+});
+
+test("signInReadiness counts only the shots that will run, by their sign-in profile, and names nothing but the products", () => {
+  const shots = [{ product: "copilot-studio" }, { product: "copilot-studio" }, { product: "ai-foundry", authProfile: "ai-foundry" }, { product: "sharepoint-ai", authProfile: "sharepoint-ai" }];
+  const names = { "ai-foundry": "Microsoft Foundry", "sharepoint-ai": "SharePoint" };
+  const none = signInReadiness(shots, ["copilot-studio", "ai-foundry", "sharepoint-ai"], (id) => names[id] || id);
+  assert.equal(none, null);
+  const some = signInReadiness(shots, ["copilot-studio"], (id) => names[id] || id);
+  assert.deepEqual(some.products, [{ id: "ai-foundry", label: "Microsoft Foundry", count: 1 }, { id: "sharepoint-ai", label: "SharePoint", count: 1 }]);
+  assert.match(some.message, /no saved sign-in for Microsoft Foundry and SharePoint yet/);
+  assert.equal(signInReadiness([], []), null);
+  assert.equal(signInReadiness([{ product: "copilot-studio" }], [], (id) => id).products[0].id, "copilot-studio");
 });
 
 test("a job carries the tenant addresses of a brand profile or of the lab's own brand customization", async () => {

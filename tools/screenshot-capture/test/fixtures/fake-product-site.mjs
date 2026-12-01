@@ -180,6 +180,10 @@ export function createFakeProductSite(options = {}) {
     accountDecoy: false,
     // "More create options" itself opens the Account dialog (needs `accountDecoy`): the click opened a dialog that is not the create menu.
     createMenuOpensAccount: false,
+    // "More create options" is drawn but ignores every click until this many ms after the page loaded (the list is still hydrating: a real Agents list swallowed early clicks, 2026-12-01).
+    createMenuDeadMs: 0,
+    // (harnessMode) The Test panel's message box is on the page but takes no typing until this many ms after the page loaded (a real classic Test panel took about 7 seconds, 2026-12-01).
+    chatBoxDeadMs: 0,
     ...options,
   };
   const stats = { pages: [], writes: [], dangers: [], views: [], blocked: [], aborted: 0, loginPages: 0, promoVisits: 0, appsNewVisits: 0, adminVisits: 0, answers: 0, cookieAccepts: 0, builderOpens: 0, directBuilderVisits: 0, classicClicks: 0, feedbackSkips: 0, feedbackSubmits: 0, rootVisits: 0, menuOpens: 0, popups: 0, createMenuOpens: 0, accountOpens: 0, createPicks: [], redirects: 0, instructions: [] };
@@ -273,7 +277,8 @@ export function createFakeProductSite(options = {}) {
 
   // Everything a click can do, in one delegated handler, so pages that fill in their content later (innerHTML never runs scripts) still work.
   const CLIENT = `(function(){
-var CFG=window.__fake||{};
+var CFG=window.__fake||{}; window.__pageAt=Date.now();
+if(CFG.chatBoxDeadMs){document.addEventListener('input',function(e){var el=e.target; if(el&&el.id==='chat-input'&&Date.now()-window.__pageAt<CFG.chatBoxDeadMs){el.value=''}},true)}
 function $(id){return document.getElementById(id)}
 function post(path,body){return fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})}).then(function(r){return r.json().catch(function(){return {}})})}
 function ask(bot,text){
@@ -343,7 +348,7 @@ document.addEventListener('click',function(e){
   else if(act==='create-blank'){post('/__write/create-start',{env:env}).then(function(){location.href=location.origin+'/environments/'+env+'/agents/new'})}
   else if(act==='create-agent'){var nm=$('agent-name'); post('/__write/create-agent',{env:env,name:nm?nm.value:'',kind:t.getAttribute('data-kind')||'',host:location.hostname}).then(function(d){if(d.url)location.href=d.url; else if(d.id)location.href=location.origin+'/environments/'+env+'/bots/'+d.id+'/overview'})}
   else if(act==='open-agent'){location.href=t.getAttribute('data-url')}
-  else if(act==='create-menu-open'){var cm=$('create-menu'); if(cm) cm.hidden=!cm.hidden; post('/__experience/create-menu',{})}
+  else if(act==='create-menu-open'){if(CFG.createMenuDeadMs&&Date.now()-(window.__pageAt||0)<CFG.createMenuDeadMs) return; var cm=$('create-menu'); if(cm) cm.hidden=!cm.hidden; post('/__experience/create-menu',{})}
   else if(act==='account-open'){var ad=$('account-dialog'); if(ad) ad.hidden=!ad.hidden; post('/__experience/account-open',{})}
   else if(act==='create-pick'){var kind=t.getAttribute('data-kind'); post('/__experience/create-pick',{kind:kind}).then(function(){ if(kind==='customer') return; location.href=location.origin+'/environments/'+env+'/agents/new?kind='+kind })}
   else if(act==='tab-genai'){document.querySelectorAll('[role=tab]').forEach(function(x){x.setAttribute('aria-selected',String(x.id==='tab-genai'))});$('panel').innerHTML='<h2>Orchestration</h2><p>Use generative AI orchestration for your agent&#39;s responses?</p><label><input type="radio" name="o" checked> Yes</label> <label><input type="radio" name="o"> No</label>'}
@@ -407,7 +412,7 @@ if(CFG.leavePrompt){window.addEventListener('beforeunload',function(e){if(window
     const lateJs = late ? `setTimeout(function(){${late}},${Number(lateMs) || Number(config.lateTextMs) || 600});` : "";
     const cookieHtml = config.cookieBanner ? `<script>if(document.cookie.indexOf('cookies_ok=1')<0){document.body.insertAdjacentHTML('beforeend',${JSON.stringify(cookieBanner)})}</script>` : "";
     const data = ` data-bot="${esc(agent?.id || "")}" data-env="${esc(envId)}"`;
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>${STYLE}</head><body${data}>${initial}<script>window.__fake=${JSON.stringify({ chatDelayMs: config.chatDelayMs, chatStreamMs: config.chatStreamMs, leavePrompt: config.leavePrompt, flakyKnowledge: config.flakyKnowledge, shadowDialog: config.shadowDialog, licenseOnPublish: config.licenseOnPublish, quotaOnSave: config.quotaOnSave, stayOnNew: config.stayOnNew, feedback: config.feedback, harnessMode: config.harnessMode, classicOpens: config.classicOpens, previewHost: FAKE_HOSTS.previewStudio, defaultEnv: FAKE_ENV_ID, editorIgnoresInput: config.editorIgnoresInput, saveClosesEditor: config.saveClosesEditor, viewModeTextbox: config.viewModeTextbox })}</script><script>${CLIENT}</script><script>setTimeout(function(){${fill};if(window.__layoutTabs)window.__layoutTabs();${lateJs}},${Number(delay) || 0})</script>${cookieHtml}</body></html>`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>${STYLE}</head><body${data}>${initial}<script>window.__fake=${JSON.stringify({ chatDelayMs: config.chatDelayMs, chatStreamMs: config.chatStreamMs, leavePrompt: config.leavePrompt, flakyKnowledge: config.flakyKnowledge, shadowDialog: config.shadowDialog, licenseOnPublish: config.licenseOnPublish, quotaOnSave: config.quotaOnSave, stayOnNew: config.stayOnNew, feedback: config.feedback, harnessMode: config.harnessMode, classicOpens: config.classicOpens, previewHost: FAKE_HOSTS.previewStudio, defaultEnv: FAKE_ENV_ID, editorIgnoresInput: config.editorIgnoresInput, saveClosesEditor: config.saveClosesEditor, viewModeTextbox: config.viewModeTextbox, createMenuDeadMs: config.createMenuDeadMs, chatBoxDeadMs: config.chatBoxDeadMs })}</script><script>${CLIENT}</script><script>setTimeout(function(){${fill};if(window.__layoutTabs)window.__layoutTabs();${lateJs}},${Number(delay) || 0})</script>${cookieHtml}</body></html>`;
   }
   function delayFor(name) {
     return Number.isFinite(config.delays[name]) ? config.delays[name] : config.defaultDelayMs;

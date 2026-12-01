@@ -122,19 +122,22 @@ export function harnessStampOf(record, sha256) {
 }
 
 /**
- * How the harness stamp of `harnessStampOf` was proven: "landmarks" (the companion read the tabs of the page), "person" (a person said so),
+ * How the harness stamp of `harnessStampOf` was proven: "landmarks" (the companion read the tabs of the page), "host" (a screen outside any agent that the companion took
+ * in the experience the slot needs, see harnessHostProof), "person" (a person said so),
  * or "library" (it came with a library picture). Null when there is no stamp for these exact bytes.
- * @returns {"landmarks"|"person"|"library"|null}
+ * @returns {"landmarks"|"host"|"person"|"library"|null}
  */
 export function harnessProofOf(record, sha256) {
   if (!harnessStampOf(record, sha256)) return null;
   const proof = String(record?.harness?.proof || "");
-  return ["landmarks", "person", "library"].includes(proof) ? proof : "person";
+  return HARNESS_PROOF_KINDS.includes(proof) ? proof : "person";
 }
 
-/** A harness stamp for a saved check: the harness, how it was proven, and when. `proof` is "landmarks" (the companion read the page), "person" (a person said so), or "library". */
+const HARNESS_PROOF_KINDS = Object.freeze(["landmarks", "host", "person", "library"]);
+
+/** A harness stamp for a saved check: the harness, how it was proven, and when. `proof` is "landmarks" (the companion read the page), "host" (a screen outside any agent, by its host), "person" (a person said so), or "library". */
 export function makeHarnessStamp(id, proof, at = new Date().toISOString()) {
-  return { id: normalizeHarness(id), proof: ["landmarks", "person", "library"].includes(proof) ? proof : "person", at };
+  return { id: normalizeHarness(id), proof: HARNESS_PROOF_KINDS.includes(proof) ? proof : "person", at };
 }
 
 /**

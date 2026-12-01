@@ -2829,14 +2829,19 @@ guesses; these observations replace them, and 1.8.1 is built on them:
 - **Stamping.** The upload carries `evidence.harness` (`{ version: 2, id, proof: "landmarks", landmarks, switched, wanted, host, via }`), and
   the portal stamps the picture with the harness it was **actually** taken in, not the one that was hoped for. Proof for the wrong harness is
   rejected (`422 wrong-harness`); no proof at all goes to review (`harness-unproven`).
-- **Screens outside an agent (Home, the Agents list): not provable by content.** They show no agent tabs, and the Open classic experience
-  menu item is offered everywhere, so nothing on them proves the harness. The rule: such a screen is taken in the experience that matches the
-  lab's harness (Standard labs on the preview address after the switch, Microsoft Copilot labs on the default address); the address host is
-  checked and can only **refuse** (a Standard screen on the default host, or a Microsoft Copilot screen on the preview host, is not taken);
-  and the picture is stamped with the host and how the page was reached (`evidence.harnessReached`, `proven: false`). The portal saves it with
-  the review reason *harness-unproven*, so **a person accepts it**; it is never silently good. The dry plan, the Screenshot Center, and the
-  companion README state this rule. In **guided mode** the person drives the browser and the companion only reads, so it never clicks the
-  switch there; it proves the harness at the agent screens and sends the rest to review the same way. Companion status causes:
+- **Screens outside an agent (Home, the Agents list): the host proof.** They show no agent tabs, and the Open classic experience
+  menu item is offered everywhere, so nothing on them proves the harness by content (and they look the same in every harness). The rule: such a
+  screen is taken in the experience that matches the lab's harness (Standard labs on the preview address after the switch, Microsoft Copilot
+  labs on the default address); the address host is checked and can **refuse** (a Standard screen on the default host, or a Microsoft Copilot
+  screen on the preview host, is not taken); and the picture is stamped with the host and how the page was reached (`evidence.harnessReached`).
+  Since companion 1.8.7 that record is accepted as the **host proof** (`harnessHostProof` in `harness.mjs`) when all of this holds: the
+  harness is Standard or Microsoft Copilot, the record names the same harness, the host is that experience's own host, the picture's own final
+  address is on that host, and the address is not an agent page. The picture is then stamped with the proof kind `host` (weaker than
+  `landmarks`, and given to these screens only) and is no longer sent to review for its harness. An **agent page always needs its landmarks**
+  (a tab strip or side navigation): a host never proves it. Any other picture of an outside screen (no record, another host, Customer
+  Conversation) still gets the review reason *harness-unproven*, so a person accepts it. Before 1.8.7 every such picture went to review (6 of
+  the 13 pictures in the first real matrix run). In **guided mode** the person drives the browser and the companion only reads, so it never
+  clicks the switch there; it proves the harness at the agent screens and uses the host proof for the rest. Companion status causes:
   `wrong-harness`, `harness-unproven`, `harness-switch-failed`, `harness-gap`.
 - **Older companions.** A companion older than **1.8.0** sends no proof, so its pictures go to **review** (the same pattern as the earlier
   version gates), never straight into good pictures. A companion older than **1.8.1** is told to update, because it cannot follow the new tab
@@ -3017,12 +3022,12 @@ navigated to it and the harness is proven again. The companion keeps the Standar
 
 **One plain line per shot.** Before each harness-specific picture the run log says: *Taking this picture in the Standard (Classic) harness:
 copilotstudio.preview.microsoft.com, agent <practice agent name>, proof: <landmarks>*. For a screen outside an agent it says *no agent (a screen outside
-the agent), proof: none by content, so the picture is saved for review*.
+the agent), proof: none by content, so the host of the experience is checked instead*.
 
 **Create an agent.** The Standard lab's Create an agent pictures are what a Standard author does: the Agents list with the **More create options** menu open and
 **Agent, Standard** in view (`create-agent-describe.png`, recipe `cs.agents.create-options`: open the menu, check the option is offered, choose nothing), and
-the new agent's Overview page. A Home picture shows the shared Home, which looks the same in every harness; its review message says so and the lab step text
-does not claim it shows the Standard create flow. What the creation flow asks after **Agent, Standard** is still unverified.
+the new agent's Overview page. A Home picture shows the shared Home, which looks the same in every harness; its lab step text does not claim it shows the
+Standard create flow, and (companion 1.8.7) it is accepted on the host proof instead of waiting for review. What the creation flow asks after **Agent, Standard** is still unverified.
 
 **What is still unverified (labeled, not guessed).** The Add knowledge and Add a tool dialogs, the new evaluation form, the Monitor sessions list, the
 controls of the Settings pages (orchestration, moderation, grounding, Security, authentication), the Test panel's **More** menu and the activity map, the

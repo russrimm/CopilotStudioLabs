@@ -285,6 +285,8 @@ export function sanitizeStep(raw, index = 0, product = "", { internal = false } 
   // How long a control that is not on the page yet is waited for (a page that draws its buttons several seconds after its tabs).
   if (Number.isFinite(Number(raw.findMs))) step.findMs = Math.max(500, Math.min(60_000, Number(raw.findMs)));
   if (Number.isInteger(raw.retries) && raw.retries >= 0 && raw.retries <= 3) step.retries = raw.retries;
+  // A box that is on the page before it takes typing (a slow panel): a text that did not register is tried again until the same time `findMs` gives a missing control.
+  if (raw.patient === true && step.action === "type") step.patient = true;
   if (Number.isFinite(Number(raw.timeoutMs))) step.timeoutMs = Math.max(500, Math.min(60_000, Number(raw.timeoutMs)));
   step.tier = plannedTier(step, product);
   if (step.tier >= TIER.NEVER) return null;

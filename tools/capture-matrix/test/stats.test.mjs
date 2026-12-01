@@ -2,8 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { CAUSES } from "../../screenshot-capture/causes.mjs";
-import { CAUSE_CLASS, CLASSES, classOfCause, judgeShot, remediationOf, reviewReasonsOf } from "../lib/classify.mjs";
-import { reasonKeyOf, reasonLabel, stepIdOf } from "../lib/reasons.mjs";
+import { CAUSE_CLASS, CLASSES, PSEUDO_CAUSES, classOfCause, judgeShot, remediationOf, reviewReasonsOf, titleOfCause } from "../lib/classify.mjs";
+import { reasonKeyOf, reasonLabel, reviewKeyOf, stepIdOf } from "../lib/reasons.mjs";
+import { CLASSIC_UNSEEN_SLOTS, classicGapFor } from "../../screenshot-capture/scratch-recipes.mjs";
+import { AGENT_BUILDER_UNSEEN_SLOTS } from "../../screenshot-capture/recipes-builtin.mjs";
 import { PASS_GROUP, PASS_OVERALL, computeStats, computeVerdict, groupOf, percent } from "../lib/stats.mjs";
 import { plannedMapOf, practiceAgentsOf, secondsOf, shotsFromJob } from "../lib/runner.mjs";
 import { renderReport } from "../lib/report.mjs";
@@ -30,7 +32,7 @@ test("every cause the portal can report has a class and a reason, and every clas
   for (const code of Object.keys(CAUSES)) assert.ok(CAUSE_CLASS[code], `cause ${code} needs a line in CAUSE_CLASS`);
   for (const [code, [klass, why]] of Object.entries(CAUSE_CLASS)) {
     assert.ok(CLASSES.includes(klass), `${code}: ${klass}`);
-    assert.ok(CAUSES[code] || code === "harness-gap", `${code} is a cause the portal knows`);
+    assert.ok(CAUSES[code] || PSEUDO_CAUSES[code] || code === "harness-gap", `${code} is a cause the portal knows, or one this tool adds`);
     assert.ok(why.length > 20, `${code} has its reasoning written down`);
   }
   for (const code of Object.keys(CAUSES)) if (classOfCause(code) === "fixable") assert.ok(remediationOf(code).length > 5, `${code} names a kind of remedy`);
@@ -251,6 +253,50 @@ test("failure sentences become short keys from a fixed list, and unknown sentenc
   assert.match(reasonLabel("other"), /does not know/);
   assert.equal(stepIdOf({ setup: { failedStep: { id: "create-save" } } }), "create-save");
   assert.equal(stepIdOf({ setup: { failedStep: { id: "Has Spaces And Text" } } }), null);
+});
+
+test("every screen the companion stops on for lack of a recipe is named by its own key, never as a reason this tool does not know", () => {
+  // The messages of a stopped slot are the table's sentence plus "Use Retake guided, or upload the picture" (a row keeps at most 300 characters).
+  const tail = " Use “Retake guided”, or upload the picture.";
+  const keys = new Set();
+  for (const [file, sentence] of Object.entries(CLASSIC_UNSEEN_SLOTS)) {
+    const key = reasonKeyOf(`${sentence}${tail}`.slice(0, 300));
+    assert.equal(key, `standard-unseen:${file.replace(/\.png$/, "")}`, file);
+    assert.match(reasonLabel(key), /Standard: this screen was never seen/);
+    keys.add(key);
+  }
+  assert.equal(keys.size, Object.keys(CLASSIC_UNSEEN_SLOTS).length, "one key per slot, none shared");
+  for (const [file, sentence] of Object.entries(AGENT_BUILDER_UNSEEN_SLOTS)) {
+    const key = reasonKeyOf(`${sentence}${tail}`.slice(0, 300));
+    assert.ok(/^(?:agent-builder-unseen:|stops-)/.test(key), `${file}: ${key}`);
+  }
+  // The sentence the plan and the run share for a screen outside the table is named too.
+  for (const [stage, shot] of [["evaluate", { filename: "x.png", caption: "Create a new evaluation" }], ["knowledge", { filename: "x.png", caption: "The Knowledge tab" }], ["settings", { filename: "x.png", caption: "Memory settings" }]]) {
+    const gap = classicGapFor({ stage, shot });
+    assert.ok(gap && reasonKeyOf(gap) !== "other", `${stage}: ${reasonKeyOf(gap)}`);
+  }
+});
+
+test("a picture that was taken is named by its first picture check, and one the recipe always asks a person about is the computer's boundary", () => {
+  assert.equal(reviewKeyOf(["labels-missing", "recipe-review"]), "check:labels-missing");
+  assert.equal(reviewKeyOf(["recipe-review"]), "check:recipe-review");
+  assert.equal(reviewKeyOf(["harness-unproven", "labels-missing"]), "check:harness-unproven");
+  assert.equal(reviewKeyOf([]), "none");
+  assert.equal(reviewKeyOf(["Not A Code"]), "none");
+  for (const key of ["check:harness-unproven", "check:labels-missing", "check:recipe-review", "check:screen-unproven"]) assert.doesNotMatch(reasonLabel(key), /does not know/, key);
+  const j = (codes, status = "needs-review") => judgeShot(shotRow("a.png", status, { verification: { reasons: codes.map((code) => ({ code })) } }), { automatic: true });
+  const always = j(["recipe-review"]);
+  assert.deepEqual([always.outcome, always.class, always.cause], ["by-design", "by-design", "person-checks"]);
+  assert.equal(titleOfCause("person-checks"), PSEUDO_CAUSES["person-checks"]);
+  // Anything else a check found is still a picture a person has to look at, and counts against the computer.
+  assert.equal(j(["labels-missing", "recipe-review"]).outcome, "review");
+  assert.equal(j(["harness-unproven"]).outcome, "review");
+  assert.equal(j([]).outcome, "review");
+  const [row] = shotsFromJob({ shots: [shotRow("a.png", "needs-review", { verification: { reasons: [{ code: "labels-missing", message: "never kept" }, { code: "recipe-review", message: "never kept" }] } })] });
+  assert.deepEqual([row.outcome, row.reasonKey, row.review], ["review", "check:labels-missing", ["labels-missing", "recipe-review"]]);
+  const [boundary] = shotsFromJob({ shots: [shotRow("b.png", "needs-review", { verification: { reasons: [{ code: "recipe-review", message: "never kept" }] } })] });
+  assert.deepEqual([boundary.outcome, boundary.cause, boundary.reason, boundary.reasonKey], ["by-design", "person-checks", PSEUDO_CAUSES["person-checks"], "check:recipe-review"]);
+  assert.ok(!JSON.stringify([row, boundary]).includes("never kept"));
 });
 
 test("the report is plain text with the verdict, the three views, the tables, and no emojis", () => {

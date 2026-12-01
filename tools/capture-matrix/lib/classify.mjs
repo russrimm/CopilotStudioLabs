@@ -39,6 +39,7 @@ export const CAUSE_CLASS = Object.freeze({
   "unexpected-effect": ["by-design", "A click did something unexpected, so the capture stopped on purpose."],
   "harness-gap": ["by-design", "The module is not written for the lab's harness, so no picture is taken in another harness."],
   "no-recipe": ["by-design", "No steps reach this screen yet, and the computer does not photograph a start page for a deeper screen."],
+  "person-checks": ["by-design", "A picture was taken, and the recipe asks a person to confirm this kind of screen every time (a test trace, a citation, a refusal)."],
   "skipped-by-you": ["interrupted", "The person skipped this screen."],
   // Interrupted.
   stopped: ["interrupted", "The person stopped the capture."],
@@ -90,6 +91,16 @@ export function remediationOf(code) {
   return REMEDIATION[code] || "diagnostics (collect the companion trace for these shots)";
 }
 
+/** Causes this tool adds to the portal's own (a result the portal reports as a review, which this tool judges apart). */
+export const PSEUDO_CAUSES = Object.freeze({
+  "person-checks": "A picture was taken, and a person always confirms this kind of screen",
+});
+
+/** The portal's own title for a cause, or this tool's title for the causes it adds. */
+export function titleOfCause(code) {
+  return PSEUDO_CAUSES[code] || CAUSES[code]?.title || CAUSES.unknown.title;
+}
+
 /** Whether the portal knows this cause code. */
 export function isKnownCause(code) {
   return Object.prototype.hasOwnProperty.call(CAUSES, code);
@@ -119,7 +130,12 @@ export function judgeShot(row, planned = {}) {
   };
   if (status === "captured") return { ...base, cause: null, class: null, outcome: "success" };
   // A picture was taken but a person has to accept it. It is its own outcome, counted apart from both success and failure.
-  if (status === "needs-review") return { ...base, cause: cause || "rejected", class: null, outcome: "review" };
+  // One whose only check is the recipe's own request for a person (a test trace, a citation, a refusal: the computer cannot read these) is the computer's boundary, not a failure.
+  if (status === "needs-review") {
+    const checks = reviewReasonsOf(row);
+    if (checks.length && checks.every((c) => c === "recipe-review")) return { ...base, cause: "person-checks", class: "by-design", outcome: "by-design" };
+    return { ...base, cause: cause || "rejected", class: null, outcome: "review" };
+  }
   if (status === "manual-required") return settle(cause || "manual");
   if (status === "cancelled") return settle("stopped");
   if (status === "paused") return settle(cause === "browser-busy" ? "browser-busy" : cause === "stopped" ? "stopped" : "browser-closed");

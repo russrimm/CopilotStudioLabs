@@ -1442,8 +1442,10 @@ export function createExecutor(ctx) {
       // A control that is not on the page yet (a skeleton, a slow panel) is waited for, for a bounded time; one that was there but did nothing is tried again a couple of times.
       const lookedAt = record.attempts.slice(attemptsBefore);
       const nothingThere = ["open-nav", "select-tab", "reveal", "expand", "open-item", "open", "choose", "click", "confirm", "create", "close", "discard", "type", "send", "hover", "switch-experience"].includes(step.action) && lookedAt.length > 0 && lookedAt.every((a) => a.found === 0);
+      // A box that was found but took no typing yet (a Test panel that is slow to wake) is waited for like a control that is not there; a box that is read-only is not.
+      const slowBox = step.patient === true && step.action === "type" && !record.stopped && lookedAt.length > 0 && !lookedAt.some((a) => a.typedInto?.readOnly) && /did not register/.test(record.lastWhy?.why || "");
       missing = nothingThere;
-      if (nothingThere) {
+      if (nothingThere || slowBox) {
         if (now() - started >= findBudgetMs || ctx.shouldStop?.()) break;
         await sleep(500);
         continue;

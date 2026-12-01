@@ -40,9 +40,10 @@ test("e2e: with the agent address, every automatic screenshot is accepted on the
     const row = out.rows.find((r) => r.filename === filename);
     assert.equal(row.status, "needs-review", filename);
     // In this mode the computer sets nothing up, so the Agents list shows without its menu open: the labels of the menu are reported as missing, which is true and is why a person looks.
+    // The harness is no reason any more: a screen outside any agent is taken in the experience the lab needs, on that experience's host, and that is stamped on the picture (the host proof).
     const codes = row.verification.reasons.map((r) => r.code);
-    assert.ok(codes.includes("harness-unproven"), `${filename}: kept for a person because nothing proves its harness`);
-    assert.deepEqual(codes.filter((c) => c !== "harness-unproven" && c !== "labels-missing"), [], `${filename}: no other reason than the missing labels of the lab's later steps`);
+    assert.ok(!codes.includes("harness-unproven"), `${filename}: the host proof stands in for the landmarks an outside screen does not have`);
+    assert.deepEqual(codes.filter((c) => c !== "labels-missing"), [], `${filename}: no other reason than the missing labels of the lab's later steps`);
     assert.equal(judge(row).right, true, filename);
   }
   assert.deepEqual(out.site.stats.writes, [], "no publish, no create, nothing");
@@ -94,11 +95,11 @@ test("e2e: guided mode waits for a person at each screen, then verifies and uplo
   const t = tally(out.rows);
   assert.equal(t.landedWrong, 0);
   assert.equal(t.acceptedOnWrongScreen, 0);
-  // A person drives in guided mode and the companion only reads, so it can prove the harness only where the page shows an agent's own tabs or
-  // navigation. A screen outside any agent (Home, the start of Create) cannot be proven: its picture is saved for review, never as a good one.
+  // A person drives in guided mode and the companion only reads, so it proves the harness by an agent's own tabs or navigation where the page shows them. A screen outside any
+  // agent (Home, the start of Create) has none: it is taken on the host of the experience the lab needs, and that host proof is stamped on the picture instead.
   const reviewed = out.rows.filter((r) => r.status === "needs-review").map((r) => r.filename).sort();
-  assert.deepEqual(reviewed, ["copilot-studio-home.png", "create-agent-describe.png"], out.lines.join("\n"));
-  assert.equal(t.accepted, 7, out.lines.join("\n"));
+  assert.deepEqual(reviewed, [], out.lines.join("\n"));
+  assert.equal(t.accepted, 9, out.lines.join("\n"));
   const skipped = out.rows.filter((r) => r.status === "skipped");
   assert.deepEqual(skipped.map((r) => [r.filename, r.cause]), [["publish-confirmation.png", "skipped-by-you"]], "the person skipped the screen that would publish");
   assert.deepEqual(out.site.stats.writes, [], "nothing in the tenant was changed by the companion");

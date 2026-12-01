@@ -139,6 +139,28 @@ test("an older companion is asked to update before anything is queued", (t) => {
   p.jobs.cancel(ok.body.job.id);
 });
 
+test("a job for a product the computer has no saved sign-in for says so when it is queued, in one plain sentence, and a signed-in product says nothing", (t) => {
+  const p = platform(t);
+  p.saveConsent({ consented: true, level: "scratch" });
+  const code = p.pairing.createCode({ createdBy: "test" });
+  const paired = p.pairing.exchangeCode(code.code, { deviceName: "PC", companionVersion: SCRATCH_MIN_COMPANION });
+  p.pairing.heartbeat(paired.device.id, { companionVersion: SCRATCH_MIN_COMPANION, signedInProducts: [] });
+  const unsigned = p.queueJob(labJob());
+  assert.equal(unsigned.status, 201);
+  assert.deepEqual(unsigned.body.signIn.products.map((x) => x.id), ["copilot-studio"]);
+  assert.ok(unsigned.body.signIn.products[0].count >= 1);
+  assert.match(unsigned.body.signIn.message, /no saved sign-in for Microsoft Copilot Studio/);
+  assert.match(unsigned.body.signIn.message, /Choose which account to use/);
+  assert.ok(unsigned.body.message.includes(unsigned.body.signIn.message), "the answer the Screenshot Center shows carries the sentence");
+  assert.doesNotMatch(JSON.stringify(unsigned.body.signIn), /https?:|@/);
+  p.jobs.cancel(unsigned.body.job.id);
+  p.pairing.heartbeat(paired.device.id, { companionVersion: SCRATCH_MIN_COMPANION, signedInProducts: ["copilot-studio"] });
+  const signedIn = p.queueJob(labJob());
+  assert.equal(signedIn.status, 201);
+  assert.equal(signedIn.body.signIn, undefined, "a saved sign-in is never questioned");
+  p.jobs.cancel(signedIn.body.job.id);
+});
+
 test("what comes back about the practice agent keeps a name, a day, and the stages, and never an address or an id", () => {
   const kept = cleanScratch({ name: "Lab screenshots - Team https://copilotstudio.microsoft.com/environments/x/bots/y ada@contoso.com", createdAt: "2026-11-18", reused: true, environment: "set", stages: ["agent", "instructions", "bad stage!", "knowledge"], stopped: "Stopped at https://x.example.com/a" });
   assert.ok(!JSON.stringify(kept).includes("http") && !JSON.stringify(kept).includes("@"));

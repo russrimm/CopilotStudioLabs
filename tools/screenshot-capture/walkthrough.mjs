@@ -14,7 +14,7 @@ import { checkPublicWebsite, checkTypedText, limitWebsiteDepth } from "./guard.m
 import { AUTOMATION_VERSION, BLOCKER_REASON, FAMILIES, REASONS, describeFamily, detectFamily, shotFacts } from "./automation.mjs";
 import { PRACTICE_AGENT_PREFIXES, isSpecificHarness } from "./harness.mjs";
 import { AGENT_BUILDER_START_LANDMARKS, isAgentBuilderStartShot } from "./recipes-builtin.mjs";
-import { settingsTabFor } from "./scratch-recipes.mjs";
+import { classicGapFor, settingsTabFor } from "./scratch-recipes.mjs";
 
 export const PRACTICE_NAME_PREFIX = "Lab screenshots - ";
 export const SCRATCH_CONTEXT_VERSION = 1;
@@ -389,7 +389,7 @@ const withFamily = (found) => automatic({ via: "family", family: found.family, v
  * @param {object} shot a lab or library shot
  * @param {{capture?: {mode?: string}|null, labels?: string[]}} [options] `capture` is the shot's classification (portal); `labels` what the finished screen should show
  */
-export function describeAutomation(shot, { capture = null, labels = [] } = {}) {
+export function describeAutomation(shot, { capture = null, labels = [], scratch = false } = {}) {
   const product = String(capture?.product || shot?.product || "copilot-studio");
   const section = String(shot?.section || "").toLowerCase();
   const kind = String(shot?.kind || "").toLowerCase();
@@ -405,6 +405,13 @@ export function describeAutomation(shot, { capture = null, labels = [] } = {}) {
       const words = wordsOf(shot);
       const known = found.stage !== "settings" || /\bmemory\b/.test(words) || Boolean(settingsTabFor(words)) || /\b(?:agent details|identity|schema name|agent settings|settings dialog)\b/.test(words);
       result = known ? automatic({ via: "walkthrough" }) : person("unseen");
+    }
+    // Built from scratch, a screen of a Standard (Classic) agent that the practice-agent run stops on (a control or dialog never seen on a real tenant, or a Microsoft Copilot screen in a
+    // Standard lab) is told to the person now, with the same exact reason the computer gives when it meets the shot, instead of looking automatic and ending Needs you in the middle of
+    // the run. Its recipe family stays in the descriptor: "Retake guided" still takes the screen with it, and an existing agent (not built from scratch) runs the recipe as before.
+    if (scratch && result.state === "automatic" && found.scoped && String(shot?.harness || "").toLowerCase() === "standard") {
+      const gap = classicGapFor({ stage: found.stage, shot: { ...shot, product }, family: found.family || null });
+      if (gap) result = { ...result, state: "person", reason: "unseen", detail: gap.replace(/ Use “Retake guided”, or upload the picture\.$/, "") };
     }
   } else if (capture?.mode === "auto") result = automatic({ via: "address" });
   // The one Agent Builder screen a built-in recipe reaches (the New agent start screen): the Agents menu, then New agent, checked by its heading.
@@ -424,10 +431,12 @@ export function describeAutomation(shot, { capture = null, labels = [] } = {}) {
   return { ...result, ...(info ? { reasonLabel: info.label, why: info.why, manual: [...info.steps] } : {}), ...(plain.length ? { steps: plain } : {}) };
 }
 
-export function personAutomation(reason = "unseen") {
+export function personAutomation(reason = "unseen", detail = "") {
   const result = person(reason);
   const info = REASONS[result.reason];
-  return { ...result, reasonLabel: info.label, why: info.why, manual: [...info.steps] };
+  // A specific sentence (for example the exact control that was never seen) replaces the general one, so the person reads one plain reason up front.
+  const specific = clean(detail, 360);
+  return { ...result, reasonLabel: info.label, why: specific || info.why, manual: [...info.steps], ...(specific ? { detail: specific } : {}) };
 }
 
 const STATES = new Set(["automatic", "person"]);
@@ -465,7 +474,9 @@ export function sanitizeAutomation(raw) {
   if (info) {
     out.reasonLabel = info.label;
     out.noun = [...info.noun];
-    out.why = info.why;
+    const detail = out.reason === "unseen" ? list([raw.detail], 1, 360)[0] || "" : "";
+    out.why = detail || info.why;
+    if (detail) out.detail = detail;
     out.manual = list(raw.manual, 6, 200).length ? list(raw.manual, 6, 200) : [...info.steps];
   }
   const steps = list(raw.steps, 8, 200);

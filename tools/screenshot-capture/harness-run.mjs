@@ -80,7 +80,7 @@ export const provedLine = (id, landmarks) => `Proved the ${HARNESS_LABELS[id]}: 
 /**
  * The one plain line logged before every picture of a harness-specific slot, so a person watching sees exactly what is about to be taken and where:
  * "Taking this picture in the Standard (Classic) harness: copilotstudio.preview.microsoft.com, agent Classic shots - Team, proof: Overview, Knowledge, Topics".
- * A screen outside the agent has no proof by content: the line says so, and that the picture is saved for review.
+ * A screen outside the agent has no proof by content: the line says so, and that the host of the experience is checked instead.
  */
 export function takingLine({ wanted, address = "", agentName = "", landmarks = [], outsideAgent = false }) {
   const id = normalizeHarness(wanted);
@@ -88,7 +88,7 @@ export function takingLine({ wanted, address = "", agentName = "", landmarks = [
   const host = copilotHostOf(address) || "a Copilot Studio page";
   const agent = outsideAgent ? "no agent (a screen outside the agent)" : `agent ${String(agentName || "").trim() || "(your own agent)"}`;
   const seen = (Array.isArray(landmarks) ? landmarks : []).filter(Boolean);
-  const proof = outsideAgent ? "none by content, so the picture is saved for review" : seen.length ? seen.join(", ") : "not read";
+  const proof = outsideAgent ? "none by content, so the host of the experience is checked instead" : seen.length ? seen.join(", ") : "not read";
   return `Taking this picture in the ${HARNESS_LABELS[id]}: ${host}, ${agent}, proof: ${proof}`;
 }
 

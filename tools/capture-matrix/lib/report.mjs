@@ -135,5 +135,5 @@ export function renderReport(results) {
 
 /** Slot titles for causes, used by the console summary. */
 export function causeTitle(code) {
-  return CAUSES[code]?.title || CAUSES.unknown.title;
+  return titleOfCause(code);
 }
