@@ -43,3 +43,6 @@ practice-report.md
 .recipes/
 .captures/
 .auth/
+
+# Capture matrix: results and reports of a run (slot ids, statuses, cause codes) are kept out of the repository
+capture-matrix-results/
