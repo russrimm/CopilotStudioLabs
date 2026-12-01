@@ -796,8 +796,9 @@ test("Build sends exactly the topics that are selected, and the same request as 
   const { context, page, sent } = await openTopics();
   try {
     const plan = await planFor(page);
-    await page.click('#lb-topic-groups details[data-group="also"] > summary');
+    // A group with a pick in it opens itself, so a click on its summary could close it. Open it by state instead.
     await page.evaluate(() => {
+      labBuilder.groupOpen.set("also", true);
       labBuilder.showAllGroups.add("also");
       lbRenderTopics();
     });
