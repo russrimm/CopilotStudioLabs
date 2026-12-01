@@ -26,7 +26,7 @@ import { removeGuidedToolbar, waitForGuidedAction } from "./guided.mjs";
 import { readinessBudgets, waitUntilReady } from "./readiness.mjs";
 import { collectVisibleLabels, readPageSignals } from "./redact.mjs";
 import { redactedAddress } from "./auth.mjs";
-import { CUSTOMER_CONVERSATION, HARNESS_LABELS, MICROSOFT_COPILOT, STANDARD, harnessPlan, sanitizeHarnessReached } from "./harness.mjs";
+import { CUSTOMER_CONVERSATION, HARNESS_LABELS, MICROSOFT_COPILOT, STANDARD, harnessHostProof, harnessPlan, sanitizeHarnessReached } from "./harness.mjs";
 import { chooseAgentFix, ensureClassicExperience, ensureDefaultExperience, harnessEvidence, harnessGapMessage, harnessScopeOf, harnessState, hostAndVia, proveHarness, proveWithRecovery, provedLine, readAgentHarness, takingLine, wantedHarness, wrongHarness } from "./harness-run.mjs";
 import { CUSTOMER_AGENT_MESSAGE } from "./practice.mjs";
 import { normalizeAgentSource, resolveAutomation } from "./walkthrough.mjs";
@@ -690,9 +690,10 @@ export async function runCaptureShot({
     const final = await proveHarness({ page, session, wanted, scope: scratchRun ? "agent" : harnessScope, allowClicks: !guidedRun, switched: wanted === STANDARD && harnessState(session, page).switches > 0, sleep, trace, log, deps: session.harnessDeps || null });
     if (final.ok && final.reached) {
       // A screen outside the agent (Home, the Agents list) shows nothing that proves a harness. It was taken on the host that matches the harness, and that host
-      // and how the page was reached travel with the picture; it is not counted as proven, so it is saved for review and a person accepts it.
+      // and how the page was reached travel with the picture; the portal accepts that host proof for such a screen (see harnessHostProof) and sends any other picture of it to review.
       harnessReached = sanitizeHarnessReached(final.reached);
-      log?.(`  This screen is outside the agent, so what it shows cannot prove the harness. It was taken on ${final.reached.host} (the ${HARNESS_LABELS[wanted]} experience, reached by ${final.reached.via === "click-path" ? "the click path" : final.reached.via === "preview-address" ? "the preview address" : "the default address"}) and is saved for review.`);
+      const hostProof = harnessHostProof({ wanted, reached: harnessReached, finalUrl: typeof page.url === "function" ? page.url() : "" });
+      log?.(`  This screen is outside the agent, so what it shows cannot prove the harness. It was taken on ${final.reached.host} (the ${HARNESS_LABELS[wanted]} experience, reached by ${final.reached.via === "click-path" ? "the click path" : final.reached.via === "preview-address" ? "the preview address" : "the default address"}) ${hostProof ? "and the host of that experience is the proof." : "and is saved for review."}`);
     } else if (final.ok) {
       if (!harnessProof || harnessProof.found !== final.found) log?.(`  ${provedLine(final.found, final.landmarks)}`);
       harnessProof = final;

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { harnessUnprovenMessage, verifyImage } from "../image-verify.mjs";
-import { harnessReview, wrongHarnessPictureMessage } from "../harness.mjs";
+import { harnessHostProof, harnessReview, wrongHarnessPictureMessage } from "../harness.mjs";
 import { makePng } from "./fixtures/png.mjs";
 
 const ENV = "6b988893-6c74-4e65-9d9a-f7f044be1d08";
@@ -89,6 +89,41 @@ test("a manual upload is never judged by the address, and a slot that needs no h
   assert.ok(!codes(verifyImage(png(), { filename: "a.png", evidence: evidence(COPILOT_PAGE), expectHarness: "standard" })).includes("wrong-harness"));
   assert.ok(!codes(verifyImage(png(), companion({ evidence: evidence(COPILOT_PAGE) }))).includes("wrong-harness"));
   assert.ok(!codes(verifyImage(png(), companion({ evidence: evidence(COPILOT_PAGE), expectHarness: "either" }))).includes("wrong-harness"));
+});
+
+const CLASSIC_HOST = "https://copilotstudio.preview.microsoft.com";
+const reached = (id, host, via = "click-path") => ({ version: 2, id, scope: "environment", host, via, proven: false });
+const unproven = (result) => codes(result).includes("harness-unproven");
+
+test("a screen outside any agent that the companion took in the experience the slot needs is accepted on the host proof, and only then", () => {
+  const classicHome = `${CLASSIC_HOST}/environments/${ENV}/home`;
+  const defaultAgents = `${HOST}/environments/${ENV}/agents`;
+  const accepted = (url, wanted, record) => verifyImage(png(), companion({ evidence: evidence(url, { harnessReached: record }), expectHarness: wanted }));
+  // Standard on the classic host and Microsoft Copilot on the default host, each reached by the path the harness uses: the host proof stands in for landmarks the screen does not have.
+  for (const [url, wanted, record] of [[classicHome, "standard", reached("standard", "copilotstudio.preview.microsoft.com")], [defaultAgents, "microsoft-copilot", reached("microsoft-copilot", "copilotstudio.microsoft.com", "default-address")]]) {
+    const result = accepted(url, wanted, record);
+    assert.ok(!unproven(result) && !codes(result).includes("wrong-harness"), `${wanted}: ${codes(result)}`);
+  }
+  // Everything else keeps going to review exactly as before.
+  const review = (result, why) => assert.ok(unproven(result), why);
+  review(accepted(classicHome, "standard", null), "no record of how it was reached");
+  review(accepted(`${HOST}/environments/${ENV}/home`, "standard", reached("standard", "copilotstudio.preview.microsoft.com")), "the picture's own address is not on the host it was reached on");
+  review(accepted(classicHome, "standard", reached("microsoft-copilot", "copilotstudio.preview.microsoft.com")), "the record is for another harness");
+  review(accepted(classicHome, "standard", reached("standard", "copilotstudio.microsoft.com")), "the host is the other experience's");
+  review(accepted(STANDARD_PAGE.replace(HOST, CLASSIC_HOST), "standard", reached("standard", "copilotstudio.preview.microsoft.com")), "an agent page needs its landmarks, a host never proves it");
+  review(accepted(classicHome, "customer-conversation", reached("customer-conversation", "copilotstudio.preview.microsoft.com")), "Customer Conversation has no host of its own");
+  // A record that carries an address or a tenant name is not read at all.
+  review(accepted(classicHome, "standard", reached("standard", "contoso.example.com")), "only the two Copilot Studio hosts are ever kept");
+  // The record does not weaken the other checks: the wrong harness by the address still fails.
+  assert.equal(accepted(COPILOT_PAGE, "standard", reached("standard", "copilotstudio.microsoft.com")).level, "fail");
+});
+
+test("harnessHostProof answers with the harness, host, and path of the proof, or null", () => {
+  const proof = harnessHostProof({ wanted: "standard", reached: reached("standard", "copilotstudio.preview.microsoft.com"), finalUrl: `${CLASSIC_HOST}/environments/${ENV}/agents?x=1` });
+  assert.deepEqual(proof, { id: "standard", host: "copilotstudio.preview.microsoft.com", via: "click-path" });
+  assert.equal(harnessHostProof({ wanted: "standard", reached: reached("standard", "copilotstudio.preview.microsoft.com"), finalUrl: "not an address" }), null);
+  assert.equal(harnessHostProof({ wanted: "either", reached: reached("standard", "copilotstudio.preview.microsoft.com"), finalUrl: CLASSIC_HOST }), null);
+  assert.equal(harnessHostProof({}), null);
 });
 
 test("harnessReview and the unproven sentence agree with what verifyImage says", () => {

@@ -568,8 +568,8 @@ const SC_HARNESS_HOW = Object.freeze({
   "microsoft-copilot": "Microsoft Copilot pictures: taken on copilotstudio.microsoft.com (the default experience), with an agent whose Agent harness column says Microsoft Copilot. A classic tab from an earlier picture is closed first.",
   "customer-conversation": "Customer Conversation pictures: taken on copilotstudio.microsoft.com, with a Customer Conversation agent that you choose (the computer does not build one).",
 });
-// A screen outside any agent looks the same in every harness, so nothing on it proves the harness: it goes to review, and a person accepts it.
-const SC_HARNESS_ENVIRONMENT_RULE = "A screen outside the agent (Home, the Agents list) cannot be proven by what it shows. It is taken in the experience that matches its harness and saved for review, so you accept it.";
+// A screen outside any agent looks the same in every harness, so nothing on it proves the harness by content: it is taken in the experience that matches the lab's harness, and the host of that experience stands in as the proof.
+const SC_HARNESS_ENVIRONMENT_RULE = "A screen outside the agent (Home, the Agents list) cannot be proven by what it shows. It is taken in the experience that matches its harness, and the host of that experience is the proof, so it is not sent to review for its harness.";
 const SC_HARNESS_SHARED_PARTS = Object.freeze(["shared", "shared-late"]);
 const SC_HARNESS_FLAG_SHORT = Object.freeze({
   HARNESS_MISMATCH: "Taken in the other harness",

@@ -12,7 +12,7 @@
  *   ok                the proof says the slot's harness
  */
 
-import { harnessLabel, harnessReview, isSpecificHarness, normalizeHarness, pictureHarnessLabel, sanitizeHarnessProof } from "../../../tools/screenshot-capture/harness.mjs";
+import { harnessHostProof, harnessLabel, harnessReview, isSpecificHarness, normalizeHarness, pictureHarnessLabel, sanitizeHarnessProof } from "../../../tools/screenshot-capture/harness.mjs";
 import { harnessUnprovenMessage } from "../../../tools/screenshot-capture/image-verify.mjs";
 
 /** What is added to the plain sentence when someone tries to accept a picture of the wrong harness. */
@@ -21,7 +21,7 @@ export const CANNOT_ACCEPT_SUFFIX = " It cannot be accepted for this screenshot.
 /**
  * The harness review of a staged picture, or null when its slot needs no harness (or "either").
  * @param {{slotHarness: string|null, meta: object|null}} input `meta` is what was saved beside the staged picture
- * @returns {{code: "ok"|"wrong-harness"|"harness-unproven", found: string|null, foundLabel: string, source: "proof"|"address"|null, needed: string, neededLabel: string, message: string, canAccept: boolean, addressAgrees: boolean}|null}
+ * @returns {{code: "ok"|"wrong-harness"|"harness-unproven", found: string|null, foundLabel: string, source: "proof"|"address"|"host"|null, needed: string, neededLabel: string, message: string, canAccept: boolean, addressAgrees: boolean}|null}
  */
 export function reviewStagedHarness({ slotHarness, meta }) {
   const needed = normalizeHarness(slotHarness);
@@ -30,6 +30,11 @@ export function reviewStagedHarness({ slotHarness, meta }) {
   const finalUrl = String(evidence?.finalUrl || meta?.verification?.finalUrl || "");
   const proof = sanitizeHarnessProof(evidence?.harness);
   const review = harnessReview({ slotHarness: needed, proof, finalUrl });
+  // A screen outside any agent that the companion took in the experience the slot needs is not left in review for its harness (see harnessHostProof).
+  const byHost = review.code === "harness-unproven" ? harnessHostProof({ wanted: needed, reached: evidence?.harnessReached || null, finalUrl }) : null;
+  if (byHost) {
+    return { code: "ok", found: byHost.id, foundLabel: pictureHarnessLabel(byHost.id), source: "host", needed, neededLabel: harnessLabel(needed), message: "", canAccept: true, addressAgrees: false };
+  }
   let message = review.message;
   if (review.code === "harness-unproven") {
     message = harnessUnprovenMessage({ wanted: needed, reached: evidence?.harnessReached || null, addressAgrees: review.addressAgrees, noEvidence: !evidence && !finalUrl });

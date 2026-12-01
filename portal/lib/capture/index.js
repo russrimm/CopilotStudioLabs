@@ -21,7 +21,7 @@ import { summarizeMissing } from "./classify.js";
 import { ACCOUNT_MIN_COMPANION, PRODUCT_ID_RE } from "./account.js";
 import { HANDOFF_MIN_COMPANION, creationState, requestedAgentSource, resolveAgentSource, withoutOwnAgentTargets } from "./agent-source.js";
 import { autonomyFor, createConsentStore, describeConsent, validateConsent } from "./consent.js";
-import { createJobStore, normalizeJobRequest, validateCaptureEnv } from "./jobs.js";
+import { createJobStore, normalizeJobRequest, signInReadiness, validateCaptureEnv } from "./jobs.js";
 import { createStreamGate, createUploadGate, DEFAULT_SSE_MAX, DEFAULT_SSE_PER_VISITOR_MAX, DEFAULT_UPLOAD_CONCURRENCY, DEFAULT_UPLOAD_WAIT_MS } from "./limits.js";
 import { readRecordsFile } from "./library-share.js";
 import { cleanOwnerKey, differentPeople } from "./owner.js";
@@ -627,6 +627,8 @@ export function createCapturePlatform({
     // A Copilot Studio picture needs the harness proof only a current companion sends; with an older one every such picture is saved for review.
     const harnessShots = plan.shots.filter((s) => s.harness && s.harness !== "either").length;
     const harnessHint = harnessShots && evidenceSupport.connected && !evidenceSupport.harnessSupported ? { supported: false, min: HARNESS_MIN_COMPANION, version: evidenceSupport.version, shots: harnessShots, message: HARNESS_COMPANION_NOTICE } : null;
+    // A product the companion has no saved sign-in for makes the job wait at a browser window on the person's computer; say so now (the job is still queued: signing in there works too).
+    const signInHint = companion.connected ? signInReadiness(plan.shots.filter((s) => !waiting.includes(s) && s.capture?.mode !== "manual"), companion.signedInProducts, productLabel) : null;
     return {
       status: 201,
       body: {
@@ -639,11 +641,12 @@ export function createCapturePlatform({
         ...(recipesHint ? { recipes: recipesHint } : {}),
         ...(evidenceHint ? { evidence: evidenceHint } : {}),
         ...(harnessHint ? { harness: harnessHint } : {}),
+        ...(signInHint ? { signIn: signInHint } : {}),
         ...(autonomy ? { autonomy: { level: autonomy.level } } : {}),
         ...(downgraded ? { downgraded } : {}),
         ...(missing.length ? { missing } : {}),
         message: companion.connected
-          ? `Queued ${runnable} screenshot${runnable === 1 ? "" : "s"}. Your Local Capture Companion will pick them up.${waiting.length ? ` ${waiting.length} more need${waiting.length === 1 ? "s" : ""} an address first.` : ""}${downgraded ? ` ${downgraded.message}` : ""}${agentHandoff ? ` ${agentHandoff.message}` : ""}${recipesHint ? ` ${recipesHint.message}` : ""}${evidenceHint ? ` ${evidenceHint.message}` : ""}${harnessHint ? ` ${harnessHint.message}` : ""}`
+          ? `Queued ${runnable} screenshot${runnable === 1 ? "" : "s"}. Your Local Capture Companion will pick them up.${waiting.length ? ` ${waiting.length} more need${waiting.length === 1 ? "s" : ""} an address first.` : ""}${downgraded ? ` ${downgraded.message}` : ""}${agentHandoff ? ` ${agentHandoff.message}` : ""}${recipesHint ? ` ${recipesHint.message}` : ""}${evidenceHint ? ` ${evidenceHint.message}` : ""}${harnessHint ? ` ${harnessHint.message}` : ""}${signInHint ? ` ${signInHint.message}` : ""}`
           : "Queued, but no Local Capture Companion is connected yet. Download it, pair it with a code, and it will pick this job up.",
       },
     };

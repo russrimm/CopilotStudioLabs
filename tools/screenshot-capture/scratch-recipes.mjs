@@ -70,7 +70,9 @@ export function createAgentOpenPlan(harness, { waitMs = CREATE_MENU_WAIT_MS } = 
     option,
     menuName,
     menu: [
-      { id: "create-menu", action: "create", intent: "open", exact: true, say: "Opening More create options", note: "Opened the create options on the Agents list", target: T("button", menuName, [], "any"), expect: { menuItems: [option] }, findMs: waitMs, timeoutMs: 20_000, retries: 0 },
+      // The menu button is on the list before the list answers clicks (a real classic Agents list swallowed the first clicks, 2026-12-01, while the same menu opened by the next click of
+      // the Agents-list recipe), so a click that opens nothing is tried again: a short wait for the effect each time, and a few tries. Opening a menu changes nothing.
+      { id: "create-menu", action: "create", intent: "open", exact: true, say: "Opening More create options", note: "Opened the create options on the Agents list", target: T("button", menuName, [], "any"), expect: { menuItems: [option] }, findMs: waitMs, timeoutMs: 6000, retries: 3 },
       { id: "create-option", action: "create", intent: "choose", exact: true, say: `Choosing ${option}`, note: `Chose ${option} to create the practice agent`, target: T("menuitem", option, [], "any"), timeoutMs: 10_000, retries: 0 },
     ],
     fallback: harness === MICROSOFT_COPILOT ? CREATE_AGENT_OPEN : null,
@@ -306,6 +308,32 @@ export const CLASSIC_UNSEEN_SLOTS = Object.freeze({
 /** The plain reason a Standard slot ends as Needs you, by its file name (null when it has a recipe or another reason). A harness-tagged library name (x.classic.png) counts as the plain one. */
 export const classicUnseenReason = (filename) => CLASSIC_UNSEEN_SLOTS[splitTaggedName(String(filename || "")).base] || null;
 
+const gapWordsOf = (shot) => [shot?.caption, shot?.alt, ...(shot?.instructions || []), ...((shot?.callouts || []).map((c) => c.text || c.label))].map((t) => String(t || "").replace(/\*\*/g, "")).join(" ").toLowerCase();
+
+/**
+ * The plain reason a screen of a Standard (Classic) agent is NOT taken: a control or page of it that has not been seen on a real tenant (so no recipe is written, and nothing is guessed),
+ * or a screen that belongs to another harness. Null when the screen has a recipe. The lists of what is unseen are in docs/lab-builder.md ("Standard (Classic) capture recipes").
+ * It lives here, beside the table it reads, so the portal's plan (which tells the person up front) and the companion (which stops on it) read the very same function.
+ * @param {{stage: string, shot?: object, family?: object|null}} input
+ */
+export function classicGapFor({ stage, shot = {}, family = null }) {
+  const words = gapWordsOf(shot);
+  const kind = String(shot?.kind || "").toLowerCase();
+  const dialog = kind === "dialog" || /\bdialog\b/.test(words);
+  // A slot whose recipe cannot be written from what was seen (docs/standard-capture-slots.md): its own exact reason comes first.
+  const unseen = classicUnseenReason(shot?.filename);
+  if (unseen) return `${unseen} Use “Retake guided”, or upload the picture.`;
+  if (/\b(?:build tab|preview tab|evaluate tab|monitor tab)\b/.test(words)) return "This screenshot is written for the Build, Preview, Evaluate, and Monitor tabs of the Microsoft Copilot harness, which a Standard (Classic) agent does not have. It is a catalog harness-tag error, so it is not taken in a Standard lab.";
+  if (family?.family === "testset" || stage === "testset" || (stage === "evaluate" && /\b(?:new evaluation|create (?:an? |your first )?evaluation|data set|dataset|test set|evaluation name)\b/.test(words)) || (family?.family === "dialog" && family.opener === "evaluation")) {
+    return "The new evaluation form of a Standard (Classic) agent has not been seen yet, so the computer does not guess its buttons. Use “Retake guided”, or upload the picture.";
+  }
+  if (stage === "knowledge" && !dialog) return "The Add knowledge dialog of a Standard (Classic) agent has not been seen yet, so the computer does not guess which controls add a knowledge source. Use “Retake guided”, or upload the picture.";
+  if (stage === "monitor" && /\b(?:session|transcript|conversation)\b/.test(words)) return "The sessions list of a Standard (Classic) agent's Monitor page has not been seen yet, so the computer does not guess its controls. Use “Retake guided”, or upload the picture.";
+  if (stage === "settings" && /\bmemory\b/.test(words)) return "Memory is a feature of the Microsoft Copilot harness, which a Standard (Classic) agent does not have. It is a catalog harness-tag error, so it is not taken in a Standard lab.";
+  if (family?.family === "dialog" && family.opener === "skill") return "The Add skill dialog belongs to the Microsoft Copilot harness. A Standard (Classic) agent's skills are on its Settings page (Skills), which has not been seen yet, so the computer does not guess.";
+  return null;
+}
+
 /** Add a public website as a knowledge source: open Add knowledge, choose Public websites, type the address, Add, then Add to agent. */
 export const ADD_WEBSITE_KNOWLEDGE = Object.freeze([
   { id: "knowledge-open", action: "open", intent: "open", say: "Opening Add knowledge", target: T("button", "Add knowledge", ["Add knowledge source", "Add a knowledge source", "+ Add knowledge"], "main"), expect: { dialog: true } },
@@ -351,7 +379,9 @@ export function askSteps({ outOfScope = false, openTest = false, question = null
   const send = classic ? T("button", "Send", ["Send message", "Submit", "Submit message"], "any", CLASSIC_TEST_SECTION) : T("button", "Send", ["Send message", "Submit", "Submit message", "Send (Enter)", "Ask", "Send prompt"], "chat");
   return [
     ...(openTest ? [{ id: "test-open", action: "open", intent: "open", say: "Opening the test pane", optional: true, target: T("button", "Test", ["Test your agent", "Test agent", "Open test pane", "Test pane"], "any"), skipIfPresent: input }] : []),
-    { id: "ask-type", action: "type", intent: "type", say: "Typing a sample question in the test pane", target: input, text: { sample } },
+    // The Test panel's box is on the page before it takes typing (a real classic panel took about 7 seconds, and one step ran out of tries at 7.4 seconds while the next took 7.1), so the
+    // box is waited for and tried again for as long as a slow panel needs; typing a sample question again only replaces what the box holds.
+    { id: "ask-type", action: "type", intent: "type", say: "Typing a sample question in the test pane", target: input, text: { sample }, findMs: 25_000, patient: true },
     { id: "ask-send", action: "send", intent: "send", say: "Asking the test pane a sample question", target: send },
     { id: "ask-wait", action: "wait-answer", say: "Waiting for the answer to finish" },
   ];

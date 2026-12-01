@@ -4,14 +4,31 @@
 // sentence written in the companion's source, never the names inside its quotation marks.
 
 import { BLOCKERS } from "../../screenshot-capture/walkthrough.mjs";
+import { CLASSIC_UNSEEN_SLOTS } from "../../screenshot-capture/scratch-recipes.mjs";
+import { AGENT_BUILDER_UNSEEN_SLOTS } from "../../screenshot-capture/recipes-builtin.mjs";
 
 const escapeRegExp = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const lead = (text, length = 100) => new RegExp(escapeRegExp(String(text).slice(0, length)), "i");
+const slotName = (file) => String(file).replace(/\.[a-z]+$/i, "");
 
 /** The companion's own named stops (a person builds it, files, credits, another product, never seen...): matched by the first words of the sentence the source defines. */
 const BLOCKER_KEYS = Object.entries(BLOCKERS).map(([id, info]) => [`stops-${id}`, new RegExp(escapeRegExp(String(info.reason).slice(0, 48)), "i"), `Stops on purpose (${id.replace(/-/g, " ")})`]);
 
+// The screens the companion stops on because no recipe was ever read from a real tenant: one key per slot, built from the very table the companion reads, so a new slot is named
+// the day it is added and nothing in a report is ever "a reason this tool does not know".
+const STANDARD_UNSEEN_KEYS = Object.entries(CLASSIC_UNSEEN_SLOTS).map(([file, sentence]) => [`standard-unseen:${slotName(file)}`, lead(sentence), `Standard: this screen was never seen in the product (${slotName(file)})`]);
+const AGENT_BUILDER_UNSEEN_KEYS = Object.entries(AGENT_BUILDER_UNSEEN_SLOTS).map(([file, sentence]) => [`agent-builder-unseen:${slotName(file)}`, lead(sentence), `Agent Builder: this screen was never seen in the product (${slotName(file)})`]);
+
 export const REASON_KEYS = Object.freeze([
   ...BLOCKER_KEYS,
+  ...STANDARD_UNSEEN_KEYS,
+  ...AGENT_BUILDER_UNSEEN_KEYS,
+  // The other sentences `classicGapFor` and the practice-agent run give for a Standard screen they stop on (scratch-recipes.mjs, scratch.mjs)
+  ["standard-harness-tag-error", /written for the Build, Preview, Evaluate, and Monitor tabs|Memory is a feature of the Microsoft Copilot harness|belongs to the Microsoft Copilot harness/i, "The screenshot is written for the other harness (a catalog tag error)"],
+  ["standard-evaluation-form-unseen", /new evaluation form of a Standard/i, "Standard: the new evaluation form was never seen in the product"],
+  ["standard-monitor-sessions-unseen", /sessions list of a Standard/i, "Standard: the Monitor sessions list was never seen in the product"],
+  ["no-recipe-for-screen", /has not seen how to put this screen on the practice agent/i, "No recipe puts this screen on the practice agent"],
+  ["customer-agent-not-built", /does not build Customer Conversation/i, "The computer does not build a Customer Conversation agent"],
   // Plan says automatic, the recipe has not seen the screen (scratch.mjs, automation.mjs)
   ["edit-instructions-missing", /Edit Instructions button was not found/i, "The Edit Instructions button was not found"],
   ["menu-items-unread", /menu items were never read/i, "A menu's items have never been read on this agent type"],
@@ -76,7 +93,41 @@ export function reasonLabel(key) {
   if (key === "none") return "No reason was reported";
   if (key === "other") return "A reason this tool does not know yet";
   const found = REASON_KEYS.find(([k]) => k === key);
-  return found ? found[2] : "A reason this tool does not know yet";
+  if (found) return found[2];
+  const check = typeof key === "string" && key.startsWith("check:") ? CHECK_LABELS[key.slice(6)] : null;
+  return check || "A reason this tool does not know yet";
+}
+
+/** The picture checks the portal reports for a picture that was taken but needs a person (its fixed code list), in plain words. */
+export const CHECK_LABELS = Object.freeze({
+  "harness-unproven": "The harness of the picture was not proven",
+  "wrong-harness": "The picture was taken in the other harness",
+  "labels-missing": "The labels the lab names were not visible on the screen",
+  "screen-unproven": "Nothing on the page proved this is the screen the lab describes",
+  "recipe-review": "A person always confirms this kind of screen (the recipe asks for it)",
+  "wrong-screen": "The page that opened is not the screen the lab describes",
+  "needs-practice-agent": "The picture shows only what is possible without a practice agent",
+  "signed-out-page": "The page showed a Sign in button instead of the product",
+  "sign-in-page": "The page was a sign-in page",
+  "not-redacted": "The companion did not report masking account details",
+  "list-not-masked": "A list of recent items or chats was not hidden",
+  "people-not-masked": "Some names on the page may not be hidden",
+  "old-companion": "An older companion cannot prove the screen",
+  "no-evidence": "The companion reported no evidence for the picture",
+  blank: "The picture is blank",
+  "near-uniform": "The picture is almost a single color",
+  placeholder: "The picture is a placeholder",
+});
+
+/** The order the checks are read in when a picture has several: the one a person has to deal with first names the picture. */
+const CHECK_ORDER = ["wrong-harness", "signed-out-page", "sign-in-page", "wrong-screen", "harness-unproven", "labels-missing", "screen-unproven", "needs-practice-agent", "people-not-masked", "not-redacted", "list-not-masked", "old-companion", "no-evidence", "recipe-review"];
+
+/** The key of a picture that needs a person, from the codes of its checks (a fixed list): "check:<first code in the order above>", or "none" when it has no check. */
+export function reviewKeyOf(codes) {
+  const list = Array.isArray(codes) ? codes.filter((c) => typeof c === "string" && /^[a-z][a-z0-9-]{1,40}$/.test(c)) : [];
+  if (!list.length) return "none";
+  const first = CHECK_ORDER.find((c) => list.includes(c)) || list[0];
+  return `check:${first}`;
 }
 
 /** A recipe step id the companion reports (`failedStep.id`): a short code the recipes define, or nothing. */

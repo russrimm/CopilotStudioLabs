@@ -238,6 +238,8 @@ export function classifyShot(shot, { values = {}, config = captureConfig() } = {
  */
 export function describeShotCapture(shot, values) {
   const capture = classifyShot(shot, { values });
+  // Without an agent of the person's own, the agent is the practice agent the computer builds (the default), and its run stops on the screens of a Standard (Classic) agent that were never seen.
+  const builtFromScratch = missingRequirements(["copilot-studio-agent"], values || {}).length > 0;
   return {
     mode: capture.mode,
     why: capture.why,
@@ -248,7 +250,7 @@ export function describeShotCapture(shot, values) {
     screen: capture.screen || null,
     agent: { needs: (capture.agentNeeds || []).includes("copilot-studio-agent"), creates: createsAgent(shot) },
     // Whether the computer takes this shot by itself, or the one reason it needs a person (the Screenshot Center shows it on the card).
-    automation: sanitizeAutomation(describeAutomation(shot, { capture, labels: expectedLabelsForShot(shot, { extra: capture.landmarks || [] }) })),
+    automation: sanitizeAutomation(describeAutomation(shot, { capture, labels: expectedLabelsForShot(shot, { extra: capture.landmarks || [] }), scratch: builtFromScratch })),
   };
 }
 

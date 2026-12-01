@@ -611,27 +611,10 @@ export function showStepsFor({ stage, shot, layout, harness = null, website = ""
 }
 
 /**
- * The plain reason a screen of a Standard (Classic) agent is NOT taken: a control or page of it that has not been seen on a real tenant (so no recipe is written, and nothing is guessed),
- * or a screen that belongs to another harness. Null when the screen has a recipe. The lists of what is unseen are in docs/lab-builder.md ("Standard (Classic) capture recipes").
- * @param {{stage: string, shot?: object, family?: object|null}} input
+ * The plain reason a screen of a Standard (Classic) agent is NOT taken (see `classicGapFor` in scratch-recipes.mjs, where it lives beside the table it reads, so the
+ * portal's plan and this run say the same thing).
  */
-export function classicGapFor({ stage, shot = {}, family = null }) {
-  const words = wordsOf(shot);
-  const kind = String(shot?.kind || "").toLowerCase();
-  const dialog = kind === "dialog" || /\bdialog\b/.test(words);
-  // A slot whose recipe cannot be written from what was seen (docs/standard-capture-slots.md): its own exact reason comes first.
-  const unseen = R.classicUnseenReason(shot?.filename);
-  if (unseen) return `${unseen} Use “Retake guided”, or upload the picture.`;
-  if (/\b(?:build tab|preview tab|evaluate tab|monitor tab)\b/.test(words)) return "This screenshot is written for the Build, Preview, Evaluate, and Monitor tabs of the Microsoft Copilot harness, which a Standard (Classic) agent does not have. It is a catalog harness-tag error, so it is not taken in a Standard lab.";
-  if (family?.family === "testset" || stage === "testset" || (stage === "evaluate" && /\b(?:new evaluation|create (?:an? |your first )?evaluation|data set|dataset|test set|evaluation name)\b/.test(words)) || (family?.family === "dialog" && family.opener === "evaluation")) {
-    return "The new evaluation form of a Standard (Classic) agent has not been seen yet, so the computer does not guess its buttons. Use “Retake guided”, or upload the picture.";
-  }
-  if (stage === "knowledge" && !dialog) return "The Add knowledge dialog of a Standard (Classic) agent has not been seen yet, so the computer does not guess which controls add a knowledge source. Use “Retake guided”, or upload the picture.";
-  if (stage === "monitor" && /\b(?:session|transcript|conversation)\b/.test(words)) return "The sessions list of a Standard (Classic) agent's Monitor page has not been seen yet, so the computer does not guess its controls. Use “Retake guided”, or upload the picture.";
-  if (stage === "settings" && /\bmemory\b/.test(words)) return "Memory is a feature of the Microsoft Copilot harness, which a Standard (Classic) agent does not have. It is a catalog harness-tag error, so it is not taken in a Standard lab.";
-  if (family?.family === "dialog" && family.opener === "skill") return "The Add skill dialog belongs to the Microsoft Copilot harness. A Standard (Classic) agent's skills are on its Settings page (Skills), which has not been seen yet, so the computer does not guess.";
-  return null;
-}
+export const classicGapFor = R.classicGapFor;
 
 /**
  * The stages to bring into place before this shot's own screen. A dialog or the publish step itself leaves its own stage for the shot to show.
@@ -662,7 +645,7 @@ export async function prepareScratchShot({ page, shot, session, go, trace = null
   // A screen the computer does not take, for one plain reason, is not tried: the same reason the portal showed on the shot's card.
   if (!guided && !found.blocker && automation?.state === "person") {
     const reason = REASONS[automation.reason] || REASONS.unseen;
-    return needsYou("needs-you", `${reason.why} Use “Retake guided”, or upload the picture.`, { reason: reason.code });
+    return needsYou("needs-you", `${automation.why || reason.why} Use “Retake guided”, or upload the picture.`, { reason: reason.code });
   }
   if (!found.scoped && !found.blocker) {
     // A screen the walkthrough does not build (the home page, the Agents list) still needs the real environment, which the product reaches through a personal home first.
@@ -681,7 +664,8 @@ export async function prepareScratchShot({ page, shot, session, go, trace = null
   if (scratch.halted && !guided) return needsYou("run-stopped", `The run stopped earlier: ${scratch.halted.message}`);
   // A recipe family is a way of taking a screen that was not seen on a real tenant yet (or not in this form): when the same recipe did not work twice in this
   // job, it is not tried again for another shot, so a changed screen costs two tries, never a loop.
-  const family = automation?.state === "automatic" && automation.via === "family" ? automation : null;
+  // A guided retake of a Standard screen the practice run stops on (state person, the recipe family kept) is still taken with that family.
+  const family = automation?.via === "family" && (automation.state === "automatic" || (guided && automation.state === "person")) ? automation : null;
   const recipeKey = familyKey(family);
   if (recipeKey && !guided && (scratch.familyFailures?.[recipeKey] || 0) >= MAX_RECIPE_FAILURES) {
     return needsYou("needs-you", "The computer tried this kind of screen twice in this job and could not set it up, so it stopped trying instead of guessing. Use “Show me once” so it learns the step, or “Retake guided”.", { reason: "unseen" });

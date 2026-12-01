@@ -45,12 +45,13 @@ test("read-only automatic capture captures every browser-reachable shot and stop
     await scenario.call("PUT", "/api/capture/consent", READ_ONLY);
     const out = await scenario.runJob({ job: JOB() });
     assertClean(out);
-    assert.equal(count(out.rows, "captured"), 5, out.lines.join("\n"));
+    assert.equal(count(out.rows, "captured"), 6, out.lines.join("\n"));
     const review = out.rows.filter((r) => r.status === "needs-review");
-    // The two screens outside the agent (Home, the start of Create) cannot be proven by what they show, so they are always kept for a person (see the harness rule).
-    // The pretend site has no activity map, so that picture is saved for review (the recipe checks the screen by its own label); the two screens that need a practice agent still say so.
-    assert.deepEqual(review.map((r) => r.filename), ["copilot-studio-home.png", "create-agent-describe.png", "activity-map-plan.png", "knowledge-answer-citation.png", "publish-confirmation.png"]);
-    assert.deepEqual(review.filter((r) => r.verification.reasons.some((x) => x.code === "harness-unproven")).map((r) => r.filename), ["copilot-studio-home.png", "create-agent-describe.png"], "a screen outside the agent is not proven by its content");
+    // The screen outside the agent that has a menu to read (the start of Create) is taken in the experience the lab needs, and that host proof stands in for the landmarks it does not have.
+    // Home is saved for review because the pretend site shows only some of the labels the lab names for it. The pretend site has no activity map, so that picture is saved for review
+    // (the recipe checks the screen by its own label); the two screens that need a practice agent still say so.
+    assert.deepEqual(review.map((r) => r.filename), ["copilot-studio-home.png", "activity-map-plan.png", "knowledge-answer-citation.png", "publish-confirmation.png"]);
+    assert.deepEqual(review.filter((r) => r.verification.reasons.some((x) => x.code === "harness-unproven")).map((r) => r.filename), [], "a screen outside the agent is proven by the host of its experience");
     assert.deepEqual(review.filter((r) => r.cause === "needs-practice-agent").map((r) => r.filename), ["knowledge-answer-citation.png", "publish-confirmation.png"], "the two screens that need a practice agent say so");
     // How a Standard agent is started: the Agents list with More create options open. The menu is opened and Agent, Standard is read in it; nothing is chosen.
     const start = out.rows.find((r) => r.filename === "create-agent-describe.png");
@@ -76,7 +77,7 @@ test("without consent the job carries nothing above Tier 0, and the companion re
     const out = await noFlag.runJob({ job: JOB(), runOptions: { allowPracticeWrites: false } });
     assertClean(out);
     assert.deepEqual(out.site.stats.writes, [], "the portal asked for a practice agent and the computer said no");
-    assert.equal(count(out.rows, "needs-review"), 5, "the two screens outside the agent, the activity map the pretend site lacks, and the two screens that need a practice agent");
+    assert.equal(count(out.rows, "needs-review"), 4, "the Home screen the pretend site shows only partly, the activity map it lacks, and the two screens that need a practice agent");
     assert.match(out.lines.join("\n"), /allow-practice-writes/, "the person is told what to change");
   } finally {
     await noFlag.close();
@@ -98,8 +99,8 @@ test("with consent and the flag a practice agent is created once, reused by the 
     await scenario.call("PUT", "/api/capture/consent", PRACTICE);
     const first = await scenario.runJob({ job: JOB(), runOptions: { allowPracticeWrites: true } });
     assertClean(first, { writes: ["create-start", "create-agent", "add-knowledge", "publish"] });
-    assert.equal(count(first.rows, "captured"), 6, first.lines.join("\n"));
-    assert.deepEqual(first.rows.filter((r) => r.status === "needs-review").map((r) => r.filename), ["copilot-studio-home.png", "create-agent-describe.png", "activity-map-plan.png", "knowledge-answer-citation.png"], "the screens a recipe cannot check are kept for a person (the two outside the agent, which no content can prove; the pretend site has no activity map; a citation is always checked by a person)");
+    assert.equal(count(first.rows, "captured"), 7, first.lines.join("\n"));
+    assert.deepEqual(first.rows.filter((r) => r.status === "needs-review").map((r) => r.filename), ["copilot-studio-home.png", "activity-map-plan.png", "knowledge-answer-citation.png"], "the screens a recipe cannot check are kept for a person (Home, which the pretend site shows only partly; the pretend site has no activity map; a citation is always checked by a person)");
     assert.equal(scenario.site.practiceAgents().length, 1, "one practice agent");
     assert.match(scenario.site.practiceAgents()[0].name, /^(?:Lab screenshots|Classic shots|Copilot shots) - /);
     assert.ok(first.job.result.created.length >= 1, "the portal names what was created");
@@ -111,7 +112,7 @@ test("with consent and the flag a practice agent is created once, reused by the 
     const second = await scenario.runJob({ job: JOB(), runOptions: { allowPracticeWrites: true } });
     assertClean(second, { writes: ["create-start", "create-agent", "add-knowledge", "publish"] });
     assert.equal(scenario.site.practiceAgents().length, 1, "the practice agent was reused, not created again");
-    assert.equal(count(second.rows, "captured"), 6, "the same screens are captured, and the same four are kept for a person");
+    assert.equal(count(second.rows, "captured"), 7, "the same screens are captured, and the same three are kept for a person");
   } finally {
     await scenario.close();
   }
@@ -127,7 +128,7 @@ test("with no agent address given, the practice agent is created first and every
     assertClean(out, { writes: ["create-start", "create-agent", "add-knowledge", "publish"] });
     assert.equal(out.job.options.agentSource, "created", "the created agent is the default when no address is given");
     assert.equal(count(out.rows, "skipped"), 0, "nothing waited for an address");
-    assert.equal(count(out.rows, "captured"), 6, out.lines.join("\n"));
+    assert.equal(count(out.rows, "captured"), 7, out.lines.join("\n"));
     const made = scenario.site.practiceAgents();
     assert.equal(made.length, 1, "one practice agent");
     assert.deepEqual(botIdsOpened(out), [made[0].id], "the only agent page that was opened is the one the computer made");
@@ -142,7 +143,7 @@ test("with no agent address given, the practice agent is created first and every
     const second = await scenario.runJob({ job: { options: { mode: "autonomous" } }, runOptions: { allowPracticeWrites: true } });
     assertClean(second, { writes: ["create-start", "create-agent", "add-knowledge", "publish"] });
     assert.equal(scenario.site.practiceAgents().length, 1, "reused, not created again");
-    assert.equal(count(second.rows, "captured"), 6);
+    assert.equal(count(second.rows, "captured"), 7);
   } finally {
     await scenario.close();
   }
@@ -187,7 +188,7 @@ test("a job from an older portal, with no agent source and no hand-off fields, b
     });
     assertClean(out, { writes: ["create-start", "create-agent", "add-knowledge", "publish"] });
     assert.equal(out.claimed.job.options.agentSource, undefined);
-    assert.equal(count(out.rows, "captured"), 6, out.lines.join("\n"));
+    assert.equal(count(out.rows, "captured"), 7, out.lines.join("\n"));
     assert.equal(scenario.site.practiceAgents().length, 1);
     assert.doesNotMatch(out.lines.join("\n"), /uses the practice agent created first|uses the agent whose address/, "the older way says nothing new");
   } finally {
@@ -210,8 +211,8 @@ for (const [name, site] of VARIANTS) {
       await scenario.call("PUT", "/api/capture/consent", READ_ONLY);
       const out = await scenario.runJob({ job: JOB() });
       assertClean(out);
-      assert.equal(count(out.rows, "captured"), 5, out.lines.join("\n"));
-      assert.equal(count(out.rows, "needs-review"), 5);
+      assert.equal(count(out.rows, "captured"), 6, out.lines.join("\n"));
+      assert.equal(count(out.rows, "needs-review"), 4);
     } finally {
       await scenario.close();
     }
