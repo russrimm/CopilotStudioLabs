@@ -47,6 +47,8 @@ const FONT_FACTORS = [
   { match: /verdana|tahoma|dejavu/i, width: 1.25, line: 1.22 },
   { match: /georgia/i, width: 1.12, line: 1.14 },
   { match: /times/i, width: 1.0, line: 1.15 },
+  { match: /consolas|menlo|monaco|mono/i, width: 1.0, line: 1.2 },
+  { match: /courier/i, width: 1.1, line: 1.13 },
 ];
 const UNKNOWN_FONT = Object.freeze({ width: 1.22, line: 1.33 });
 
@@ -69,12 +71,13 @@ function advance(char) {
   return DEFAULT_WIDTH;
 }
 
-/** Width of `text` on one line, in points. */
+/** Width of `text` on one line, in points. `bold` is true, false, or the share (0 to 1) of the text that is bold. */
 export function measureWidthPt(text, sizePt, fontName, { bold = true } = {}) {
   const { width } = fontFactors(fontName);
   let units = 0;
   for (const char of String(text ?? "")) units += advance(char);
-  return (units / 1000) * sizePt * width * WIDTH_SAFETY * (bold ? 1 : REGULAR_WEIGHT);
+  const weight = bold === true ? 1 : bold === false ? REGULAR_WEIGHT : REGULAR_WEIGHT + (1 - REGULAR_WEIGHT) * Math.max(0, Math.min(1, Number(bold) || 0));
+  return (units / 1000) * sizePt * width * WIDTH_SAFETY * weight;
 }
 
 /** Break `text` into the lines a box `widthEmu` wide would show. A word wider than a line is broken by character. */

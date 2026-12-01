@@ -25,7 +25,8 @@ import { stripEmbeddedHtml } from "./html-fragments.js";
 import { learnerGuideMarkdown } from "./learner-guide.js";
 import { PRODUCT_NAME } from "../product-name.js";
 import { normalizeSubSteps, subStepLabel, takeSubSteps } from "./sub-steps.js";
-import { fitHeading, fitSingleLine, linesHeightEmu, paragraphsHeightEmu } from "./pptx-text-fit.js";
+import { fitHeading, fitSingleLine, linesHeightEmu, paragraphsHeightEmu, wrapText } from "./pptx-text-fit.js";
+import { fillForWhiteText, readableOn } from "./color-contrast.js";
 import { moduleReadingHarness } from "./harness-parts.js";
 
 const SLIDE_CX = 12192000; // 13.333 in * 914400 EMU/in (16:9 widescreen)
@@ -71,8 +72,8 @@ const HERO_LOGO_CLEAR = 1850000;
  * from 26 pt first, then the summary is trimmed, and only then is the title shortened (the full text goes to the notes).
  */
 function fitHeroPanel({ labLine, badgeLine, title, subtitle, summary, widthEmu, heightEmu, logoClearEmu }) {
-  const lab = fitSingleLine({ text: labLine, fontName: FONT_HEADING, widthEmu: widthEmu - logoClearEmu, sizes: [10.5, 10, 9.5] });
-  const badge = fitSingleLine({ text: badgeLine, fontName: FONT_HEADING, widthEmu: widthEmu - logoClearEmu, sizes: [12.5, 12, 11] });
+  const lab = fitSingleLine({ text: labLine, fontName: FONT_HEADING, widthEmu: widthEmu - logoClearEmu, sizes: [12, 11, 10] });
+  const badge = fitSingleLine({ text: badgeLine, fontName: FONT_HEADING, widthEmu: widthEmu - logoClearEmu, sizes: [14, 13, 12] });
   const summaryText = (chars) => (summary && chars ? stripMarkdownFormatting(truncateText(summary, chars)) : "");
   const stackHeight = (titleFit, chars) =>
     paragraphsHeightEmu(
@@ -80,8 +81,8 @@ function fitHeroPanel({ labLine, badgeLine, title, subtitle, summary, widthEmu, 
         { text: lab.text, sizePt: lab.sizePt, fontName: FONT_HEADING, bold: true },
         { text: badge.text, sizePt: badge.sizePt, fontName: FONT_HEADING, bold: true },
         { text: titleFit.text, sizePt: titleFit.sizePt, fontName: FONT_HEADING, bold: true, spaceAfterPt: 8 },
-        ...(subtitle ? [{ text: subtitle, sizePt: 12, fontName: FONT_BODY, spaceAfterPt: 6 }] : []),
-        ...(summaryText(chars) ? [{ text: summaryText(chars), sizePt: 12.5, fontName: FONT_BODY }] : []),
+        ...(subtitle ? [{ text: subtitle, sizePt: 13, fontName: FONT_BODY, spaceAfterPt: 6 }] : []),
+        ...(summaryText(chars) ? [{ text: summaryText(chars), sizePt: 14, fontName: FONT_BODY }] : []),
       ],
       widthEmu,
     );
@@ -92,8 +93,8 @@ function fitHeroPanel({ labLine, badgeLine, title, subtitle, summary, widthEmu, 
     if (titleFit.shortened) notes.unshift(`FULL TITLE: ${titleFit.fullText}`);
     return { lab, badge, title: titleFit, summaryChars: summaryText(summaryChars) ? summaryChars : 0, notes };
   };
-  for (const chars of [340, 240, 160, 100, 0]) {
-    for (const sizePt of [26, 24, 22, 20]) {
+  for (const chars of [300, 220, 150, 100, 0]) {
+    for (const sizePt of [34, 32, 30, 28, 26, 24, 22]) {
       const fit = titleAt(sizePt);
       if (stackHeight(fit, chars) <= heightEmu) return result(fit, chars);
     }
@@ -102,12 +103,12 @@ function fitHeroPanel({ labLine, badgeLine, title, subtitle, summary, widthEmu, 
     [
       { text: lab.text, sizePt: lab.sizePt, fontName: FONT_HEADING, bold: true },
       { text: badge.text, sizePt: badge.sizePt, fontName: FONT_HEADING, bold: true },
-      ...(subtitle ? [{ text: subtitle, sizePt: 12, fontName: FONT_BODY, spaceAfterPt: 6 }] : []),
+      ...(subtitle ? [{ text: subtitle, sizePt: 13, fontName: FONT_BODY, spaceAfterPt: 6 }] : []),
     ],
     widthEmu,
   );
   const room = heightEmu - fixedHeight - 8 * 12700;
-  const shortened = fitHeading({ text: title, fontName: FONT_HEADING, widthEmu, maxHeightEmu: Math.max(room, linesHeightEmu(1, 20, FONT_HEADING, 118000)), steps: [{ sizePt: 20, spacingPct: 118000 }] });
+  const shortened = fitHeading({ text: title, fontName: FONT_HEADING, widthEmu, maxHeightEmu: Math.max(room, linesHeightEmu(1, 22, FONT_HEADING, 118000)), steps: [{ sizePt: 22, spacingPct: 118000 }] });
   return result(shortened, 0);
 }
 
@@ -192,6 +193,14 @@ function stripMarkdownFormatting(text) {
     .trim();
 }
 
+/** Fixes the stray punctuation that synthesized sentences carry: ".," between sentences, ":." at the end, and a doubled period. */
+function tidySentence(text) {
+  return String(text || "")
+    .replace(/\.,(?=\S)/g, ". ")
+    .replace(/:\.(\s|$)/g, ".$1")
+    .replace(/(?<!\.)\.\.(?!\.)/g, ".");
+}
+
 function truncateText(text, maxChars = 220) {
   const clean = sanitizeXmlChars(text).replace(/\s+/g, " ").trim();
   if (clean.length <= maxChars) return clean;
@@ -216,50 +225,228 @@ function truncateText(text, maxChars = 220) {
   return `${trimmed.replace(/[,:;.\-\s]+$/, "")}...`;
 }
 
-function chunkItems(items, maxPerSlide = 5) {
+// ── Readable type scale and measured fit for topic and lab slides ─────────────
+//
+// Body text on a content slide is never set below 12 pt, and it grows toward 18 pt when the card has room, so a card with
+// two bullets reads from the back of a room and a card with eight steps still fits. Text is measured with the same width
+// table the titles use (pptx-text-fit.js). A card that cannot hold its text at 12 pt is a layout bug, not something to
+// shrink: the slide builders split the content across slides with `packByFit` before they draw it.
+
+/** Body sizes a card may use, largest first. */
+const BODY_LADDER = [20, 18, 17, 16, 15, 14, 13, 12];
+const BODY_FLOOR = 12;
+const EMU_PER_PT = 12700;
+const FIT_MAX_PT = 22;
+const CARD_INSETS = Object.freeze({ l: 205740, t: 160020, r: 205740, b: 160020 });
+const BULLET_INDENT_EMU = 251460;
+
+function paragraphPlainText(p) {
+  if (Array.isArray(p.runs) && p.runs.length) return p.runs.map((r) => r.text || "").join("");
+  if (p.markdown !== undefined) return `${p.prefix || ""}${parseInlineTokens(p.markdown).map((t) => t.text).join("")}`;
+  return p.text || "";
+}
+
+/** The size a paragraph is drawn at: its own, else the largest of its runs, else the 13 pt the renderer defaults to. */
+function paragraphSizePt(p) {
+  return Number(p.sizePt) || Math.max(0, ...(p.runs || []).map((r) => Number(r.sizePt) || 0)) || 13;
+}
+
+function paragraphIsHeading(p) {
+  return Boolean(p.bold) || (Boolean(p.font) && p.font === FONT_HEADING && FONT_HEADING !== FONT_BODY);
+}
+
+/** The share (0 to 1) of a paragraph's characters that are drawn bold, so a line with a few bold words is not measured as all bold. */
+function paragraphBoldRatio(p) {
+  if (paragraphIsHeading(p)) return 1;
+  if (Array.isArray(p.runs) && p.runs.length) {
+    const total = p.runs.reduce((sum, r) => sum + (r.text || "").length, 0) || 1;
+    return p.runs.filter((r) => r.bold || (r.font && r.font === FONT_HEADING && FONT_HEADING !== FONT_BODY)).reduce((sum, r) => sum + (r.text || "").length, 0) / total;
+  }
+  if (p.markdown !== undefined) {
+    const tokens = parseInlineTokens(p.markdown);
+    const prefix = (p.prefix || "").length;
+    const total = prefix + tokens.reduce((sum, t) => sum + t.text.length, 0) || 1;
+    return (prefix + tokens.filter((t) => t.type === "bold" || t.type === "code").reduce((sum, t) => sum + t.text.length, 0)) / total;
+  }
+  return 0;
+}
+
+/** The face most of a paragraph is drawn in: its own, else the code face when most of its text is inline code, else the body face. */
+function paragraphFontName(p) {
+  if (p.font) return p.font;
+  if (p.markdown !== undefined) {
+    const tokens = parseInlineTokens(p.markdown);
+    const total = tokens.reduce((sum, t) => sum + t.text.length, 0) || 1;
+    if (tokens.filter((t) => t.type === "code").reduce((sum, t) => sum + t.text.length, 0) / total > 0.5) return FONT_CODE;
+  }
+  return FONT_BODY;
+}
+
+/** Height in EMU of one paragraph in a box `widthEmu` wide (insets already taken off). */
+function measureParagraphEmu(p, widthEmu) {
+  const text = paragraphPlainText(p);
+  const font = paragraphFontName(p);
+  const sizePt = paragraphSizePt(p);
+  const indent = p.bulletChar ? BULLET_INDENT_EMU : p.marginLeftEmu ? p.marginLeftEmu + (p.hangEmu ?? 205740) : 0;
+  const lines = text ? wrapText(text, Math.max(widthEmu - indent, 200000), sizePt, font, { bold: paragraphBoldRatio(p) }).length : 1;
+  return linesHeightEmu(lines, sizePt, font, p.lineSpacingPct || 118000) + Math.round(((p.spaceAfterPt ?? 4) + (p.spaceBeforePt || 0)) * EMU_PER_PT);
+}
+
+/** Height in EMU of a stack of paragraphs; the last paragraph's space-after is not counted, since nothing follows it. */
+function measureStackEmu(paragraphs, widthEmu) {
+  let total = 0;
+  for (const p of paragraphs) total += measureParagraphEmu(p, widthEmu);
+  const last = paragraphs[paragraphs.length - 1];
+  return total - (last ? Math.round((last.spaceAfterPt ?? 4) * EMU_PER_PT) : 0);
+}
+
+/** The size most of the stack's text is set in: the size with the most characters among the non-heading paragraphs. */
+function referenceSizePt(paragraphs) {
+  const weight = new Map();
+  for (const p of paragraphs) {
+    if (paragraphIsHeading(p) && paragraphs.length > 1) continue;
+    const size = paragraphSizePt(p);
+    weight.set(size, (weight.get(size) || 0) + Math.max(1, paragraphPlainText(p).length));
+  }
+  if (!weight.size) return paragraphSizePt(paragraphs[0] || {});
+  return [...weight.entries()].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/** The same paragraphs with every size (and every run's own size) scaled so the reference text is `targetPt`, never under a paragraph's own floor. */
+function scaleParagraphs(paragraphs, targetPt) {
+  const ref = referenceSizePt(paragraphs);
+  const factor = targetPt / ref;
+  return paragraphs.map((p) => {
+    const floor = p.minPt ?? BODY_FLOOR;
+    // A card's heading stays a step above its body text.
+    if (p.isHeading) return { ...p, sizePt: Math.max(Math.max(floor, 14), Math.min(FIT_MAX_PT, targetPt + 3)) };
+    const scale = (size) => Math.max(floor, Math.min(FIT_MAX_PT, Math.round(size * factor * 2) / 2));
+    const scaled = { ...p, sizePt: scale(paragraphSizePt(p)) };
+    if (Array.isArray(p.runs)) scaled.runs = p.runs.map((r) => (r.sizePt ? { ...r, sizePt: scale(r.sizePt) } : r));
+    return scaled;
+  });
+}
+
+/**
+ * Choose the largest body size (down to the 12 pt floor) at which the paragraphs fit `heightEmu`. `fits` is false only
+ * when even the floor overflows; the floor-size paragraphs are returned in that case so the caller can split the content.
+ */
+function fitParagraphStack(paragraphs, { widthEmu, heightEmu, maxBodyPt = 18 }) {
+  const ladder = BODY_LADDER.filter((t) => t <= maxBodyPt);
+  let scaled = paragraphs;
+  let needed = Infinity;
+  for (const target of ladder.length ? ladder : [BODY_FLOOR]) {
+    scaled = scaleParagraphs(paragraphs, target);
+    needed = measureStackEmu(scaled, widthEmu);
+    if (needed <= heightEmu) return { paragraphs: scaled, fits: true, needed, bodyPt: target };
+  }
+  return { paragraphs: scaled, fits: false, needed, bodyPt: BODY_FLOOR };
+}
+
+/**
+ * Split `items` across slides by what each slide really holds. `toParagraphs(item)` gives an item's paragraphs; items
+ * are packed greedily while the stack still fits `heightEmu` at `comfortPt`, then the split is evened out so the last
+ * slide is not a stub. A single item too tall for a slide still gets a slide of its own.
+ */
+function packByFit(items, toParagraphs, { widthEmu, heightEmu, comfortPt = 15, maxPerChunk = Infinity }) {
   const list = Array.isArray(items) ? items : [];
   if (!list.length) return [];
-  const size = Math.max(1, Number(maxPerSlide) || 5);
-  const chunks = [];
-  for (let i = 0; i < list.length; i += size) {
-    chunks.push(list.slice(i, i + size));
-  }
-  return chunks;
-}
-
-/**
- * Text rows a step takes on a slide. An ordinary step counts as three rows (what the five-per-slide split always assumed);
- * a step with lettered sub-steps counts for the rows its lead, sub-steps, and note actually fill at the card's width.
- */
-function stepRows(step, charsPerLine) {
-  const subs = step.subSteps || [];
-  if (!subs.length) return 3;
-  // Rows follow what is drawn: a link shows its label, not its address.
-  const rows = (text, width) => Math.max(1, Math.ceil(stripMarkdownFormatting(text).length / width));
-  let total = rows(step.text, charsPerLine) + 1;
-  for (const sub of subs) total += rows(sub, Math.max(20, charsPerLine - 8));
-  if (step.note) total += 1;
-  return total;
-}
-
-/**
- * Split steps across slides like `chunkItems`, but a step with lettered sub-steps counts for the rows it fills, so a long
- * step never pushes its text off the card. A step taller than a slide still gets a slide of its own.
- */
-function chunkStepsByRows(items, maxPerSlide, maxRows, charsPerLine) {
-  const list = Array.isArray(items) ? items : [];
-  const chunks = [];
+  const heightOf = (chunk) => measureStackEmu(scaleParagraphs(chunk.flatMap(toParagraphs), comfortPt), widthEmu);
+  const greedy = () => {
+    const chunks = [];
+    let chunk = [];
+    for (const item of list) {
+      if (chunk.length && (chunk.length >= maxPerChunk || heightOf([...chunk, item]) > heightEmu)) {
+        chunks.push(chunk);
+        chunk = [];
+      }
+      chunk.push(item);
+    }
+    if (chunk.length) chunks.push(chunk);
+    return chunks;
+  };
+  const first = greedy();
+  if (first.length < 2) return first;
+  // Even out: the same number of slides, each filled toward an equal share of the text.
+  const total = list.reduce((sum, item) => sum + heightOf([item]), 0);
+  const share = total / first.length;
+  const balanced = [];
   let chunk = [];
-  let rows = 0;
-  for (const item of list) {
-    const itemRows = stepRows(item, charsPerLine);
-    if (chunk.length && (chunk.length >= maxPerSlide || rows + itemRows > maxRows)) {
-      chunks.push(chunk);
+  let used = 0;
+  list.forEach((item, index) => {
+    const own = heightOf([item]);
+    const remainingSlides = first.length - balanced.length;
+    const mustSplit = chunk.length && (chunk.length >= maxPerChunk || heightOf([...chunk, item]) > heightEmu);
+    const overShare = chunk.length && used + own / 2 > share && remainingSlides > 1 && list.length - index >= remainingSlides - 1;
+    if (mustSplit || overShare) {
+      balanced.push(chunk);
       chunk = [];
-      rows = 0;
+      used = 0;
     }
     chunk.push(item);
-    rows += itemRows;
+    used += own;
+  });
+  if (chunk.length) balanced.push(chunk);
+  return balanced.length <= first.length ? balanced : first;
+}
+
+const TABLE_SIZES = [15, 14, 13, 12];
+const TABLE_LINE_PCT = 110000;
+const TABLE_CELL_MARGIN = Object.freeze({ l: 114300, r: 114300, t: 68580, b: 68580 });
+const TABLE_MIN_ROW_EMU = 411480;
+
+/**
+ * Column widths, row heights, and the type size of a table, from the text in it: the largest size from 15 down to the
+ * 12 pt floor at which every row, wrapped at its column's width, fits `maxCy`. `total` is the height the rows add up to.
+ */
+function tableLayout({ headers, rows, cx, maxCy = 4700000, cellMaxChars = 260, colRatios = null, sizes = TABLE_SIZES }) {
+  const colCount = Math.max(1, headers?.length || 0, ...(rows || []).map((r) => r.length));
+  const totalCx = Math.round(cx);
+  let colWidths;
+  if (Array.isArray(colRatios) && colRatios.length === colCount) {
+    const ratioSum = colRatios.reduce((acc, n) => acc + (Number(n) || 0), 0) || 1;
+    colWidths = colRatios.map((r) => Math.max(457200, Math.floor((totalCx * Number(r)) / ratioSum)));
+    const usedExcludingLast = colWidths.slice(0, -1).reduce((a, b) => a + b, 0);
+    colWidths[colCount - 1] = Math.max(457200, totalCx - usedExcludingLast);
+  } else {
+    const evenWidth = Math.floor(totalCx / colCount);
+    colWidths = Array.from({ length: colCount }, (_v, idx) => (idx === colCount - 1 ? totalCx - evenWidth * (colCount - 1) : evenWidth));
+  }
+  const allRows = [headers || [], ...(rows || [])];
+  const heightsAt = (sizePt) =>
+    allRows.map((cells, r) => {
+      let tallest = 0;
+      for (let c = 0; c < colCount; c += 1) {
+        const text = stripMarkdownFormatting(truncateText(cells[c] ?? "", cellMaxChars));
+        const lines = wrapText(text, colWidths[c] - TABLE_CELL_MARGIN.l - TABLE_CELL_MARGIN.r, sizePt, FONT_BODY, { bold: r === 0 }).length;
+        tallest = Math.max(tallest, linesHeightEmu(lines, sizePt, FONT_BODY, TABLE_LINE_PCT));
+      }
+      return Math.max(TABLE_MIN_ROW_EMU, tallest + TABLE_CELL_MARGIN.t + TABLE_CELL_MARGIN.b);
+    });
+  let sizePt = sizes[sizes.length - 1];
+  let heights = heightsAt(sizePt);
+  for (const candidate of sizes) {
+    const h = heightsAt(candidate);
+    if (h.reduce((a, b) => a + b, 0) <= maxCy) {
+      sizePt = candidate;
+      heights = h;
+      break;
+    }
+  }
+  return { colCount, colWidths, allRows, heights, sizePt, total: heights.reduce((a, b) => a + b, 0), fits: heights.reduce((a, b) => a + b, 0) <= maxCy };
+}
+
+/** Split table rows across slides so each slide's table fits `maxCy` at 13 pt or larger. */
+function packTableRows(headers, rows, options) {
+  const list = Array.isArray(rows) ? rows : [];
+  const chunks = [];
+  let chunk = [];
+  for (const row of list) {
+    if (chunk.length && !tableLayout({ headers, rows: [...chunk, row], ...options, sizes: [13] }).fits) {
+      chunks.push(chunk);
+      chunk = [];
+    }
+    chunk.push(row);
   }
   if (chunk.length) chunks.push(chunk);
   return chunks;
@@ -950,10 +1137,17 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
 class PptxDeckAssembler {
   constructor(options = {}) {
     const branding = options.branding || {};
-    this.primaryHex = normalizeHexColor(branding.primaryColor, "0F6CBD");
-    this.primaryDarkHex = blendHex(this.primaryHex, "0A2540", 0.38);
-    this.primaryTintHex = blendHex(this.primaryHex, "FFFFFF", 0.9);
-    this.primaryBorderHex = blendHex(this.primaryHex, "FFFFFF", 0.65);
+    // The brand's own color is for bars, dividers, and fills that carry no text (and the theme). Every color that carries
+    // text on a light slide (kickers, links, bullets, numbers, headings) is that color darkened only as far as it takes to
+    // read at 4.5:1 on white and on the tints, so a light brand color (yellow) never makes text unreadable. A table header
+    // that carries white text gets its own fill the same way.
+    this.primaryBrandHex = normalizeHexColor(branding.primaryColor, "0F6CBD");
+    this.primaryTintHex = blendHex(this.primaryBrandHex, "FFFFFF", 0.9);
+    this.primaryBorderHex = blendHex(this.primaryBrandHex, "FFFFFF", 0.65);
+    const lightGrounds = ["FFFFFF", this.primaryTintHex, COLORS.canvasBg, COLORS.subtleBg];
+    this.primaryHex = readableOn(this.primaryBrandHex, lightGrounds);
+    this.primaryDarkHex = readableOn(blendHex(this.primaryBrandHex, "0A2540", 0.38), lightGrounds);
+    this.primaryFillHex = fillForWhiteText(this.primaryBrandHex);
     this.secondaryHex = branding.secondaryColor ? normalizeHexColor(branding.secondaryColor, "") : "";
     const brandFont = getBrandFont(branding.font).office;
     this.brandFont = brandFont || null;
@@ -1292,7 +1486,7 @@ class PptxDeckAssembler {
       <a:lt1><a:srgbClr val="${COLORS.white}"/></a:lt1>
       <a:dk2><a:srgbClr val="${COLORS.body}"/></a:dk2>
       <a:lt2><a:srgbClr val="${COLORS.subtleBg}"/></a:lt2>
-      <a:accent1><a:srgbClr val="${this.primaryHex}"/></a:accent1>
+      <a:accent1><a:srgbClr val="${this.primaryBrandHex}"/></a:accent1>
       <a:accent2><a:srgbClr val="${this.secondaryHex || this.primaryDarkHex}"/></a:accent2>
       <a:accent3><a:srgbClr val="${COLORS.successAccent}"/></a:accent3>
       <a:accent4><a:srgbClr val="${COLORS.warnAccent}"/></a:accent4>
@@ -1655,11 +1849,12 @@ class SlideBuilder {
     this.chromeXml.push(
       this.renderShapeXml({
         name: "Brand Bar",
+        decorative: true,
         x: 0,
         y: 0,
         cx: SLIDE_CX,
         cy: 68580,
-        fillHex: this.deck.primaryHex,
+        fillHex: this.deck.primaryBrandHex,
         paragraphs: [{ text: "", sizePt: 4 }],
       })
     );
@@ -1667,6 +1862,7 @@ class SlideBuilder {
       this.chromeXml.push(
         this.renderShapeXml({
           name: "Brand Bar Secondary",
+          decorative: true,
           x: 0,
           y: 68580,
           cx: SLIDE_CX,
@@ -1679,12 +1875,12 @@ class SlideBuilder {
 
     if (this.meta.kicker) {
       // One line, clear of the badge when there is one.
-      const kickerW = this.meta.badge ? 8870000 : 9600000;
+      const kickerW = this.meta.badge ? 8450000 : 9600000;
       const kicker = fitSingleLine({
         text: String(this.meta.kicker).toUpperCase(),
         fontName: FONT_HEADING,
         widthEmu: kickerW,
-        sizes: [10, 9],
+        sizes: [11, 10],
       });
       this.chromeXml.push(
         this.renderShapeXml({
@@ -1711,9 +1907,9 @@ class SlideBuilder {
       this.chromeXml.push(
         this.renderShapeXml({
           name: "Slide Badge",
-          x: SLIDE_CX - 2560000,
+          x: SLIDE_CX - 640080 - 2200000,
           y: HEADER_BADGE_Y,
-          cx: 1920000,
+          cx: 2200000,
           cy: HEADER_BADGE_H,
           geom: "roundRect",
           fillHex: this.deck.primaryTintHex,
@@ -1723,7 +1919,7 @@ class SlideBuilder {
           paragraphs: [
             {
               text: truncateText(this.meta.badge, 28),
-              sizePt: 9.5,
+              sizePt: 10,
               bold: true,
               colorHex: this.deck.primaryDarkHex,
               align: "ctr",
@@ -1775,6 +1971,7 @@ class SlideBuilder {
     this.chromeXml.push(
       this.renderShapeXml({
         name: "Header Divider",
+        decorative: true,
         x: 640080,
         y: Math.max(HEADER_DIVIDER_Y, titleBottom + HEADER_DIVIDER_GAP),
         cx: SLIDE_CX - 1280160,
@@ -1811,7 +2008,7 @@ class SlideBuilder {
         paragraphs: [
           {
             text: footerLeft,
-            sizePt: 9,
+            sizePt: 10,
             colorHex: COLORS.muted,
           },
         ],
@@ -1828,7 +2025,7 @@ class SlideBuilder {
         paragraphs: [
           {
             text: `Slide ${slideNumber} of ${totalSlides}`,
-            sizePt: 9,
+            sizePt: 10,
             colorHex: COLORS.muted,
             align: "r",
           },
@@ -1957,7 +2154,7 @@ class SlideBuilder {
           if (tok.type === "code") {
             return this.renderRunXml({
               text: tok.text,
-              sizePt: Math.max(9.5, baseSizePt - 0.5),
+              sizePt: Math.max(Math.min(baseSizePt, BODY_FLOOR), baseSizePt - 0.5),
               bold: true,
               colorHex: this.deck.primaryDarkHex,
               font: FONT_CODE,
@@ -2073,33 +2270,80 @@ class SlideBuilder {
   }
 
   addCard(spec) {
+    return this.addCards([spec])[0];
+  }
+
+  /** The largest body size (down to the 12 pt floor) at which a card's text fits its box. */
+  cardBodyPt(spec) {
+    const insets = spec.insets || CARD_INSETS;
+    return fitParagraphStack(this.cardParagraphs(spec), { widthEmu: spec.cx - insets.l - insets.r, heightEmu: spec.cy - insets.t - insets.b, maxBodyPt: spec.maxBodyPt ?? 18 }).bodyPt;
+  }
+
+  /** Whether a card's text fits its box at the 12 pt floor (so a slide builder can drop or move content when it does not). */
+  fitsAtFloor(spec) {
+    const insets = spec.insets || CARD_INSETS;
+    return fitParagraphStack(this.cardParagraphs(spec), { widthEmu: spec.cx - insets.l - insets.r, heightEmu: spec.cy - insets.t - insets.b, maxBodyPt: BODY_FLOOR }).fits;
+  }
+
+  /** The paragraphs a card holds: its heading (when it has one), then its own. */
+  cardParagraphs(spec) {
     const paragraphs = [];
     if (spec.heading) {
       paragraphs.push({
         text: spec.heading,
         sizePt: spec.headingSizePt || 13.5,
         bold: true,
+        isHeading: true,
         colorHex: spec.headingColorHex || this.deck.primaryDarkHex,
         font: FONT_HEADING,
-        spaceAfterPt: 6,
+        spaceAfterPt: 8,
       });
     }
     if (Array.isArray(spec.paragraphs)) {
       paragraphs.push(...spec.paragraphs);
     }
-    this.addShape({
-      name: spec.name || spec.heading || "Card",
-      x: spec.x,
-      y: spec.y,
-      cx: spec.cx,
-      cy: spec.cy,
-      geom: spec.geom || "roundRect",
-      fillHex: spec.fillHex || COLORS.cardBg,
-      borderHex: spec.borderHex || COLORS.border,
-      borderWidthEmu: spec.borderWidthEmu || 12700,
-      insets: spec.insets || { l: 205740, t: 160020, r: 205740, b: 160020 },
-      anchor: spec.anchor || "t",
-      paragraphs,
+    return paragraphs;
+  }
+
+  /**
+   * Draw one card, or several side by side. Text is measured and set at the largest body size (up to `maxBodyPt`, 18 by
+   * default) that fits, never under 12 pt; cards drawn together share one size so a pair reads as a pair. With `hug` a
+   * card is only as tall as its text needs (never taller than `cy`), and cards drawn together share that height.
+   * Returns each card's drawn height.
+   */
+  addCards(specs) {
+    const plans = specs.map((spec) => {
+      const insets = spec.insets || CARD_INSETS;
+      const paragraphs = this.cardParagraphs(spec);
+      const widthEmu = spec.cx - insets.l - insets.r;
+      const fit = spec.fit === false ? null : fitParagraphStack(paragraphs, { widthEmu, heightEmu: spec.cy - insets.t - insets.b, maxBodyPt: spec.maxBodyPt ?? 18 });
+      return { spec, insets, paragraphs, widthEmu, fit };
+    });
+    const fitted = plans.filter((plan) => plan.fit);
+    const shared = fitted.length ? Math.min(...fitted.map((plan) => plan.fit.bodyPt)) : null;
+    const drawn = plans.map((plan) => {
+      const paragraphs = shared === null || !plan.fit ? plan.paragraphs : scaleParagraphs(plan.paragraphs, shared);
+      return { plan, paragraphs, need: measureStackEmu(paragraphs, plan.widthEmu) + plan.insets.t + plan.insets.b };
+    });
+    const tallest = Math.max(...drawn.map((d) => d.need));
+    return drawn.map(({ plan, paragraphs }) => {
+      const { spec, insets } = plan;
+      const cy = spec.hug ? Math.min(spec.cy, Math.max(spec.minCy ?? 731520, tallest)) : spec.cy;
+      this.addShape({
+        name: spec.name || spec.heading || "Card",
+        x: spec.x,
+        y: spec.y,
+        cx: spec.cx,
+        cy,
+        geom: spec.geom || "roundRect",
+        fillHex: spec.fillHex || COLORS.cardBg,
+        borderHex: spec.borderHex || COLORS.border,
+        borderWidthEmu: spec.borderWidthEmu || 12700,
+        insets,
+        anchor: spec.anchor || "t",
+        paragraphs,
+      });
+      return cy;
     });
   }
 
@@ -2153,7 +2397,7 @@ class SlideBuilder {
         paragraphs: [
           {
             text: truncateText(stripMarkdownFormatting(caption), 140),
-            sizePt: 9.5,
+            sizePt: 12,
             italic: true,
             colorHex: COLORS.muted,
             align: "ctr",
@@ -2163,65 +2407,123 @@ class SlideBuilder {
     }
   }
 
+  /**
+   * A screenshot in a white frame with its caption below: as large as the box allows at its own aspect ratio (never
+   * cropped, never stretched), centered across the box, and top-aligned so a step list beside it starts on the same line.
+   * Returns where the frame and its caption end, so a callout can sit underneath.
+   */
+  addScreenshot({ media, x, y, maxCx, maxCy, alt, caption }) {
+    if (!media) return null;
+    const rId = this.registerImage(media);
+    if (!rId) return null;
+    const pad = 76200;
+    const captionH = caption ? 560000 : 0;
+    const availCx = Math.max(457200, maxCx - pad * 2);
+    const availCy = Math.max(457200, maxCy - captionH - pad * 2);
+    const ratio = media.widthPx / Math.max(1, media.heightPx);
+    let drawCx = availCx;
+    let drawCy = Math.round(drawCx / ratio);
+    if (drawCy > availCy) {
+      drawCy = availCy;
+      drawCx = Math.round(drawCy * ratio);
+    }
+    const frameCx = drawCx + pad * 2;
+    const frameCy = drawCy + pad * 2;
+    const frameX = Math.round(x + (maxCx - frameCx) / 2);
+    this.addShape({
+      name: "Screenshot Frame",
+      x: frameX,
+      y,
+      cx: frameCx,
+      cy: frameCy,
+      fillHex: COLORS.cardBg,
+      borderHex: COLORS.border,
+      decorative: true,
+      insets: { l: 0, t: 0, r: 0, b: 0 },
+      paragraphs: [{ text: "", sizePt: 4 }],
+    });
+    const id = this.allocateShapeId();
+    this.elementsXml.push(`<p:pic>
+      <p:nvPicPr>
+        <p:cNvPr id="${id}" name="${xmlEscape(`Screenshot ${id}`)}" descr="${xmlEscape(alt || caption || "Screenshot from the lab")}"/>
+        <p:cNvPicPr>
+          <a:picLocks noChangeAspect="1"/>
+        </p:cNvPicPr>
+        <p:nvPr/>
+      </p:nvPicPr>
+      <p:blipFill>
+        <a:blip r:embed="${rId}"/>
+        <a:stretch><a:fillRect/></a:stretch>
+      </p:blipFill>
+      <p:spPr>
+        <a:xfrm>
+          <a:off x="${frameX + pad}" y="${y + pad}"/>
+          <a:ext cx="${Math.max(91440, drawCx)}" cy="${Math.max(91440, drawCy)}"/>
+        </a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+      </p:spPr>
+    </p:pic>`);
+    if (caption) {
+      // The caption is held to two lines at the frame's width, so a long one is shortened to fit rather than overflow.
+      const plainCaption = stripMarkdownFormatting(caption);
+      let captionText = truncateText(plainCaption, 120);
+      for (let max = 110; max >= 30 && wrapText(captionText, frameCx - 91440, 12, FONT_BODY, { bold: 0.3 }).length > 2; max -= 10) captionText = truncateText(plainCaption, max);
+      this.addShape({
+        name: "Image Caption",
+        x: frameX,
+        y: y + frameCy + 50000,
+        cx: frameCx,
+        cy: captionH - 50000,
+        insets: { l: 45720, t: 0, r: 45720, b: 0 },
+        paragraphs: [{ text: captionText, sizePt: 12, italic: true, colorHex: COLORS.muted, align: "ctr" }],
+      });
+    }
+    return { x: frameX, y, cx: frameCx, bottom: y + frameCy + captionH };
+  }
+
   addTable({
     x,
     y,
     cx,
     headers,
     rows,
-    maxCy = 4600000,
-    rowHeight = 400000,
+    maxCy = 4700000,
     cellMaxChars = 260,
     colRatios = null,
+    alt = "",
   }) {
-    const colCount = Math.max(
-      1,
-      headers?.length || 0,
-      ...(rows || []).map((r) => r.length)
-    );
-    const totalCx = Math.round(cx);
-    let colWidths;
-    if (Array.isArray(colRatios) && colRatios.length === colCount) {
-      const ratioSum = colRatios.reduce((acc, n) => acc + (Number(n) || 0), 0) || 1;
-      colWidths = colRatios.map((r) => Math.max(457200, Math.floor((totalCx * Number(r)) / ratioSum)));
-      const usedExcludingLast = colWidths.slice(0, -1).reduce((a, b) => a + b, 0);
-      colWidths[colCount - 1] = Math.max(457200, totalCx - usedExcludingLast);
-    } else {
-      const evenWidth = Math.floor(totalCx / colCount);
-      colWidths = Array.from({ length: colCount }, (_v, idx) =>
-        idx === colCount - 1 ? totalCx - evenWidth * (colCount - 1) : evenWidth
-      );
-    }
+    const layout = tableLayout({ headers, rows, cx, maxCy, cellMaxChars, colRatios });
+    const { colCount, colWidths, allRows, heights, sizePt } = layout;
     const gridCols = colWidths.map((w) => `<a:gridCol w="${w}"/>`).join("");
-    const allRows = [headers || [], ...(rows || [])];
-    const totalCy = Math.min(maxCy, allRows.length * rowHeight);
+    const totalCy = layout.total;
     const id = this.allocateShapeId();
+    const descr = alt || `Table with columns ${(headers || []).map((h) => stripMarkdownFormatting(h)).filter(Boolean).join(", ")} and ${Math.max(0, allRows.length - 1)} rows.`;
 
     const rowsXml = allRows
       .map((cells, rIdx) => {
         const isHeader = rIdx === 0;
         const fillHex = isHeader
-          ? this.deck.primaryHex
+          ? this.deck.primaryFillHex
           : rIdx % 2 === 1
             ? COLORS.cardBg
             : COLORS.subtleBg;
         const textColor = isHeader ? COLORS.white : COLORS.body;
         const cellsXml = Array.from({ length: colCount }, (_v, cIdx) => {
-          const cellVal = cells[cIdx] ?? "";
           const pXml = this.renderParagraphXml({
-            markdown: truncateText(cellVal, cellMaxChars),
-            sizePt: isHeader ? 11 : 10.5,
+            markdown: truncateText(cells[cIdx] ?? "", cellMaxChars),
+            sizePt,
             bold: isHeader,
             colorHex: textColor,
-            spaceAfterPt: 2,
+            spaceAfterPt: 0,
+            lineSpacingPct: TABLE_LINE_PCT,
           });
           return `<a:tc>
               <a:txBody>
-                <a:bodyPr lIns="114300" tIns="68580" rIns="114300" bIns="68580"/>
+                <a:bodyPr/>
                 <a:lstStyle/>
                 ${pXml}
               </a:txBody>
-              <a:tcPr anchor="ctr">
+              <a:tcPr marL="${TABLE_CELL_MARGIN.l}" marR="${TABLE_CELL_MARGIN.r}" marT="${TABLE_CELL_MARGIN.t}" marB="${TABLE_CELL_MARGIN.b}" anchor="ctr">
                 <a:lnL w="9525"><a:solidFill><a:srgbClr val="${COLORS.border}"/></a:solidFill></a:lnL>
                 <a:lnR w="9525"><a:solidFill><a:srgbClr val="${COLORS.border}"/></a:solidFill></a:lnR>
                 <a:lnT w="9525"><a:solidFill><a:srgbClr val="${COLORS.border}"/></a:solidFill></a:lnT>
@@ -2230,7 +2532,7 @@ class SlideBuilder {
               </a:tcPr>
             </a:tc>`;
         }).join("\n            ");
-        return `<a:tr h="${rowHeight}">
+        return `<a:tr h="${heights[rIdx]}">
             ${cellsXml}
           </a:tr>`;
       })
@@ -2238,7 +2540,7 @@ class SlideBuilder {
 
     this.elementsXml.push(`<p:graphicFrame>
       <p:nvGraphicFramePr>
-        <p:cNvPr id="${id}" name="${xmlEscape(`Table ${id}`)}"/>
+        <p:cNvPr id="${id}" name="${xmlEscape(`Table ${id}`)}" descr="${xmlEscape(descr)}"/>
         <p:cNvGraphicFramePr>
           <a:graphicFrameLocks noGrp="1"/>
         </p:cNvGraphicFramePr>
@@ -2258,6 +2560,7 @@ class SlideBuilder {
         </a:graphicData>
       </a:graphic>
     </p:graphicFrame>`);
+    return totalCy;
   }
 
   renderXml() {
@@ -2487,11 +2790,12 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
 
   titleSlide.addShape({
     name: "Hero Brand Top Bar",
+    decorative: true,
     x: 0,
     y: 0,
     cx: SLIDE_CX,
     cy: 114300,
-    fillHex: deck.primaryHex,
+    fillHex: deck.primaryBrandHex,
     paragraphs: [{ text: "", sizePt: 4 }],
   });
 
@@ -2507,7 +2811,7 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
     subtitle: deck.coverSubtitle ? truncateText(deck.coverSubtitle, 160) : "",
     summary: heroSummary,
     widthEmu: fullContentCx - 640080,
-    heightEmu: 2300000 - 228600 - 205740,
+    heightEmu: 2420000 - 228600 - 205740,
     logoClearEmu: deck.logoMedia ? HERO_LOGO_CLEAR : 0,
   });
   titleSlide.addShape({
@@ -2515,7 +2819,7 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
     x: 640080,
     y: 280000,
     cx: fullContentCx,
-    cy: 2300000,
+    cy: 2420000,
     geom: "roundRect",
     fillHex: COLORS.canvasBg,
     borderHex: deck.primaryBorderHex,
@@ -2549,7 +2853,7 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
         ? [
             {
               text: truncateText(deck.coverSubtitle, 160),
-              sizePt: 12,
+              sizePt: 13,
               italic: true,
               colorHex: COLORS.muted,
               spaceAfterPt: 6,
@@ -2560,7 +2864,7 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
         ? [
             {
               markdown: truncateText(heroSummary, hero.summaryChars),
-              sizePt: 12.5,
+              sizePt: 14,
               colorHex: COLORS.body,
               spaceAfterPt: 4,
             },
@@ -2584,18 +2888,19 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
     name: "Learning Objectives Card",
     heading: "Learning Objectives — What You Will Master",
     x: 640080,
-    y: 2720000,
+    y: 2840000,
     cx: fullContentCx,
-    cy: 2220000,
+    cy: 2260000,
+    maxBodyPt: 17,
     fillHex: deck.primaryTintHex,
     borderHex: deck.primaryBorderHex,
     insets: { l: 251460, t: 160020, r: 251460, b: 160020 },
     paragraphs: (training.learningObjectives || []).slice(0, 4).map((obj) => ({
-      markdown: truncateText(obj, 240),
-      sizePt: 11.5,
+      markdown: truncateText(obj, 260),
+      sizePt: 12,
       bulletChar: "•",
       bulletColorHex: deck.primaryHex,
-      spaceAfterPt: 5,
+      spaceAfterPt: 6,
     })),
   });
 
@@ -2620,35 +2925,36 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
   const singleCardCx = Math.floor(
     (fullContentCx - cardGap * (metaCards.length - 1)) / metaCards.length
   );
-  metaCards.forEach((chip, i) => {
-    titleSlide.addCard({
+  titleSlide.addCards(
+    metaCards.map((chip, i) => ({
       name: `Metadata ${chip.label}`,
       x: 640080 + i * (singleCardCx + cardGap),
-      y: 5080000,
+      y: 5300000,
       cx: singleCardCx,
-      cy: 1080000,
+      cy: 1020000,
+      maxBodyPt: 15,
       fillHex: COLORS.cardBg,
       borderHex: COLORS.border,
-      insets: { l: 160020, t: 137160, r: 160020, b: 114300 },
+      insets: { l: 160020, t: 114300, r: 160020, b: 91440 },
       paragraphs: [
         {
           text: chip.label,
-          sizePt: 9,
+          sizePt: 11,
+          minPt: 11,
           bold: true,
           colorHex: COLORS.muted,
           font: FONT_HEADING,
+          tracking: 60,
           spaceAfterPt: 4,
         },
         {
-          text: truncateText(chip.value, 64),
-          sizePt: 11.5,
-          bold: true,
+          text: truncateText(chip.value, 44),
+          sizePt: 14,
           colorHex: COLORS.ink,
-          font: FONT_HEADING,
         },
       ],
-    });
-  });
+    }))
+  );
 
   titleSlide.setNotes([
     `FACILITATOR PACING CUE: Target ${meta.estimatedTime || "~15 min"} total for ${stepBadge} (${meta.topicTitle}). Spend 3–5 minutes on live framing and walkthrough orientation before releasing attendees for hands-on configuration.`,
@@ -2711,19 +3017,20 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
     });
   }
 
-  conceptsSlide.addCard({
+  const mentalCard = {
     name: "Mental Model Card",
     x: 640080,
     y: 1220000,
     cx: colCx,
     cy: 4980000,
+    hug: true,
     fillHex: COLORS.cardBg,
     borderHex: COLORS.border,
     paragraphs:
       leftMentalModelParas.length > 0
         ? leftMentalModelParas
         : [{ text: meta.topicTitle, sizePt: 13, colorHex: COLORS.body }],
-  });
+  };
 
   const primaryCoreConcepts = (training.coreConcepts || []).slice(0, 4);
   const rightConceptParas = [];
@@ -2756,17 +3063,21 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
     });
   }
 
-  conceptsSlide.addCard({
-    name: "Core Mechanics Card",
-    heading: "Core Mechanics & Platform Concepts",
-    x: rightColX,
-    y: 1220000,
-    cx: colCx,
-    cy: 4980000,
-    fillHex: deck.primaryTintHex,
-    borderHex: deck.primaryBorderHex,
-    paragraphs: rightConceptParas,
-  });
+  conceptsSlide.addCards([
+    mentalCard,
+    {
+      name: "Core Mechanics Card",
+      heading: "Core Mechanics & Platform Concepts",
+      x: rightColX,
+      y: 1220000,
+      cx: colCx,
+      cy: 4980000,
+      hug: true,
+      fillHex: deck.primaryTintHex,
+      borderHex: deck.primaryBorderHex,
+      paragraphs: rightConceptParas,
+    },
+  ]);
 
   conceptsSlide.setNotes([
     `PACING & TEACHING GOAL: Spend ~2 minutes building the mental model for ${meta.topicTitle} before attendees start clicking in the portal.`,
@@ -2782,9 +3093,17 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
   ]);
 
   // 2b. Microsoft Learn Deep-Dive Takeaways & Additional Concepts Slide(s)
+  // A line that is only a label, a figure caption, or a bare link is not a takeaway; the figures and links are shown on their own slides.
+  const isTakeaway = (text) => {
+    const raw = String(text || "").trim();
+    const plain = stripMarkdownFormatting(raw);
+    if (!raw || /^\[[^\]]+\]\([^)]+\)\.?$/.test(raw) || /^Figure\s+\d/i.test(plain)) return false;
+    return plain.split(/\s+/).filter(Boolean).length >= 6;
+  };
+  const tidyLine = tidySentence;
   const deepDiveEntries = [];
   for (const extraConcept of (training.coreConcepts || []).slice(4)) {
-    deepDiveEntries.push({ kind: "concept", markdown: extraConcept });
+    if (isTakeaway(extraConcept)) deepDiveEntries.push({ kind: "concept", markdown: tidyLine(extraConcept) });
   }
   for (const takeaway of training.learnTakeaways || []) {
     if (!takeaway?.summary) continue;
@@ -2803,67 +3122,78 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
   }
 
   if (deepDiveEntries.length > 0) {
-    const deepDiveChunks = chunkItems(deepDiveEntries, 4);
+    const showHeadingsStrip = Array.isArray(training.docHeadings) && training.docHeadings.length > 0;
+    const takeawayCardCy = showHeadingsStrip ? 4040000 : 4980000;
+    const takeawayParagraph = (entry) => {
+      if (entry.kind === "learn") {
+        const linkSuffix = entry.url ? ` ([Learn](${entry.url}))` : "";
+        return {
+          markdown: `**${truncateText(entry.title, 88)}:** ${truncateText(entry.summary, 400)}${linkSuffix}`,
+          sizePt: 12,
+          bulletChar: "•",
+          bulletColorHex: deck.primaryHex,
+          spaceAfterPt: 10,
+        };
+      }
+      return {
+        markdown: truncateText(entry.markdown, 420),
+        sizePt: 12,
+        bulletChar: "•",
+        bulletColorHex: deck.primaryHex,
+        spaceAfterPt: 10,
+      };
+    };
+    const deepDiveChunks = packByFit(deepDiveEntries, (entry) => [takeawayParagraph(entry)], {
+      widthEmu: fullContentCx - CARD_INSETS.l - CARD_INSETS.r,
+      heightEmu: takeawayCardCy - CARD_INSETS.t - CARD_INSETS.b - 380000,
+      comfortPt: 16,
+      maxPerChunk: 5,
+    });
     deepDiveChunks.forEach((chunk, dIdx) => {
-      const showHeadingsStrip =
-        dIdx === 0 && Array.isArray(training.docHeadings) && training.docHeadings.length > 0;
+      const pageSuffix = deepDiveChunks.length > 1 ? ` (${dIdx + 1} of ${deepDiveChunks.length})` : "";
       const learnSlide = deck.createSlide({
         kicker: `${stepBadge} • MICROSOFT LEARN INSIGHTS & KEY CONCEPTS`,
         badge:
           deepDiveChunks.length > 1
             ? `Insights (${dIdx + 1}/${deepDiveChunks.length})`
             : "Microsoft Learn",
-        title: `${meta.topicTitle} — Essential Topic Takeaways`,
+        title: `${meta.topicTitle} — Essential Topic Takeaways${pageSuffix}`,
         footerContext,
       });
 
-      learnSlide.addCard({
+      const takeawayHeight = learnSlide.addCard({
         name: "Learn Takeaways Card",
         heading: "Important Facts & Guidance from Official Documentation",
         x: 640080,
         y: 1220000,
         cx: fullContentCx,
-        cy: showHeadingsStrip ? 4040000 : 4980000,
+        cy: takeawayCardCy,
+        hug: true,
+        minCy: 2400000,
         fillHex: COLORS.cardBg,
         borderHex: COLORS.border,
-        paragraphs: chunk.map((entry) => {
-          if (entry.kind === "learn") {
-            const linkSuffix = entry.url ? ` ([Learn](${entry.url}))` : "";
-            return {
-              markdown: `**${truncateText(entry.title, 88)}:** ${truncateText(entry.summary, 400)}${linkSuffix}`,
-              sizePt: 11.5,
-              bulletChar: "•",
-              bulletColorHex: deck.primaryHex,
-              spaceAfterPt: 8,
-            };
-          }
-          return {
-            markdown: truncateText(entry.markdown, 420),
-            sizePt: 11.5,
-            bulletChar: "•",
-            bulletColorHex: deck.primaryHex,
-            spaceAfterPt: 8,
-          };
-        }),
+        paragraphs: chunk.map(takeawayParagraph),
       });
 
-      if (showHeadingsStrip) {
+      if (showHeadingsStrip && dIdx === 0) {
         learnSlide.addCard({
           name: "Documentation Topics Strip",
           x: 640080,
-          y: 5380000,
+          y: 1220000 + takeawayHeight + 150000,
           cx: fullContentCx,
           cy: 820000,
+          hug: true,
           fillHex: COLORS.subtleBg,
           borderHex: COLORS.border,
           insets: { l: 182880, t: 102870, r: 182880, b: 91440 },
+          maxBodyPt: 14,
           paragraphs: [
             {
               markdown: `**Key Documentation Sections:** ${training.docHeadings
                 .slice(0, 6)
                 .map((h) => truncateText(h, 48))
                 .join("  •  ")}`,
-              sizePt: 10.5,
+              sizePt: 12,
               colorHex: COLORS.muted,
             },
           ],
@@ -2909,7 +3239,7 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
         spaceAfterPt: 4,
       });
       leftPracticeParas.push({
-        markdown: truncateText(training.whenToUse, 360),
+        markdown: truncateText(tidySentence(training.whenToUse), 360),
         sizePt: 11.5,
         colorHex: COLORS.body,
         spaceAfterPt: 8,
@@ -2928,7 +3258,7 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
       });
       for (const bp of bestPracticeList) {
         leftPracticeParas.push({
-          markdown: truncateText(bp, 320),
+          markdown: truncateText(tidySentence(bp), 320),
           sizePt: 11,
           bulletChar: "•",
           bulletColorHex: deck.primaryHex,
@@ -2937,12 +3267,13 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
       }
     }
 
-    practiceSlide.addCard({
+    const practiceCard = {
       name: "Best Practices Card",
       x: 640080,
       y: 1220000,
       cx: colCx,
       cy: 4980000,
+      hug: true,
       fillHex: COLORS.cardBg,
       borderHex: COLORS.border,
       paragraphs:
@@ -2955,7 +3286,12 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
                 colorHex: COLORS.body,
               },
             ],
-    });
+    };
+    // A wide brand font can make this card too tall even at the 12 pt floor; the last best practices then give way (all of
+    // them stay in the speaker notes) rather than running off the card.
+    while (leftPracticeParas.length > 3 && leftPracticeParas[leftPracticeParas.length - 1].bulletChar && !practiceSlide.fitsAtFloor(practiceCard)) {
+      leftPracticeParas.pop();
+    }
 
     const rightScenarioParas = [];
     const scenarioBody =
@@ -3018,16 +3354,20 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
       }
     }
 
-    practiceSlide.addCard({
-      name: "Scenario Application Card",
-      x: rightColX,
-      y: 1220000,
-      cx: colCx,
-      cy: 4980000,
-      fillHex: deck.primaryTintHex,
-      borderHex: deck.primaryBorderHex,
-      paragraphs: rightScenarioParas,
-    });
+    practiceSlide.addCards([
+      practiceCard,
+      {
+        name: "Scenario Application Card",
+        x: rightColX,
+        y: 1220000,
+        cx: colCx,
+        cy: 4980000,
+        hug: true,
+        fillHex: deck.primaryTintHex,
+        borderHex: deck.primaryBorderHex,
+        paragraphs: rightScenarioParas,
+      },
+    ]);
 
     practiceSlide.setNotes([
       `DESIGN COACHING CUE: Connect recommended design patterns directly to ${meta.agentName || training.domainLabel || "the customer scenario"}.`,
@@ -3112,6 +3452,8 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
       y: 1220000,
       cx: fullContentCx,
       cy: 4980000,
+      hug: true,
+      minCy: 2400000,
       fillHex: COLORS.warnBg,
       borderHex: COLORS.warnBorder,
       paragraphs: guardrailParas,
@@ -3129,7 +3471,7 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
   // 5. Configuration Reference Tables & Copy-Ready Prompt / Payload Assets
   if (parsedTopic.tables.length > 0) {
     for (const tbl of parsedTopic.tables) {
-      const rowChunks = chunkItems(tbl.rows, 6);
+      const rowChunks = packTableRows(tbl.headers, tbl.rows, { cx: fullContentCx, maxCy: 4700000, cellMaxChars: 260 });
       (rowChunks.length ? rowChunks : [[]]).forEach((rChunk, rIdx) => {
         const tblSlide = deck.createSlide({
           kicker: `${stepBadge} • CONFIGURATION TABLE`,
@@ -3183,8 +3525,19 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
   }
 
   for (const snippet of parsedTopic.codeSnippets) {
-    const codeLines = snippet.code.split("\n");
-    const lineChunks = chunkItems(codeLines, 13);
+    const codeParagraph = (line) => ({
+      text: line.length ? truncateText(line, 700) : " ",
+      sizePt: 13,
+      colorHex: COLORS.codeText,
+      font: FONT_CODE,
+      spaceAfterPt: 3,
+      lineSpacingPct: 112000,
+    });
+    const lineChunks = packByFit(snippet.code.split("\n"), (line) => [codeParagraph(line)], {
+      widthEmu: fullContentCx - CARD_INSETS.l - CARD_INSETS.r,
+      heightEmu: 4900000 - CARD_INSETS.t - CARD_INSETS.b,
+      comfortPt: 14,
+    });
     lineChunks.forEach((linesPart, lIdx) => {
       const codeSlide = deck.createSlide({
         kicker: `${stepBadge} • COPY-READY PROMPT & INPUT`,
@@ -3200,16 +3553,12 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
         y: 1260000,
         cx: fullContentCx,
         cy: 4900000,
+        hug: true,
+        minCy: 1500000,
+        maxBodyPt: 16,
         fillHex: COLORS.codeBg,
         borderHex: COLORS.codeBorder,
-        paragraphs: linesPart.map((line) => ({
-          text: line.length ? truncateText(line, 118) : " ",
-          sizePt: 11,
-          colorHex: COLORS.codeText,
-          font: FONT_CODE,
-          spaceAfterPt: 2,
-          lineSpacingPct: 112000,
-        })),
+        paragraphs: linesPart.map(codeParagraph),
       });
       codeSlide.setNotes([
         `COPY-READY ASSET CUE (${snippet.label}): Do NOT have attendees re-type this block from the projector.`,
@@ -3228,23 +3577,27 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
     }))
     .filter((img) => img.media !== null);
 
-  const avgStepLen =
-    parsedTopic.steps.length > 0
-      ? parsedTopic.steps.reduce((acc, s) => acc + String(s.text || "").length, 0) /
-        parsedTopic.steps.length
-      : 0;
-  const maxStepsPerSlide = resolvedImages.length > 0 || avgStepLen > 170 ? 4 : 5;
   const stepsBesideImage = resolvedImages.length > 0;
-  const stepChunks = chunkStepsByRows(
-    parsedTopic.steps,
-    maxStepsPerSlide,
-    stepsBesideImage ? 16 : 15,
-    stepsBesideImage ? 70 : 110,
-  );
+  const walkStepCx = stepsBesideImage ? Math.floor(fullContentCx * 0.44) : fullContentCx;
+  const walkStepParagraphs = (step) =>
+    stepParagraphs(step, {
+      numberText: `${step.number}. `,
+      primaryHex: deck.primaryHex,
+      sizePt: 12,
+      leadChars: 440,
+      subChars: 400,
+      spaceAfterPt: 10,
+    });
   const expectedOutcomes =
     parsedTopic.expectedResults.length > 0
       ? parsedTopic.expectedResults
       : training.expectedResults || [];
+  // Steps are packed by how much text each slide really holds (at 14 pt or larger), then evened out, so no slide is a stub.
+  const stepChunks = packByFit(parsedTopic.steps, walkStepParagraphs, {
+    widthEmu: walkStepCx - CARD_INSETS.l - CARD_INSETS.r,
+    heightEmu: 4980000 - CARD_INSETS.t - CARD_INSETS.b - 440000 - (expectedOutcomes.length > 0 && !stepsBesideImage ? 1100000 : 0),
+    comfortPt: 14,
+  });
 
   if (stepChunks.length > 0) {
     stepChunks.forEach((chunk, chunkIdx) => {
@@ -3252,68 +3605,64 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
       const hasVisual = Boolean(pairedImage);
       const pageSuffix =
         stepChunks.length > 1 ? ` (${chunkIdx + 1} of ${stepChunks.length})` : "";
+      const stepRange = chunk.length > 1 ? `Steps ${chunk[0].number}–${chunk[chunk.length - 1].number}` : `Step ${chunk[0].number}`;
 
       const walkSlide = deck.createSlide({
         kicker: `${stepBadge} • HANDS-ON WALKTHROUGH${pageSuffix}`,
-        badge: `Steps ${chunk[0].number}–${chunk[chunk.length - 1].number}`,
-        title: `${meta.topicTitle}${pageSuffix}`,
+        badge: stepRange,
+        title: `${meta.topicTitle} — ${stepRange}`,
         footerContext,
       });
 
-      const stepCardCx = hasVisual ? Math.floor(fullContentCx * 0.56) : fullContentCx;
+      const stepCardCx = hasVisual ? walkStepCx : fullContentCx;
       const isLastWalkSlide = chunkIdx === stepChunks.length - 1;
       const showExpectedInline =
         isLastWalkSlide && expectedOutcomes.length > 0 && !hasVisual;
       const stepCardCy = showExpectedInline ? 3780000 : 4980000;
 
-      walkSlide.addCard({
+      const stepCardHeight = walkSlide.addCard({
         name: "Walkthrough Steps",
         heading: "Step-by-Step Instructions",
         x: 640080,
         y: 1220000,
         cx: stepCardCx,
         cy: stepCardCy,
-        paragraphs: chunk.flatMap((step) =>
-          stepParagraphs(step, {
-            numberText: `${step.number}. `,
-            primaryHex: deck.primaryHex,
-            sizePt: hasVisual ? 11.5 : 12,
-            leadChars: hasVisual ? 320 : 440,
-            subChars: hasVisual ? 300 : 440,
-            spaceAfterPt: 8,
-          }),
-        ),
+        hug: true,
+        minCy: hasVisual ? 3000000 : 2000000,
+        maxBodyPt: 16,
+        paragraphs: chunk.flatMap(walkStepParagraphs),
       });
 
       if (hasVisual) {
         const imgX = 640080 + stepCardCx + 205740;
         const imgCx = SLIDE_CX - 640080 - imgX;
-        const imgCy =
-          isLastWalkSlide && expectedOutcomes.length > 0 ? 3500000 : 4980000;
-        walkSlide.addPicture({
+        const wantsExpected = isLastWalkSlide && expectedOutcomes.length > 0;
+        const shot = walkSlide.addScreenshot({
           media: pairedImage.media,
           x: imgX,
           y: 1220000,
           maxCx: imgCx,
-          maxCy: imgCy,
+          maxCy: wantsExpected ? 3600000 : 4980000,
           alt: pairedImage.alt,
           caption: pairedImage.caption || pairedImage.alt,
         });
-        if (isLastWalkSlide && expectedOutcomes.length > 0) {
+        if (wantsExpected && shot) {
           walkSlide.addCard({
             name: "Expected Result Card",
             heading: "What You Should See",
             x: imgX,
-            y: 4840000,
+            y: shot.bottom + 130000,
             cx: imgCx,
-            cy: 1360000,
+            cy: Math.max(900000, 6200000 - (shot.bottom + 130000)),
+            hug: true,
+            maxBodyPt: 15,
             fillHex: COLORS.successBg,
             borderHex: COLORS.successBorder,
             headingColorHex: COLORS.successAccent,
             insets: { l: 160020, t: 114300, r: 160020, b: 114300 },
             paragraphs: expectedOutcomes.slice(0, 2).map((er) => ({
               markdown: truncateText(er, 220),
-              sizePt: 10.5,
+              sizePt: 12,
               colorHex: COLORS.body,
               spaceAfterPt: 4,
             })),
@@ -3324,16 +3673,18 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
           name: "Expected Result Card",
           heading: "What You Should See",
           x: 640080,
-          y: 5140000,
+          y: 1220000 + stepCardHeight + 150000,
           cx: fullContentCx,
-          cy: 1060000,
+          cy: Math.max(900000, 6200000 - (1220000 + stepCardHeight + 150000)),
+          hug: true,
+          maxBodyPt: 16,
           fillHex: COLORS.successBg,
           borderHex: COLORS.successBorder,
           headingColorHex: COLORS.successAccent,
           insets: { l: 182880, t: 114300, r: 182880, b: 114300 },
           paragraphs: expectedOutcomes.slice(0, 2).map((er) => ({
             markdown: truncateText(er, 320),
-            sizePt: 11,
+            sizePt: 12,
             colorHex: COLORS.body,
             spaceAfterPt: 4,
           })),
@@ -3370,7 +3721,7 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
         title: `${meta.topicTitle} — Visual Reference`,
         footerContext,
       });
-      figSlide.addPicture({
+      figSlide.addScreenshot({
         media: img.media,
         x: 914400,
         y: 1240000,
@@ -3397,99 +3748,76 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
       : parsedTopic.troubleshooting;
 
   if (checkSource.length > 0 || troubleSource.length > 0) {
-    const checkChunks = chunkItems(checkSource, 4);
-    const troubleChunks = chunkItems(troubleSource, 4);
-    const totalValSlides = Math.max(1, checkChunks.length, troubleChunks.length);
+    // Each list is split by what a half-width card really holds; a list that has run out leaves its card off the later
+    // slides (the other list then takes the full width), so no item is ever shown twice.
+    const checkParagraph = (item) => ({
+      markdown: truncateText(item.text, 400),
+      sizePt: 12,
+      bulletChar: item.checked ? "☑" : "☐",
+      bulletColorHex: COLORS.successAccent,
+      spaceAfterPt: 10,
+    });
+    const troubleParagraph = (item) => ({
+      markdown: truncateText(item, 400),
+      sizePt: 12,
+      bulletChar: "•",
+      bulletColorHex: COLORS.warnAccent,
+      spaceAfterPt: 10,
+    });
+    const packOptions = { widthEmu: colCx - CARD_INSETS.l - CARD_INSETS.r, heightEmu: 4980000 - CARD_INSETS.t - CARD_INSETS.b - 440000, comfortPt: 15 };
+    const fullPackOptions = { ...packOptions, widthEmu: fullContentCx - CARD_INSETS.l - CARD_INSETS.r };
+    const checkChunks = packByFit(checkSource, (item) => [checkParagraph(item)], packOptions);
+    const troubleChunks = packByFit(troubleSource, (item) => [troubleParagraph(item)], packOptions);
+    // The two lists share slides side by side while both have items; what is left of the longer list is packed again at the
+    // full width, so a slide never carries one stray item.
+    const paired = Math.min(checkChunks.length, troubleChunks.length);
+    const valPlan = Array.from({ length: paired }, (_v, i) => ({ checks: checkChunks[i], troubles: troubleChunks[i] }));
+    if (checkChunks.length > paired) for (const chunk of packByFit(checkChunks.slice(paired).flat(), (item) => [checkParagraph(item)], fullPackOptions)) valPlan.push({ checks: chunk, troubles: [] });
+    if (troubleChunks.length > paired) for (const chunk of packByFit(troubleChunks.slice(paired).flat(), (item) => [troubleParagraph(item)], fullPackOptions)) valPlan.push({ checks: [], troubles: chunk });
+    const totalValSlides = valPlan.length;
 
     for (let vIdx = 0; vIdx < totalValSlides; vIdx += 1) {
-      const checks =
-        checkChunks[vIdx] || (vIdx === 0 ? [] : checkChunks[checkChunks.length - 1] || []);
-      const troubles =
-        troubleChunks[vIdx] ||
-        (vIdx === 0 ? [] : troubleChunks[troubleChunks.length - 1] || []);
+      const { checks, troubles } = valPlan[vIdx];
       const valSlide = deck.createSlide({
         kicker: `${stepBadge} • VERIFICATION & TROUBLESHOOTING`,
         badge: totalValSlides > 1 ? `Part ${vIdx + 1}/${totalValSlides}` : "Validation",
-        title: `${meta.topicTitle} — Check Your Work & Troubleshooting`,
+        title: `${meta.topicTitle} — Check Your Work & Troubleshooting${totalValSlides > 1 ? ` (${vIdx + 1} of ${totalValSlides})` : ""}`,
         footerContext,
       });
 
       const hasBoth = checks.length > 0 && troubles.length > 0;
+      const checkCard = (cx) => ({
+        name: "Check Your Work Card",
+        heading: "Check Your Work",
+        headingColorHex: COLORS.successAccent,
+        x: 640080,
+        y: 1220000,
+        cx,
+        cy: 4980000,
+        hug: true,
+        fillHex: COLORS.successBg,
+        borderHex: COLORS.successBorder,
+        paragraphs: checks.map(checkParagraph),
+      });
+      const troubleCard = (x, cx) => ({
+        name: "Troubleshooting Card",
+        heading: "Troubleshooting & Common Pitfalls",
+        headingColorHex: COLORS.warnAccent,
+        x,
+        y: 1220000,
+        cx,
+        cy: 4980000,
+        hug: true,
+        fillHex: COLORS.warnBg,
+        borderHex: COLORS.warnBorder,
+        paragraphs: troubles.map(troubleParagraph),
+      });
       if (hasBoth) {
-        valSlide.addCard({
-          name: "Check Your Work Card",
-          heading: "Check Your Work",
-          headingColorHex: COLORS.successAccent,
-          x: 640080,
-          y: 1220000,
-          cx: colCx,
-          cy: 4980000,
-          fillHex: COLORS.successBg,
-          borderHex: COLORS.successBorder,
-          paragraphs: checks.map((item) => ({
-            markdown: truncateText(item.text, 340),
-            sizePt: 11.5,
-            bulletChar: item.checked ? "☑" : "☐",
-            bulletColorHex: COLORS.successAccent,
-            spaceAfterPt: 8,
-          })),
-        });
-        valSlide.addCard({
-          name: "Troubleshooting Card",
-          heading: "Troubleshooting & Common Pitfalls",
-          headingColorHex: COLORS.warnAccent,
-          x: rightColX,
-          y: 1220000,
-          cx: colCx,
-          cy: 4980000,
-          fillHex: COLORS.warnBg,
-          borderHex: COLORS.warnBorder,
-          paragraphs: troubles.map((item) => ({
-            markdown: truncateText(item, 360),
-            sizePt: 11,
-            bulletChar: "•",
-            bulletColorHex: COLORS.warnAccent,
-            spaceAfterPt: 8,
-          })),
-        });
+        valSlide.addCards([checkCard(colCx), troubleCard(rightColX, colCx)]);
       } else if (checks.length > 0) {
-        valSlide.addCard({
-          name: "Check Your Work Card",
-          heading: "Check Your Work",
-          headingColorHex: COLORS.successAccent,
-          x: 640080,
-          y: 1220000,
-          cx: fullContentCx,
-          cy: 4980000,
-          fillHex: COLORS.successBg,
-          borderHex: COLORS.successBorder,
-          paragraphs: checks.map((item) => ({
-            markdown: truncateText(item.text, 400),
-            sizePt: 12,
-            bulletChar: item.checked ? "☑" : "☐",
-            bulletColorHex: COLORS.successAccent,
-            spaceAfterPt: 8,
-          })),
-        });
+        valSlide.addCard(checkCard(fullContentCx));
       } else {
-        valSlide.addCard({
-          name: "Troubleshooting Card",
-          heading: "Troubleshooting & Common Pitfalls",
-          headingColorHex: COLORS.warnAccent,
-          x: 640080,
-          y: 1220000,
-          cx: fullContentCx,
-          cy: 4980000,
-          fillHex: COLORS.warnBg,
-          borderHex: COLORS.warnBorder,
-          paragraphs: troubles.map((item) => ({
-            markdown: truncateText(item, 400),
-            sizePt: 12,
-            bulletChar: "•",
-            bulletColorHex: COLORS.warnAccent,
-            spaceAfterPt: 8,
-          })),
-        });
+        valSlide.addCard(troubleCard(640080, fullContentCx));
       }
 
       const fallbackRefUrl =
@@ -3525,6 +3853,39 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
   // Keep the answer key & rationale strictly in Presenter View speaker notes so
   // projecting the slide never spoils the quiz for learners!
   if (parsedTopic.knowledgeChecks.length > 0) {
+    const sanitizeOptions = (quiz) => quiz.options.map((opt) => String(opt || "").replace(/\s*\(\s*Correct\s*\)\s*$/i, "").trim());
+    const questionCard = (quiz, options) => ({
+      name: `Question ${quiz.number} Prompt`,
+      heading: `Question ${quiz.number}`,
+      headingColorHex: COLORS.quizAccent,
+      x: 640080,
+      y: 1220000,
+      cx: fullContentCx,
+      cy: 3980000,
+      hug: true,
+      minCy: 2400000,
+      maxBodyPt: 20,
+      fillHex: COLORS.cardBg,
+      borderHex: COLORS.border,
+      paragraphs: [
+        {
+          markdown: truncateText(quiz.prompt, 280),
+          sizePt: 14,
+          bold: true,
+          colorHex: COLORS.ink,
+          spaceAfterPt: 12,
+        },
+        ...options.map((opt) => ({
+          markdown: truncateText(opt, 220),
+          sizePt: 12,
+          colorHex: COLORS.body,
+          spaceAfterPt: 8,
+        })),
+      ],
+    });
+    // Every question of a topic is set in the same size: the largest the longest question fits at.
+    const probeSlide = new SlideBuilder(deck, { isHero: true });
+    const quizBodyPt = Math.min(...parsedTopic.knowledgeChecks.map((quiz) => probeSlide.cardBodyPt(questionCard(quiz, sanitizeOptions(quiz)))));
     parsedTopic.knowledgeChecks.forEach((quiz, qIdx) => {
       const qSlide = deck.createSlide({
         kicker: `${stepBadge} • KNOWLEDGE CHECK (${qIdx + 1} OF ${parsedTopic.knowledgeChecks.length})`,
@@ -3537,32 +3898,7 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
         String(opt || "").replace(/\s*\(\s*Correct\s*\)\s*$/i, "").trim()
       );
 
-      qSlide.addCard({
-        name: `Question ${quiz.number} Prompt`,
-        heading: `Question ${quiz.number}`,
-        headingColorHex: COLORS.quizAccent,
-        x: 640080,
-        y: 1220000,
-        cx: fullContentCx,
-        cy: 3420000,
-        fillHex: COLORS.cardBg,
-        borderHex: COLORS.border,
-        paragraphs: [
-          {
-            markdown: truncateText(quiz.prompt, 280),
-            sizePt: 13.5,
-            bold: true,
-            colorHex: COLORS.ink,
-            spaceAfterPt: 10,
-          },
-          ...sanitizedSlideOptions.map((opt) => ({
-            markdown: truncateText(opt, 220),
-            sizePt: 12,
-            colorHex: COLORS.body,
-            spaceAfterPt: 6,
-          })),
-        ],
-      });
+      const questionHeight = qSlide.addCard({ ...questionCard(quiz, sanitizeOptions(quiz)), maxBodyPt: quizBodyPt });
 
       const pollRefs =
         quiz.learnLinks && quiz.learnLinks.length > 0
@@ -3570,27 +3906,27 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
           : (training.references || []).slice(0, 1);
       const pollParas = [
         {
-          markdown:
-            "Select the single best option (**A–D**) for your lab scenario. Be ready to explain how your choice behaves at runtime before the instructor debriefs the answer.",
-          sizePt: 11.5,
-          colorHex: COLORS.body,
+          runs: [
+            { text: "Think, vote, and discuss: ", bold: true, sizePt: 12, colorHex: COLORS.quizAccent, font: FONT_HEADING },
+            { text: "pick the best answer (A–D) and be ready to explain why before the debrief.", sizePt: 12, colorHex: COLORS.body },
+          ],
           spaceAfterPt: pollRefs.length > 0 ? 6 : 2,
         },
       ];
-      for (const ref of pollRefs) {
+      for (const ref of pollRefs.slice(0, 1)) {
         if (!ref?.url) continue;
         pollParas.push({
           runs: [
             {
               text: "Microsoft Learn Reference: ",
               bold: true,
-              sizePt: 10.5,
+              sizePt: 12,
               colorHex: COLORS.quizAccent,
             },
             {
               text: truncateText(ref.title || ref.url, 110),
               url: ref.url,
-              sizePt: 10.5,
+              sizePt: 12,
               colorHex: deck.primaryHex,
             },
           ],
@@ -3598,14 +3934,15 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
         });
       }
 
+      const pollY = 1220000 + questionHeight + 150000;
       qSlide.addCard({
         name: `Question ${quiz.number} Poll Prompt`,
-        heading: "Think, Vote & Discuss",
-        headingColorHex: COLORS.quizAccent,
         x: 640080,
-        y: 4780000,
+        y: pollY,
         cx: fullContentCx,
-        cy: 1420000,
+        cy: Math.max(820000, 6200000 - pollY),
+        hug: true,
+        maxBodyPt: 14,
         fillHex: COLORS.quizBg,
         borderHex: COLORS.quizBorder,
         insets: { l: 182880, t: 114300, r: 182880, b: 114300 },
@@ -3657,18 +3994,9 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
         .filter((t) => t?.url && t?.summary)
         .map((t) => [t.url, t.summary])
     );
-    const refChunks = chunkItems(combinedRefs, 4);
-    refChunks.forEach((rChunk, rIdx) => {
-      const refSlide = deck.createSlide({
-        kicker: `${stepBadge} • DOCUMENTATION & GROUNDING`,
-        badge: refChunks.length > 1 ? `Links (${rIdx + 1}/${refChunks.length})` : "Microsoft Learn",
-        title: `${meta.topicTitle} — Microsoft Learn References`,
-        footerContext,
-      });
-
-      const refParas = [];
-      for (const ref of rChunk) {
-        refParas.push({
+    const refParagraphs = (ref) => {
+      const out = [
+        {
           bulletChar: "•",
           bulletColorHex: deck.primaryHex,
           runs: [
@@ -3687,28 +4015,47 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
             },
           ],
           spaceAfterPt: 2,
-        });
-        const takeawayLine = takeawayByUrl.get(ref.url);
-        if (takeawayLine) {
-          refParas.push({
-            text: truncateText(takeawayLine, 180),
-            sizePt: 10.5,
-            colorHex: COLORS.body,
-            spaceAfterPt: 2,
-          });
-        }
-        refParas.push({
-          runs: [
-            {
-              text: `    ${truncateText(ref.url, 115)}`,
-              url: ref.url,
-              sizePt: 9.5,
-              colorHex: COLORS.muted,
-            },
-          ],
-          spaceAfterPt: 8,
+        },
+      ];
+      const takeawayLine = takeawayByUrl.get(ref.url);
+      if (takeawayLine) {
+        out.push({
+          text: truncateText(takeawayLine, 180),
+          sizePt: 12,
+          colorHex: COLORS.body,
+          marginLeftEmu: BULLET_INDENT_EMU,
+          hangEmu: 0,
+          spaceAfterPt: 2,
         });
       }
+      out.push({
+        runs: [
+          {
+            text: truncateText(ref.url, 80),
+            url: ref.url,
+            sizePt: 12,
+            colorHex: COLORS.muted,
+          },
+        ],
+        marginLeftEmu: BULLET_INDENT_EMU,
+        hangEmu: 0,
+        spaceAfterPt: 10,
+      });
+      return out;
+    };
+    const refChunks = packByFit(combinedRefs, refParagraphs, {
+      widthEmu: fullContentCx - CARD_INSETS.l - CARD_INSETS.r,
+      heightEmu: 4980000 - CARD_INSETS.t - CARD_INSETS.b - 440000,
+      comfortPt: 14,
+      maxPerChunk: 5,
+    });
+    refChunks.forEach((rChunk, rIdx) => {
+      const refSlide = deck.createSlide({
+        kicker: `${stepBadge} • DOCUMENTATION & GROUNDING`,
+        badge: refChunks.length > 1 ? `Links (${rIdx + 1}/${refChunks.length})` : "Microsoft Learn",
+        title: `${meta.topicTitle} — Microsoft Learn References${refChunks.length > 1 ? ` (${rIdx + 1} of ${refChunks.length})` : ""}`,
+        footerContext,
+      });
 
       refSlide.addCard({
         name: "References Card",
@@ -3717,7 +4064,10 @@ function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
         y: 1220000,
         cx: fullContentCx,
         cy: 4980000,
-        paragraphs: refParas,
+        hug: true,
+        minCy: 2400000,
+        maxBodyPt: 16,
+        paragraphs: rChunk.flatMap(refParagraphs),
       });
 
       refSlide.setNotes([
@@ -3747,11 +4097,12 @@ function appendGenericMarkdownSlides(deck, markdown, options = {}) {
     });
     cover.addShape({
       name: "Cover Top Bar",
+      decorative: true,
       x: 0,
       y: 0,
       cx: SLIDE_CX,
       cy: 114300,
-      fillHex: deck.primaryHex,
+      fillHex: deck.primaryBrandHex,
       paragraphs: [{ text: "", sizePt: 4 }],
     });
     // The cover's text is one flowing shape, so it is budgeted like a stack: the organization line stays on one line
@@ -3763,7 +4114,7 @@ function appendGenericMarkdownSlides(deck, markdown, options = {}) {
       text: (deck.organizationName || "MICROSOFT AI HANDS-ON LAB").toUpperCase(),
       fontName: FONT_HEADING,
       widthEmu: coverW - (deck.logoMedia ? HERO_LOGO_CLEAR : 0),
-      sizes: [11, 10, 9],
+      sizes: [12, 11, 10],
     });
     const coverSubtitleText = options.subtitle ? stripMarkdownFormatting(truncateText(options.subtitle, 280)) : "";
     const coverTail = [
@@ -3785,7 +4136,7 @@ function appendGenericMarkdownSlides(deck, markdown, options = {}) {
       fontName: FONT_HEADING,
       widthEmu: coverW,
       maxHeightEmu: coverH - orgHeight - orgSpaceAfterPt * 12700 - 14 * 12700 - paragraphsHeightEmu(coverTail, coverW),
-      steps: [30, 28, 26, 24].map((sizePt) => ({ sizePt, spacingPct: 118000 })),
+      steps: [40, 36, 34, 32, 30, 28, 26, 24].map((sizePt) => ({ sizePt, spacingPct: 118000 })),
     });
     cover.addShape({
       name: "Cover Hero Box",
@@ -3986,59 +4337,70 @@ function appendGenericMarkdownSlides(deck, markdown, options = {}) {
     sections.push(current);
   }
 
+  const itemParagraphs = (item) => {
+    if (item.kind === "ordered") {
+      return stepParagraphs(
+        { text: item.text, subSteps: item.subSteps || [], note: item.note || "" },
+        {
+          numberText: `${item.number}. `,
+          primaryHex: deck.primaryHex,
+          sizePt: 12,
+          leadChars: 380,
+          subChars: 380,
+          spaceAfterPt: 10,
+        },
+      );
+    }
+    if (item.kind === "task") {
+      return [{
+        markdown: truncateText(item.text, 380),
+        bulletChar: item.checked ? "☑" : "☐",
+        bulletColorHex: COLORS.successAccent,
+        sizePt: 12,
+        spaceAfterPt: 10,
+      }];
+    }
+    if (item.kind === "bullet") {
+      return [{
+        markdown: truncateText(item.text, 380),
+        bulletChar: "•",
+        bulletColorHex: deck.primaryHex,
+        sizePt: 12,
+        spaceAfterPt: 10,
+      }];
+    }
+    return [{
+      markdown: truncateText(item.text, 420),
+      sizePt: 12,
+      italic: item.kind === "callout",
+      spaceAfterPt: 10,
+    }];
+  };
+  const genericFullCx = SLIDE_CX - 1280160;
+
   for (const sec of sections) {
-    const itemChunks = chunkItems(sec.items, 5);
+    const itemChunks = packByFit(sec.items, itemParagraphs, {
+      widthEmu: genericFullCx - CARD_INSETS.l - CARD_INSETS.r,
+      heightEmu: 4980000 - CARD_INSETS.t - CARD_INSETS.b,
+      comfortPt: 15,
+      maxPerChunk: 7,
+    });
     itemChunks.forEach((chunk, idx) => {
       const s = deck.createSlide({
         kicker: kickerPrefix,
         badge: itemChunks.length > 1 ? `${idx + 1}/${itemChunks.length}` : undefined,
-        title: sec.title,
+        title: itemChunks.length > 1 ? `${sec.title} (${idx + 1} of ${itemChunks.length})` : sec.title,
         footerContext: docTitle,
       });
       s.addCard({
         x: 640080,
         y: 1220000,
-        cx: SLIDE_CX - 1280160,
+        cx: genericFullCx,
         cy: 4980000,
-        paragraphs: chunk.flatMap((item) => {
-          if (item.kind === "ordered") {
-            return stepParagraphs(
-              { text: item.text, subSteps: item.subSteps || [], note: item.note || "" },
-              {
-                numberText: `${item.number}. `,
-                primaryHex: deck.primaryHex,
-                sizePt: 12.5,
-                leadChars: 280,
-                subChars: 280,
-                spaceAfterPt: 8,
-              },
-            );
-          }
-          if (item.kind === "task") {
-            return [{
-              markdown: truncateText(item.text, 280),
-              bulletChar: item.checked ? "☑" : "☐",
-              bulletColorHex: COLORS.successAccent,
-              sizePt: 12.5,
-              spaceAfterPt: 8,
-            }];
-          }
-          if (item.kind === "bullet") {
-            return [{
-              markdown: truncateText(item.text, 280),
-              bulletChar: "•",
-              bulletColorHex: deck.primaryHex,
-              sizePt: 12.5,
-              spaceAfterPt: 8,
-            }];
-          }
-          return [{
-            markdown: truncateText(item.text, 320),
-            sizePt: 12.5,
-            italic: item.kind === "callout",
-            spaceAfterPt: 9,
-          }];
-        }),
+        hug: true,
+        minCy: 2000000,
+        maxBodyPt: 18,
+        paragraphs: chunk.flatMap(itemParagraphs),
       });
 
       const titleLower = String(sec.title || "").toLowerCase();
@@ -4056,7 +4418,7 @@ function appendGenericMarkdownSlides(deck, markdown, options = {}) {
     });
 
     for (const tbl of sec.tables) {
-      const rChunks = chunkItems(tbl.rows, 6);
+      const rChunks = packTableRows(tbl.headers, tbl.rows, { cx: genericFullCx, maxCy: 4700000 });
       (rChunks.length ? rChunks : [[]]).forEach((rChunk) => {
         const s = deck.createSlide({
           kicker: `${kickerPrefix} • TABLE`,
@@ -4066,7 +4428,7 @@ function appendGenericMarkdownSlides(deck, markdown, options = {}) {
         s.addTable({
           x: 640080,
           y: 1260000,
-          cx: SLIDE_CX - 1280160,
+          cx: genericFullCx,
           headers: tbl.headers,
           rows: rChunk,
         });
@@ -4080,7 +4442,18 @@ function appendGenericMarkdownSlides(deck, markdown, options = {}) {
     }
 
     for (const cb of sec.codeBlocks) {
-      const cChunks = chunkItems(cb.code.split("\n"), 13);
+      const codeParagraph = (line) => ({
+        text: line.length ? truncateText(line, 700) : " ",
+        sizePt: 13,
+        colorHex: COLORS.codeText,
+        font: FONT_CODE,
+        spaceAfterPt: 3,
+      });
+      const cChunks = packByFit(cb.code.split("\n"), (line) => [codeParagraph(line)], {
+        widthEmu: genericFullCx - CARD_INSETS.l - CARD_INSETS.r,
+        heightEmu: 4900000 - CARD_INSETS.t - CARD_INSETS.b,
+        comfortPt: 14,
+      });
       cChunks.forEach((linesPart) => {
         const s = deck.createSlide({
           kicker: `${kickerPrefix} • CODE / PROMPT`,
@@ -4091,17 +4464,14 @@ function appendGenericMarkdownSlides(deck, markdown, options = {}) {
         s.addCard({
           x: 640080,
           y: 1260000,
-          cx: SLIDE_CX - 1280160,
+          cx: genericFullCx,
           cy: 4900000,
+          hug: true,
+          minCy: 1500000,
+          maxBodyPt: 16,
           fillHex: COLORS.codeBg,
           borderHex: COLORS.codeBorder,
-          paragraphs: linesPart.map((line) => ({
-            text: line.length ? truncateText(line, 118) : " ",
-            sizePt: 11,
-            colorHex: COLORS.codeText,
-            font: FONT_CODE,
-            spaceAfterPt: 2,
-          })),
+          paragraphs: linesPart.map(codeParagraph),
         });
         s.setNotes([
           `CODE / PROMPT WALKTHROUGH (${sec.title}): Have learners copy this snippet from the handout rather than typing manually from the slide.`,
@@ -4118,7 +4488,7 @@ function appendGenericMarkdownSlides(deck, markdown, options = {}) {
           title: sec.title,
           footerContext: docTitle,
         });
-        s.addPicture({
+        s.addScreenshot({
           media,
           x: 914400,
           y: 1240000,
