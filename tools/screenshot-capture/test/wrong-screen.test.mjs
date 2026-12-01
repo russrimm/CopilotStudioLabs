@@ -286,3 +286,64 @@ test("real browser: a saved sign-in that expired is found at the first page chec
     }
   }
 });
+
+test("real browser: what the mask covered in a picture is written to the trace as counts and short codes only, so a picture sent to review for an uncovered list can be explained", { skip, timeout: 120_000 }, async () => {
+  const site = createFakeProductSite();
+  const wrapped = withFakeProductSite(playwright, site);
+  const client = {
+    async heartbeat() {
+      return {};
+    },
+    async progress() {
+      return { ok: true };
+    },
+    async upload() {
+      return { status: 200, body: { outcome: "accepted" } };
+    },
+    async complete() {
+      return {};
+    },
+  };
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "capture-redaction-trace-"));
+  const events = [];
+  const shot = {
+    filename: "home.png",
+    shotId: "home.png",
+    featureId: "f",
+    moduleTitle: "Module",
+    product: "copilot-studio",
+    authProfile: "copilot-studio",
+    startUrl: "https://copilotstudio.microsoft.com/",
+    viewport: { width: 1280, height: 720 },
+    manual: false,
+    requiresEnv: null,
+    expectedLabels: [],
+    callouts: [],
+    steps: [],
+    capture: { version: 1, mode: "auto", why: "", needs: [], missing: [], ready: true, route: { kind: "copilot-studio", screen: "home", scope: "environment" }, screen: { id: "home", label: "the Copilot Studio home page" }, path: ["Copilot Studio", "Home"], expect: { family: "copilot-studio", scope: "environment", paths: ["home"], label: "the Copilot Studio home page", strict: true }, reveal: [], landmarks: [], guide: [] },
+  };
+  try {
+    await runJob({
+      client,
+      claimed: { job: { id: "job_00000000000000ee", target: { type: "library", products: [] }, scope: {}, options: { callouts: "none", redact: true }, createdAt: new Date().toISOString(), resumed: false }, env: { CAPTURE_COPILOT_STUDIO_AGENT_URL: FAKE_AGENT_URL }, targets: {}, shots: [shot] },
+      home,
+      playwright: wrapped,
+      options: { headless: true, attended: true, readiness: { maxMs: 12_000 }, trace: { event: (name, data) => events.push({ name, data }) } },
+      log: () => {},
+      heartbeatMs: 60_000,
+    });
+    const logged = events.find((e) => e.name === "redaction");
+    assert.ok(logged, `a redaction event was written: ${events.map((e) => e.name).join(",")}`);
+    assert.equal(logged.data.shot, "home.png");
+    for (const key of ["masked", "controls", "lists", "listsMasked", "people", "peopleMasked", "unrecognized", "failed"]) assert.equal(typeof logged.data[key], "number", key);
+    assert.ok(Array.isArray(logged.data.listIssues));
+    assert.ok(Object.values(logged.data).every((v) => typeof v === "number" || typeof v === "string" || Array.isArray(v)), "counts, a file name, and codes: no page text");
+  } finally {
+    await Promise.all(wrapped.contexts.map((c) => c.close().catch(() => {})));
+    try {
+      fs.rmSync(home, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
+    } catch {
+      // A browser can hold a file a moment longer on Windows; the folder is in the temp directory.
+    }
+  }
+});

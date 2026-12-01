@@ -63,9 +63,62 @@ document.addEventListener('click',function(e){
 });
 })();`;
 
+/** Made-up chat and project titles for the side bar of the pretend Copilot (the real titles are the person's own, so none of them is ever copied here). */
+export const FAKE_CHAT_TITLES = Object.freeze(["Quarterly planning notes", "Budget decision summary", "Meeting preparation draft"]);
+export const FAKE_PROJECT_TITLES = Object.freeze(["Contoso rollout plan"]);
+
+const FAKE_SIDE_BAR_CSS = `<style>
+nav.side .row{display:flex;align-items:center}
+nav.side .row a{flex:1;width:auto}
+nav.side .row button{flex:none;width:30px;text-align:center}
+nav.side .sec{margin:6px 0}
+nav.side .sticky{position:sticky;top:0;background:#efeef7}
+</style>`;
+
+const fakeRow = (title, kind) => `<div class="row"><a href="/${kind}/${encodeURIComponent(title)}">${esc(title)}</a><button type="button" aria-label="More"><span aria-hidden="true">&hellip;</span></button></div>`;
+
+/**
+ * The side bar as the real one was read in the diagnostic bundles of 2026-12-01: the same links and buttons as the home page, then the button Projects (expanded) with New project and Add project here,
+ * the button Recent (expanded) with one row per chat (a link, and a button named More beside it), the account button, and Settings and more. Only the shape of the markup differs between `shape`s,
+ * because the bundles hold control names and not the page's markup: "chats" keeps the header and its rows in one wrapper; "deep" puts each header several wrappers away from its rows; "sticky" keeps all
+ * the headers together in a sticky header and the rows in a list of their own.
+ * @param {"chats"|"deep"|"sticky"} shape
+ * @param {string} agents the markup of the Agents control
+ */
+export function fakeChatSideBar(shape, agents) {
+  const projects = FAKE_PROJECT_TITLES.map((t) => fakeRow(t, "project")).join("");
+  const chats = FAKE_CHAT_TITLES.map((t) => fakeRow(t, "chat")).join("");
+  const toggle = (name) => `<button type="button" aria-expanded="true"><span>${name}</span></button>`;
+  const deep = (inner) => `<div><div><div><div><div>${inner}</div></div></div></div></div>`;
+  const sections =
+    shape === "sticky"
+      ? `<div class="sticky">${toggle("Projects")}<button type="button">New project</button><button type="button">Add project here</button>${toggle("Recent")}</div><div class="list"><div>${projects}</div><div>${chats}</div></div>`
+      : shape === "deep"
+        ? `<div class="sec">${deep(toggle("Projects"))}<button type="button">New project</button><button type="button">Add project here</button><div class="rows">${projects}</div></div><div class="sec">${deep(toggle("Recent"))}<div class="rows">${chats}</div></div>`
+        : `<div class="sec">${toggle("Projects")}<button type="button">New project</button><button type="button">Add project here</button><div class="rows">${projects}</div></div><div class="sec">${toggle("Recent")}<div class="rows">${chats}</div></div>`;
+  return `${FAKE_SIDE_BAR_CSS}<nav class="side" aria-label="Side bar">
+<a href="/home" aria-label="Copilot, home">Copilot</a>
+<button type="button">Apps and more</button>
+<button type="button">Tasks</button>
+<button type="button">Collapse sidebar</button>
+<div role="tablist" aria-label="Mode"><button type="button" role="tab" aria-selected="true">Home</button><button type="button" role="tab" aria-selected="false">Code</button></div>
+<a href="/home">New</a>
+<a href="/search">Search</a>
+<a href="/library">Library</a>
+<a href="/automations">Automations</a>
+<a href="/plugins">Plugins</a>
+${agents}
+<a href="/workspaces">Workspaces</a>
+${sections}
+<button type="button" aria-label="Ada Example, Work account"><span>AE</span></button>
+<button type="button">Settings and more</button>
+</nav>`;
+}
+
 /**
  * @param {object} [options]
  * @param {number} [options.homeDelayMs] how long the start page shows a spinner before its side bar draws
+ * @param {"simple"|"chats"|"deep"|"sticky"} [options.sideBar] the side bar: "simple" (default) has a Recent heading with two rows; the others are the side bar of 2026-12-01 with Projects and Recent chats (see fakeChatSideBar)
  * @param {"dialog"|"none"} [options.flyout] what the side bar button Agents does: opens the dialog "Agents menu" (the real behavior), or nothing at all
  * @param {boolean} [options.newAgentLink] the Agents menu has the link "New agent" (the real behavior); false: it lists the agents and the link "More agents & plugins" only
  * @param {boolean} [options.startScreen] /agents/new draws the start screen (the real behavior); false: a page with neither the heading nor the message box
@@ -80,6 +133,7 @@ export function createFakeM365CopilotSite(options = {}) {
 
   function sideBar() {
     const agents = config.agentsLink ? `<a href="/agents">Agents</a>` : `<button type="button" ${config.flyout === "dialog" ? 'data-act="agents-flyout"' : ""}>Agents</button>`;
+    if (config.sideBar && config.sideBar !== "simple") return fakeChatSideBar(config.sideBar, agents);
     return `<nav class="side" aria-label="Side bar">
 <a href="/home" aria-label="Copilot, home">Copilot</a>
 <button type="button">Apps and more</button>

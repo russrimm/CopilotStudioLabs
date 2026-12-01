@@ -121,7 +121,7 @@ M3. Skip, with approval, on a throw-away name (slots: `dca-configure-tab-prepopu
 4. Leave with the browser Back button. If a leave prompt appears, choose Leave.
 
 M4. Sending a message, with approval, in a demo tenant (slots: `dca-configure-tab-prepopulated.png`, `dca-try-it-response.png`)
-1. Type one harmless sentence into Message Agent Builder and send it. This is a write (it may create a draft): only with the owner's approval.
+1. Type one harmless sentence into the box What would you like help with (Message Agent Builder on earlier versions of the screen) and send it. This is a write (it may create a draft): only with the owner's approval.
 2. Read what the screen shows next: the tabs, the field names and values it filled in, the suggestion chips, and the state of Create. Do not click Create.
 3. Leave the page and discard the draft if the product asks.
 
@@ -146,10 +146,11 @@ Person-only after exploration (nothing read-only can turn these into a recipe): 
 
 The lab text lives in `portal/lib/lab-builder/catalog/m365-copilot-agent-builder.json`, with the captions and alt text in `portal/lib/lab-builder/screenshot-slots.json`. These changes follow the screen where the screen and Learn differ, and keep Learn's wording in brackets so a learner on another layout can still find the control.
 
-| Topic | Microsoft Learn | The screen on 2026-11-27 | What the lab says now |
+| Topic | Microsoft Learn | The screen on 2026-11-27 and on 2026-12-01 | What the lab says now |
 | --- | --- | --- | --- |
 | Where New agent is | New agent in the left pane (build article), or Agents & Skills then New agent (skills article), or Plugins then New agent (Agent store article). | The side bar button Agents opens the dialog Agents menu with the link New agent. | Select Agents in the side bar, then New agent in the Agents menu; Learn's other wordings are named once. |
-| Describe tab | The Describe tab takes the description. | No Describe tab. The text box is named Message Agent Builder. | Type the description in the Message Agent Builder box and send it. |
+| Describe tab | The Describe tab takes the description. | No Describe tab. The text box is named Message Agent Builder on 2026-11-27 and What would you like help with on 2026-12-01. | Type the description in the What would you like help with box (earlier versions call it Message Agent Builder) and send it. |
+| Heading | Not documented. | The heading Build your own specialist agent on 2026-11-27. It was gone on 2026-12-01 (the bundles show a section heading Get support on everyday work). | The heading is no longer named in the steps, the callouts, or the alt text. The concepts say that an earlier version showed it. |
 | Skip | Skip to configure. | The button is named Skip (top right). | Select Skip (Learn calls it Skip to configure). |
 | Add knowledge in the chat | The plus sign in the chat box. | The button is named Add and manage sources. | Select Add and manage sources (Learn calls it the plus sign). |
 | Templates | Start with a template. | The Templates tab and its template buttons (and a My agents tab). | Select the Templates tab (Learn calls the list Start with a template). |

@@ -3053,8 +3053,8 @@ slots has a recipe, which end as Needs you and why, which are outside the browse
 **What was found.** Every `dca-` picture ended with *The computer could not complete “Opened “Create agent””: the control was not found or did nothing.* The old recipe opened
 the Agents navigation item and then looked for a **button** named *Create agent* in the main area. On the real page the side bar **button** *Agents* does not navigate (the address
 stays `copilot.cloud.microsoft/home`): it opens a flyout, a dialog named *Agents menu*, with the agents as links and then a **link** named *New agent* (to `/agents/new`). The start
-screen has the heading *Build your own specialist agent*, the text box *Message Agent Builder*, the buttons *Skip* and *Add and manage sources*, and the tabs *Templates* and
-*My agents*. It has **no Describe or Configure tab**: the builder is a conversation.
+screen has the text box *What would you like help with* (named *Message Agent Builder* and headed *Build your own specialist agent* on 2026-11-27), the buttons *Skip* and *Add and manage sources*, and the tabs *Templates* and
+*My agents*. It has **no Describe or Configure tab**: the builder is a conversation. The lab text, the callouts, and the alt text follow the screen of 2026-12-01 and name the earlier box once.
 
 **The recipe** (`m365.agent-builder.open`, by file name `dca-new-agent-page.png` only): click the button *Agents*; look for the dialog *Agents menu*; click the link *New agent* in it;
 wait for the address path `/agents/new`; look for the heading or the text box. Each step is OK only when its expected effect is seen, and each failure has its own plain message
