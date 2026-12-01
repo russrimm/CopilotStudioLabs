@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "name": "quick",
+  "title": "Quick matrix",
+  "description": "Ten realistic lab selections that cover every product and both Copilot Studio harnesses at least once, with a spread of levels, topic counts, capture on build, hidden browser window, and the agent source. Meant to finish in about 90 minutes on the owner's PC.",
+  "expectedMinutes": 90,
+  "defaults": {
+    "industry": "energy-resources",
+    "roles": [],
+    "scope": "all",
+    "captureOnBuild": false,
+    "hideBrowser": false,
+    "agentSource": "created",
+    "mode": "autonomous"
+  },
+  "combinations": [
+    {
+      "id": "cs-std-100-suggested",
+      "title": "Copilot Studio, Standard (Classic) harness, level 100, the suggested topics",
+      "products": ["copilot-studio"],
+      "harness": "standard",
+      "level": 100,
+      "topics": { "pick": "suggested" },
+      "estimatedMinutes": 16
+    },
+    {
+      "id": "cs-mc-100-suggested",
+      "title": "Copilot Studio, Microsoft Copilot harness, level 100, the suggested topics",
+      "products": ["copilot-studio"],
+      "harness": "microsoft-copilot",
+      "level": 100,
+      "topics": { "pick": "suggested" },
+      "estimatedMinutes": 10
+    },
+    {
+      "id": "cs-std-200-three-hidden",
+      "title": "Copilot Studio, Standard harness, level 200, three topics, browser window hidden",
+      "products": ["copilot-studio"],
+      "harness": "standard",
+      "level": 200,
+      "topics": { "pick": "ids", "ids": ["generative-orchestration", "content-moderation", "analytics"] },
+      "hideBrowser": true,
+      "estimatedMinutes": 14
+    },
+    {
+      "id": "cs-mc-200-three-on-build",
+      "title": "Copilot Studio, Microsoft Copilot harness, level 200, three topics, capture on build",
+      "products": ["copilot-studio"],
+      "harness": "microsoft-copilot",
+      "level": 200,
+      "topics": { "pick": "ids", "ids": ["mc-skills", "mc-memory", "mc-evaluate"] },
+      "captureOnBuild": true,
+      "scope": "missing",
+      "estimatedMinutes": 9
+    },
+    {
+      "id": "cs-std-300-single",
+      "title": "Copilot Studio, Standard harness, level 300, a single topic",
+      "products": ["copilot-studio"],
+      "harness": "standard",
+      "level": 300,
+      "topics": { "pick": "ids", "ids": ["authentication"] },
+      "estimatedMinutes": 8
+    },
+    {
+      "id": "cs-std-100-own-agent",
+      "title": "Copilot Studio, Standard harness, level 100, one topic, the owner's own existing agent",
+      "products": ["copilot-studio"],
+      "harness": "standard",
+      "level": 100,
+      "topics": { "pick": "ids", "ids": ["agent-instructions"] },
+      "agentSource": "own",
+      "estimatedMinutes": 5
+    },
+    {
+      "id": "agent-builder-100-suggested",
+      "title": "Microsoft 365 Copilot Agent Builder, level 100, the suggested topics",
+      "products": ["m365-copilot-agent-builder"],
+      "level": 100,
+      "topics": { "pick": "suggested" },
+      "estimatedMinutes": 6
+    },
+    {
+      "id": "foundry-100-suggested",
+      "title": "Microsoft Foundry, level 100, the suggested topics",
+      "products": ["ai-foundry"],
+      "level": 100,
+      "topics": { "pick": "suggested" },
+      "estimatedMinutes": 6
+    },
+    {
+      "id": "sharepoint-ai-100-suggested",
+      "title": "SharePoint AI, level 100, the suggested topics",
+      "products": ["sharepoint-ai"],
+      "level": 100,
+      "topics": { "pick": "suggested" },
+      "estimatedMinutes": 6
+    },
+    {
+      "id": "agent-builder-200-three-hidden",
+      "title": "Microsoft 365 Copilot Agent Builder, level 200, three topics, browser window hidden",
+      "products": ["m365-copilot-agent-builder"],
+      "level": 200,
+      "topics": { "pick": "ids", "ids": ["dca-write-agent-instructions", "dca-agent-builder-knowledge", "dca-agent-builder-skills"] },
+      "hideBrowser": true,
+      "estimatedMinutes": 6
+    }
+  ]
+}

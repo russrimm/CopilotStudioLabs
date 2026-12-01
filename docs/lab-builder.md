@@ -2131,6 +2131,8 @@ right there.
 
 #### Screenshot Center: the Local Capture Companion, and paste or upload
 
+To measure how often captures succeed across realistic lab selections, and what to fix when they do not, see the [capture matrix](capture-matrix.md) (`tools/capture-matrix/`).
+
 The Azure-hosted portal cannot capture a tenant screenshot itself: its container has
 no browser and no way to sign in to your Microsoft 365 tenant, and it must never hold
 your credentials. Capture therefore runs on **your own computer**:

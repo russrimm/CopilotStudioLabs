@@ -27,6 +27,11 @@
     "feature-tour:capture": "cd tools/screenshot-capture && npm run capture:features",
     "feature-tour:verify": "node tools/screenshot-capture/verify-shots.js --features --missing",
     "capture:status": "node tools/screenshot-capture/status.mjs",
+    "capture-matrix": "node tools/capture-matrix/run.mjs",
+    "capture-matrix:quick": "node tools/capture-matrix/run.mjs --plan quick",
+    "capture-matrix:full": "node tools/capture-matrix/run.mjs --plan full",
+    "capture-matrix:dry": "node tools/capture-matrix/run.mjs --plan quick --dry",
+    "capture-matrix:test": "node --test \"tools/capture-matrix/test/*.test.mjs\"",
     "verify:appreg": "node scripts/verify-app-reg.js"
   },
   "engines": {
