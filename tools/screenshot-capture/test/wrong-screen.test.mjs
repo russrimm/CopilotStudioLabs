@@ -10,7 +10,8 @@ import path from "node:path";
 
 import { runShotSetup } from "../autonomous.mjs";
 import { createCaptureSession } from "../capture-run.mjs";
-import { runJob } from "../companion.mjs";
+import { runJob, listSignedInProfiles } from "../companion.mjs";
+import { profileDir, saveSession } from "../auth.mjs";
 import { resolveAutonomy } from "../guard.mjs";
 import { detectBrowserAvailability, loadPlaywrightModule } from "../lab-runner.mjs";
 import { applyRedaction, clearOverlays, readPageSignals, scrubSensitiveText } from "../redact.mjs";
@@ -205,7 +206,77 @@ test("real browser: a product that shows its public page (a Sign in button, no a
     assert.equal(result.signInFailures.length, 1, "the product is marked as needing a sign-in");
     const reported = calls.progress.map((p) => p.shot).filter(Boolean).find((s) => s.status === "auth-required");
     assert.ok(reported, "the shot is reported as waiting for a sign-in");
-    assert.match(String(reported.error), /You are not signed in to Copilot Studio/);
+    assert.match(String(reported.error), /You are not signed in to (Microsoft )?Copilot Studio\. The page offers a Sign in button and shows no account\./);
+  } finally {
+    await Promise.all(wrapped.contexts.map((c) => c.close().catch(() => {})));
+    try {
+      fs.rmSync(home, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
+    } catch {
+      // A browser can hold a file a moment longer on Windows; the folder is in the temp directory.
+    }
+  }
+});
+
+test("real browser: a saved sign-in that expired is found at the first page check (not after the readiness wait), the product is marked as needing a sign-in, and the portal's list of signed-in products drops it", { skip, timeout: 120_000 }, async () => {
+  const site = createFakeProductSite({ signedOutHome: true });
+  const wrapped = withFakeProductSite(playwright, site);
+  const calls = { progress: [], uploads: [], heartbeats: [] };
+  const client = {
+    async heartbeat(body) {
+      calls.heartbeats.push(body);
+      return {};
+    },
+    async progress(_id, body) {
+      calls.progress.push(body);
+      return { ok: true };
+    },
+    async upload(_id, filename) {
+      calls.uploads.push(filename);
+      return { status: 200, body: { outcome: "accepted" } };
+    },
+    async complete() {
+      return {};
+    },
+  };
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "capture-expired-"));
+  const events = [];
+  // A sign-in that worked on 2026-11-20 and is saved on this computer, as the real one was.
+  const dir = profileDir(home, "chromium", "copilot-studio", "");
+  await saveSession({ context: { storageState: async () => ({ cookies: [{ name: "s", value: "1", domain: ".example.com", path: "/", expires: -1 }] }) }, dir, product: "copilot-studio", browser: "chromium", captured: true, now: () => Date.parse("2026-11-20T10:00:00Z") });
+  assert.deepEqual(listSignedInProfiles(home, { namespace: "" }), ["copilot-studio"]);
+  const shot = {
+    filename: "home.png",
+    shotId: "home.png",
+    featureId: "f",
+    moduleTitle: "Module",
+    product: "copilot-studio",
+    authProfile: "copilot-studio",
+    startUrl: "https://copilotstudio.microsoft.com/",
+    viewport: { width: 1280, height: 720 },
+    manual: false,
+    requiresEnv: null,
+    expectedLabels: [],
+    callouts: [],
+    steps: [],
+    capture: { version: 1, mode: "auto", why: "", needs: [], missing: [], ready: true, route: { kind: "copilot-studio", screen: "home", scope: "environment" }, screen: { id: "home", label: "the Copilot Studio home page" }, path: ["Copilot Studio", "Home"], expect: { family: "copilot-studio", scope: "environment", paths: ["home"], label: "the Copilot Studio home page", strict: true }, reveal: [], landmarks: [], guide: [] },
+  };
+  try {
+    const result = await runJob({
+      client,
+      claimed: { job: { id: "job_00000000000000dd", target: { type: "library", products: [] }, scope: {}, options: { callouts: "none", redact: true }, createdAt: new Date().toISOString(), resumed: false }, env: { CAPTURE_COPILOT_STUDIO_AGENT_URL: FAKE_AGENT_URL }, targets: {}, shots: [shot] },
+      home,
+      playwright: wrapped,
+      options: { headless: true, attended: true, waitForSignIn: true, signInWaitSec: 8, readiness: { maxMs: 12_000 }, authFirstLoadMs: 1500, authPublicPageMs: 800, trace: { event: (name) => events.push(name) } },
+      log: () => {},
+      heartbeatMs: 60_000,
+    });
+    assert.equal(result.tally.captured, 0);
+    assert.equal(calls.uploads.length, 0, "nothing was uploaded");
+    assert.ok(events.includes("public-page"), `found by the first page check: ${events.join(",")}`);
+    assert.ok(!events.includes("ready-wait"), "before any readiness wait or picture");
+    assert.ok(events.includes("sign-in-expired"), "the saved sign-in was marked expired");
+    assert.deepEqual(listSignedInProfiles(home, { namespace: "" }), [], "the next heartbeat no longer lists the product as signed in");
+    assert.equal(result.signInFailures.length, 1);
   } finally {
     await Promise.all(wrapped.contexts.map((c) => c.close().catch(() => {})));
     try {

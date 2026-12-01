@@ -8,7 +8,7 @@ import { CAUSES } from "../../screenshot-capture/causes.mjs";
 import { judgeShot, reviewReasonsOf, titleOfCause } from "./classify.mjs";
 import { generateRequest, jobRequest, needsOf, pickTopics, recommendRequests } from "./plan.mjs";
 import { safeCode, safeFilename, safePracticeName, scrub } from "./redact.mjs";
-import { reasonKeyOf, reviewKeyOf, stepIdOf } from "./reasons.mjs";
+import { fallbackKeyOf, reasonKeyOf, reviewKeyOf, stepIdOf } from "./reasons.mjs";
 import { RESUME_DONE } from "./results-store.mjs";
 
 const TERMINAL_JOB = new Set(["done", "failed", "cancelled"]);
@@ -55,12 +55,22 @@ function checkKeyOrNotes(row, notes) {
   return key === "none" ? reasonKeyOf(...notes) : key;
 }
 
+/** Every failure is named: a sentence on the list, else the step that failed, else the portal's cause code. Only a shot with none of the three stays "other". */
+function reasonKeyFor(row, judged, notes, step) {
+  if (judged.outcome === "success") return null;
+  const key = judged.outcome === "review" || judged.cause === "person-checks" ? checkKeyOrNotes(row, notes) : reasonKeyOf(...notes);
+  if (key !== "other" && key !== "none") return key;
+  const fallback = fallbackKeyOf({ step, cause: judged.cause });
+  return fallback === "other" ? key : fallback;
+}
+
 /** The result rows of one job: only slot ids, statuses, cause codes, fixed-vocabulary reasons, counts, and seconds. */
 export function shotsFromJob(job, planned = new Map()) {
   return (Array.isArray(job?.shots) ? job.shots : []).map((row) => {
     const plan = planned.get(row.filename) || null;
     const judged = judgeShot(row, plan || {});
     const notes = [row.message, row.error, row.setup?.failedStep?.note];
+    const step = judged.outcome === "success" ? null : stepIdOf(row);
     return {
       slot: safeFilename(row.filename),
       product: safeCode(row.product, "unknown"),
@@ -70,8 +80,8 @@ export function shotsFromJob(job, planned = new Map()) {
       class: judged.class,
       cause: judged.cause ? safeCode(judged.cause, "unknown") : null,
       reason: judged.cause ? titleOfCause(judged.cause) : null,
-      reasonKey: judged.outcome === "success" ? null : judged.outcome === "review" || judged.cause === "person-checks" ? checkKeyOrNotes(row, notes) : reasonKeyOf(...notes),
-      step: judged.outcome === "success" ? null : stepIdOf(row),
+      reasonKey: reasonKeyFor(row, judged, notes, step),
+      step,
       review: judged.outcome === "review" ? reviewReasonsOf(row) : [],
       attempted: judged.attempted,
       attempts: Number.isFinite(row.attempts) ? row.attempts : 0,
@@ -79,6 +89,23 @@ export function shotsFromJob(job, planned = new Map()) {
       planned: plan ? { automatic: plan.automatic, reason: plan.reason ?? null, family: plan.family ?? null } : null,
     };
   });
+}
+
+/**
+ * A job whose every started slot ended on a sign-in page (or that stopped before any slot because the browser was not signed in) is a product that needs a one-time sign-in on the
+ * computer that runs the companion. No recipe can fix a sign-in that expired, so the combination is reported as needs-sign-in, like one that is not started for lack of a saved
+ * sign-in: its slots stay in views B and C, they leave view A, and a later --resume run tries it again. A job where only some slots hit a sign-in page is left alone: that is the
+ * computer misjudging a page, which stays a failure.
+ */
+function signInCombination(entry, job) {
+  const tried = entry.shots.filter((s) => s.attempted);
+  const everySlot = tried.length > 0 && tried.every((s) => s.cause === "sign-in");
+  const beforeAnySlot = tried.length === 0 && Boolean(job?.result?.needsSignIn);
+  if (!everySlot && !beforeAnySlot) return false;
+  for (const shot of tried) Object.assign(shot, { outcome: "configuration", class: "configuration", cause: "needs-sign-in", reason: titleOfCause("needs-sign-in") });
+  entry.status = "needs-sign-in";
+  entry.notes.push(`${everySlot ? `All ${tried.length} slot${tried.length === 1 ? "" : "s"} that started ended on a sign-in page` : "The job stopped before any slot because the browser was not signed in"}. Sign in once on the computer that runs the companion (start it with --setup-account, then use the product's page once), then run again with --resume. This is a saved sign-in that no longer works, so no recipe change can fix it; these slots are counted in views B and C and left out of view A.`);
+  return true;
 }
 
 /** The practice agents a job reports it created (names only, and only names shaped like the companion's own). */
@@ -373,14 +400,15 @@ export async function runMatrix(opts) {
     entry.shots = shotsFromJob(outcome.job, planned);
     entry.practiceAgents = practiceAgentsOf(outcome.job);
     entry.status = outcome.status;
-    if (outcome.job.status === "failed" && !entry.shots.some((s) => s.attempted)) {
+    const needsSignIn = signInCombination(entry, outcome.job);
+    if (!needsSignIn && outcome.job.status === "failed" && !entry.shots.some((s) => s.attempted)) {
       entry.status = entry.status === "finished" ? "job-failed" : entry.status;
       entry.notes.push("The job failed before any slot started.");
     }
-    if (outcome.job.result?.needsSignIn) entry.notes.push("Slots ended because the browser was not signed in.");
+    if (outcome.job.result?.needsSignIn && !needsSignIn) entry.notes.push("Slots ended because the browser was not signed in.");
 
     // 6. Optional second pass: the same failed slots, once more, to tell a timing problem from a deterministic one.
-    if (retakeFailed && outcome.status === "finished" && !stopReason()) await secondPass({ combo, entry, labId, planned });
+    if (retakeFailed && outcome.status === "finished" && !needsSignIn && !stopReason()) await secondPass({ combo, entry, labId, planned });
   }
 
   async function build({ combo, entry, ids }) {

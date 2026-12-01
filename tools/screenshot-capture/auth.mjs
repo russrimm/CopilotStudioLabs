@@ -82,6 +82,8 @@ export function createAuthGate({
   firstLoadMs = 0,
   maxEpisodes = 3,
   bounceMs = 20_000,
+  publicPageMs = 3000,
+  readSignals = null,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   notify = noop,
   trace = null,
@@ -90,7 +92,7 @@ export function createAuthGate({
 } = {}) {
   const label = productLabel(product);
   const poll = Math.max(1, Math.min(pollMs, Math.floor(waitMs / 4) || 1));
-  const state = { clockMs: 0, waitedMs: 0, episodes: 0, signedIn: null, target: null, failed: null, waits: 0, diagnosis: null, vouched: false };
+  const state = { clockMs: 0, waitedMs: 0, episodes: 0, signedIn: null, target: null, failed: null, waits: 0, diagnosis: null, vouched: false, signalsSeenIn: false };
   const detector = createPingPongDetector(pingPong);
 
   // One time line for hop timing: it moves with the waits above and with real time spent outside them.
@@ -268,6 +270,33 @@ export function createAuthGate({
     return { bounced: false, address };
   }
 
+  /**
+   * The product's own public page (a Sign in button and no account anywhere) is on an address of the product, so the address alone says "signed in". A saved sign-in that has expired lands here.
+   * `readSignals(page)` (optional) returns `{signedOut}`; the page is read again for `publicPageMs`, because a signed-in page can show Sign in for a moment before its account control is drawn,
+   * and any read that is not "signed out" ends the check. Returns true only when the page stayed the public page for the whole time.
+   */
+  async function staysPublicPage(page) {
+    if (typeof readSignals !== "function" || state.signalsSeenIn) return false;
+    let heldMs = 0;
+    for (;;) {
+      let signals = null;
+      try {
+        signals = await readSignals(page);
+      } catch {
+        signals = null;
+      }
+      if (!signals || signals.signedOut !== true) {
+        // Only an account control that is really showing proves a signed-in page (a page that has not drawn yet shows neither).
+        if (signals?.accountControl === true) state.signalsSeenIn = true;
+        return false;
+      }
+      if (heldMs >= publicPageMs) return true;
+      await tick(poll);
+      heldMs += poll;
+      if (typeof page.isClosed === "function" && page.isClosed()) throw new BrowserClosedError();
+    }
+  }
+
   return {
     product,
     label,
@@ -299,6 +328,12 @@ export function createAuthGate({
         if (firstLoad && info.kind !== "sign-in") state.vouched = true;
       }
       trace?.event("page-check", { product, phase, kind: info.kind, host: info.host, path: info.path, decision: info.kind === "sign-in" ? `treated as sign-in because ${info.reason}` : `treated as the product (${info.reason})` });
+      // A saved sign-in that expired ends on the product's public page, which is on the product's own address: found now, before the first shot, instead of after its whole readiness wait.
+      if (phase === "navigate" && info.kind === "app" && (await staysPublicPage(page))) {
+        trace?.event("public-page", { product, host: info.host, path: info.path });
+        fail("sign-in-page", `You are not signed in to ${label}. The page offers a Sign in button and shows no account.`);
+        return { ok: false, status: "auth-required", code: "sign-in-page", error: state.failed.message, diagnosis: null };
+      }
       if (info.kind !== "sign-in") return { ok: true };
       return waitThroughSignIn(page, info);
     },
@@ -380,6 +415,8 @@ export async function saveSession({ context, dir, product, browser, captured = f
   if (!cookies.length) return { saved: false, reason: "no-cookies" };
   const meta = readJsonFile(path.join(dir, META_FILE)) || {};
   writePrivateJson(path.join(dir, SESSION_FILE), { version: 1, cookies });
+  // A sign-in that was found expired stays expired until a picture is captured with the new one (`captured`): saving cookies alone does not make it good again.
+  const expiredAt = captured ? null : meta.expiredAt || null;
   writePrivateJson(path.join(dir, META_FILE), {
     version: 1,
     product,
@@ -387,15 +424,32 @@ export async function saveSession({ context, dir, product, browser, captured = f
     savedAt: new Date(now()).toISOString(),
     cookies: cookies.length,
     lastCapturedAt: captured ? new Date(now()).toISOString() : meta.lastCapturedAt || null,
+    ...(expiredAt ? { expiredAt } : {}),
   });
   return { saved: true, cookies: cookies.length };
 }
+
+/**
+ * Remember that the product asked for a sign-in although this computer had one saved (the product's own public page, or its sign-in page): the saved sign-in no longer works.
+ * It then drops out of `listSignedInProducts`, so the portal says "sign in once" before the next job starts, until a picture is captured with a new sign-in.
+ * Returns whether there was anything saved to mark.
+ */
+export function markSignInExpired({ dir, now = () => Date.now() }) {
+  const meta = readJsonFile(path.join(dir, META_FILE));
+  if (!meta || typeof meta !== "object" || !meta.lastCapturedAt) return false;
+  writePrivateJson(path.join(dir, META_FILE), { ...meta, expiredAt: new Date(now()).toISOString() });
+  return true;
+}
+
+/** Whether the saved sign-in of a profile was found expired after the last picture that was captured with it. */
+const signInExpired = (meta) => Boolean(meta?.expiredAt) && String(meta.expiredAt) >= String(meta.lastCapturedAt || "");
 
 /** Put saved cookies back into a freshly opened browser profile. */
 export async function restoreSession({ context, dir, now = () => Date.now(), maxAgeMs = SESSION_MAX_AGE_MS }) {
   const saved = readJsonFile(path.join(dir, SESSION_FILE));
   const meta = readJsonFile(path.join(dir, META_FILE));
   if (!saved || !Array.isArray(saved.cookies) || !saved.cookies.length) return { restored: 0, reason: "nothing-saved" };
+  if (signInExpired(meta)) return { restored: 0, reason: "expired-sign-in" };
   const savedAt = Date.parse(meta?.savedAt || "");
   if (Number.isFinite(savedAt) && now() - savedAt > maxAgeMs) return { restored: 0, reason: "too-old" };
   const nowSec = now() / 1000;
@@ -419,7 +473,7 @@ function readProfile(dir, browser, namespace = "") {
   const meta = readJsonFile(path.join(dir, META_FILE)) || {};
   const savedSession = fs.existsSync(path.join(dir, SESSION_FILE));
   const account = readAccountRecord(dir);
-  return { browser, namespace, profilePresent: present, savedSession, savedAt: meta.savedAt || null, lastCapturedAt: meta.lastCapturedAt || null, accountSource: account?.source || null, accountConfirmed: account?.confirmed === true, accountVerified: account?.verified === true, accountVerifiedFor: account?.verifiedFor || null, accountInOsTenant: account?.inOsTenant ?? null };
+  return { browser, namespace, profilePresent: present, savedSession, savedAt: meta.savedAt || null, lastCapturedAt: meta.lastCapturedAt || null, expired: signInExpired(meta), accountSource: account?.source || null, accountConfirmed: account?.confirmed === true, accountVerified: account?.verified === true, accountVerifiedFor: account?.verifiedFor || null, accountInOsTenant: account?.inOsTenant ?? null };
 }
 
 /**
@@ -450,7 +504,8 @@ export function readSignInStates(home, { namespace } = {}) {
       product,
       label: productLabel(product),
       profiles,
-      signedIn: profiles.some((p) => p.savedSession && p.lastCapturedAt),
+      signedIn: profiles.some((p) => p.savedSession && p.lastCapturedAt && !p.expired),
+      expired: profiles.some((p) => p.expired) && !profiles.some((p) => p.savedSession && p.lastCapturedAt && !p.expired),
       lastCapturedAt: profiles.map((p) => p.lastCapturedAt).filter(Boolean).sort().at(-1) || null,
     }))
     .sort((a, b) => a.product.localeCompare(b.product));

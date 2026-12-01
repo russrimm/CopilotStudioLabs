@@ -15,7 +15,9 @@ import { createCaptureSession } from "../capture-run.mjs";
 import { createExecutor } from "../executor.mjs";
 import { resolveAutonomy } from "../guard.mjs";
 import { detectBrowserAvailability, loadPlaywrightModule } from "../lab-runner.mjs";
-import { AGENT_BUILDER_START_SLOT, AGENT_BUILDER_UNSEEN_SLOTS, BUILTIN_RECIPES, agentBuilderUnseenReason, matchBuiltinRecipe } from "../recipes-builtin.mjs";
+import { AGENT_BUILDER_START_LANDMARKS, AGENT_BUILDER_START_SLOT, AGENT_BUILDER_UNSEEN_SLOTS, BUILTIN_RECIPES, agentBuilderUnseenReason, matchBuiltinRecipe } from "../recipes-builtin.mjs";
+import { collectVisibleLabels } from "../redact.mjs";
+import { scoreLabels } from "../image-verify.mjs";
 import { sanitizeSteps } from "../setup-steps.mjs";
 import { describeAutomation } from "../walkthrough.mjs";
 import { FAKE_M365_HOME_URL, FAKE_M365_NEW_AGENT_URL, FAKE_M365_START_URL, createFakeM365CopilotSite } from "./fixtures/fake-m365-copilot-site.mjs";
@@ -74,13 +76,15 @@ test("the start screen has one recipe: the Agents menu, the New agent link, and 
     ["agents-menu-shown", "verify", "dialog", "Agents menu", "any", 0],
     ["new-agent-open", "open-nav", "link", "New agent", "dialog", 1],
     ["builder-address", "wait-for", null, null, null, 0],
-    ["builder-start-shown", "verify", null, "Build your own specialist agent", "any", 0],
+    ["builder-start-shown", "verify", null, "What would you like help with", "any", 0],
   ]);
   assert.deepEqual(recipe.steps.find((s) => s.id === "builder-address").expect, { urlPath: "/agents/new" });
-  assert.deepEqual(recipe.steps.find((s) => s.id === "builder-start-shown").target.alt, ["Message Agent Builder"], "the heading or the message box proves the screen by content");
+  assert.deepEqual(recipe.steps.find((s) => s.id === "builder-start-shown").target.alt, ["Message Agent Builder", "Build your own specialist agent", "Add and manage sources"], "the text box (of either date), the old heading, or the composer's own button proves the screen by content");
   assert.ok(recipe.steps.every((s) => s.tier <= 1), "nothing is created, saved, or sent");
-  const names = JSON.stringify(recipe.rawSteps);
-  for (const never of ["Skip", "Send", "template", "Add and manage sources", "Describe", "Configure", "Create agent", "Publish", "Save"]) assert.doesNotMatch(names, new RegExp(never), `the recipe never names ${never}`);
+  const clicked = recipe.steps.filter((s) => ["open", "open-nav", "choose", "click", "confirm", "create"].includes(s.action)).map((s) => s.target.name);
+  assert.deepEqual(clicked, ["Agents", "New agent"], "only the side bar button and the New agent link are ever clicked");
+  const names = JSON.stringify(recipe.rawSteps.filter((s) => ["open", "open-nav", "choose", "click", "confirm", "create"].includes(s.action)).map((s) => s.target));
+  for (const never of ["Skip", "Send", "template", "Add and manage sources", "Describe", "Configure", "Create agent", "Publish", "Save"]) assert.doesNotMatch(names, new RegExp(never), `the recipe never clicks ${never}`);
   const written = BUILTIN_RECIPES.find((r) => r.id === "m365.agent-builder.open");
   assert.equal(written.variants, undefined, "the Configure, Describe, and Add knowledge variants are gone: those controls were not seen");
 });
@@ -210,21 +214,44 @@ test("the old recipe fails on a page shaped like the real one with 'the control 
   });
 });
 
-test("the new recipe: Agents menu, New agent, then the start screen proven by its address and by its heading; nothing is typed, chosen, or sent", { skip, timeout: 120_000 }, async () => {
-  await withSite({}, async ({ site, executor, page }) => {
-    const result = await executor.run(compiled(newRecipeSteps().map((s) => ({ ...s }))));
-    assert.equal(result.ok, true, JSON.stringify(result.failed || result.steps.map((s) => [s.id, s.status, s.note])));
-    assert.deepEqual(result.steps.map((s) => [s.id, s.status]), [["agents-flyout-open", "ok"], ["agents-menu-shown", "ok"], ["new-agent-open", "ok"], ["builder-address", "ok"], ["builder-start-shown", "ok"]]);
-    assert.ok(result.steps.every((s) => s.tier <= 1), "no step above Tier 1");
+test("the new recipe: Agents menu, New agent, then the start screen proven by its address and by its content, on the screen of 2026-12-01 and on the one of 2026-11-27; nothing is typed, chosen, or sent", { skip, timeout: 120_000 }, async () => {
+  for (const startLayout of ["current", "previous"]) {
+    await withSite({ startLayout }, async ({ site, executor, page }) => {
+      const result = await executor.run(compiled(newRecipeSteps().map((s) => ({ ...s }))));
+      assert.equal(result.ok, true, `${startLayout}: ${JSON.stringify(result.failed || result.steps.map((s) => [s.id, s.status, s.note]))}`);
+      assert.deepEqual(result.steps.map((s) => [s.id, s.status]), [["agents-flyout-open", "ok"], ["agents-menu-shown", "ok"], ["new-agent-open", "ok"], ["builder-address", "ok"], ["builder-start-shown", "ok"]]);
+      assert.ok(result.steps.every((s) => s.tier <= 1), "no step above Tier 1");
+      assert.equal(new URL(page.url()).pathname, "/agents/new");
+      assert.equal(site.stats.flyoutOpens, 1, "the flyout was opened once");
+      assert.equal(site.stats.directBuilderVisits, 0, "Agent Builder was reached through the Agents menu, never by typing its address");
+      assert.deepEqual(site.stats.writes, [], "no template, Skip, View all, Add and manage sources, dictation, or send was clicked");
+      assert.deepEqual(site.stats.dangers, []);
+      const box = startLayout === "current" ? "What would you like help with" : "Message Agent Builder";
+      assert.equal(await page.getByRole("textbox", { name: box }).inputValue(), "", "nothing was typed");
+      assert.equal(await page.getByRole("heading", { name: "Build your own specialist agent" }).isVisible().catch(() => false), startLayout === "previous");
+      assert.deepEqual(site.stats.blocked, [], "no address outside the product's own sites was asked for");
+    });
+  }
+});
+
+test("the screen of 2026-12-01 failed the recipe of 2026-11-27 at builder-start-shown (the real run), and the landmarks the picture is judged by are on both screens", { skip, timeout: 120_000 }, async () => {
+  await withSite({ startLayout: "current" }, async ({ executor, page }) => {
+    // The recipe exactly as it was: the heading or the old message box, and the same start mark.
+    const old = newRecipeSteps().map((s) => (s.id === "builder-start-shown" ? { ...s, target: { name: "Build your own specialist agent", alt: ["Message Agent Builder"], within: "any" }, timeoutMs: 2500 } : { ...s }));
+    const result = await executor.run(compiled(old));
+    assert.equal(result.ok, false);
+    assert.equal(failedOf(result).id, "builder-start-shown", "the address was right and neither old control was there");
     assert.equal(new URL(page.url()).pathname, "/agents/new");
-    assert.equal(site.stats.flyoutOpens, 1, "the flyout was opened once");
-    assert.equal(site.stats.directBuilderVisits, 0, "Agent Builder was reached through the Agents menu, never by typing its address");
-    assert.deepEqual(site.stats.writes, [], "no template, Skip, View all, Add and manage sources, dictation, or send was clicked");
-    assert.deepEqual(site.stats.dangers, []);
-    assert.equal(await page.getByRole("heading", { name: "Build your own specialist agent" }).isVisible(), true);
-    assert.equal(await page.getByRole("textbox", { name: "Message Agent Builder" }).inputValue(), "", "nothing was typed");
-    assert.deepEqual(site.stats.blocked, [], "no address outside the product's own sites was asked for");
   });
+  // The words the picture is checked by (every one must show) are buttons and tabs of both screens, read the way the companion reads the page.
+  for (const startLayout of ["current", "previous"]) {
+    await withSite({ startLayout }, async ({ page }) => {
+      await page.goto(FAKE_M365_NEW_AGENT_URL);
+      const labels = await collectVisibleLabels(page, {});
+      const score = scoreLabels([...AGENT_BUILDER_START_LANDMARKS], labels);
+      assert.equal(score.matched, score.expected, `${startLayout}: ${JSON.stringify(score.missing)}`);
+    });
+  }
 });
 
 test("already on the start screen, the click path is left out and the address and the content are still checked", { skip, timeout: 120_000 }, async () => {
@@ -266,8 +293,8 @@ test("a step is OK only when its expected effect is seen: a side bar button that
   await withSite({ startScreen: false }, async ({ site, executor }) => {
     const result = await executor.run(compiled(newRecipeSteps().map((s) => ({ ...s }))));
     assert.equal(result.ok, false);
-    assert.equal(failedOf(result).id, "builder-start-shown", "the address is /agents/new but neither the heading nor the message box shows");
-    assert.match(plainFailure(result), /^The address is the New agent page, but neither its heading “Build your own specialist agent” nor its message box “Message Agent Builder” is showing/);
+    assert.equal(failedOf(result).id, "builder-start-shown", "the address is /agents/new but none of the start-screen controls shows");
+    assert.match(plainFailure(result), /^The address is the New agent page, but none of its start-screen controls \(the message box “What would you like help with”, or the “Add and manage sources” button\) is showing/);
   });
 });
 

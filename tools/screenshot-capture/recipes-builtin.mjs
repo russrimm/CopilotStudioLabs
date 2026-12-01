@@ -36,10 +36,20 @@ const addKnowledgeToPracticeAgent = [
 
 /** The one Microsoft 365 Copilot Agent Builder slot a recipe reaches: the start screen (the picture of the New agent page). */
 export const AGENT_BUILDER_START_SLOT = "dca-new-agent-page.png";
-/** What the start screen shows that no other screen does (its message box): when it is already there, the click path is not needed. */
-const AGENT_BUILDER_START_MARK = { role: "textbox", name: "Message Agent Builder", within: "any" };
-/** What the finished start screen must show: its heading (the lab's picture is checked by it, and a picture without it is saved for review). */
-export const AGENT_BUILDER_START_LANDMARKS = Object.freeze(["Build your own specialist agent"]);
+/**
+ * What the start screen shows that no other screen does (its composer: the “Add and manage sources” button and the Templates tab): when both are already there, the click path is not needed.
+ * Both are on the screen of 2026-11-27 and on the one of 2026-12-01, whose text box and heading are named differently.
+ */
+const AGENT_BUILDER_START_MARK = [
+  { role: "button", name: "Add and manage sources", within: "any" },
+  { role: "tab", name: "Templates", within: "any" },
+];
+/**
+ * What the finished start screen must show for the picture to count (all of them, read from the page's own buttons and tabs). The heading “Build your own specialist agent” and the text box
+ * “Message Agent Builder” of 2026-11-27 are gone: on 2026-12-01 the screen showed a text box “What would you like help with”, the buttons Skip, Add and manage sources and Start dictation,
+ * the tabs Templates and My agents, and template buttons. The three below were on both screens.
+ */
+export const AGENT_BUILDER_START_LANDMARKS = Object.freeze(["Add and manage sources", "Templates", "My agents"]);
 
 /**
  * @typedef {object} Recipe
@@ -110,8 +120,10 @@ export const BUILTIN_RECIPES = Object.freeze(
       when: { files: ["create-agent-describe.png"], onlySections: ["agents"] },
       // OBSERVED on a real tenant (2026-11-24 and 2026-11-26): the Agents list has a "More create options" button whose menu offers "Agent, uses Copilot Credits", "Customer conversation agent,
       // uses Copilot Credits", and "Agent, Standard". The menu is opened and shown; nothing is chosen, so nothing is created.
+      // A click on this button that opens nothing is tried again (up to 3 more times, 6 seconds each): a real classic Agents list drew the button before it answered clicks, in two runs of three, and waiting for the button
+      // had used up the one retry. The menu button toggles, so a menu that is already open is not clicked again (`skipIfPresent`, read before every retry).
       steps: [
-        { id: "create-options-open", action: "open", intent: "open", say: "Opening More create options", target: { role: "button", name: "More create options", within: "any" }, expect: { menuItems: ["Agent, Standard"] }, findMs: 60_000 },
+        { id: "create-options-open", action: "open", intent: "open", say: "Opening More create options", target: { role: "button", name: "More create options", within: "any" }, expect: { menuItems: ["Agent, Standard"] }, findMs: 60_000, timeoutMs: 6000, retries: 3, onlyIfOff: true, skipIfPresent: { role: "menuitem", name: "Agent, Standard", within: "any" } },
         { id: "create-options-shown", action: "verify", say: "Checking that the menu offers Agent, Standard", target: { role: "menuitem", name: "Agent, Standard", within: "any" }, timeoutMs: 6000 },
       ],
     },
@@ -139,13 +151,18 @@ export const BUILTIN_RECIPES = Object.freeze(
       // dialog named "Agents menu" that lists the person's agents as links, then a LINK named "New agent" (to /agents/new) and a link "More agents & plugins". That link goes to
       // copilot.cloud.microsoft/agents/new: the heading "Build your own specialist agent", a text box "Message Agent Builder", and no Describe or Configure tab. Nothing is typed,
       // chosen, or sent: no template, Skip, Send, or Add and manage sources is clicked. Already on that screen (a person is there), the click path is left out.
+      // OBSERVED again on 2026-12-01 (companion 1.8.7, bundles of a real run): the same address, but the heading and the text box name had changed. The screen showed a text box "What would you like help with"
+      // (section "Get support on everyday work"), the buttons Skip, Add and manage sources and Start dictation, the tabs Templates and My agents, and template buttons (Plan My Day, Project Delta Digest,
+      // Executive Briefing Agent, See more Templates). Skip is a button of the screen, not an overlay that covers it, so it is never pressed.
       steps: [
         { id: "agents-flyout-open", action: "open", intent: "open", say: "Opening the Agents menu in the side bar", target: { role: "button", name: "Agents", within: "any" }, expect: { dialog: true }, skipIfPresent: AGENT_BUILDER_START_MARK, findMs: 20_000 },
         { id: "agents-menu-shown", action: "verify", say: "Checking that the Agents menu dialog is open", target: { role: "dialog", name: "Agents menu", within: "any" }, skipIfPresent: AGENT_BUILDER_START_MARK, timeoutMs: 6000 },
         { id: "new-agent-open", action: "open-nav", say: "Opening New agent in the Agents menu", target: { role: "link", name: "New agent", within: "dialog" }, expect: { urlPath: "/agents/new" }, skipIfPresent: AGENT_BUILDER_START_MARK, timeoutMs: 12_000 },
         { id: "builder-address", action: "wait-for", say: "Checking that the address is the New agent page", expect: { urlPath: "/agents/new" }, timeoutMs: 15_000 },
         // One long look instead of two: a second attempt of a check that only waits is the same wait again (a real run spent 40 seconds here, twice, and found neither control).
-        { id: "builder-start-shown", action: "verify", say: "Checking that the New agent start screen is showing", target: { name: "Build your own specialist agent", alt: ["Message Agent Builder"], within: "any" }, timeoutMs: 30_000, retries: 0 },
+        // The screen is proven by its text box (“What would you like help with” since 2026-12-01, “Message Agent Builder” and the heading “Build your own specialist agent” on 2026-11-27) or by
+        // the composer's own button, so a renamed text box or heading does not stop the picture.
+        { id: "builder-start-shown", action: "verify", say: "Checking that the New agent start screen is showing", target: { name: "What would you like help with", alt: ["Message Agent Builder", "Build your own specialist agent", "Add and manage sources"], within: "any" }, timeoutMs: 30_000, retries: 0 },
       ],
     },
   ].map((recipe) => Object.freeze({ ...recipe, steps: recipe.steps })),
