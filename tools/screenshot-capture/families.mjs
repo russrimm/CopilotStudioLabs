@@ -33,20 +33,27 @@ function pageSteps(newer, tab, navName, navAlt = [], standard = false) {
 function conversation({ automation, newer, standard }) {
   const panel = automation.panel ? PANELS[automation.panel] : null;
   const asked = newer ? [...R.tabSteps("Preview"), ...R.askSteps({ question: automation.question })] : R.askSteps({ question: automation.question, openTest: true, classic: standard });
-  return { steps: [...asked, ...(panel ? R.panelSteps(panel.names, panel.label) : [])], landmarks: automation.landmarks, note: panel ? `Asked a question and showed the ${panel.label}` : "Asked a sample question" };
+  return { steps: [...asked, ...(panel ? R.panelSteps(panel.names, panel.label, { section: panel.section || "", exact: Boolean(panel.exact) }) : [])], landmarks: automation.landmarks, note: panel ? `Asked a question and showed the ${panel.label}` : "Asked a sample question" };
 }
 
 function dialog({ automation, newer, shot, standard }) {
   const feature = String(shot?.featureId || shot?.feature || "").toLowerCase();
   const choices = automation.choices || [];
   const inner = choices.length ? R.innerTabSteps(choices, { required: false }) : [];
+  // The Add knowledge dialog has an upload area with buttons named like some of its tiles (SharePoint, OneDrive): a tile is chosen by its own "Add ..." name, never by the plain one (see KNOWLEDGE_TILES).
+  // Only on a Standard agent, where the tiles and their steps were proved on the real tenant (2026-12-02); the Microsoft Copilot dialog (same tile names) is only opened, as before.
+  const tile = automation.opener === "knowledge" && standard ? R.knowledgeTileFor(feature, shot?.caption, shot?.alt, choices[0]) : null;
+  const tileLandmark = { SharePoint: "Browse items", Dataverse: "Dataverse knowledge source", Salesforce: "Select Salesforce connection" }[tile] || tile;
+  let landmarks = automation.landmarks;
   let steps = null;
   switch (automation.opener) {
     case "knowledge":
-      steps = [...pageSteps(newer, "Build", "Knowledge", [], standard), ...R.OPEN_ADD_KNOWLEDGE, ...inner];
+      steps = [...pageSteps(newer, "Build", "Knowledge", [], standard), ...R.OPEN_ADD_KNOWLEDGE, ...(tile ? R.knowledgeTileSteps(tile) : inner)];
+      if (tile) landmarks = [tileLandmark];
       break;
     case "tool":
-      steps = [...pageSteps(newer, "Build", "Tools", ["Actions"], standard), ...R.OPEN_ADD_TOOL, ...(newer && MCP_FEATURE_RE.test(feature) ? R.innerTabSteps(["MCP"], { required: true }) : inner)];
+      // On a Standard agent the dialog's Connector view is a toolbar button, not a tab, so it is chosen as one (and proved by the list that follows).
+      steps = [...pageSteps(newer, "Build", "Tools", ["Actions"], standard), ...R.OPEN_ADD_TOOL, ...(newer && MCP_FEATURE_RE.test(feature) ? R.innerTabSteps(["MCP"], { required: true }) : standard && choices[0] === "Connector" ? R.CLASSIC_TOOL_CONNECTOR_VIEW : inner)];
       break;
     case "skill":
       steps = newer ? [...R.tabSteps("Build"), ...R.OPEN_ADD_SKILL, ...inner] : null;
@@ -58,12 +65,13 @@ function dialog({ automation, newer, shot, standard }) {
       steps = newer ? [...R.tabSteps("Build"), ...R.OPEN_MODEL_LIST] : standard ? [...R.classicTabSteps("Overview"), ...R.CLASSIC_OPEN_MODEL_LIST] : null;
       break;
     case "evaluation":
-      // The new evaluation form of a Standard agent was not seen yet: no recipe is written for it (see classicGapFor in scratch.mjs).
-      steps = standard ? null : [...pageSteps(newer, "Evaluate", "Evaluation", ["Evaluations"]), ...R.OPEN_NEW_EVALUATION, ...inner];
+      // The new evaluation form of a Standard agent was read live on 2026-12-02: it is opened and shown, never filled in, saved, or run (CLASSIC_EVALUATION_FORM).
+      steps = standard ? [...pageSteps(newer, "Evaluate", "Evaluation", ["Evaluations"], standard), ...R.CLASSIC_EVALUATION_FORM] : [...pageSteps(newer, "Evaluate", "Evaluation", ["Evaluations"]), ...R.OPEN_NEW_EVALUATION, ...inner];
+      if (standard) landmarks = ["Select test methods"];
       break;
     case "settings":
       // A Standard agent's Settings is a full page reached from the top bar, with its own list of links on the left (not a dialog).
-      steps = newer ? [...R.tabSteps("Build"), ...R.OPEN_AGENT_SETTINGS, ...inner] : standard ? [...R.CLASSIC_OPEN_SETTINGS, ...R.classicSettingsLinkSteps(R.classicSettingsLinkFor(`${automation.label || ""} ${choices.join(" ")}`))] : null;
+      steps = newer ? [...R.tabSteps("Build"), ...R.OPEN_AGENT_SETTINGS, ...inner] : standard ? [...R.CLASSIC_OPEN_SETTINGS, ...R.classicSettingsLinkSteps(R.classicSettingsLinkFor(`${automation.label || ""} ${choices.join(" ")}`), [automation.label, ...choices, shot?.caption, shot?.alt, ...(shot?.instructions || [])].join(" "))] : null;
       break;
     case "generic":
       steps = automation.label
@@ -74,7 +82,7 @@ function dialog({ automation, newer, shot, standard }) {
       steps = null;
   }
   const unproven = OPENERS[automation.opener] && !OPENERS[automation.opener].proven;
-  return steps ? { steps, landmarks: automation.landmarks, note: `Opened ${automation.label || OPENERS[automation.opener]?.label || "the dialog"}${unproven ? " (not seen on a real tenant yet)" : ""}` } : null;
+  return steps ? { steps, landmarks, note: `Opened ${automation.label || OPENERS[automation.opener]?.label || "the dialog"}${unproven ? " (not seen on a real tenant yet)" : ""}` } : null;
 }
 
 function item({ newer, stage, standard }) {
@@ -83,6 +91,8 @@ function item({ newer, stage, standard }) {
 }
 
 function testset({ newer, standard }) {
+  // A Standard agent shows the evaluation form (nothing is written). The other harnesses show their Evaluate tab, where the stage before has put a sample test set.
+  if (standard) return { steps: [...pageSteps(newer, "Evaluate", "Evaluation", ["Evaluations"], standard), ...R.CLASSIC_EVALUATION_FORM], landmarks: ["Select test methods"], note: "Showed the evaluation form of the Standard agent (nothing was saved or run)" };
   return { steps: pageSteps(newer, "Evaluate", "Evaluation", ["Evaluations"], standard), landmarks: [], note: "Showed the Evaluate tab with the sample test set" };
 }
 

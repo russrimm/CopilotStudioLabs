@@ -249,7 +249,7 @@ test("the capture plan carries each shot's harness, the switch step and the proo
   }
   const dry = buildDryPlan(plan);
   assert.equal(dry.labHarness.id, "standard");
-  assert.match(dry.practiceAgentHarness, /Standard \(Classic\) harness practice agent, made on the Agents list with More create options > Agent, Standard \(it created a Standard agent on a real tenant on 2026-11-26/);
+  assert.match(dry.practiceAgentHarness, /Standard \(Classic\) harness practice agent, made on the Agents list with More create options > Agent, Standard \(read on a real tenant on 2026-11-26 and 2026-12-02/);
   assert.match(dry.practiceAgentHarness, /classic experience tab on copilotstudio\.preview\.microsoft\.com after the switch/);
   const text = formatDryPlan(dry);
   assert.match(text, /This lab: Standard \(Classic\) harness\. Every picture is taken in the Classic harness\./);

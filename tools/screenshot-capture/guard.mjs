@@ -241,6 +241,9 @@ const ACCOUNT_TERMS = ["sign out", "log out", "logout", "signout", "log off", "s
 const DESTRUCTIVE_TERMS = ["delete", "remove", "erase", "purge", "destroy", "disconnect", "unregister", "revoke", "uninstall", "wipe", "trash", "recycle bin", "archive", "reset all", "clear all data", "cancel subscription", "cancel plan", "cancel license", "cancel licence", "cancel order", "unsubscribe", "supprimer", "retirer", "effacer", "loschen", "löschen", "entfernen", "eliminar", "borrar", "quitar", "elimina", "rimuovi", "cancella", "excluir", "remover", "apagar", "verwijderen", "verwijder", "削除", "删除", "移除", "삭제"];
 const EXTERNAL_TERMS = ["share", "sharing", "invite", "collaborate", "add people", "add members", "add collaborators", "manage access", "grant access", "request access", "send email", "send an email", "send invitation", "send invite", "send link", "email link", "submit for approval", "make available", "distribute", "multi agent", "connected agent", "partager", "teilen", "compartir", "condividi", "compartilhar", "delen", "共有", "共享", "inviter", "einladen", "invitar", "invita", "convidar", "uitnodigen", "招待", "邀请", "邀請"];
 const CHANNEL_PUBLISH_RE = /(?<![\p{L}\p{N}])(?:publish|deploy|turn on|connect|add)\s+(?:to|on|for)?\s*(?:the\s+)?(?:channels?|teams|microsoft teams|demo website|custom website|website|web chat|sharepoint|facebook|slack|telegram|line|twilio|whatsapp|sms|email|direct line|m365(?: copilot)?|microsoft 365(?: copilot)?|office 365|outlook|dynamics)(?![\p{L}\p{N}])/u;
+// OBSERVED live (2026-12-02): inside the Add knowledge dialog, a tile is named "Add SharePoint" (a knowledge source, read-only until Add to agent), which reads like adding the SharePoint channel.
+// In a dialog whose title says knowledge, those two tile names (and no other name that the channel rule matches, such as "Publish to Teams") are source tiles; anywhere else the channel rule still refuses them.
+const isKnowledgeSourceTile = (names, dialogTitle, inDialog) => inDialog && /\bknowledge\b/.test(dialogTitle) && names.filter((n) => CHANNEL_PUBLISH_RE.test(n)).every((n) => /^add (?:sharepoint|dynamics 365)$/.test(n));
 const CONSENT_TERMS = ["install", "consent", "authorize", "authorise", "allow access", "grant", "accept permissions", "add to teams", "add to outlook", "get it now", "uninstall"];
 // A name that begins with one of these asks for a connection, a permission, or a hand-off to another product: never done, whatever a lab says.
 const CONNECTION_START_TERMS = ["connect", "create connection", "new connection", "add connection", "add a connection", "sign in to", "allow", "allow all", "allow once", "always allow", "approve access", "accept and continue"];
@@ -275,6 +278,9 @@ const CREDIT_TERMS = ["evaluate", "run", "run evaluation", "run all", "run test 
 const isCreditName = wordMatcher(CREDIT_TERMS);
 // Views of the test pane that only show what already happened: the activity map and the activity trace.
 const isTestViewName = wordMatcher(["activity map", "show activity map", "open activity map", "hide activity map", "activity trace", "show activity trace", "hide activity trace"], { start: true });
+// OBSERVED on a real Microsoft Copilot harness Preview tab (2026-12-02): under an answer, with Debug mode on, a button named by the number of steps ("1 item complete") opens the thinking trace
+// (buttons "Thought process", "Used tool: ..."). It shows what already happened, so it is a view of the test pane like the activity map. The plural is inferred, not observed.
+export const TRACE_TOGGLE_RE = /^\d+ items? complete$/;
 // The only controls the switch to the classic experience may touch, by accessible name: the ellipsis, Open classic experience, Skip feedback, and the
 // older New experience switch. "Submit" and "Send feedback" are not in the list: the computer never submits feedback.
 const SWITCH_NAMES = new Set([...CLASSIC_SWITCH.menu.names, ...CLASSIC_SWITCH.item.names, ...CLASSIC_SWITCH.skipFeedback.names, ...CLASSIC_SWITCH.toggle.names].map((n) => normalizeControlName(n)).filter(Boolean));
@@ -459,7 +465,7 @@ export function classifyControl(desc, { action = "click", intent = "", product =
   }
 
   if (names.some(isDestructiveName)) return verdict(TIER.NEVER, "destructive", "Deleting or removing anything is never done.");
-  if (names.some(isExternalName) || names.some((n) => CHANNEL_PUBLISH_RE.test(n))) return verdict(TIER.NEVER, "external", "Sharing, inviting, sending to other people, or publishing to a channel is never done.");
+  if (names.some(isExternalName) || (names.some((n) => CHANNEL_PUBLISH_RE.test(n)) && !isKnowledgeSourceTile(names, dialogTitle, inDialog))) return verdict(TIER.NEVER, "external", "Sharing, inviting, sending to other people, or publishing to a channel is never done.");
   if (names.some(isEnvironmentName)) return verdict(TIER.NEVER, "environment", "Switching the environment or tenant is never done.");
   if (names.some(isConsentName) && !names.some((n) => /^(?:install(?:ed)? apps?|installed)$/.test(n))) return verdict(TIER.NEVER, "consent", "Installing or consenting to apps is never done.");
   if (names.some(isConnectionName)) return verdict(TIER.NEVER, "connection", "Connections and permissions need a sign-in or a consent only you can give, so they are never created.");
@@ -475,7 +481,7 @@ export function classifyControl(desc, { action = "click", intent = "", product =
   }
 
   // The test pane: a conversation that is not saved to the agent.
-  if (!isText && !inDialog && names.some(isTestViewName)) return verdict(TIER.TRY, "test-view", "Showing the activity map or the activity trace beside an answer changes nothing.");
+  if (!isText && !inDialog && (names.some(isTestViewName) || names.some((n) => TRACE_TOGGLE_RE.test(n)))) return verdict(TIER.TRY, "test-view", "Showing the activity map or the activity trace beside an answer changes nothing.");
   if (desc.inTestPane) {
     if (isText) return verdict(TIER.TRY, "chat-input", "Typing a sample question in the test pane is safe.");
     if (names.some((n) => SEND_NAMES.has(n)) || names.some((n) => CHAT_HOUSEKEEPING.has(n))) return verdict(TIER.TRY, "chat-send", "Sending a test message does not change the agent.");
@@ -492,6 +498,9 @@ export function classifyControl(desc, { action = "click", intent = "", product =
     if (names.some(isDraftFieldName)) return verdict(TIER.TRY, "draft-field", "Typing a description that is not submitted changes nothing.");
     return verdict(TIER.PRACTICE, "edit-field", "Typing into a field edits the agent, so it needs the practice agent.");
   }
+
+  // Pointing at a control (to bring it into view) changes nothing; the refusals above (account, delete, share, connection, file, credits) still apply first.
+  if (action === "hover" && !isText) return verdict(TIER.LOOK, "hover", "Pointing at a control to bring it into view changes nothing.");
 
   const commit = names.some(startsWithCommit);
   // Moving around the product reads. Only a name that is itself a commit ("Publish", "Save", "Done") is not navigation.

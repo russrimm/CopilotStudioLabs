@@ -307,7 +307,7 @@ test("every screen the companion stops on for lack of a recipe is named by its o
     assert.ok(/^(?:agent-builder-unseen:|stops-)/.test(key), `${file}: ${key}`);
   }
   // The sentence the plan and the run share for a screen outside the table is named too.
-  for (const [stage, shot] of [["evaluate", { filename: "x.png", caption: "Create a new evaluation" }], ["knowledge", { filename: "x.png", caption: "The Knowledge tab" }], ["settings", { filename: "x.png", caption: "Memory settings" }]]) {
+  for (const [stage, shot] of [["monitor", { filename: "x.png", caption: "A session transcript" }], ["knowledge", { filename: "x.png", caption: "The Knowledge tab" }], ["settings", { filename: "x.png", caption: "Memory settings" }]]) {
     const gap = classicGapFor({ stage, shot });
     assert.ok(gap && reasonKeyOf(gap) !== "other", `${stage}: ${reasonKeyOf(gap)}`);
   }

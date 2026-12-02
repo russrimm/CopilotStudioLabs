@@ -172,7 +172,7 @@ test("the Standard recipes are written for the tab strip: no Build, Preview, Eva
   assert.deepEqual(ids(showStepsFor({ stage: "tools", shot: shot(), harness: "standard" })), ["cl-tools-tab", "cl-tools-tab-open"]);
   assert.deepEqual(ids(showStepsFor({ stage: "monitor", shot: shot(), harness: "standard" })), ["cl-monitor-tabs", "cl-monitor-tab", "cl-monitor-more", "cl-monitor-item", "cl-monitor-tab-open"], "Monitor is reached through the overflow menu");
   assert.deepEqual(ids(showStepsFor({ stage: "evaluate", shot: shot(), harness: "standard" })), ["cl-evaluation-tabs", "cl-evaluation-tab", "cl-evaluation-more", "cl-evaluation-item", "cl-evaluation-tab-open"]);
-  assert.deepEqual(ids(showStepsFor({ stage: "settings", shot: shot({ caption: "Generative AI orchestration" }), harness: "standard" })), ["classic-settings-open", "classic-settings-link"]);
+  assert.deepEqual(ids(showStepsFor({ stage: "settings", shot: shot({ caption: "Generative AI orchestration" }), harness: "standard" })), ["classic-settings-open", "classic-settings-link", "genai-shown"], "Generative AI is checked by its heading (read live on 2026-12-02)");
   assert.deepEqual(ids(showStepsFor({ stage: "settings", shot: shot({ caption: "The agent settings" }), harness: "standard" })), ["classic-settings-open"], "a Settings picture that names no link shows the page as it opens");
   assert.deepEqual(ids(showStepsFor({ stage: "preview", shot: shot(), harness: "standard" })), ["test-open", "ask-type", "ask-send", "ask-wait"], "the Test panel is on every tab: no tab is opened first");
   const asked = showStepsFor({ stage: "preview", shot: shot(), harness: "standard" });
@@ -187,7 +187,10 @@ test("the Standard recipes are written for the tab strip: no Build, Preview, Eva
   // Families: the same tab strip.
   const dialog = familyShowSteps({ automation: { family: "dialog", opener: "knowledge", landmarks: [], choices: [] }, shot: shot({ kind: "dialog" }), harness: "standard", stage: "knowledge" });
   assert.deepEqual(ids(dialog.steps), ["cl-knowledge-tab", "cl-knowledge-tab-open", "knowledge-open"]);
-  assert.equal(familyShowSteps({ automation: { family: "dialog", opener: "evaluation", landmarks: [], choices: [] }, shot: shot({ kind: "dialog" }), harness: "standard", stage: "evaluate" }), null, "the new evaluation form of a Standard agent has no recipe");
+  // The new evaluation form of a Standard agent was read live on 2026-12-02: it is opened and shown, and nothing is written.
+  const form = familyShowSteps({ automation: { family: "dialog", opener: "evaluation", landmarks: [], choices: [] }, shot: shot({ kind: "dialog" }), harness: "standard", stage: "evaluate" });
+  assert.deepEqual(ids(form.steps).slice(-4), ["eval-new", "eval-form", "eval-manual", "eval-grid"]);
+  assert.deepEqual(form.landmarks, ["Select test methods"]);
 });
 
 test("the overflow steps leave the strip alone when the tab is on it, and name the overflow control by its count, never as the lower left More options", () => {
@@ -205,10 +208,10 @@ test("the overflow steps leave the strip alone when the tab is on it, and name t
 
 test("screens of a Standard agent that were never seen, or that belong to another harness, end as Needs you with the exact reason, and the rest have a recipe", () => {
   const shot = (over = {}) => ({ kind: "ui-location", caption: "The agent", alt: "", instructions: [], callouts: [], ...over });
-  assert.match(classicGapFor({ stage: "knowledge" }), /^The Add knowledge dialog of a Standard \(Classic\) agent has not been seen yet/);
+  assert.match(classicGapFor({ stage: "knowledge" }), /^The Add knowledge dialog of a Standard \(Classic\) agent was read on 2026-12-02/);
   assert.equal(classicGapFor({ stage: "knowledge", shot: shot({ kind: "dialog" }) }), null, "the dialog is opened and left, which needs only the verified button");
-  assert.match(classicGapFor({ stage: "testset" }), /new evaluation form of a Standard \(Classic\) agent has not been seen yet/);
-  assert.match(classicGapFor({ stage: "evaluate", shot: shot({ caption: "Create your first evaluation" }) }), /has not been seen yet/);
+  assert.equal(classicGapFor({ stage: "testset" }), null, "the evaluation form was read live on 2026-12-02 and is only shown");
+  assert.equal(classicGapFor({ stage: "evaluate", shot: shot({ caption: "Create your first evaluation" }) }), null);
   assert.equal(classicGapFor({ stage: "evaluate", shot: shot() }), null, "the Evaluation tab itself is a recipe");
   assert.match(classicGapFor({ stage: "monitor", shot: shot({ caption: "A session transcript" }) }), /sessions list/);
   assert.equal(classicGapFor({ stage: "monitor", shot: shot() }), null);
@@ -305,12 +308,12 @@ test("every slot a Standard lab can take by itself has a Standard recipe or an e
     for (const step of raw) assert.ok(!/^(?:build|preview|evaluate|monitor)-tab/.test(step.id), `${shot.filename}/${step.id}`);
     counts.steps += 1;
   }
-  assert.deepEqual(counts, { steps: 6, gap: 14, outside: 3, person: 57 }, "6 have a recipe (agent overview, instructions, Test panel question and refusal, model list, Topics tab), 14 end as Needs you with their own reason, 3 are outside the agent (saved for review), and the rest need a person");
+  assert.deepEqual(counts, { steps: 14, gap: 6, outside: 3, person: 57 }, "14 have a recipe (agent overview, instructions, Test panel question, refusal and More menu, model list, Topics tab, Generative AI, moderation, Authentication, Monitor, the evaluation form, the Add knowledge SharePoint step, the Add a tool Connector view), 6 end as Needs you with their own reason, 3 are outside the agent (saved for review), and the rest need a person");
 });
 
 test("the slots with their own Needs you reason are Standard slots that are automatic by the walkthrough, and the reason is the one a person reads", () => {
   const names = Object.keys(R.CLASSIC_UNSEEN_SLOTS);
-  assert.equal(names.length, 14);
+  assert.equal(names.length, 6);
   for (const name of names) {
     const shot = standardSlots.find((s) => s.filename === name);
     assert.ok(shot, `${name} is a slot of a Standard lab`);

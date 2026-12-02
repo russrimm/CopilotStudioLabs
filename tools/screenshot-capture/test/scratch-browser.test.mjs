@@ -584,10 +584,11 @@ test("a Standard lab on a page with a side navigation instead of the Standard ta
     // The Standard recipes select the tabs of the tab strip that was read on a real Standard agent: no side navigation is guessed, and the step that did not work is named.
     assert.equal(rowOf(out, "agent-overview.png")?.status, "needs-you", statusLine(out));
     assert.match(reasonOf("agent-overview.png"), /Selected the Overview tab/, statusLine(out));
-    // A screen whose control was never seen on a Standard agent is not tried at all.
+    // A screen whose control was never seen on a Standard agent is not tried at all; one that was read live on 2026-12-02 is tried, and on this page it stops at the step that did not work, in plain words.
     for (const name of ["knowledge-sharepoint-add.png", "knowledge-answer-citation.png", "knowledge-sources-list.png", "eval-test-set.png"]) {
+      const neverSeen = /has not been seen|were not|was seen, but|was read on 2026-12-02/;
       assert.equal(rowOf(out, name)?.status, "needs-you", `${name}: ${statusLine(out)}`);
-      assert.match(reasonOf(name), /has not been seen|were not|was seen, but/, `${name}: says what was never seen`);
+      assert.match(reasonOf(name), name === "knowledge-sharepoint-add.png" || name === "eval-test-set.png" ? /could not|was not on the page/ : neverSeen, `${name}: says what happened or what was never seen`);
     }
     assert.equal(rowOf(out, "eval-results.png")?.cause, "needs-credits");
     assert.deepEqual(out.site.stats.writes.map((w) => w.split(":")[0]), ["create-start", "create-agent"], "nothing but the practice agent was made");

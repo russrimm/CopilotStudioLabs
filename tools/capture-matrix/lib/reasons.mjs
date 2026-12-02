@@ -40,6 +40,7 @@ export const REASON_KEYS = Object.freeze([
   // The other sentences `classicGapFor` and the practice-agent run give for a Standard screen they stop on (scratch-recipes.mjs, scratch.mjs)
   ["standard-harness-tag-error", /written for the Build, Preview, Evaluate, and Monitor tabs|Memory is a feature of the Microsoft Copilot harness|belongs to the Microsoft Copilot harness/i, "The screenshot is written for the other harness (a catalog tag error)"],
   ["standard-evaluation-form-unseen", /new evaluation form of a Standard/i, "Standard: the new evaluation form was never seen in the product"],
+  ["standard-knowledge-add-unrun", /adding a source to a Standard agent was never run end to end/i, "Standard: adding a knowledge source was never run end to end"],
   ["standard-monitor-sessions-unseen", /sessions list of a Standard/i, "Standard: the Monitor sessions list was never seen in the product"],
   ["no-recipe-for-screen", /has not seen how to put this screen on the practice agent/i, "No recipe puts this screen on the practice agent"],
   ["customer-agent-not-built", /does not build Customer Conversation/i, "The computer does not build a Customer Conversation agent"],
