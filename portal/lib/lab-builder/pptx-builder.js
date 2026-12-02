@@ -179,7 +179,7 @@ function truncateText(text, maxChars = 220) {
 // shrink: the slide builders split the content across slides with `packByFit` before they draw it.
 
 /** Body sizes a card may use, largest first. */
-const BODY_LADDER = [20, 18, 17, 16, 15, 14, 13, 12];
+const BODY_LADDER = [24, 22, 20, 18, 17, 16, 15, 14, 13, 12];
 const BODY_FLOOR = 12;
 const EMU_PER_PT = 12700;
 const FIT_MAX_PT = 22;

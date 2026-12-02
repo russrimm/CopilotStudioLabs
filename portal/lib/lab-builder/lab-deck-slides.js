@@ -424,7 +424,7 @@ function drawWalk(slide, g, e) {
   }
   const wide = expected.length ? 6900000 : CONTENT_W;
   // Each step is its own striped row, so a slide of a few steps is filled rather than left half empty.
-  stackedCards(slide, [...(site ? [{ name: "SharePoint Site Card", x: MARGIN, cx: wide, stripeHex: g.style.emphasis, paragraphs: siteParas(16).map((p) => ({ ...p, spaceAfterPt: 0 })) }] : []), ...steps.map((s) => ({ name: "Walkthrough Steps", x: MARGIN, cx: wide, stripeHex: g.style.brand, paragraphs: stepParagraphs(g, s, 16) }))], { y: T, avail: availH(slide), gap: 110000, maxPt: 20 });
+  stackedCards(slide, [...(site ? [{ name: "SharePoint Site Card", x: MARGIN, cx: wide, stripeHex: g.style.emphasis, paragraphs: siteParas(16).map((p) => ({ ...p, spaceAfterPt: 0 })) }] : []), ...steps.map((s) => ({ name: "Walkthrough Steps", x: MARGIN, cx: wide, stripeHex: g.style.brand, paragraphs: stepParagraphs(g, s, 16) }))], { y: T, avail: availH(slide), gap: 110000, maxPt: 22 });
   // With no picture to sit beside, the callout takes the column at a larger size so the right side is not left empty.
   if (expected.length) expectedCallout(MARGIN + wide + GAP, T, CONTENT_W - wide - GAP, Math.min(availH(slide), 4200000), 20);
 }
@@ -486,7 +486,7 @@ function drawCheck(slide, g, e) {
   const fits = (t) => calloutNeed({ label: "What you should see:", text: t, cx: CONTENT_W, pt: 14 }) <= calloutRoom;
   const text = lines.find(fits) || "";
   const checksAvail = availH(slide) - (text ? calloutRoom + GAP : 0);
-  stackedCards(slide, specs, { y: T, avail: checksAvail, gap: 110000, maxPt: 20, spareCap: checks.length <= 2 ? 0.9 : 0.3 });
+  stackedCards(slide, specs, { y: T, avail: checksAvail, gap: 110000, maxPt: 22, spareCap: checks.length <= 2 ? 0.9 : 0.3 });
   if (text) callout(slide, { x: MARGIN, y: BODY_BOTTOM - calloutRoom, cx: CONTENT_W, cy: calloutRoom, label: "What you should see:", text, toneHex: g.style.brand, maxBodyPt: 20, name: "Expected Callout" });
 }
 
@@ -501,7 +501,7 @@ function drawTrouble(slide, g, e) {
       { name: "Symptom Card", x: MARGIN, cx: CONTENT_W, stripeHex: g.style.watch, paragraphs: [para(`**If this happens:** ${plainOf(s.lead) || "Something is off"}`, { sizePt: 16, spaceAfterPt: 0 })] },
       { name: "Fix Card", x: MARGIN, cx: CONTENT_W, stripeHex: g.style.do, paragraphs: [para(`**Do this:** ${slideMarkdown(s.body)}`, { sizePt: 16, spaceAfterPt: 0 })] },
     ];
-    stackedCards(slide, specs, { y: T, avail: availH(slide), gap: 120000, maxPt: 20, spareCap: 0.5 });
+    stackedCards(slide, specs, { y: T, avail: availH(slide), gap: 120000, maxPt: 22, spareCap: 0.5 });
     return;
   }
   if (symptoms.length) {
@@ -566,7 +566,7 @@ function drawTakeaways(slide, g, e) {
   const items = takeawayItems(g);
   const leftCx = g.next || g.docs.length ? 6900000 : CONTENT_W;
   const specs = items.map((it, i) => ({ name: "Takeaway Card", x: MARGIN, cx: leftCx, stripeHex: i % 2 ? g.style.emphasis : g.style.brand, paragraphs: [para(`**${it.label}** ${it.text}`, { prefix: `${i + 1}  `, prefixColorHex: g.style.primary, sizePt: 15, spaceAfterPt: 0 })] }));
-  stackedCards(slide, specs, { y: T, avail: availH(slide), gap: 120000, maxPt: 20, spareCap: 0.15 });
+  stackedCards(slide, specs, { y: T, avail: availH(slide), gap: 120000, maxPt: 22, spareCap: 0.15 });
   const rightX = MARGIN + leftCx + GAP;
   const rightCx = CONTENT_W - leftCx - GAP;
   if (leftCx === CONTENT_W) return;

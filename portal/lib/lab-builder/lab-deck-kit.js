@@ -139,9 +139,11 @@ export function stackedCards(slide, specs, { y, avail, gap = 120000, maxPt = 20,
   }
   const spare = Math.max(0, avail - needs.reduce((a, b) => a + b, 0) - gap * (specs.length - 1));
   const share = Math.floor(spare / specs.length);
+  // A slide that the cards fill less than about 60 percent gets more spare room per card (a narrow brand font leaves more).
+  const cap = needs.reduce((a, b) => a + b, 0) + gap * (specs.length - 1) < avail * 0.6 ? Math.max(spareCap, 0.5) : spareCap;
   let top = y;
   specs.forEach((s, i) => {
-    const cy = needs[i] + Math.min(share, Math.floor(needs[i] * spareCap));
+    const cy = needs[i] + Math.min(share, Math.floor(needs[i] * cap));
     // Spare room goes into the top and bottom insets (text at the top of its box), so the text sits in the middle of the card.
     const base = s.insets || STRIPE_INSETS;
     const extra = cy - needs[i];
