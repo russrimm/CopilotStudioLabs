@@ -7,7 +7,7 @@
  * and the few fixed phrases are plain facilitation ("Pause here and ask whether anyone sees something different").
  */
 
-const STOP_END = new Set(["a", "an", "the", "of", "to", "in", "for", "and", "or", "with", "that", "which", "is", "are", "as", "on", "at", "by", "from", "your", "you", "can", "it", "its"]);
+const STOP_END = new Set(["a", "an", "the", "of", "to", "in", "for", "and", "or", "with", "that", "which", "is", "are", "as", "on", "at", "by", "from", "your", "you", "can", "it", "its", "until", "unless", "before", "after", "when", "while", "if", "so", "than", "because", "but", "into", "onto", "over", "under", "about", "this", "these", "those", "their", "has", "have", "be", "will", "not", "no", "each", "every"]);
 const ABBREVIATIONS = /(?:\b(?:e\.g|i\.e|vs|etc|approx|no|fig|inc|ltd|dr|mr|ms|st)\.)$/i;
 
 /** Text for the words of a slide with every markdown token removed (links keep their label). */

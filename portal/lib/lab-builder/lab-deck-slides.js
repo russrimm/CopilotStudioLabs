@@ -18,7 +18,7 @@ import {
   allocateMinutes, claimOf, composeNotes, isWeakLine, leadSentences, minutesText, parseMinutes, parseTroubleItem, plainOf,
   sentencesOf, slideMarkdown, stepLead, uniqueTitle, wordCount,
 } from "./lab-deck-content.js";
-import { BODY_BOTTOM, CONTENT_W, GAP, MARGIN, callout, calloutNeed, cardNeed, codePanel, columns, coverMotif, isPanorama, labStyle, lead, numberCircle, para, pill, stackFits, stackedCards, stripeCards } from "./lab-deck-kit.js";
+import { BODY_BOTTOM, CONTENT_W, GAP, MARGIN, balancedColumns, callout, calloutNeed, cardNeed, codePanel, codePanelHeight, columns, coverMotif, isPanorama, labStyle, lead, numberCircle, para, pill, stackFits, stackedCards, stripeCards } from "./lab-deck-kit.js";
 
 const lettered = (i) => String.fromCharCode(97 + i);
 const dedupe = (list) => {
@@ -220,7 +220,13 @@ function planSlides(g) {
     const per = quizzes.some((q) => q.prompt.length + q.options.join(" ").length > 560) ? 2 : 3;
     const groups = [];
     for (let i = 0; i < quizzes.length; i += per) groups.push(quizzes.slice(i, i + per));
-    groups.forEach((group, i) => add({ id: `quiz${i}`, kind: "quiz", section: "Check your understanding", badge: "Quiz", title: title(groups.length > 1 ? `Check your understanding: ${topic} (${i + 1} of ${groups.length})` : `Check your understanding: ${topic}`), data: { group }, weight: 1 * group.length }));
+    // Each slide is titled by its first question, so two quiz slides never share a title.
+    const questionTitle = (q) => {
+      const whole = plainOf(q.prompt).replace(/\?\s*$/, "").trim();
+      const claim = claimOf(q.prompt, { maxWords: 9, maxChars: 58 });
+      return claim && claim.toLowerCase() === whole.toLowerCase() && /\?\s*$/.test(plainOf(q.prompt)) ? `${claim}?` : claim;
+    };
+    groups.forEach((group, i) => add({ id: `quiz${i}`, kind: "quiz", section: "Check your understanding", badge: "Quiz", title: title(groups.length > 1 && questionTitle(group[0]) ? `Check your understanding: ${questionTitle(group[0])}` : `Check your understanding: ${topic}`, `part ${i + 1}`), data: { group }, weight: 1 * group.length }));
   }
 
   add({ id: "takeaways", kind: "takeaways", section: "Key takeaways", badge: g.next ? "Next topic" : "Wrap-up", title: title(`Key takeaways from ${topic}`.length > 62 ? "Key takeaways and what comes next" : `Key takeaways from ${topic}`), weight: 1 });
@@ -292,13 +298,20 @@ function drawTerms(slide, g, e) {
   const grid = terms.length === 4;
   const cols = columns(MARGIN, CONTENT_W, grid ? 2 : terms.length);
   const rowH = grid ? Math.floor((avail - GAP) / 2) : avail;
-  const specs = terms.map((t, i) => {
+  const termSpec = (t, i) => {
     const m = t.match(/^([^:]{4,70}):\s+(.+)$/);
     const paragraphs = m
       ? [para(`**${cap(m[1].replace(/\*\*/g, ""))}**`, { prefix: `${i + 1}  `, prefixColorHex: g.style.primary, sizePt: 16, spaceAfterPt: 8 }), body(cap(m[2]), { sizePt: 15 })]
       : [body(t, { prefix: `${i + 1}  `, prefixColorHex: g.style.primary, sizePt: 15 })];
-    const col = grid ? cols[i % 2] : cols[i];
-    return { name: "Term Card", x: col.x, y: slide.top + (grid ? Math.floor(i / 2) * (rowH + GAP) : 0), cx: col.cx, cy: rowH, maxBodyPt: 20, stripeHex: i % 2 ? g.style.emphasis : g.style.brand, paragraphs };
+    return { name: "Term Card", y: slide.top + (grid ? Math.floor(i / 2) * (rowH + GAP) : 0), cy: rowH, maxBodyPt: 20, stripeHex: i % 2 ? g.style.emphasis : g.style.brand, paragraphs };
+  };
+  const base = terms.map(termSpec);
+  // Two columns line up across both rows; the card with less text gets the narrower column.
+  const pairs = terms.length === 2 || grid ? Array.from({ length: Math.ceil(terms.length / 2) }, (_v, r) => base.slice(r * 2, r * 2 + 2)) : null;
+  const split = pairs ? balancedColumns(MARGIN, CONTENT_W, pairs) : null;
+  const specs = base.map((s, i) => {
+    const col = split ? split[i % 2] : cols[i];
+    return { ...s, x: col.x, cx: col.cx };
   });
   // One text size across the cards: the largest the longest card fits at.
   const pt = Math.min(...specs.map((s) => slide.cardBodyPt(s)));
@@ -343,12 +356,14 @@ function drawCompare(slide, g, e) {
 }
 
 function drawDoAvoid(slide, g, e) {
-  const cols = columns(MARGIN, CONTENT_W, 2);
   const list = (items, hex) => items.map((t) => bulletOf(t, g.style, { sizePt: 14, bulletColorHex: hex, spaceAfterPt: 10 }));
-  stripeCards(slide, [
-    { name: "Do Card", heading: "Do", headingColorHex: g.style.do, x: cols[0].x, y: slide.top, cx: cols[0].cx, cy: availH(slide), maxBodyPt: 19, stripeHex: g.style.do, paragraphs: list(e.data.practices, g.style.do) },
-    { name: "Avoid Card", heading: "Avoid", headingColorHex: g.style.avoid, x: cols[1].x, y: slide.top, cx: cols[1].cx, cy: availH(slide), maxBodyPt: 19, stripeHex: g.style.avoid, paragraphs: list(e.data.avoid, g.style.avoid) },
-  ]);
+  const specs = [
+    { name: "Do Card", heading: "Do", headingColorHex: g.style.do, y: slide.top, cy: availH(slide), maxBodyPt: 19, stripeHex: g.style.do, paragraphs: list(e.data.practices, g.style.do) },
+    { name: "Avoid Card", heading: "Avoid", headingColorHex: g.style.avoid, y: slide.top, cy: availH(slide), maxBodyPt: 19, stripeHex: g.style.avoid, paragraphs: list(e.data.avoid, g.style.avoid) },
+  ];
+  // The column with less text is narrower, so the two cards are about as tall as their text needs.
+  const cols = balancedColumns(MARGIN, CONTENT_W, [specs]);
+  stripeCards(slide, specs.map((s, i) => ({ ...s, x: cols[i].x, cx: cols[i].cx })));
 }
 
 function drawTable(slide, g, e) {
@@ -409,29 +424,29 @@ function stepUsing(g, snip) {
 
 function drawPrompt(slide, g, e) {
   const { snip, lines } = e.data;
-  const T = slide.top;
   const long = lines.length >= 7 || Math.max(...lines.map((l) => l.length)) > 90;
   const codeCx = CONTENT_W;
-  const h = codePanel(slide, g.deck, { x: MARGIN, y: T, cx: codeCx, cy: long ? 3600000 : 3300000, label: snip.label, lines, maxPt: long ? 15 : 24 });
+  const panel = { x: MARGIN, cx: codeCx, cy: long ? 3600000 : 3300000, label: snip.label, lines, maxPt: long ? 15 : 24 };
   const used = stepUsing(g, snip);
   const cards = [];
   if (snip.intro) cards.push({ label: "How to use it:", text: endSentence(slideMarkdown(snip.intro).replace(/:\s*$/, "")), toneHex: g.style.brand, name: "Prompt Use Callout" });
   if (used) cards.push({ label: `Used in step ${used.number}:`, text: slideMarkdown(used.text), toneHex: g.style.emphasis, name: "Prompt Step Callout" });
   if (g.parsed.inYourScenario) cards.push({ label: "In your scenario:", text: slideMarkdown(g.parsed.inYourScenario), toneHex: g.style.do, name: "Prompt Scenario Callout" });
   // A callout that cannot be set at 13 pt or more in the room under the prompt is left out of the slide (it stays in the notes).
-  const roomBelow = BODY_BOTTOM - (T + h + GAP);
+  const panelH = codePanelHeight(slide, g.deck, panel);
+  const roomBelow = BODY_BOTTOM - (slide.top + panelH + GAP);
   while (cards.length > 1 && cards.some((c) => calloutNeed({ label: c.label, text: c.text, cx: columns(MARGIN, CONTENT_W, cards.length)[0].cx, pt: 13 }) > roomBelow)) cards.pop();
-  if (long) {
-    const y = T + h + GAP;
-    const cols = columns(MARGIN, CONTENT_W, Math.max(1, cards.length));
-    cards.forEach((c, i) => callout(slide, { ...c, x: cols[i].x, y, cx: cols[i].cx, cy: BODY_BOTTOM - y, maxBodyPt: 18 }));
-  } else {
-    // A short prompt sits left at a large size; the cards below it use the full width, so the slide is filled.
-    const y = T + h + GAP;
-    const cols = columns(MARGIN, CONTENT_W, Math.max(1, cards.length));
-    const room = BODY_BOTTOM - y;
-    cards.forEach((c, i) => callout(slide, { ...c, x: cols[i].x, y, cx: cols[i].cx, cy: room, maxBodyPt: 20 }));
-  }
+  const bigPt = long ? 18 : 20;
+  const cols = columns(MARGIN, CONTENT_W, Math.max(1, cards.length));
+  const cardsH = Math.max(0, ...cards.map((c, i) => calloutNeed({ label: c.label, text: c.text, cx: cols[i].cx, pt: bigPt })));
+  // A short composition sits a little lower, so the blank room is shared above and below it instead of left as one block.
+  const used2 = panelH + (cards.length ? GAP + cardsH : 0);
+  const lift = used2 < availH(slide) * 0.7 ? Math.min(700000, Math.floor((availH(slide) - used2) / 2)) : 0;
+  const T = slide.top + lift;
+  const h = codePanel(slide, g.deck, { ...panel, y: T });
+  const y = T + h + GAP;
+  // The callouts of a short prompt use the full width under it, so the slide is filled.
+  cards.forEach((c, i) => callout(slide, { ...c, x: cols[i].x, y, cx: cols[i].cx, cy: BODY_BOTTOM - y, maxBodyPt: bigPt }));
 }
 
 function drawCheck(slide, g, e) {
@@ -516,7 +531,7 @@ function drawTakeaways(slide, g, e) {
   const items = takeawayItems(g);
   const leftCx = g.next || g.docs.length ? 6900000 : CONTENT_W;
   const specs = items.map((it, i) => ({ name: "Takeaway Card", x: MARGIN, cx: leftCx, stripeHex: i % 2 ? g.style.emphasis : g.style.brand, paragraphs: [para(`**${it.label}** ${it.text}`, { prefix: `${i + 1}  `, prefixColorHex: g.style.primary, sizePt: 15, spaceAfterPt: 0 })] }));
-  stackedCards(slide, specs, { y: T, avail: availH(slide), gap: 120000, maxPt: 18 });
+  stackedCards(slide, specs, { y: T, avail: availH(slide), gap: 120000, maxPt: 20, spareCap: 0.15 });
   const rightX = MARGIN + leftCx + GAP;
   const rightCx = CONTENT_W - leftCx - GAP;
   if (leftCx === CONTENT_W) return;
@@ -826,8 +841,7 @@ function notesFor(g, e, ctx, index) {
       return make({
         important: "Everything here is checked against Microsoft Learn.",
         talk: [opener, ...e.data.sources.slice(0, 6).map((s) => `${P(s.title)}.`), date ? `We last checked these on ${date}.` : "Open a link if you want the newest wording.", "Features marked Preview can change."],
-        extras: [],
-        min: 60,
+        extras: ["Use these links after the session: each one is the source for a step or a claim in these slides.", "If a screen or a setting looks different from the slides, check the linked page first, because product screens change often."],
         question: "Which link should I read first?",
         answer: `Start with ${P(e.data.sources[0]?.title || "the first link")}, because it is the source for this topic.`,
         demo: "Open the first link and show where the steps in this topic come from.",
@@ -858,7 +872,7 @@ const BLOCKS = [
   ["Hands-on walkthrough", ["walk", "figure"]],
   ["Copy-ready prompt", ["prompt"]],
   ["Check and troubleshoot", ["check", "trouble"]],
-  ["Knowledge check", ["quiz"]],
+  ["Check your understanding", ["quiz"]],
   ["Key takeaways", ["takeaways"]],
 ];
 
@@ -886,8 +900,7 @@ export function appendLabSources(deck, lab, sources) {
     slide.setNotes(composeNotes({
       important: "Every module's steps and facts come from these pages.",
       talk: ["These are the pages behind the lab.", ...list.slice(0, 6).map((s) => `${P(s.title)}.`), lab.verifiedOn ? `We last checked them on ${lab.verifiedOn}.` : "Open a link if you want the newest wording.", "Features marked Preview can change."],
-      extras: [],
-      min: 60,
+      extras: ["Use these links after the session: each one is the source for a step or a claim in these slides.", "If a screen or a setting looks different from the slides, check the linked page first, because product screens change often."],
       question: "Which link should I read first?",
       answer: `Start with ${P(list[0]?.title || "the first link")}, because it covers the first module.`,
       demo: "Open the first link and show where the first module's steps come from.",
@@ -918,7 +931,7 @@ export function appendLabTopicSlides(deck, parsed, hints = {}, options = {}) {
   const sumOf = (kinds) => live.filter((e) => kinds.includes(e.kind)).reduce((s, e) => s + (e.minutes || 0), 0);
   const blocks = BLOCKS.map(([name, kinds]) => ({ name, minutes: sumOf(kinds) })).filter((b) => b.minutes > 0);
   const total = blocks.reduce((s, b) => s + b.minutes, 0);
-  const agenda = [];
+  const agenda = [{ name: "Why it matters and the plan", detail: "The reason, what you can do by the end, and this plan.", minutes: sumOf(["why", "agenda"]) }];
   const concept = live.filter((e) => ["terms", "docs", "compare", "doavoid", "table"].includes(e.kind));
   if (concept.length) agenda.push({ name: "How it works", detail: concept.slice(0, 2).map((e) => P(e.title)).join("; "), minutes: sumOf(["terms", "docs", "compare", "doavoid", "table"]) });
   for (const e of live.filter((x) => x.kind === "walk")) agenda.push({ name: e.title, detail: e.data.picture ? `Compare your screen with ${e.data.picture.figure || "the figure"}.` : "", minutes: e.minutes + live.filter((x) => x.kind === "figure" && x.id.startsWith(`fig${e.data.index}-`)).reduce((s, x) => s + x.minutes, 0) });

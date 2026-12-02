@@ -156,6 +156,23 @@ export function stackFits(specs, { avail, gap = 120000 }) {
   return specs.reduce((sum, s) => sum + cardNeed(s, 12), 0) + gap * (specs.length - 1) <= avail;
 }
 
+/**
+ * Widths for rows of two cards side by side that make the cards of a row about equally tall: the card with less text is
+ * narrower. `rows` is a list of [left spec, right spec]; one split serves every row so the columns line up. The split is
+ * the one with the least total height, nearest the middle on a tie.
+ */
+export function balancedColumns(x, cx, rows, { gap = GAP, pt = 15, minShare = 0.36 } = {}) {
+  const total = cx - gap;
+  let best = null;
+  for (let share = minShare; share <= 1 - minShare + 1e-9; share += 0.02) {
+    const w0 = Math.round(total * share);
+    const w1 = total - w0;
+    const h = rows.reduce((sum, [a, b]) => sum + Math.max(cardNeed({ ...a, cx: w0 }, pt), cardNeed({ ...b, cx: w1 }, pt)), 0);
+    if (!best || h < best.h - 20000 || (Math.abs(h - best.h) <= 20000 && Math.abs(share - 0.5) < Math.abs(best.share - 0.5))) best = { h, share, w0, w1 };
+  }
+  return [{ x, cx: best.w0 }, { x: x + best.w0 + gap, cx: best.w1 }];
+}
+
 /** A tinted box with a stripe and a bold lead-in ("Why it matters:"); returns its height. */
 export function callout(slide, { x, y, cx, cy = 1400000, label, text, toneHex, maxBodyPt = 17, name = "Callout", minCy = 600000 }) {
   const body = [{ markdown: `**${label}** ${text}`, sizePt: 14, colorHex: B.COLORS.body, spaceAfterPt: 0 }];
@@ -202,15 +219,25 @@ export function numberCircle(slide, deck, { x, y, d = 380000, n, fillHex }) {
 }
 
 /** A dark code panel sized to its text, with a small label above the code. Returns its height. */
-export function codePanel(slide, deck, { x, y, cx, cy, label, lines, maxPt = 18, name = "Code Card" }) {
+function codePanelSpec(deck, { x, y, cx, cy, label, lines, maxPt = 18, name = "Code Card" }) {
   const fonts = B.currentFonts();
   const style = labStyle(deck);
   const paragraphs = [
     ...(label ? [{ text: label.toUpperCase(), sizePt: 12, minPt: 12, bold: true, isHeading: false, colorHex: style.codeLabel, font: fonts.heading, tracking: 80, spaceAfterPt: 8 }] : []),
     ...lines.map((line) => ({ text: line.length ? line : " ", sizePt: 14, colorHex: B.COLORS.codeText, font: fonts.code, spaceAfterPt: 3, lineSpacingPct: 112000 })),
   ];
-  const [h] = slide.addCards([{ name, x, y, cx, cy, hug: true, minCy: 900000, maxBodyPt: maxPt, fillHex: B.COLORS.codeBg, borderHex: B.COLORS.codeBorder, insets: { l: 228600, t: 182880, r: 228600, b: 182880 }, paragraphs }]);
+  return { name, x, y, cx, cy, hug: true, minCy: 900000, maxBodyPt: maxPt, fillHex: B.COLORS.codeBg, borderHex: B.COLORS.codeBorder, insets: { l: 228600, t: 182880, r: 228600, b: 182880 }, paragraphs };
+}
+
+export function codePanel(slide, deck, opts) {
+  const [h] = slide.addCards([codePanelSpec(deck, opts)]);
   return h;
+}
+
+/** The height the code panel will have (it hugs its text), so the rest of the slide can be placed before it is drawn. */
+export function codePanelHeight(slide, deck, opts) {
+  const spec = codePanelSpec(deck, opts);
+  return Math.min(spec.cy, Math.max(spec.minCy, cardNeed(spec, slide.cardBodyPt(spec))));
 }
 
 /** The dark cover: the full-height brand bar, the concentric circles, and the solid disc. */
