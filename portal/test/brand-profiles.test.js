@@ -603,7 +603,9 @@ test("a lab customization applies to Markdown, HTML, DOCX, PDF, and PPTX output"
   const text = pdfText(pdf);
   assert.match(text, /Contoso Ltd/);
   assert.match(text, /Contoso Internal Training/);
-  assert.match(text, /0\.761 0\.255 0\.047 rg/, "secondary stripe color is drawn");
+  assert.match(text, /0\.043 0\.239 0\.569 rg/, "the brand primary color fills the table header rows");
+  const whyPdf = pdfText(renderMarkdownToPdfBuffer("> **Why this wording?** The brand secondary color marks it.\n", { branding: { primaryColor: "#0b3d91", secondaryColor: "#c2410c" } }));
+  assert.match(whyPdf, /0\.761 0\.255 0\.047 rg/, "the brand secondary color draws the bar of a why callout");
 
   const pptx = readZipFiles(renderGeneratedLabPptx(labRoot, id).buffer);
   const slides = [...pptx.entries()].filter(([name]) => /^ppt\/slides\/slide\d+\.xml$/.test(name)).map(([, data]) => data.toString("utf8"));

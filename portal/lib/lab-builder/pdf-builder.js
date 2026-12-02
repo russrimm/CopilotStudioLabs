@@ -5,8 +5,14 @@
  * spec-compliant `%PDF-1.4` binary with multi-page US Letter layout, Standard
  * Type1 fonts (`Helvetica`, `Helvetica-Bold`, `Helvetica-Oblique`, `Courier`),
  * safe Unicode-to-WinAnsi normalization, styled headings, numbered steps,
- * checklists, bordered tables, callout boxes, embedded PNG/JPEG images, running
- * headers/footers (`Page X of Y`), and an exact byte-offset `xref` table.
+ * checklists, banded tables with a header row, callout boxes, full-width embedded
+ * PNG/JPEG pictures with centered captions, a running header and a centered
+ * "Page N" footer on every page, and an exact byte-offset `xref` table.
+ *
+ * The look (colors by role, sizes, page measurements) comes from `lab-document-style.js`,
+ * the same file the Word and HTML lab builders read. A heading, a bold label, or a table
+ * header row is never left alone at the foot of a page: it moves to the next page with the
+ * content it introduces. See docs/lab-document-style.md.
  */
 
 import { deflateSync, inflateSync } from "node:zlib";
@@ -15,17 +21,19 @@ import {
   renderArchitectureDocumentMarkdown,
 } from "./architecture-overview.js";
 import { cleanText, getBrandFont } from "./brand-theme.js";
+import { LAB_DOC_FOOTER_NOTE, LAB_DOC_PAGE, LAB_DOC_TYPE, calloutKindForLead, pdfRgb, resolveLabDocStyle, splitStepHeading } from "./lab-document-style.js";
 import { PRODUCT_NAME } from "../product-name.js";
 import { plainText } from "./plain-text.js";
 import { stripEmbeddedHtml } from "./html-fragments.js";
 import { isSubStepStart, normalizeSubSteps, subStepLabel, takeSubSteps } from "./sub-steps.js";
 
-const PAGE_WIDTH = 612; // 8.5 in * 72 pt
-const PAGE_HEIGHT = 792; // 11.0 in * 72 pt
-const MARGIN_X = 50;
-const MARGIN_TOP = 58;
-const MARGIN_BOTTOM = 54;
-const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2; // 512 pt
+const PAGE_WIDTH = LAB_DOC_PAGE.width; // 8.5 in * 72 pt
+const PAGE_HEIGHT = LAB_DOC_PAGE.height; // 11.0 in * 72 pt
+const MARGIN_X = LAB_DOC_PAGE.marginX;
+const MARGIN_TOP = LAB_DOC_PAGE.marginTop;
+const MARGIN_BOTTOM = LAB_DOC_PAGE.marginBottom;
+const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2; // 504 pt
+const T = LAB_DOC_TYPE;
 
 const UNICODE_REPLACEMENTS = new Map([
   ["\u2018", "\x91"], // ‘
@@ -98,19 +106,23 @@ function pdfLiteralString(text) {
   return escaped;
 }
 
-function parseHexRgb(hex, fallback = [0.102, 0.337, 0.78]) {
-  const m = String(hex || "").trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);
-  if (!m) return fallback;
-  let raw = m[1];
-  if (raw.length === 3) raw = `${raw[0]}${raw[0]}${raw[1]}${raw[1]}${raw[2]}${raw[2]}`;
-  const r = parseInt(raw.slice(0, 2), 16) / 255;
-  const g = parseInt(raw.slice(2, 4), 16) / 255;
-  const b = parseInt(raw.slice(4, 6), 16) / 255;
-  return [Number(r.toFixed(3)), Number(g.toFixed(3)), Number(b.toFixed(3))];
-}
+// Helvetica and Helvetica-Bold advance widths (per 1000 em) for U+0020 to U+007E, from the Adobe font metrics. The
+// oblique face has the regular widths. They make centered and right-aligned text land where it should.
+const HELVETICA_WIDTHS =
+  "278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584"
+    .split(",")
+    .map(Number);
+const HELVETICA_BOLD_WIDTHS =
+  "278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584"
+    .split(",")
+    .map(Number);
 
-function measureCharWidthFactor(ch, fontKey) {
+function measureCharWidthFactor(ch, fontKey, serif = false) {
   if (fontKey === "F4") return 0.6; // Monospace Courier
+  const code = ch.charCodeAt(0);
+  if (!serif && code >= 0x20 && code <= 0x7e) {
+    return (fontKey === "F2" ? HELVETICA_BOLD_WIDTHS : HELVETICA_WIDTHS)[code - 0x20] / 1000;
+  }
   if ("il.,:;|!I'’`".includes(ch)) return 0.28;
   if ("ftrj()[]{}-".includes(ch)) return 0.36;
   if ("mwMW@%&QGO".includes(ch)) return 0.82;
@@ -118,11 +130,13 @@ function measureCharWidthFactor(ch, fontKey) {
   return fontKey === "F2" ? 0.56 : 0.52;
 }
 
+let measureSerif = false;
+
 function measureTextPt(text, fontSize, fontKey = "F1") {
   const win = toWinAnsiString(text);
   let sum = 0;
   for (let i = 0; i < win.length; i += 1) {
-    sum += measureCharWidthFactor(win[i], fontKey) * fontSize;
+    sum += measureCharWidthFactor(win[i], fontKey, measureSerif) * fontSize;
   }
   return sum;
 }
@@ -244,7 +258,7 @@ function wrapSegments(segments, fontSize, maxWidthPt) {
 
   for (const tok of tokens) {
     if (!current.length && tok.isSpace) continue;
-    const size = tok.style === "code" ? Math.max(8, fontSize - 0.8) : fontSize;
+    const size = tok.style === "code" ? Math.max(T.minBodyText, fontSize - 0.8) : fontSize;
     const width = measureTextPt(tok.text, size, tok.fontKey);
 
     if (current.length && currentWidth + width > maxWidthPt) {
@@ -445,6 +459,64 @@ function splitTableCells(line) {
     .map((c) => c.replace(/\\\|/g, "|").trim());
 }
 
+/** A code or prompt line broken at spaces (an indented line keeps its indent); a word longer than a line is cut. */
+function wrapCodeLine(line, maxChars) {
+  if (line.length <= maxChars) return [line];
+  const indent = (line.match(/^ */) || [""])[0].slice(0, Math.floor(maxChars / 3));
+  const out = [];
+  let rest = line;
+  while (rest.length > maxChars) {
+    let cut = rest.lastIndexOf(" ", maxChars);
+    if (cut < indent.length + 12) cut = maxChars;
+    out.push(rest.slice(0, cut));
+    rest = indent + rest.slice(cut).replace(/^ +/, "");
+  }
+  out.push(rest);
+  return out;
+}
+
+/** The words of a table cell as plain text (inline Markdown removed), for measuring. */
+function cellPlainText(cell) {
+  return parseInlineSegments(cell, "regular")
+    .map((seg) => seg.text)
+    .join("");
+}
+
+/**
+ * Column widths that fit each column to its content: no column is narrower than its longest word, a column whose text
+ * fits on one line gets that width, and the room left over goes to the columns with the most text. They always add up
+ * to `total`, so a short "Level" column no longer takes as much room as a long description.
+ */
+function contentColumnWidths(headers, rows, colCount, fontSize, total) {
+  const pad = 12;
+  const minW = Array(colCount).fill(0);
+  const natW = Array(colCount).fill(0);
+  const allRows = [{ cells: headers, bold: true }, ...rows.map((cells) => ({ cells, bold: false }))];
+  for (const { cells, bold } of allRows) {
+    for (let c = 0; c < colCount; c += 1) {
+      const text = cellPlainText(cells[c] ?? "");
+      const key = bold ? "F2" : "F1";
+      const longestWord = Math.max(0, ...text.split(/\s+/).map((word) => measureTextPt(word, fontSize, key)));
+      const whole = Math.max(0, ...text.split(/\n/).map((part) => measureTextPt(part, fontSize, key)));
+      minW[c] = Math.max(minW[c], longestWord + pad);
+      natW[c] = Math.max(natW[c], whole + pad);
+    }
+  }
+  for (let c = 0; c < colCount; c += 1) natW[c] = Math.max(natW[c], minW[c]);
+  const sumMin = minW.reduce((a, b) => a + b, 0);
+  const sumNat = natW.reduce((a, b) => a + b, 0);
+  if (sumNat <= total) {
+    return natW.map((w) => (w / sumNat) * total);
+  }
+  if (sumMin >= total) {
+    return minW.map((w) => (w / sumMin) * total);
+  }
+  const wants = natW.map((w, c) => w - minW[c]);
+  const sumWants = wants.reduce((a, b) => a + b, 0);
+  const spare = total - sumMin;
+  return minW.map((w, c) => w + (sumWants > 0 ? (wants[c] / sumWants) * spare : spare / colCount));
+}
+
 /**
  * Render a Markdown document into a complete multi-page `%PDF-1.4` Buffer.
  *
@@ -456,9 +528,19 @@ function splitTableCells(line) {
  * @returns {Buffer}
  */
 export function renderMarkdownToPdfBuffer(markdown, options = {}) {
-  const accentRgb = parseHexRgb(options.branding?.primaryColor, [0.102, 0.337, 0.78]);
-  const secondaryRgb = options.branding?.secondaryColor ? parseHexRgb(options.branding.secondaryColor, null) : null;
+  const style = resolveLabDocStyle({ branding: options.branding, palette: options.palette });
+  const INK = pdfRgb(style.ink);
+  const NAVY = pdfRgb(style.navy);
+  const STRUCT_TEXT = pdfRgb(style.structureText);
+  const STRUCT_FILL = pdfRgb(style.structureFill);
+  const BAND = pdfRgb(style.band);
+  const MUTED = pdfRgb(style.muted);
+  const BORDER = pdfRgb(style.border);
+  const CODE_BG = pdfRgb(style.codeBg);
+  const WHITE = [1, 1, 1];
+  const rgbOp = (c) => `${c[0]} ${c[1]} ${c[2]}`;
   const useSerifFont = getBrandFont(options.branding?.font).pdf === "serif";
+  measureSerif = useSerifFont;
   const footerText = cleanText(options.branding?.footerText);
   const coverSubtitle = cleanText(options.branding?.coverSubtitle);
   const docTitle = String(options.title || "Lab Guide").trim();
@@ -468,15 +550,69 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
   let currentOps = [];
   let currentAnnots = [];
   let cursorY = PAGE_HEIGHT - MARGIN_TOP;
+  const PAGE_TOP = PAGE_HEIGHT - MARGIN_TOP;
 
-  const startNewPage = () => {
+  // The callout being drawn (one tinted box for all of its paragraphs) and the headings waiting for their first content.
+  let callout = null; // { kind, opsIndex, topY, leadUsed }
+  let keepChain = []; // { opsStart, annotsStart, draw }: a heading, label, or intro line that must share a page with what follows
+  let movingChain = false;
+  let afterTitle = false; // the next paragraph may be the subtitle line under the document title
+
+  const paintCallout = () => {
+    if (!callout) return;
+    const height = callout.topY - cursorY;
+    if (height <= 1) return;
+    const kind = style.callout[callout.kind] || style.callout.info;
+    const bar = pdfRgb(kind.bar);
+    currentOps.splice(
+      callout.opsIndex,
+      0,
+      `q ${rgbOp(BAND)} rg ${MARGIN_X} ${(cursorY).toFixed(2)} ${CONTENT_WIDTH} ${height.toFixed(2)} re f ${rgbOp(bar)} rg ${MARGIN_X} ${cursorY.toFixed(2)} 3.2 ${height.toFixed(2)} re f Q`,
+    );
+  };
+
+  const flushPage = () => {
     if (currentOps.length) {
       pages.push(currentOps);
       pageAnnots.push(currentAnnots);
     }
     currentOps = [];
     currentAnnots = [];
-    cursorY = PAGE_HEIGHT - MARGIN_TOP;
+    cursorY = PAGE_TOP;
+  };
+
+  const startNewPage = () => {
+    // A heading with nothing under it yet moves to the next page with the content it introduces (inside a callout too).
+    if (!movingChain && keepChain.length && keepChain[0].opsStart > (callout ? callout.opsIndex : 0)) {
+      const chain = keepChain;
+      currentOps.length = chain[0].opsStart;
+      currentAnnots.length = chain[0].annotsStart;
+      cursorY = chain[0].startY;
+      paintCallout();
+      flushPage();
+      if (callout) {
+        callout.opsIndex = 0;
+        callout.topY = cursorY;
+        cursorY -= 3;
+      }
+      movingChain = true;
+      for (const entry of chain) {
+        entry.opsStart = currentOps.length;
+        entry.annotsStart = currentAnnots.length;
+        entry.startY = cursorY;
+        entry.draw();
+      }
+      movingChain = false;
+      return;
+    }
+    keepChain = [];
+    paintCallout();
+    flushPage();
+    if (callout) {
+      callout.opsIndex = 0;
+      callout.topY = cursorY;
+      cursorY -= 3;
+    }
   };
 
   const ensureSpace = (neededPt) => {
@@ -485,17 +621,36 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
     }
   };
 
-  const drawWrappedLine = (lineTokens, x, baselineY, defaultColor = [0.1, 0.13, 0.18]) => {
+  const releaseKeep = () => {
+    keepChain = [];
+  };
+
+  const beginCallout = (kind) => {
+    if (callout) return;
+    ensureSpace(46);
+    callout = { kind: style.callout[kind] ? kind : "info", opsIndex: currentOps.length, topY: cursorY, leadUsed: false };
+    cursorY -= 5;
+  };
+
+  const endCallout = () => {
+    if (!callout) return;
+    cursorY -= 1;
+    paintCallout();
+    callout = null;
+    cursorY -= 8;
+  };
+
+  const drawWrappedLine = (lineTokens, x, baselineY, defaultColor = INK) => {
     let curX = x;
     for (const tok of lineTokens) {
       if (tok.style === "code" && !tok.isSpace) {
         currentOps.push(
-          `q 0.93 0.95 0.97 rg ${(curX - 1.5).toFixed(2)} ${(baselineY - 2.5).toFixed(2)} ${(tok.width + 3).toFixed(
+          `q ${rgbOp(CODE_BG)} rg ${(curX - 1.5).toFixed(2)} ${(baselineY - 2.5).toFixed(2)} ${(tok.width + 3).toFixed(
             2,
           )} ${(tok.size + 3.5).toFixed(2)} re f Q`,
         );
       }
-      const [r, g, b] = tok.href ? accentRgb : defaultColor;
+      const [r, g, b] = tok.color || (tok.href ? STRUCT_TEXT : defaultColor);
       currentOps.push(
         `BT /${tok.fontKey} ${tok.size.toFixed(2)} Tf ${r} ${g} ${b} rg ${curX.toFixed(2)} ${baselineY.toFixed(
           2,
@@ -527,57 +682,73 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
     }
   };
 
+  /**
+   * Draw one wrapped paragraph. Two lines stay together at the top and the foot of a page (no single line alone), and a
+   * paragraph marked `keepNext` (a heading, a bold label, an intro line) moves to the next page, with what it introduces,
+   * when nothing fits under it. Inside a callout the text is inset from the bar.
+   */
   const emitStyledParagraph = (rawText, opts = {}) => {
-    const fontSize = opts.fontSize || 10;
-    const lineHeight = opts.lineHeight || fontSize * 1.42;
-    const indentLeft = opts.indentLeft || 0;
-    const prefix = opts.prefix || "";
-    const prefixWidth = prefix ? measureTextPt(prefix, fontSize, "F2") + 4 : 0;
-    const availWidth = Math.max(80, CONTENT_WIDTH - indentLeft - prefixWidth - (opts.padRight || 0));
+    const fontSize = opts.fontSize || T.body;
+    const lineHeight = opts.lineHeight || fontSize * LAB_DOC_PAGE.lineHeight;
+    const indentLeft = (opts.indentLeft || 0) + (callout ? 12 : 0);
+    const prefix = opts.checkbox ? "" : opts.prefix || "";
+    const prefixWidth = opts.checkbox ? 14 : prefix ? measureTextPt(prefix, fontSize, "F2") + 5 : 0;
+    const availWidth = Math.max(80, CONTENT_WIDTH - indentLeft - prefixWidth - (opts.padRight || 0) - (callout ? 8 : 0));
     const wrapped = wrapInlineMarkdown(rawText, opts.style || "regular", fontSize, availWidth);
-    const color = opts.color || [0.1, 0.13, 0.18];
+    const color = opts.color || INK;
+    const lineCount = wrapped.length;
 
-    if (opts.spaceBefore) {
-      cursorY -= opts.spaceBefore;
+    // The bold lead-in of a callout takes the callout kind's color.
+    let leadColor = opts.leadColor || null;
+    if (callout && !callout.leadUsed) {
+      callout.leadUsed = true;
+      leadColor = pdfRgb(style.callout[callout.kind].lead);
+    }
+    if (leadColor && wrapped[0]) {
+      for (const tok of wrapped[0]) {
+        if (tok.style !== "bold") break;
+        tok.color = leadColor;
+      }
     }
 
-    if (opts.callout) {
-      const boxHeight = wrapped.length * lineHeight + 10;
-      ensureSpace(boxHeight + 6);
-      const topY = cursorY;
-      currentOps.push(
-        `q 0.955 0.97 0.992 rg ${MARGIN_X.toFixed(2)} ${(topY - boxHeight).toFixed(2)} ${CONTENT_WIDTH.toFixed(
-          2,
-        )} ${boxHeight.toFixed(2)} re f ${accentRgb[0]} ${accentRgb[1]} ${accentRgb[2]} rg ${MARGIN_X.toFixed(2)} ${(
-          topY - boxHeight
-        ).toFixed(2)} 3.2 ${boxHeight.toFixed(2)} re f Q`,
-      );
-      cursorY -= 5;
+    if (opts.keepNext && !opts.redraw) {
+      ensureSpace((opts.spaceBefore || 0) + lineCount * lineHeight + 2);
+      keepChain.push({
+        opsStart: currentOps.length,
+        annotsStart: currentAnnots.length,
+        startY: cursorY,
+        draw: () => emitStyledParagraph(rawText, { ...opts, redraw: true }),
+      });
     }
+    const spaceBefore = opts.spaceBefore && cursorY < PAGE_TOP - 0.5 ? opts.spaceBefore : 0;
+    cursorY -= spaceBefore;
 
     wrapped.forEach((lineTokens, idx) => {
-      ensureSpace(lineHeight + 2);
+      const need = idx === 0 ? (lineCount <= 3 ? lineCount : 2) : idx === lineCount - 2 && lineCount > 3 ? 2 : 1;
+      ensureSpace(need * lineHeight + 2);
       const baselineY = cursorY - fontSize;
-      if (idx === 0 && prefix) {
+      if (idx === 0 && opts.checkbox) {
         currentOps.push(
-          `BT /F2 ${fontSize.toFixed(2)} Tf ${color[0]} ${color[1]} ${color[2]} rg ${(MARGIN_X + indentLeft).toFixed(
+          `q ${rgbOp(STRUCT_TEXT)} RG 0.9 w ${(MARGIN_X + indentLeft + 1).toFixed(2)} ${(baselineY - 1).toFixed(2)} 8 8 re S Q`,
+        );
+      } else if (idx === 0 && prefix) {
+        const [pr, pg, pb] = opts.prefixColor || color;
+        currentOps.push(
+          `BT /F2 ${fontSize.toFixed(2)} Tf ${pr} ${pg} ${pb} rg ${(MARGIN_X + indentLeft).toFixed(
             2,
           )} ${baselineY.toFixed(2)} Td ${pdfLiteralString(prefix)} Tj ET`,
         );
       }
-      drawWrappedLine(lineTokens, MARGIN_X + indentLeft + prefixWidth, baselineY, color);
+      let startX = MARGIN_X + indentLeft + prefixWidth;
+      if (opts.align === "center") {
+        const lineWidth = lineTokens.reduce((sum, tok) => sum + tok.width, 0);
+        startX = MARGIN_X + indentLeft + Math.max(0, (availWidth - lineWidth) / 2);
+      }
+      drawWrappedLine(lineTokens, startX, baselineY, color);
       cursorY -= lineHeight;
+      if (idx === 0 && !opts.keepNext) releaseKeep();
     });
 
-    if (opts.callout) cursorY -= 5;
-    if (opts.underlineColor) {
-      const [ur, ug, ub] = opts.underlineColor;
-      currentOps.push(
-        `q ${ur} ${ug} ${ub} RG 0.8 w ${MARGIN_X.toFixed(2)} ${(cursorY + 2).toFixed(2)} m ${(
-          MARGIN_X + CONTENT_WIDTH
-        ).toFixed(2)} ${(cursorY + 2).toFixed(2)} l S Q`,
-      );
-    }
     cursorY -= opts.spaceAfter ?? 5;
   };
 
@@ -598,18 +769,17 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
   if (options.branding && (options.branding.companyName || options.branding.tagline)) {
     const label = [options.branding.companyName, options.branding.tagline].filter(Boolean).join(" — ");
     emitStyledParagraph(label, {
-      fontSize: 10.5,
+      fontSize: T.label,
       style: "bold",
-      color: accentRgb,
-      underlineColor: secondaryRgb || [0.82, 0.86, 0.92],
-      spaceAfter: coverSubtitle ? 4 : 10,
+      color: STRUCT_TEXT,
+      spaceAfter: coverSubtitle ? 3 : 8,
     });
     if (coverSubtitle) {
       emitStyledParagraph(coverSubtitle, {
-        fontSize: 9.5,
+        fontSize: T.minBodyText,
         style: "italic",
-        color: [0.29, 0.33, 0.4],
-        spaceAfter: 10,
+        color: MUTED,
+        spaceAfter: 8,
       });
     }
   }
@@ -646,50 +816,49 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
           }
         }
 
-        const codeSize = 8.5;
-        const codeLineH = 11.5;
+        const codeSize = T.code;
+        const codeLineH = 12.4;
         const wrappedCode = [];
-        const maxChars = Math.floor((CONTENT_WIDTH - 18) / (0.6 * codeSize));
+        const maxChars = Math.floor((CONTENT_WIDTH - 24 - (callout ? 20 : 0)) / (0.6 * codeSize));
         for (const rawCl of codeLines) {
           const cl = toWinAnsiString(rawCl);
           if (!cl.length) {
             wrappedCode.push("");
             continue;
           }
-          for (let pos = 0; pos < cl.length; pos += maxChars) {
-            wrappedCode.push(cl.slice(pos, pos + maxChars));
-          }
+          wrappedCode.push(...wrapCodeLine(cl, maxChars));
         }
 
-        cursorY -= 3;
+        cursorY -= 2;
         let idx = 0;
         while (idx < wrappedCode.length) {
-          ensureSpace(codeLineH + 14);
-          const availLines = Math.max(1, Math.floor((cursorY - MARGIN_BOTTOM - 10) / codeLineH));
+          ensureSpace(Math.min(wrappedCode.length - idx, 3) * codeLineH + 16);
+          const availLines = Math.max(1, Math.floor((cursorY - MARGIN_BOTTOM - 12) / codeLineH));
           const chunk = wrappedCode.slice(idx, idx + availLines);
-          const boxH = chunk.length * codeLineH + 10;
+          const boxH = chunk.length * codeLineH + 12;
+          const boxX = MARGIN_X + (callout ? 12 : 0);
+          const boxW = CONTENT_WIDTH - (callout ? 20 : 0);
           currentOps.push(
-            `q 0.965 0.973 0.982 rg 0.82 0.85 0.89 RG 0.6 w ${MARGIN_X.toFixed(2)} ${(cursorY - boxH).toFixed(
-              2,
-            )} ${CONTENT_WIDTH.toFixed(2)} ${boxH.toFixed(2)} re B Q`,
+            `q ${rgbOp(CODE_BG)} rg ${boxX.toFixed(2)} ${(cursorY - boxH).toFixed(2)} ${boxW.toFixed(2)} ${boxH.toFixed(2)} re f Q`,
           );
-          cursorY -= 5;
+          cursorY -= 6;
           for (const cl of chunk) {
             const baselineY = cursorY - codeSize;
             currentOps.push(
-              `BT /F4 ${codeSize.toFixed(2)} Tf 0.14 0.18 0.24 rg ${(MARGIN_X + 8).toFixed(2)} ${baselineY.toFixed(
+              `BT /F4 ${codeSize.toFixed(2)} Tf ${rgbOp(INK)} rg ${(boxX + 10).toFixed(2)} ${baselineY.toFixed(
                 2,
               )} Td ${pdfLiteralString(cl)} Tj ET`,
             );
             cursorY -= codeLineH;
           }
-          cursorY -= 9;
+          cursorY -= 8;
           idx += chunk.length;
+          releaseKeep();
         }
         continue;
       }
 
-      // Expandable <details> block
+      // Expandable <details> block: one callout box, the summary as its bold lead-in
       if (/^\s*<details>\s*$/i.test(line)) {
         i += 1;
         let summaryText = "Additional Guidance";
@@ -714,26 +883,23 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
           innerLines.push(lines[i]);
           i += 1;
         }
-        emitStyledParagraph(summaryText, {
-          fontSize: 10,
-          style: "bold",
-          color: accentRgb,
-          callout: true,
-          indentLeft: 10,
-          padRight: 8,
-          spaceBefore: 4,
-          spaceAfter: 2,
-        });
+        const outer = callout;
+        if (!outer) beginCallout("info");
+        emitStyledParagraph(`**${summaryText.replace(/\*+/g, "")}**`, { spaceAfter: 3 });
         renderMarkdownBlocks(innerLines.join("\n"), { callout: true });
-        cursorY -= 4;
+        if (!outer) endCallout();
         continue;
       }
 
-      // Standalone image line `![alt](src)`
+      // Standalone image line `![alt](src)`, with the italic "Figure" line under it as its caption
       const imgLineMatch = line.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\s*$/);
       if (imgLineMatch) {
         const alt = imgLineMatch[1];
         const src = imgLineMatch[2];
+        let next = i + 1;
+        while (next < lines.length && !lines[next].trim()) next += 1;
+        const capMatch = next < lines.length ? lines[next].trim().match(/^\*(?!\*)(Figure\b.*?)\*$/) : null;
+        const caption = capMatch ? capMatch[1] : alt ? `Figure: ${alt}` : "";
         const imgBuf =
           typeof options.resolveImageBuffer === "function" ? options.resolveImageBuffer(src) : null;
         let xObjEntry = xObjects.get(src);
@@ -744,36 +910,58 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
             xObjects.set(src, xObjEntry);
           }
         }
+        const boxWidth = CONTENT_WIDTH - (callout ? 20 : 0);
+        const capLines = caption ? wrapInlineMarkdown(caption, "italic", T.caption, boxWidth - 24).length : 0;
+        const capHeight = capLines ? capLines * (T.caption * 1.4) + 8 : 0;
+        let drawW = boxWidth;
+        let drawH = 64;
         if (xObjEntry) {
-          const maxW = CONTENT_WIDTH * 0.92;
-          const maxH = 260;
-          const scale = Math.min(maxW / xObjEntry.img.width, maxH / xObjEntry.img.height, 0.75);
-          const drawW = Math.max(80, xObjEntry.img.width * scale);
-          const drawH = Math.max(40, xObjEntry.img.height * scale);
-          ensureSpace(drawH + 18);
-          cursorY -= 4;
-          const imgX = MARGIN_X;
-          const imgBottomY = cursorY - drawH;
+          const scale = Math.min(boxWidth / xObjEntry.img.width, LAB_DOC_PAGE.imageMaxHeight / xObjEntry.img.height, 1);
+          drawW = Math.max(80, xObjEntry.img.width * scale);
+          drawH = Math.max(40, xObjEntry.img.height * scale);
+        }
+        ensureSpace(drawH + capHeight + 10);
+        cursorY -= 4;
+        const imgX = MARGIN_X + (callout ? 12 : 0) + (boxWidth - drawW) / 2;
+        const imgBottomY = cursorY - drawH;
+        if (xObjEntry) {
           currentOps.push(
             `q ${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${imgX.toFixed(2)} ${imgBottomY.toFixed(2)} cm /${
               xObjEntry.name
             } Do Q`,
-            `q 0.75 0.8 0.86 RG 0.6 w ${imgX.toFixed(2)} ${imgBottomY.toFixed(2)} ${drawW.toFixed(2)} ${drawH.toFixed(
+            `q ${rgbOp(BORDER)} RG 0.5 w ${imgX.toFixed(2)} ${imgBottomY.toFixed(2)} ${drawW.toFixed(2)} ${drawH.toFixed(
               2,
             )} re S Q`,
           );
-          cursorY = imgBottomY - 6;
         } else {
-          emitStyledParagraph(`[Figure: ${alt || src}]`, {
-            fontSize: 9,
+          // A picture that is not captured yet: a dashed frame that says so, so the page never shows a blank hole.
+          currentOps.push(
+            `q ${rgbOp(BAND)} rg ${rgbOp(BORDER)} RG 0.7 w [3 2] 0 d ${imgX.toFixed(2)} ${imgBottomY.toFixed(2)} ${drawW.toFixed(2)} ${drawH.toFixed(2)} re B Q`,
+          );
+          const label = `[Figure: ${alt || src}]`;
+          const labelLines = wrapInlineMarkdown(label, "italic", T.minBodyText + 0.5, drawW - 24);
+          let labelY = imgBottomY + drawH / 2 + (labelLines.length * 13) / 2 - 10;
+          for (const lt of labelLines.slice(0, 3)) {
+            const width = lt.reduce((sum, tok) => sum + tok.width, 0);
+            drawWrappedLine(lt, imgX + (drawW - width) / 2, labelY, MUTED);
+            labelY -= 13;
+          }
+        }
+        cursorY = imgBottomY - 5;
+        if (caption) {
+          emitStyledParagraph(caption, {
+            fontSize: T.caption,
+            lineHeight: T.caption * 1.4,
             style: "italic",
-            color: [0.35, 0.4, 0.48],
-            callout: true,
-            indentLeft: 10,
-            spaceAfter: 4,
+            color: MUTED,
+            align: "center",
+            indentLeft: 12,
+            padRight: 12,
+            spaceAfter: 8,
           });
         }
-        i += 1;
+        releaseKeep();
+        i = capMatch ? next + 1 : i + 1;
         continue;
       }
 
@@ -783,45 +971,47 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
         const level = Math.min(4, headingMatch[1].length);
         const text = headingMatch[2];
         if (level === 1) {
-          ensureSpace(44);
           emitStyledParagraph(text, {
-            fontSize: 18,
-            lineHeight: 24,
+            fontSize: T.title,
+            lineHeight: 23,
             style: "bold",
-            color: accentRgb,
-            underlineColor: accentRgb,
-            spaceBefore: 4,
-            spaceAfter: 10,
+            color: NAVY,
+            keepNext: true,
+            spaceBefore: 8,
+            spaceAfter: 5,
           });
+          afterTitle = true;
         } else if (level === 2) {
-          ensureSpace(options.keepHeadingWithNext ? 120 : 34);
           emitStyledParagraph(text, {
-            fontSize: 13.5,
+            fontSize: T.section,
             lineHeight: 18.5,
             style: "bold",
-            color: accentRgb,
-            underlineColor: [0.84, 0.88, 0.93],
-            spaceBefore: 10,
-            spaceAfter: 6,
+            color: STRUCT_TEXT,
+            keepNext: true,
+            spaceBefore: 14,
+            spaceAfter: 5,
           });
         } else if (level === 3) {
-          ensureSpace(28);
-          emitStyledParagraph(text, {
-            fontSize: 11.5,
-            lineHeight: 16,
+          const step = splitStepHeading(text);
+          emitStyledParagraph(step ? step.title : text, {
+            fontSize: T.step,
+            lineHeight: 16.5,
             style: "bold",
-            color: [0.12, 0.16, 0.23],
-            spaceBefore: 8,
-            spaceAfter: 4,
+            color: INK,
+            prefix: step ? `${step.word} ${step.number}.` : "",
+            prefixColor: STRUCT_TEXT,
+            keepNext: true,
+            spaceBefore: 11,
+            spaceAfter: 3,
           });
         } else {
-          ensureSpace(24);
           emitStyledParagraph(text, {
-            fontSize: 10.5,
-            lineHeight: 14.5,
+            fontSize: T.label,
+            lineHeight: 15,
             style: "bold",
-            color: [0.2, 0.25, 0.33],
-            spaceBefore: 6,
+            color: INK,
+            keepNext: true,
+            spaceBefore: 8,
             spaceAfter: 3,
           });
         }
@@ -834,7 +1024,7 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
         ensureSpace(14);
         cursorY -= 4;
         currentOps.push(
-          `q 0.82 0.86 0.9 RG 0.7 w ${MARGIN_X.toFixed(2)} ${cursorY.toFixed(2)} m ${(MARGIN_X + CONTENT_WIDTH).toFixed(
+          `q ${rgbOp(BORDER)} RG 0.5 w ${MARGIN_X.toFixed(2)} ${cursorY.toFixed(2)} m ${(MARGIN_X + CONTENT_WIDTH).toFixed(
             2,
           )} ${cursorY.toFixed(2)} l S Q`,
         );
@@ -857,23 +1047,27 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
           i += 1;
         }
         const colCount = Math.max(1, headers.length);
-        // Opt-in column weights (for example { 5: [6, 40, 14, 26, 14] }); every other table keeps equal columns.
+        const cellFontSize = colCount >= 5 ? T.tableWide : T.table;
+        const cellLineH = cellFontSize * 1.35;
+        // Opt-in column weights (for example { 5: [6, 40, 14, 26, 14] }); every other table sizes its columns to its content.
         const weights = options.tableColumnWeights?.[colCount];
         const weightTotal = Array.isArray(weights) && weights.length === colCount ? weights.reduce((a, b) => a + b, 0) : 0;
-        const colWidths = weightTotal > 0 ? weights.map((w) => (w / weightTotal) * CONTENT_WIDTH) : Array.from({ length: colCount }, () => CONTENT_WIDTH / colCount);
+        const colWidths =
+          weightTotal > 0
+            ? weights.map((w) => (w / weightTotal) * CONTENT_WIDTH)
+            : contentColumnWidths(headers, rows, colCount, cellFontSize, CONTENT_WIDTH - (callout ? 20 : 0));
+        const tableX = MARGIN_X + (callout ? 12 : 0);
         const colOffsets = colWidths.map((_w, idx) => colWidths.slice(0, idx).reduce((a, b) => a + b, 0));
-        const cellFontSize = colCount >= 5 ? 8.2 : 9;
-        const cellLineH = cellFontSize * 1.35;
+        const tableW = colWidths.reduce((a, b) => a + b, 0);
 
-        const drawTableRow = (cells, isHeader) => {
-          const cellLines = headers.map((_h, idx) =>
-            wrapInlineMarkdown(
-              cells[idx] ?? "",
-              isHeader ? "bold" : "regular",
-              cellFontSize,
-              Math.max(40, colWidths[idx] - 10),
-            ),
+        const layoutRow = (cells, isHeader) =>
+          headers.map((_h, idx) =>
+            wrapInlineMarkdown(cells[idx] ?? "", isHeader ? "bold" : "regular", cellFontSize, Math.max(40, colWidths[idx] - 10)),
           );
+        const rowHeight = (cellLines) => Math.max(1, ...cellLines.map((cl) => cl.length)) * cellLineH + 8;
+
+        const drawTableRow = (cells, isHeader, rowNumber = 0) => {
+          const cellLines = layoutRow(cells, isHeader);
           const maxLines = Math.max(1, ...cellLines.map((cl) => cl.length));
           const maxLinesPerPage = Math.max(
             10,
@@ -885,42 +1079,37 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
             const rowH = sliceCount * cellLineH + 8;
             const pagesBefore = pages.length;
             ensureSpace(rowH + 4);
-            if (options.repeatTableHeader && !isHeader && pages.length !== pagesBefore) drawTableRow(headers, true);
+            // A table that continues on the next page repeats its header row.
+            if (options.repeatTableHeader !== false && !isHeader && pages.length !== pagesBefore) drawTableRow(headers, true);
             const topY = cursorY;
             const bottomY = topY - rowH;
 
             if (isHeader) {
-              currentOps.push(
-                `q 0.925 0.945 0.98 rg ${MARGIN_X.toFixed(2)} ${bottomY.toFixed(2)} ${CONTENT_WIDTH.toFixed(
-                  2,
-                )} ${rowH.toFixed(2)} re f Q`,
-              );
+              currentOps.push(`q ${rgbOp(STRUCT_FILL)} rg ${tableX.toFixed(2)} ${bottomY.toFixed(2)} ${tableW.toFixed(2)} ${rowH.toFixed(2)} re f Q`);
+            } else if (rowNumber % 2 === 1) {
+              currentOps.push(`q ${rgbOp(BAND)} rg ${tableX.toFixed(2)} ${bottomY.toFixed(2)} ${tableW.toFixed(2)} ${rowH.toFixed(2)} re f Q`);
             }
 
             currentOps.push(
-              `q 0.78 0.82 0.88 RG 0.6 w ${MARGIN_X.toFixed(2)} ${bottomY.toFixed(2)} ${CONTENT_WIDTH.toFixed(
-                2,
-              )} ${rowH.toFixed(2)} re S Q`,
+              `q ${rgbOp(BORDER)} RG 0.5 w ${tableX.toFixed(2)} ${bottomY.toFixed(2)} ${tableW.toFixed(2)} ${rowH.toFixed(2)} re S Q`,
             );
 
             for (let c = 0; c < colCount; c += 1) {
-              const cellX = MARGIN_X + colOffsets[c];
+              const cellX = tableX + colOffsets[c];
               if (c > 0) {
                 currentOps.push(
-                  `q 0.85 0.88 0.92 RG 0.5 w ${cellX.toFixed(2)} ${bottomY.toFixed(2)} m ${cellX.toFixed(
-                    2,
-                  )} ${topY.toFixed(2)} l S Q`,
+                  `q ${rgbOp(BORDER)} RG 0.5 w ${cellX.toFixed(2)} ${bottomY.toFixed(2)} m ${cellX.toFixed(2)} ${topY.toFixed(2)} l S Q`,
                 );
               }
               if (options.drawCheckboxCells && !isHeader && String(cells[c] ?? "").trim() === "\u2610") {
                 const boxX = cellX + (colWidths[c] - 10) / 2;
-                currentOps.push(`q 0.2 0.25 0.33 RG 1 w ${boxX.toFixed(2)} ${(topY - 17).toFixed(2)} 10 10 re S Q`);
+                currentOps.push(`q ${rgbOp(INK)} RG 1 w ${boxX.toFixed(2)} ${(topY - 17).toFixed(2)} 10 10 re S Q`);
                 continue;
               }
               const linesInCell = cellLines[c].slice(offset, offset + sliceCount);
               linesInCell.forEach((lt, lIdx) => {
                 const baselineY = topY - 4 - cellFontSize - lIdx * cellLineH;
-                drawWrappedLine(lt, cellX + 5, baselineY);
+                drawWrappedLine(lt, cellX + 5, baselineY, isHeader ? WHITE : INK);
               });
             }
 
@@ -929,20 +1118,32 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
         };
 
         cursorY -= 3;
+        // The header row and the first body row are never split from each other.
+        ensureSpace(rowHeight(layoutRow(headers, true)) + (rows.length ? rowHeight(layoutRow(rows[0], false)) : 0) + 6);
         drawTableRow(headers, true);
-        for (const r of rows) drawTableRow(r, false);
-        cursorY -= 7;
+        rows.forEach((r, rowIdx) => {
+          drawTableRow(r, false, rowIdx);
+          if (rowIdx === 0) releaseKeep();
+        });
+        releaseKeep();
+        cursorY -= 8;
         continue;
       }
 
-      // Blockquote
+      // Blockquote: one callout box; a bold lead-in ("From the docs:") picks its color
       if (/^\s*>\s?/.test(line)) {
         const quoteLines = [];
         while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
           quoteLines.push(lines[i].replace(/^\s*>\s?/, ""));
           i += 1;
         }
+        const outer = callout;
+        if (!outer) {
+          const lead = quoteLines.find((ql) => ql.trim())?.trim().match(/^\*\*([^*]+?)\*\*/);
+          beginCallout(calloutKindForLead(lead ? lead[1] : ""));
+        }
         renderMarkdownBlocks(quoteLines.join("\n"), { callout: true });
+        if (!outer) endCallout();
         continue;
       }
 
@@ -962,25 +1163,25 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
           }
           const taskMatch = itemText.match(/^\[([ xX])\]\s+([\s\S]*)$/);
           if (taskMatch) {
-            const box = taskMatch[1].toLowerCase() === "x" ? "[x]" : "[ ]";
+            const checked = taskMatch[1].toLowerCase() === "x";
             emitStyledParagraph(taskMatch[2], {
-              fontSize: 9.8,
-              indentLeft: nestedOpts.callout ? 14 : 10,
-              prefix: box,
-              callout: nestedOpts.callout,
+              fontSize: T.list,
+              indentLeft: 6,
+              prefix: checked ? "[x]" : "",
+              checkbox: !checked,
+              prefixColor: STRUCT_TEXT,
               spaceAfter: 3,
             });
           } else {
             emitStyledParagraph(itemText, {
-              fontSize: 9.8,
-              indentLeft: nestedOpts.callout ? 14 : 10,
+              fontSize: T.list,
+              indentLeft: 6,
               prefix: "\x95",
-              callout: nestedOpts.callout,
               spaceAfter: 3,
             });
           }
         }
-        cursorY -= 2;
+        cursorY -= 3;
         continue;
       }
 
@@ -1002,29 +1203,27 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
           }
           const sub = takeSubSteps(lines, i);
           i = sub.next;
-          const stepIndent = nestedOpts.callout ? 14 : 10;
           emitStyledParagraph(itemText, {
-            fontSize: 9.8,
-            indentLeft: stepIndent,
+            fontSize: T.list,
+            indentLeft: 6,
             prefix: `${stepNum}.`,
-            callout: nestedOpts.callout,
+            prefixColor: STRUCT_TEXT,
             spaceAfter: sub.items.length ? 2 : 4,
           });
           sub.items.forEach((text, subIndex) => {
             emitStyledParagraph(text, {
-              fontSize: 9.6,
-              indentLeft: stepIndent + 18,
+              fontSize: T.list - 0.3,
+              indentLeft: 6 + 18,
               prefix: `${subStepLabel(subIndex)}.`,
-              callout: nestedOpts.callout,
+              prefixColor: STRUCT_TEXT,
               spaceAfter: subIndex === sub.items.length - 1 && !sub.note ? 4 : 2,
             });
           });
           if (sub.note) {
             emitStyledParagraph(sub.note, {
-              fontSize: 9.2,
-              indentLeft: stepIndent + 18,
+              fontSize: T.minBodyText + 0.5,
+              indentLeft: 6 + 18,
               style: "italic",
-              callout: nestedOpts.callout,
               spaceAfter: 4,
             });
           }
@@ -1052,13 +1251,20 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
         paraLines.push(lines[i].trim());
         i += 1;
       }
-      emitStyledParagraph(paraLines.join(" "), {
-        fontSize: 10,
-        callout: nestedOpts.callout,
-        indentLeft: nestedOpts.callout ? 10 : 0,
-        padRight: nestedOpts.callout ? 8 : 0,
-        spaceAfter: 6,
-      });
+      const paraText = paraLines.join(" ");
+      const italicOnly = /^\*(?!\*)[^*]+\*$/.test(paraText);
+      const boldOnly = /^\*\*[^*]+\*\*:?$/.test(paraText) && paraText.length <= 90;
+      if (afterTitle && italicOnly && !callout) {
+        // The tagline under the document title reads as the subtitle line.
+        emitStyledParagraph(paraText.slice(1, -1), { fontSize: T.subtitle, lineHeight: 16, color: MUTED, spaceAfter: 8 });
+      } else if (boldOnly) {
+        emitStyledParagraph(paraText, { fontSize: T.label, lineHeight: 15, keepNext: true, spaceBefore: 6, spaceAfter: 3 });
+      } else {
+        // An intro line ("After the last numbered step:") or a one-line italic note stays with what follows it.
+        const introLine = /:\s*$/.test(paraText) || (italicOnly && keepChain.length > 0 && paraText.length < 160);
+        emitStyledParagraph(paraText, { keepNext: introLine, spaceAfter: introLine ? 3 : 6 });
+      }
+      afterTitle = false;
     }
   };
 
@@ -1095,44 +1301,32 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
   const resourcesDict = `<< /Font << /F1 ${f1Id} 0 R /F2 ${f2Id} 0 R /F3 ${f3Id} 0 R /F4 ${f4Id} 0 R >>${xObjectDict} >>`;
 
   const pageIds = [];
-  const totalPages = pages.length;
-  const headerLabel = docTitle.length > 78 ? `${docTitle.slice(0, 75)}...` : docTitle;
+  const headerFull = docTitle.length > 110 ? `${docTitle.slice(0, 107)}...` : docTitle;
+  let headerLabel = headerFull;
+  while (headerLabel.length > 4 && measureTextPt(headerLabel, T.runningText, "F1") > CONTENT_WIDTH) {
+    headerLabel = `${headerLabel.slice(0, -4)}...`;
+  }
 
   pages.forEach((ops, idx) => {
     const pageNum = idx + 1;
     const footerLeft =
       typeof options.footerLabel === "string" && options.footerLabel
         ? options.footerLabel
-        : [options.branding?.companyName || "Copilot Studio Labs", footerText].filter(Boolean).join("  |  ");
+        : [options.branding?.companyName, footerText || LAB_DOC_FOOTER_NOTE].filter(Boolean).join("  |  ");
     const footerMaxWidth = CONTENT_WIDTH - 70;
-    let footerLabel = footerLeft;
-    while (footerLabel.length > 4 && measureTextPt(footerLabel, 8, "F1") > footerMaxWidth) {
+    let footerLabel = footerLeft.replace(/[.\s]+$/, "");
+    while (footerLabel.length > 4 && measureTextPt(footerLabel, T.runningText, "F1") > footerMaxWidth) {
       footerLabel = `${footerLabel.slice(0, -4)}...`;
     }
-    const footerRule = secondaryRgb || [0.85, 0.88, 0.92];
+    const footerLine = `${footerLabel}. Page ${pageNum}`;
+    const headerX = PAGE_WIDTH - MARGIN_X - measureTextPt(headerLabel, T.runningText, "F1");
+    const footerX = (PAGE_WIDTH - measureTextPt(footerLine, T.runningText, "F1")) / 2;
     const hfOps = [
-      // Top thin accent bar (primary), with an optional secondary stripe beneath it
-      `q ${accentRgb[0]} ${accentRgb[1]} ${accentRgb[2]} rg 0 ${(PAGE_HEIGHT - 6).toFixed(2)} ${PAGE_WIDTH.toFixed(
-        2,
-      )} 6 re f Q`,
-      secondaryRgb
-        ? `q ${secondaryRgb[0]} ${secondaryRgb[1]} ${secondaryRgb[2]} rg 0 ${(PAGE_HEIGHT - 9).toFixed(2)} ${PAGE_WIDTH.toFixed(
-            2,
-          )} 3 re f Q`
-        : "",
-      // Running header on pages 2+
-      pageNum > 1
-        ? `BT /F1 8 Tf 0.45 0.5 0.58 rg ${MARGIN_X.toFixed(2)} ${(PAGE_HEIGHT - 34).toFixed(
-            2,
-          )} Td ${pdfLiteralString(headerLabel)} Tj ET`
-        : "",
-      // Footer rule + title + Page X of Y
-      `q ${footerRule[0]} ${footerRule[1]} ${footerRule[2]} RG 0.5 w ${MARGIN_X.toFixed(2)} 38 m ${(MARGIN_X + CONTENT_WIDTH).toFixed(2)} 38 l S Q`,
-      `BT /F1 8 Tf 0.45 0.5 0.58 rg ${MARGIN_X.toFixed(2)} 25 Td ${pdfLiteralString(footerLabel)} Tj ET`,
-      `BT /F1 8 Tf 0.45 0.5 0.58 rg ${(PAGE_WIDTH - MARGIN_X - 58).toFixed(2)} 25 Td ${pdfLiteralString(
-        `Page ${pageNum} of ${totalPages}`,
-      )} Tj ET`,
-    ].filter(Boolean);
+      // Running header: the lab title, small, right aligned, on every page
+      `BT /F1 ${T.runningText} Tf ${rgbOp(MUTED)} rg ${headerX.toFixed(2)} ${(PAGE_HEIGHT - LAB_DOC_PAGE.headerY).toFixed(2)} Td ${pdfLiteralString(headerLabel)} Tj ET`,
+      // Footer: centered "<note>. Page N"
+      `BT /F1 ${T.runningText} Tf ${rgbOp(MUTED)} rg ${footerX.toFixed(2)} ${LAB_DOC_PAGE.footerY} Td ${pdfLiteralString(footerLine)} Tj ET`,
+    ];
 
     const streamText = [...hfOps, ...ops].join("\n") + "\n";
     const streamBytes = Buffer.from(streamText, "latin1");
