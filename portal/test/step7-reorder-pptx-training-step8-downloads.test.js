@@ -613,17 +613,15 @@ What is our store manager approval threshold for cash refunds without a receipt,
     .join("\n");
 
   // Verify rich training sections are present on slides
-  assert.match(allSlideXml, /Learning Objectives/);
-  assert.match(allSlideXml, /Core Concepts/);
-  assert.match(allSlideXml, /Runtime Execution Lifecycle/);
-  assert.match(allSlideXml, /When to Use It &amp; Design Best Practices|Implementation Best Practices/);
-  assert.match(allSlideXml, /Availability &amp; Cautions/);
+  assert.match(allSlideXml, /By the end you can/);
+  assert.match(allSlideXml, /AGENDA/);
+  assert.match(allSlideXml, /HANDS-ON/);
+  assert.match(allSlideXml, /CHECK YOUR WORK/);
+  assert.match(allSlideXml, /TROUBLESHOOTING|WHY IT MATTERS/);
   assert.doesNotMatch(allSlideXml, /Admin Prerequisites|DLP &amp; Guardrails|Additional Admin/, "the administrator's settings are in the Administrator setup guide, not in the learner deck");
-  assert.match(allSlideXml, /Prompt to try|Configuration Summary/);
-  assert.match(allSlideXml, /HANDS-ON WALKTHROUGH|Step-by-Step Instructions/);
-  assert.match(allSlideXml, /VERIFICATION &amp; TROUBLESHOOTING|Check Your Work &amp; Troubleshooting/);
-  assert.match(allSlideXml, /Knowledge Check/);
-  assert.match(allSlideXml, /Microsoft Learn References/);
+  assert.match(allSlideXml, /KEY TAKEAWAYS/);
+  assert.match(allSlideXml, /Check your understanding/);
+  assert.match(allSlideXml, /Sources/);
   assert.match(allSlideXml, /<a:tbl>/, "Expected native OOXML tables for governance/comparisons");
   assert.match(allSlideXml, /<a:hlinkClick r:id="rId\d+"/, "Expected clickable OOXML hyperlinks");
   assert.match(

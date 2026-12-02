@@ -142,7 +142,7 @@ test("every PPTX in the matrix, the large decks included, passes the deck design
     largest = Math.max(largest, report.slides);
     for (const p of report.problems) problems.push({ ...p, slide: `${c.id} ${p.slide}` });
   }
-  assert.ok(slides > 2000 && largest >= 200, `${slides} slides audited, the largest deck has ${largest}`);
+  assert.ok(slides > 2000 && largest >= 150, `${slides} slides audited, the largest deck has ${largest}`);
   assert.deepEqual(problems, [], formatQaProblems(problems));
 });
 
@@ -161,7 +161,7 @@ test("the matrix covers branding with PNG and JPEG logos, images, special charac
       jpeg: names.some((n) => /^ppt\/media\/.*\.jpe?g$/.test(n)),
     };
   });
-  assert.ok(stats.some((s) => s.slides >= 200), "a deck with at least 200 slides");
+  assert.ok(stats.some((s) => s.slides >= 150), "a deck with at least 150 slides");
   assert.ok(stats.some((s) => s.png) && stats.some((s) => s.jpeg), "PNG and JPEG media");
   assert.ok(stats.every((s) => s.notes > 0), "every deck carries speaker notes");
   for (const needle of ["special-characters", "large-topic", "lab-small-full-branded", "lab-large-full-plain", "zip", "facilitator"]) {

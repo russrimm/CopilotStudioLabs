@@ -9,7 +9,7 @@
 import * as B from "./pptx-builder.js";
 import { fitHeading, fitSingleLine, linesHeightEmu, measureWidthPt, paragraphsHeightEmu, wrapText } from "./pptx-text-fit.js";
 import { allocateMinutes, claimOf, composeNotes, leadSentences, minutesText, plainOf, sentencesOf, slideMarkdown, uniqueTitle } from "./lab-deck-content.js";
-import { BODY_BOTTOM, CONTENT_W, GAP, MARGIN, callout, calloutNeed, cardNeed, columns, coverMotif, labStyle, numberCircle, para, pill, stackedCards, stripeCards } from "./lab-deck-kit.js";
+import { BODY_BOTTOM, CONTENT_W, GAP, MARGIN, callout, calloutNeed, cardNeed, columns, coverMotif, labStyle, numberCircle, para, pill, stackFits, stackedCards, stripeCards } from "./lab-deck-kit.js";
 
 const P = (t) => plainOf(t);
 const endSentence = (s) => (/[.!?]$/.test(P(s)) ? s : `${s}.`);
@@ -77,6 +77,7 @@ function readLab(introMd, postMd, labTitle) {
   const verified = (fields.get("VERIFIED") || "").match(/(\d{4}-\d{2}-\d{2})/);
   return {
     labTitle, tagline: slideMarkdown(tagline), fields, verifiedOn: verified ? verified[1] : "", paragraphs, objectives, timeRows,
+    sharepointSite: slideMarkdown(labeled(overview, "Target SharePoint Site")),
     prereq: bulletsOf(firstBlock.length ? firstBlock : prereq),
     scenarioData: after(prereq, "Scenario data you will need"),
     license: labeled(prereq, "License") || (bulletsOf(prereq).find((b) => /^\*\*License/i.test(b)) || ""),
@@ -116,16 +117,23 @@ function drawCover(deck, lab, ctx) {
   const eyebrow = fitSingleLine({ text: eyebrowText, fontName: fonts.heading, widthEmu: w, sizes: [12, 11, 10] });
   const titleFit = fitHeading({ text: lab.labTitle, fontName: fonts.heading, widthEmu: w, maxHeightEmu: 2600000, steps: [44, 40, 36, 32, 28, 26].map((sizePt) => ({ sizePt, spacingPct: 100000 })) });
   const sub = P(lab.tagline || leadSentences(lab.paragraphs[0] || "", 150));
-  const stackTop = 1100000;
+  const orgText = deck.organizationName ? deck.organizationName.toUpperCase() : "";
+  const orgH = orgText ? linesHeightEmu(wrapText(orgText, w, 12, fonts.heading, { bold: true }).length, 12, fonts.heading, 118000) + 50000 : 0;
+  const orgY = deck.logoMedia ? 1000000 : 700000;
+  const stackTop = Math.max(deck.logoMedia ? 1400000 : 1100000, orgText ? orgY + orgH + 60000 : 0);
   slide.addShape({ name: "Slide Kicker", x, y: stackTop, cx: w, cy: 280000, insets: { l: 0, t: 0, r: 0, b: 0 }, paragraphs: [{ text: eyebrow.text, sizePt: eyebrow.sizePt, bold: true, colorHex: style.onDark, font: fonts.heading, tracking: 100 }] });
   const titleY = stackTop + 420000;
   slide.addShape({ name: "Cover Title", placeholder: "title", x, y: titleY, cx: w, cy: titleFit.heightEmu, insets: { l: 0, t: 0, r: 0, b: 0 }, paragraphs: [{ text: titleFit.text, sizePt: titleFit.sizePt, bold: true, colorHex: "FFFFFF", font: fonts.heading, lineSpacingPct: titleFit.spacingPct, spaceAfterPt: 0 }] });
   const subH = paragraphsHeightEmu([{ text: sub, sizePt: 18, fontName: fonts.body }], w);
   const subY = titleY + titleFit.heightEmu + 220000;
   slide.addShape({ name: "Cover Subtitle", x, y: subY, cx: w, cy: subH + 60000, insets: { l: 0, t: 0, r: 0, b: 0 }, paragraphs: [{ text: sub, sizePt: 18, colorHex: "E2E8F0", spaceAfterPt: 0 }] });
+  // The customer's name and cohort line (from the brand profile) are part of the cover.
+  const cohort = deck.coverSubtitle ? P(deck.coverSubtitle) : "";
+  if (orgText) slide.addShape({ name: "Cover Organization", x, y: orgY, cx: w, cy: orgH, insets: { l: 0, t: 0, r: 0, b: 0 }, paragraphs: [{ text: orgText, sizePt: 12, bold: true, colorHex: style.onDark, font: fonts.heading, tracking: 100 }] });
+  if (cohort) slide.addShape({ name: "Cover Cohort", x, y: subY + subH + 150000, cx: w, cy: 300000, insets: { l: 0, t: 0, r: 0, b: 0 }, paragraphs: [{ text: cohort, sizePt: 14, italic: true, colorHex: style.onDarkMuted, spaceAfterPt: 0 }] });
   const chips = [P(lab.fields.get("PRODUCTS") || ""), P(lab.fields.get("HARNESS") || ""), `${ctx.modules} modules`].filter(Boolean);
   let cx = x;
-  let chipY = Math.max(subY + subH + 360000, 5000000);
+  let chipY = Math.max(subY + subH + (cohort ? 600000 : 360000), 5000000);
   for (const label of chips) {
     const width = Math.round(measureWidthPt(label, 12, fonts.heading, { bold: true }) * 12700 + 360000);
     if (width > w) continue;
@@ -233,11 +241,15 @@ function drawNeeds(deck, lab, seen) {
   const x = MARGIN + leftCx + GAP;
   const cx = CONTENT_W - leftCx - GAP;
   let y = T;
+  const site = lab.sharepointSite;
+  if (site && calloutNeed({ label: "Target SharePoint site:", text: site, cx, pt: 14 }) <= availH(slide) - 900000) {
+    y += callout(slide, { x, y, cx, cy: 1300000, label: "Target SharePoint site:", text: site, toneHex: style.brand, maxBodyPt: 18, name: "SharePoint Site Callout" }) + GAP;
+  }
   const data = lab.scenarioData.slice(0, 4);
   if (data.length) {
     const spec = { name: "Scenario Data Card", heading: "Scenario data you will need", x, cx, maxBodyPt: 17, stripeHex: style.emphasis, paragraphs: data.map((b) => bullet(b, 110, 8)) };
-    while (spec.paragraphs.length > 1 && cardNeed(spec, 13) > Math.min(2500000, availH(slide) - 900000)) spec.paragraphs.pop();
-    const [h] = stripeCards(slide, [{ ...spec, y, cy: Math.min(2500000, availH(slide)) }]);
+    while (spec.paragraphs.length > 1 && cardNeed(spec, 13) > Math.min(2500000, BODY_BOTTOM - y - 900000)) spec.paragraphs.pop();
+    const [h] = stripeCards(slide, [{ ...spec, y, cy: Math.min(2500000, BODY_BOTTOM - y) }]);
     y += h + GAP;
   }
   const extra = [lab.license, lab.role].filter(Boolean).map((e) => slideMarkdown(e).replace(/^\*\*[^*]+\*\*\s*/, ""));
@@ -325,7 +337,7 @@ function drawValidation(deck, lab, seen) {
     const rows = Math.ceil(page.length / 2);
     const rowH = Math.floor((avail - GAP * (rows - 1)) / rows);
     return page.map((gr, i) => ({
-      name: "Check Your Work Card", heading: gr.step, headingColorHex: style.do, x: cols[i % 2].x, cx: cols[i % 2].cx, y: 0, cy: rowH, maxBodyPt: 17, stripeHex: style.do, fillHex: B.blendHex(style.do, "FFFFFF", 0.94), borderHex: B.blendHex(style.do, "FFFFFF", 0.75),
+      name: "Check Your Work Card", heading: gr.step, headingColorHex: style.do, x: cols[i % 2].x, cx: cols[i % 2].cx, y: 0, cy: rowH, maxBodyPt: rows === 1 ? 22 : 17, stripeHex: style.do, fillHex: B.blendHex(style.do, "FFFFFF", 0.94), borderHex: B.blendHex(style.do, "FFFFFF", 0.75),
       paragraphs: gr.checks.map((c) => para(c, { sizePt: 14, bulletChar: "☐", bulletColorHex: style.do, spaceAfterPt: 8 })),
     }));
   };
@@ -421,27 +433,51 @@ function drawCleanup(deck, lab, seen) {
 function drawGlossary(deck, lab, seen) {
   if (lab.glossary.length < 4) return;
   const style = labStyle(deck);
-  const slide = newSlide(deck, lab.labTitle, "Glossary", 1, "Terms", uniqueTitle(`Glossary: ${lab.glossary.length} ideas in one line each`, seen), style);
-  const T = slide.top;
-  if (lab.glossary.length <= 6) {
-    const specs = lab.glossary.map((t, i) => ({ name: "Glossary Card", x: MARGIN, cx: CONTENT_W, stripeHex: i % 2 ? style.emphasis : style.brand, paragraphs: [para(t, { sizePt: 15, spaceAfterPt: 0 })] }));
-    stackedCards(slide, specs, { y: T, avail: availH(slide), gap: 100000, maxPt: 20, spareCap: 0.3 });
-  } else {
-    const half = Math.ceil(lab.glossary.length / 2);
-    const cols = columns(MARGIN, CONTENT_W, 2);
-    const mk = (items, i) => ({ name: "Glossary Card", x: cols[i].x, y: T, cx: cols[i].cx, cy: availH(slide), maxBodyPt: 17, stripeHex: i ? style.emphasis : style.brand, paragraphs: items.map((t) => para(t, { sizePt: 14, spaceAfterPt: 9 })) });
-    const specs = [mk(lab.glossary.slice(0, half), 0), mk(lab.glossary.slice(half), 1)].filter((s) => s.paragraphs.length);
-    const pt = Math.min(...specs.map((s) => slide.cardBodyPt(s)));
-    stripeCards(slide, specs.map((s) => ({ ...s, maxBodyPt: pt })));
+  const cols = columns(MARGIN, CONTENT_W, 2);
+  const room = BODY_BOTTOM - 1500000;
+  const rowSpecs = (items) => items.map((t, i) => ({ name: "Glossary Card", x: MARGIN, cx: CONTENT_W, stripeHex: i % 2 ? style.emphasis : style.brand, paragraphs: [para(t, { sizePt: 15, spaceAfterPt: 0 })] }));
+  const columnOf = (items) => ({ cx: cols[0].cx, paragraphs: items.map((t) => para(t, { sizePt: 14, spaceAfterPt: 9 })) });
+  // Up to six terms stand as full-width rows; more go in two columns. A page holds as many as fit at 13 pt or more.
+  const fits = (items) => (items.length <= 6 ? stackFits(rowSpecs(items), { avail: room, gap: 100000 }) : cardNeed(columnOf(items.slice(0, Math.ceil(items.length / 2))), 13) <= room && cardNeed(columnOf(items.slice(Math.ceil(items.length / 2))), 13) <= room);
+  const pages = [];
+  for (let i = 0; i < lab.glossary.length;) {
+    let take = Math.min(12, lab.glossary.length - i);
+    while (take > 1 && !fits(lab.glossary.slice(i, i + take))) take -= 1;
+    pages.push(lab.glossary.slice(i, i + take));
+    i += take;
   }
-  slide.setNotes(composeNotes({
-    important: "Each term is one idea, and each one maps to a module.",
-    talk: ["Here is the vocabulary in one line each.", ...lab.glossary.slice(0, 6).map((t) => P(t))],
-    extras: lab.glossary.slice(6).map((t) => P(t)),
-    question: "Which term should I remember first?",
-    answer: "The first one, because everything else in the lab hangs off it.",
-    demo: "Read two terms aloud and name the module each belongs to.",
-  }));
+  // A last page of one to three terms is shared with the page before it, so no slide is nearly empty.
+  while (pages.length > 1 && pages[pages.length - 1].length < 4) {
+    const merged = [...pages[pages.length - 2], ...pages[pages.length - 1]];
+    const half = Math.ceil(merged.length / 2);
+    if (!fits(merged.slice(0, half)) || !fits(merged.slice(half))) break;
+    pages.splice(pages.length - 2, 2, merged.slice(0, half), merged.slice(half));
+    break;
+  }
+  let start = 1;
+  pages.forEach((items, pi) => {
+    const title = pi === 0 ? `Glossary: ${lab.glossary.length} ideas in one line each` : `Glossary, continued: ideas ${start} to ${start + items.length - 1}`;
+    start += items.length;
+    const slide = newSlide(deck, lab.labTitle, "Glossary", 1, "Terms", uniqueTitle(title, seen), style);
+    const T = slide.top;
+    if (items.length <= 6) {
+      stackedCards(slide, rowSpecs(items), { y: T, avail: availH(slide), gap: 100000, maxPt: 20, spareCap: 0.3 });
+    } else {
+      const half = Math.ceil(items.length / 2);
+      const mk = (part, i) => ({ name: "Glossary Card", x: cols[i].x, y: T, cx: cols[i].cx, cy: availH(slide), maxBodyPt: 17, stripeHex: i ? style.emphasis : style.brand, paragraphs: part.map((t) => para(t, { sizePt: 14, spaceAfterPt: 9 })) });
+      const specs = [mk(items.slice(0, half), 0), mk(items.slice(half), 1)].filter((s) => s.paragraphs.length);
+      const pt = Math.min(...specs.map((s) => slide.cardBodyPt(s)));
+      stripeCards(slide, specs.map((s) => ({ ...s, maxBodyPt: pt })));
+    }
+    slide.setNotes(composeNotes({
+      important: "Each term is one idea, and each one maps to a module.",
+      talk: ["Here is the vocabulary in one line each.", ...items.slice(0, 6).map((t) => P(t))],
+      extras: items.slice(6).map((t) => P(t)),
+      question: "Which term should I remember first?",
+      answer: "The first one, because everything else in the lab hangs off it.",
+      demo: "Read two terms aloud and name the module each belongs to.",
+    }));
+  });
 }
 
 function drawRecap(deck, lab, ctx, seen) {
