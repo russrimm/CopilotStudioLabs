@@ -487,7 +487,7 @@ function cellPlainText(cell) {
  * fits on one line gets that width, and the room left over goes to the columns with the most text. They always add up
  * to `total`, so a short "Level" column no longer takes as much room as a long description.
  */
-function contentColumnWidths(headers, rows, colCount, fontSize, total) {
+export function contentColumnWidths(headers, rows, colCount, fontSize, total, measure = measureTextPt) {
   const pad = 12;
   const minW = Array(colCount).fill(0);
   const natW = Array(colCount).fill(0);
@@ -496,8 +496,8 @@ function contentColumnWidths(headers, rows, colCount, fontSize, total) {
     for (let c = 0; c < colCount; c += 1) {
       const text = cellPlainText(cells[c] ?? "");
       const key = bold ? "F2" : "F1";
-      const longestWord = Math.max(0, ...text.split(/\s+/).map((word) => measureTextPt(word, fontSize, key)));
-      const whole = Math.max(0, ...text.split(/\n/).map((part) => measureTextPt(part, fontSize, key)));
+      const longestWord = Math.max(0, ...text.split(/\s+/).map((word) => measure(word, fontSize, key)));
+      const whole = Math.max(0, ...text.split(/\n/).map((part) => measure(part, fontSize, key)));
       minW[c] = Math.max(minW[c], longestWord + pad);
       natW[c] = Math.max(natW[c], whole + pad);
     }

@@ -13,7 +13,9 @@ import {
   ARCHITECTURE_FENCE_LANG,
   renderArchitectureDocumentMarkdown,
 } from "./architecture-overview.js";
-import { LIGHT_SURFACE, cleanText, ensureReadableColor, getBrandFont } from "./brand-theme.js";
+import { cleanText, getBrandFont } from "./brand-theme.js";
+import { LAB_DOC_FOOTER_NOTE, LAB_DOC_PAGE, LAB_DOC_TYPE, calloutKindForLead, resolveLabDocStyle, splitStepHeading, wordHex } from "./lab-document-style.js";
+import { contentColumnWidths } from "./pdf-builder.js";
 import { PRODUCT_NAME } from "../product-name.js";
 import { plainText } from "./plain-text.js";
 import { stripEmbeddedHtml } from "./html-fragments.js";
@@ -21,6 +23,11 @@ import { isSubStepStart, normalizeSubSteps, takeSubSteps } from "./sub-steps.js"
 
 // Left edge of a lettered sub-step's text: the step's own text starts at 540, so the sub-steps sit one level in.
 const SUB_STEP_INDENT_DXA = 1000;
+
+// Page measurements in twentieths of a point (the PDF's 54 pt margin is 1080), and the width of the text column.
+const MARGIN_DXA = LAB_DOC_PAGE.marginX * 20;
+const TEXT_WIDTH_DXA = (LAB_DOC_PAGE.width - LAB_DOC_PAGE.marginX * 2) * 20;
+const TYPE_HALF_PT = (pt) => Math.round(pt * 2);
 
 // Precompute IEEE 802.3 CRC-32 lookup table.
 const CRC_TABLE = (() => {
@@ -151,14 +158,18 @@ function xmlEscape(value) {
     .replace(/'/g, "&apos;");
 }
 
-function normalizeHexColor(hex, fallback = "1A56C7") {
-  const m = String(hex || "").trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);
-  if (!m) return fallback;
-  const raw = m[1].toUpperCase();
-  if (raw.length === 3) {
-    return `${raw[0]}${raw[0]}${raw[1]}${raw[1]}${raw[2]}${raw[2]}`;
+/** A rough text width for sizing table columns: Word wraps the text itself, this only picks the column proportions. */
+function estimateTextPt(text, fontSize, key) {
+  let em = 0;
+  for (const ch of String(text ?? "")) {
+    if (ch >= "A" && ch <= "Z") em += 0.7;
+    else if (ch >= "0" && ch <= "9") em += 0.56;
+    else if (ch === " ") em += 0.28;
+    else if ("il.,:;|!'tfjr()".includes(ch)) em += 0.3;
+    else if ("mwMW".includes(ch)) em += 0.82;
+    else em += 0.53;
   }
-  return raw;
+  return em * fontSize * (key === "F2" ? 1.08 : 1);
 }
 
 /**
@@ -238,14 +249,16 @@ function splitTableCells(line) {
  * @returns {Buffer}
  */
 export function renderMarkdownToDocxBuffer(markdown, options = {}) {
-  const accentHex = normalizeHexColor(options.branding?.primaryColor, "1A56C7");
-  const secondaryHex = options.branding?.secondaryColor
-    ? normalizeHexColor(options.branding.secondaryColor, "")
-    : "";
-  // Brand-colored text must stay readable on the white page, so heading text uses a darkened variant.
-  const secondaryTextHex = secondaryHex
-    ? ensureReadableColor(`#${secondaryHex}`, [LIGHT_SURFACE], "#000000", 4.5).slice(1).toUpperCase()
-    : "";
+  const style = resolveLabDocStyle({ branding: options.branding, palette: options.palette });
+  const INK = wordHex(style.ink);
+  const NAVY = wordHex(style.navy);
+  const STRUCT_TEXT = wordHex(style.structureText);
+  const STRUCT_FILL = wordHex(style.structureFill);
+  const BAND = wordHex(style.band);
+  const MUTED = wordHex(style.muted);
+  const BORDER = wordHex(style.border);
+  const CODE_BG = wordHex(style.codeBg);
+  const T = LAB_DOC_TYPE;
   const brandFontName = getBrandFont(options.branding?.font).office || "Segoe UI";
   const footerText = cleanText(options.branding?.footerText);
   const coverSubtitle = cleanText(options.branding?.coverSubtitle);
@@ -254,6 +267,7 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
   const images = [];
   let orderedListCount = 0;
   let docPrId = 1;
+  let afterTitle = false; // the next paragraph may be the subtitle line under the document title
 
   const registerHyperlink = (url) => {
     const clean = String(url || "").trim();
@@ -263,7 +277,7 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
     return rId;
   };
 
-  const registerImage = (buf, altText, maxWidthInches = 6.0) => {
+  const registerImage = (buf, altText, maxWidthInches = TEXT_WIDTH_DXA / 1440) => {
     const meta = inspectImageDimensions(buf);
     if (!meta) return null;
     const index = images.length + 1;
@@ -271,11 +285,14 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
     const mediaName = `image${index}.${meta.ext === "jpeg" ? "jpg" : meta.ext}`;
     images.push({ rId, mediaName, ext: meta.ext, data: buf });
 
-    // 1 inch = 914400 EMUs; assume 96 DPI when computing natural size, capped to maxWidthInches.
+    // 1 inch = 914400 EMUs; assume 96 DPI when computing natural size. A picture fills the text column unless it is
+    // small (then it keeps its own size) or tall (then it is scaled to the picture height limit of the PDF).
     const naturalWidthIn = meta.width / 96;
-    const widthIn = Math.min(maxWidthInches, Math.max(1.2, naturalWidthIn));
-    const scale = widthIn / naturalWidthIn;
-    const heightIn = Math.min(7.5, Math.max(0.4, (meta.height / 96) * scale));
+    const naturalHeightIn = meta.height / 96;
+    const maxHeightIn = LAB_DOC_PAGE.imageMaxHeight / 72;
+    const scale = Math.min(maxWidthInches / naturalWidthIn, maxHeightIn / naturalHeightIn, Math.max(1, 1.2 / naturalWidthIn));
+    const widthIn = Math.max(0.5, naturalWidthIn * scale);
+    const heightIn = Math.max(0.3, naturalHeightIn * scale);
     const cx = Math.round(widthIn * 914400);
     const cy = Math.round(heightIn * 914400);
     const drawingId = docPrId++;
@@ -293,10 +310,10 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
     if (props.bold) rPr.push("<w:b/>");
     if (props.italic) rPr.push("<w:i/>");
     if (props.color) rPr.push(`<w:color w:val="${props.color}"/>`);
-    if (props.code) rPr.push('<w:sz w:val="19"/><w:szCs w:val="19"/>');
+    if (props.code) rPr.push(`<w:sz w:val="${TYPE_HALF_PT(T.code + 0.5)}"/><w:szCs w:val="${TYPE_HALF_PT(T.code + 0.5)}"/>`);
     else if (props.sizeHalfPt) rPr.push(`<w:sz w:val="${props.sizeHalfPt}"/><w:szCs w:val="${props.sizeHalfPt}"/>`);
     if (props.underline) rPr.push('<w:u w:val="single"/>');
-    if (props.code) rPr.push('<w:shd w:val="clear" w:color="auto" w:fill="EEF1F7"/>');
+    if (props.code) rPr.push(`<w:shd w:val="clear" w:color="auto" w:fill="${CODE_BG}"/>`);
     const rPrXml = rPr.length ? `<w:rPr>${rPr.join("")}</w:rPr>` : "";
     return `<w:r>${rPrXml}<w:t xml:space="preserve">${xmlEscape(cleaned)}</w:t></w:r>`;
   };
@@ -323,7 +340,7 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
         if (drawingXml) {
           out.push(drawingXml);
         } else {
-          out.push(makeRun(`[Figure: ${alt || src}]`, { ...baseProps, italic: true, color: "4A5568" }));
+          out.push(makeRun(`[Figure: ${alt || src}]`, { ...baseProps, italic: true, color: MUTED }));
         }
       } else if (match[3] !== undefined && match[4] !== undefined) {
         // Hyperlink [label](href)
@@ -334,7 +351,7 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
           out.push(
             `<w:hyperlink r:id="${rId}">${makeRun(label, {
               ...baseProps,
-              color: accentHex,
+              color: STRUCT_TEXT,
               underline: true,
             })}</w:hyperlink>`,
           );
@@ -347,7 +364,10 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
         out.push("<w:r><w:br/></w:r>");
       } else if (match[7] !== undefined) {
         // Emphasis can wrap a link, so its content is rendered as inline Markdown rather than as plain text.
-        out.push(renderInlineRuns(match[7], { ...baseProps, bold: true }));
+        // The bold lead-in that opens a callout takes the callout kind's color.
+        const lead = baseProps.lead && !baseProps.lead.used && match.index === 0 ? baseProps.lead : null;
+        if (lead) lead.used = true;
+        out.push(renderInlineRuns(match[7], { ...baseProps, bold: true, ...(lead ? { color: lead.color } : {}) }));
       } else if (match[8] !== undefined) {
         out.push(renderInlineRuns(match[8], { ...baseProps, italic: true }));
       }
@@ -362,27 +382,38 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
   };
 
   const makeParagraph = (runsXml, pProps = {}) => {
-    // Child order follows the WordprocessingML schema (pStyle, numPr, pBdr, shd, spacing, ind).
+    // Child order follows the WordprocessingML schema (pStyle, keepNext, keepLines, numPr, pBdr, shd, spacing, ind, jc).
     const pPr = [];
     if (pProps.style) pPr.push(`<w:pStyle w:val="${pProps.style}"/>`);
+    if (pProps.keepNext) pPr.push("<w:keepNext/>");
+    if (pProps.keepLines) pPr.push("<w:keepLines/>");
     if (pProps.numId) {
       pPr.push(`<w:numPr><w:ilvl w:val="${pProps.ilvl || 0}"/><w:numId w:val="${pProps.numId}"/></w:numPr>`);
     }
     if (pProps.callout) {
+      const kind = style.callout[pProps.callout] || style.callout.info;
       pPr.push(
-        `<w:pBdr><w:left w:val="single" w:sz="18" w:space="10" w:color="${accentHex}"/></w:pBdr>`,
-        '<w:shd w:val="clear" w:color="auto" w:fill="F4F7FC"/>',
+        `<w:pBdr><w:left w:val="single" w:sz="18" w:space="10" w:color="${wordHex(kind.bar)}"/></w:pBdr>`,
+        `<w:shd w:val="clear" w:color="auto" w:fill="${BAND}"/>`,
       );
     } else if (pProps.codeBlock) {
+      // A border in the fill color pads the block without drawing a line.
       pPr.push(
-        '<w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="D0D7DE"/><w:left w:val="single" w:sz="4" w:space="8" w:color="D0D7DE"/><w:bottom w:val="single" w:sz="4" w:space="4" w:color="D0D7DE"/><w:right w:val="single" w:sz="4" w:space="8" w:color="D0D7DE"/></w:pBdr>',
-        '<w:shd w:val="clear" w:color="auto" w:fill="F6F8FA"/>',
+        `<w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="${CODE_BG}"/><w:left w:val="single" w:sz="4" w:space="8" w:color="${CODE_BG}"/><w:bottom w:val="single" w:sz="4" w:space="4" w:color="${CODE_BG}"/><w:right w:val="single" w:sz="4" w:space="8" w:color="${CODE_BG}"/></w:pBdr>`,
+        `<w:shd w:val="clear" w:color="auto" w:fill="${CODE_BG}"/>`,
+      );
+    } else if (pProps.placeholder) {
+      pPr.push(
+        `<w:pBdr><w:top w:val="dashed" w:sz="6" w:space="14" w:color="${BORDER}"/><w:left w:val="dashed" w:sz="6" w:space="8" w:color="${BORDER}"/><w:bottom w:val="dashed" w:sz="6" w:space="14" w:color="${BORDER}"/><w:right w:val="dashed" w:sz="6" w:space="8" w:color="${BORDER}"/></w:pBdr>`,
+        `<w:shd w:val="clear" w:color="auto" w:fill="${BAND}"/>`,
       );
     } else if (pProps.bottomRule) {
-      pPr.push(`<w:pBdr><w:bottom w:val="single" w:sz="${secondaryHex ? 12 : 6}" w:space="6" w:color="${secondaryHex || "D0D7DE"}"/></w:pBdr>`);
+      pPr.push(`<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="6" w:color="${BORDER}"/></w:pBdr>`);
     }
     if (pProps.codeBlock) {
-      pPr.push('<w:spacing w:before="60" w:after="60" w:line="260" w:lineRule="auto"/>');
+      pPr.push('<w:spacing w:before="100" w:after="100" w:line="260" w:lineRule="auto"/><w:ind w:left="160" w:right="160"/>');
+    } else if (pProps.placeholder) {
+      pPr.push('<w:spacing w:before="200" w:after="60"/><w:ind w:left="240" w:right="240"/>');
     } else if (pProps.spacingBefore || pProps.spacingAfter) {
       pPr.push(
         `<w:spacing w:before="${pProps.spacingBefore || 0}" w:after="${pProps.spacingAfter || 120}"/>`,
@@ -390,6 +421,7 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
     }
     if (pProps.callout) pPr.push('<w:ind w:left="240" w:right="160"/>');
     else if (pProps.indentLeft) pPr.push(`<w:ind w:left="${pProps.indentLeft}"/>`);
+    if (pProps.align) pPr.push(`<w:jc w:val="${pProps.align}"/>`);
     const pPrXml = pPr.length ? `<w:pPr>${pPr.join("")}</w:pPr>` : "";
     return `<w:p>${pPrXml}${runsXml}</w:p>`;
   };
@@ -398,6 +430,14 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
     const lines = String(mdText ?? "").replace(/\r\n/g, "\n").split("\n");
     const blocks = [];
     let i = 0;
+    let lastKept = false; // the previous block is a heading or a label that must stay with what follows
+    // The bold lead-in that opens a callout takes the callout kind's color; only the first paragraph can carry it.
+    const inline = (text, extra = {}) => {
+      const lead = blockOpts.lead && !blockOpts.lead.used ? blockOpts.lead : null;
+      const xml = renderInlineRuns(text, lead ? { ...extra, lead } : extra);
+      if (blockOpts.lead) blockOpts.lead.used = true;
+      return xml;
+    };
 
     while (i < lines.length) {
       const line = lines[i];
@@ -426,27 +466,20 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
             continue;
           }
         }
-        if (lang) {
-          blocks.push(
-            makeParagraph(makeRun(`[${lang}]`, { bold: true, color: "57606A", sizeHalfPt: 18 }), {
-              spacingBefore: 80,
-              spacingAfter: 20,
-            }),
-          );
-        }
         const codeRuns = codeLines
           .map(
             (cl, idx) =>
-              `<w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>${
+              `<w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:color w:val="${INK}"/><w:sz w:val="${TYPE_HALF_PT(T.code)}"/><w:szCs w:val="${TYPE_HALF_PT(T.code)}"/></w:rPr>${
                 idx > 0 ? "<w:br/>" : ""
               }<w:t xml:space="preserve">${xmlEscape(cl)}</w:t></w:r>`,
           )
           .join("");
-        blocks.push(makeParagraph(codeRuns || makeRun(" ", { code: true }), { codeBlock: true }));
+        blocks.push(makeParagraph(codeRuns || makeRun(" ", { code: true }), { codeBlock: true, keepLines: codeLines.length <= 14 }));
+        lastKept = false;
         continue;
       }
 
-      // Expandable <details> block
+      // Expandable <details> block: one callout, the summary as its bold lead-in
       if (/^\s*<details>\s*$/i.test(line)) {
         i += 1;
         let summaryText = "Additional Guidance";
@@ -471,14 +504,54 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
           innerLines.push(lines[i]);
           i += 1;
         }
+        const kind = blockOpts.callout || "info";
         blocks.push(
-          makeParagraph(renderInlineRuns(summaryText, { bold: true, color: accentHex }), {
-            callout: true,
+          makeParagraph(renderInlineRuns(summaryText, { bold: true, color: wordHex(style.callout[kind]?.lead || style.callout.info.lead) }), {
+            callout: kind,
+            keepNext: true,
             spacingBefore: 120,
             spacingAfter: 60,
           }),
         );
-        blocks.push(...renderBlocks(innerLines.join("\n"), { callout: true }));
+        blocks.push(...renderBlocks(innerLines.join("\n"), { callout: kind }));
+        lastKept = false;
+        continue;
+      }
+
+      // Standalone image line `![alt](src)`, with the italic "Figure" line under it as its caption
+      const imgLineMatch = line.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\s*$/);
+      if (imgLineMatch) {
+        const alt = imgLineMatch[1];
+        const src = imgLineMatch[2];
+        let next = i + 1;
+        while (next < lines.length && !lines[next].trim()) next += 1;
+        const capMatch = next < lines.length ? lines[next].trim().match(/^\*(?!\*)(Figure\b.*?)\*$/) : null;
+        const caption = capMatch ? capMatch[1] : alt ? `Figure: ${alt}` : "";
+        const imgBuf = typeof options.resolveImageBuffer === "function" ? options.resolveImageBuffer(src) : null;
+        const drawingXml = imgBuf ? registerImage(imgBuf, alt) : null;
+        if (drawingXml) {
+          blocks.push(makeParagraph(drawingXml, { align: "center", keepNext: Boolean(caption), spacingBefore: 120, spacingAfter: 60 }));
+        } else {
+          // A picture that is not captured yet: a dashed frame that says so, never a blank hole.
+          blocks.push(
+            makeParagraph(makeRun(`[Figure: ${alt || src}]`, { italic: true, color: MUTED, sizeHalfPt: TYPE_HALF_PT(T.minBodyText + 0.5) }), {
+              placeholder: true,
+              align: "center",
+              keepNext: Boolean(caption),
+            }),
+          );
+        }
+        if (caption) {
+          blocks.push(
+            makeParagraph(renderInlineRuns(caption, { italic: true, color: MUTED, sizeHalfPt: TYPE_HALF_PT(T.caption) }), {
+              align: "center",
+              spacingBefore: 20,
+              spacingAfter: 160,
+            }),
+          );
+        }
+        i = capMatch ? next + 1 : i + 1;
+        lastKept = false;
         continue;
       }
 
@@ -486,11 +559,14 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
       const headingMatch = line.match(/^(#{1,6})\s+(.+?)\s*$/);
       if (headingMatch) {
         const level = Math.min(4, headingMatch[1].length);
-        blocks.push(
-          makeParagraph(renderInlineRuns(headingMatch[2]), {
-            style: `Heading${level}`,
-          }),
-        );
+        const headingText = headingMatch[2];
+        const step = level === 3 ? splitStepHeading(headingText) : null;
+        const runs = step
+          ? makeRun(`${step.word} ${step.number}.`, { color: STRUCT_TEXT }) + makeRun("  ") + renderInlineRuns(step.title)
+          : renderInlineRuns(headingText);
+        blocks.push(makeParagraph(runs, { style: `Heading${level}` }));
+        afterTitle = level === 1;
+        lastKept = true;
         i += 1;
         continue;
       }
@@ -516,45 +592,50 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
           i += 1;
         }
         const colCount = Math.max(1, headers.length);
-        const colWidthDxa = Math.floor(9360 / colCount);
-        const gridCols = Array.from({ length: colCount }, () => `<w:gridCol w:w="${colWidthDxa}"/>`).join("");
-        const headerRowXml = `<w:tr><w:trPr><w:tblHeader/></w:trPr>${headers
-          .map(
-            (h) =>
-              `<w:tc><w:tcPr><w:tcW w:w="${colWidthDxa}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="EEF2FA"/></w:tcPr><w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr>${renderInlineRuns(
-                h,
-                { bold: true },
-              )}</w:p></w:tc>`,
-          )
-          .join("")}</w:tr>`;
+        const cellHalfPt = TYPE_HALF_PT(colCount >= 5 ? T.tableWide : T.table);
+        const cellPt = cellHalfPt / 2;
+        const widthsPt = contentColumnWidths(headers, rows, colCount, cellPt, TEXT_WIDTH_DXA / 20, estimateTextPt);
+        const widths = widthsPt.map((w) => Math.floor(w * 20));
+        widths[widths.length - 1] += TEXT_WIDTH_DXA - widths.reduce((a, b) => a + b, 0);
+        const gridCols = widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("");
+        const cellXml = (text, cIdx, { header = false, fill = "" } = {}) =>
+          `<w:tc><w:tcPr><w:tcW w:w="${widths[cIdx]}" w:type="dxa"/>${
+            header ? `<w:shd w:val="clear" w:color="auto" w:fill="${STRUCT_FILL}"/>` : fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ""
+          }</w:tcPr>${makeParagraph(
+            renderInlineRuns(text, header ? { bold: true, color: "FFFFFF", sizeHalfPt: cellHalfPt } : { sizeHalfPt: cellHalfPt }),
+            { keepNext: header, spacingBefore: 30, spacingAfter: 30 },
+          )}</w:tc>`;
+        // The header row repeats on every page, rows never split across pages, and the header stays with the first body row.
+        const headerRowXml = `<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>${headers.map((h, cIdx) => cellXml(h, cIdx, { header: true })).join("")}</w:tr>`;
         const bodyRowsXml = rows
           .map(
-            (row) =>
-              `<w:tr>${headers
-                .map(
-                  (_h, cIdx) =>
-                    `<w:tc><w:tcPr><w:tcW w:w="${colWidthDxa}" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr>${renderInlineRuns(
-                      row[cIdx] ?? "",
-                    )}</w:p></w:tc>`,
-                )
-                .join("")}</w:tr>`,
+            (row, rIdx) =>
+              `<w:tr><w:trPr><w:cantSplit/></w:trPr>${headers.map((_h, cIdx) => cellXml(row[cIdx] ?? "", cIdx, { fill: rIdx % 2 === 1 ? BAND : "" })).join("")}</w:tr>`,
           )
           .join("");
+        const border = (side) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="${BORDER}"/>`;
         blocks.push(
-          `<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/><w:left w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/><w:bottom w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/><w:right w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/></w:tblBorders><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${gridCols}</w:tblGrid>${headerRowXml}${bodyRowsXml}</w:tbl>`,
+          `<w:tbl><w:tblPr><w:tblW w:w="${TEXT_WIDTH_DXA}" w:type="dxa"/><w:tblBorders>${["top", "left", "bottom", "right", "insideH", "insideV"].map(border).join("")}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${gridCols}</w:tblGrid>${headerRowXml}${bodyRowsXml}</w:tbl>`,
         );
         blocks.push(makeParagraph("", { spacingBefore: 0, spacingAfter: 80 }));
+        lastKept = false;
         continue;
       }
 
-      // Blockquote
+      // Blockquote: a callout; a bold lead-in ("From the docs:") picks its color
       if (/^\s*>\s?/.test(line)) {
         const quoteLines = [];
         while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
           quoteLines.push(lines[i].replace(/^\s*>\s?/, ""));
           i += 1;
         }
-        blocks.push(...renderBlocks(quoteLines.join("\n"), { callout: true }));
+        let kind = blockOpts.callout;
+        if (!kind) {
+          const lead = quoteLines.find((ql) => ql.trim())?.trim().match(/^\*\*([^*]+?)\*\*/);
+          kind = calloutKindForLead(lead ? lead[1] : "");
+        }
+        blocks.push(...renderBlocks(quoteLines.join("\n"), { callout: kind, lead: blockOpts.lead || { color: wordHex(style.callout[kind].lead), used: false } }));
+        lastKept = false;
         continue;
       }
 
@@ -576,7 +657,7 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
           if (taskMatch) {
             const box = taskMatch[1].toLowerCase() === "x" ? "☑ " : "☐ ";
             blocks.push(
-              makeParagraph(makeRun(box, { bold: true }) + renderInlineRuns(taskMatch[2]), {
+              makeParagraph(makeRun(box, { bold: true, color: STRUCT_TEXT }) + renderInlineRuns(taskMatch[2]), {
                 callout: blockOpts.callout,
                 spacingBefore: 30,
                 spacingAfter: 60,
@@ -593,6 +674,7 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
             );
           }
         }
+        lastKept = false;
         continue;
       }
 
@@ -647,6 +729,7 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
             );
           }
         }
+        lastKept = false;
         continue;
       }
 
@@ -668,13 +751,43 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
         paraLines.push(lines[i].trim());
         i += 1;
       }
-      blocks.push(
-        makeParagraph(renderInlineRuns(paraLines.join(" ")), {
-          callout: blockOpts.callout,
-          spacingBefore: 40,
-          spacingAfter: 120,
-        }),
-      );
+      const paraText = paraLines.join(" ");
+      const italicOnly = /^\*(?!\*)[^*]+\*$/.test(paraText);
+      const boldOnly = /^\*\*[^*]+\*\*:?$/.test(paraText) && paraText.length <= 90;
+      if (afterTitle && italicOnly && !blockOpts.callout) {
+        // The tagline under the document title reads as the subtitle line.
+        blocks.push(
+          makeParagraph(renderInlineRuns(paraText.slice(1, -1), { color: MUTED, sizeHalfPt: TYPE_HALF_PT(T.subtitle) }), {
+            spacingBefore: 0,
+            spacingAfter: 160,
+          }),
+        );
+        lastKept = false;
+      } else if (boldOnly) {
+        blocks.push(
+          makeParagraph(renderInlineRuns(paraText, { sizeHalfPt: TYPE_HALF_PT(T.label) }), {
+            callout: blockOpts.callout,
+            keepNext: true,
+            spacingBefore: 120,
+            spacingAfter: 40,
+          }),
+        );
+        lastKept = true;
+      } else {
+        // An intro line ("After the last numbered step:") or a one-line italic note stays with what follows it.
+        const introLine = /:\s*$/.test(paraText) || (italicOnly && lastKept && paraText.length < 160);
+        blocks.push(
+          makeParagraph(inline(paraText), {
+            callout: blockOpts.callout,
+            keepNext: introLine,
+            keepLines: paraText.length < 400,
+            spacingBefore: 40,
+            spacingAfter: introLine ? 60 : 120,
+          }),
+        );
+        lastKept = introLine;
+      }
+      afterTitle = false;
     }
 
     return blocks;
@@ -688,24 +801,24 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
       if (logoXml) brandRuns.push(logoXml, makeRun("  "));
     }
     if (options.branding.companyName) {
-      brandRuns.push(makeRun(options.branding.companyName, { bold: true, color: accentHex, sizeHalfPt: 24 }));
+      brandRuns.push(makeRun(options.branding.companyName, { bold: true, color: STRUCT_TEXT, sizeHalfPt: TYPE_HALF_PT(T.label) }));
     }
     if (options.branding.tagline) {
       brandRuns.push(
         makeRun(options.branding.companyName ? ` — ${options.branding.tagline}` : options.branding.tagline, {
           italic: true,
-          color: "4A5568",
-          sizeHalfPt: 20,
+          color: MUTED,
+          sizeHalfPt: TYPE_HALF_PT(T.minBodyText + 0.5),
         }),
       );
     }
     if (brandRuns.length) {
-      bodyBlocks.push(makeParagraph(brandRuns.join(""), { bottomRule: true, spacingBefore: 0, spacingAfter: coverSubtitle ? 60 : 180 }));
+      bodyBlocks.push(makeParagraph(brandRuns.join(""), { spacingBefore: 0, spacingAfter: coverSubtitle ? 40 : 140 }));
       if (coverSubtitle) {
         bodyBlocks.push(
-          makeParagraph(makeRun(coverSubtitle, { italic: true, color: "4A5568", sizeHalfPt: 20 }), {
+          makeParagraph(makeRun(coverSubtitle, { italic: true, color: MUTED, sizeHalfPt: TYPE_HALF_PT(T.minBodyText + 0.5) }), {
             spacingBefore: 0,
-            spacingAfter: 180,
+            spacingAfter: 140,
           }),
         );
       }
@@ -714,23 +827,31 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
 
   bodyBlocks.push(...renderBlocks(stripEmbeddedHtml(normalizeSubSteps(markdown))));
 
-  const footerRuleColor = secondaryHex || "D0D7DE";
-  const footerXml = footerText
-    ? `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  // Running header (the lab title, small, right aligned) and footer ("<note>. Page N", centered) on every page.
+  const runStyle = `<w:color w:val="${MUTED}"/><w:sz w:val="${TYPE_HALF_PT(T.runningText)}"/><w:szCs w:val="${TYPE_HALF_PT(T.runningText)}"/>`;
+  const footerNote = [options.branding?.companyName, footerText || LAB_DOC_FOOTER_NOTE].filter(Boolean).join("  |  ").replace(/[.\s]+$/, "");
+  const headerLabel = docTitle.length > 110 ? `${docTitle.slice(0, 107)}...` : docTitle;
+  const headerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+       xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <w:p>
+    <w:pPr><w:jc w:val="right"/></w:pPr>
+    <w:r><w:rPr>${runStyle}</w:rPr><w:t xml:space="preserve">${xmlEscape(headerLabel)}</w:t></w:r>
+  </w:p>
+</w:hdr>`;
+  const footerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
        xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <w:p>
-    <w:pPr><w:pBdr><w:top w:val="single" w:sz="6" w:space="6" w:color="${footerRuleColor}"/></w:pBdr><w:tabs><w:tab w:val="right" w:pos="9936"/></w:tabs></w:pPr>
-    <w:r><w:rPr><w:color w:val="4A5568"/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr><w:t xml:space="preserve">${xmlEscape(footerText)}</w:t></w:r>
-    <w:r><w:rPr><w:color w:val="4A5568"/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr><w:tab/><w:t xml:space="preserve">Page </w:t></w:r>
-    <w:r><w:rPr><w:color w:val="4A5568"/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r>
-    <w:r><w:rPr><w:color w:val="4A5568"/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>
-    <w:r><w:rPr><w:color w:val="4A5568"/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r>
-    <w:r><w:rPr><w:color w:val="4A5568"/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr><w:t>1</w:t></w:r>
-    <w:r><w:rPr><w:color w:val="4A5568"/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>
+    <w:pPr><w:jc w:val="center"/></w:pPr>
+    <w:r><w:rPr>${runStyle}</w:rPr><w:t xml:space="preserve">${xmlEscape(footerNote)}. Page </w:t></w:r>
+    <w:r><w:rPr>${runStyle}</w:rPr><w:fldChar w:fldCharType="begin"/></w:r>
+    <w:r><w:rPr>${runStyle}</w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>
+    <w:r><w:rPr>${runStyle}</w:rPr><w:fldChar w:fldCharType="separate"/></w:r>
+    <w:r><w:rPr>${runStyle}</w:rPr><w:t>1</w:t></w:r>
+    <w:r><w:rPr>${runStyle}</w:rPr><w:fldChar w:fldCharType="end"/></w:r>
   </w:p>
-</w:ftr>`
-    : "";
+</w:ftr>`;
 
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -739,9 +860,10 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
   <w:body>
     ${bodyBlocks.join("\n    ")}
     <w:sectPr>
-      ${footerXml ? '<w:footerReference w:type="default" r:id="rIdFooter1"/>' : ""}
+      <w:headerReference w:type="default" r:id="rIdHeader1"/>
+      <w:footerReference w:type="default" r:id="rIdFooter1"/>
       <w:pgSz w:w="12240" w:h="15840"/>
-      <w:pgMar w:top="1152" w:right="1152" w:bottom="1152" w:left="1152" w:header="720" w:footer="720" w:gutter="0"/>
+      <w:pgMar w:top="${LAB_DOC_PAGE.marginTop * 20 - 100}" w:right="${MARGIN_DXA}" w:bottom="${LAB_DOC_PAGE.marginBottom * 20}" w:left="${MARGIN_DXA}" w:header="${LAB_DOC_PAGE.headerY * 20 - 300}" w:footer="${LAB_DOC_PAGE.footerY * 20 - 100}" w:gutter="0"/>
     </w:sectPr>
   </w:body>
 </w:document>`;
@@ -752,9 +874,9 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
     <w:rPrDefault>
       <w:rPr>
         <w:rFonts w:ascii="${xmlEscape(brandFontName)}" w:hAnsi="${xmlEscape(brandFontName)}" w:cs="${xmlEscape(brandFontName)}"/>
-        <w:color w:val="1A202C"/>
-        <w:sz w:val="21"/>
-        <w:szCs w:val="21"/>
+        <w:color w:val="${INK}"/>
+        <w:sz w:val="${TYPE_HALF_PT(T.body)}"/>
+        <w:szCs w:val="${TYPE_HALF_PT(T.body)}"/>
         <w:lang w:val="en-US"/>
       </w:rPr>
     </w:rPrDefault>
@@ -770,26 +892,26 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
   <w:style w:type="paragraph" w:styleId="Heading1">
     <w:name w:val="heading 1"/>
     <w:basedOn w:val="Normal"/>
-    <w:pPr><w:keepNext/><w:spacing w:before="120" w:after="180"/></w:pPr>
-    <w:rPr><w:b/><w:color w:val="${accentHex}"/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr>
+    <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="120" w:after="100"/><w:outlineLvl w:val="0"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="${NAVY}"/><w:sz w:val="${TYPE_HALF_PT(T.title)}"/><w:szCs w:val="${TYPE_HALF_PT(T.title)}"/></w:rPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading2">
     <w:name w:val="heading 2"/>
     <w:basedOn w:val="Normal"/>
-    <w:pPr><w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="${secondaryHex ? 12 : 6}" w:space="4" w:color="${secondaryHex || "E2E8F0"}"/></w:pBdr><w:spacing w:before="260" w:after="120"/></w:pPr>
-    <w:rPr><w:b/><w:color w:val="${accentHex}"/><w:sz w:val="30"/><w:szCs w:val="30"/></w:rPr>
+    <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="280" w:after="100"/><w:outlineLvl w:val="1"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="${STRUCT_TEXT}"/><w:sz w:val="${TYPE_HALF_PT(T.section)}"/><w:szCs w:val="${TYPE_HALF_PT(T.section)}"/></w:rPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading3">
     <w:name w:val="heading 3"/>
     <w:basedOn w:val="Normal"/>
-    <w:pPr><w:keepNext/><w:spacing w:before="200" w:after="80"/></w:pPr>
-    <w:rPr><w:b/><w:color w:val="${secondaryTextHex || "1E293B"}"/><w:sz w:val="25"/><w:szCs w:val="25"/></w:rPr>
+    <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="220" w:after="60"/><w:outlineLvl w:val="2"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="${INK}"/><w:sz w:val="${TYPE_HALF_PT(T.step)}"/><w:szCs w:val="${TYPE_HALF_PT(T.step)}"/></w:rPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading4">
     <w:name w:val="heading 4"/>
     <w:basedOn w:val="Normal"/>
-    <w:pPr><w:keepNext/><w:spacing w:before="160" w:after="60"/></w:pPr>
-    <w:rPr><w:b/><w:color w:val="334155"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr>
+    <w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="160" w:after="60"/><w:outlineLvl w:val="3"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="${INK}"/><w:sz w:val="${TYPE_HALF_PT(T.label)}"/><w:szCs w:val="${TYPE_HALF_PT(T.label)}"/></w:rPr>
   </w:style>
 </w:styles>`;
 
@@ -819,7 +941,7 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
       <w:lvlText w:val="%1."/>
       <w:lvlJc w:val="left"/>
       <w:pPr><w:ind w:left="540" w:hanging="280"/></w:pPr>
-      <w:rPr><w:b/></w:rPr>
+      <w:rPr><w:b/><w:color w:val="${STRUCT_TEXT}"/></w:rPr>
     </w:lvl>
     <w:lvl w:ilvl="1">
       <w:start w:val="1"/>
@@ -827,6 +949,7 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
       <w:lvlText w:val="%2."/>
       <w:lvlJc w:val="left"/>
       <w:pPr><w:ind w:left="${SUB_STEP_INDENT_DXA}" w:hanging="300"/></w:pPr>
+      <w:rPr><w:b/><w:color w:val="${STRUCT_TEXT}"/></w:rPr>
     </w:lvl>
   </w:abstractNum>
   <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
@@ -836,15 +959,14 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
   const docRelsItems = [
     '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
     '<Relationship Id="rIdNumbering" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>',
+    '<Relationship Id="rIdHeader1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>',
+    '<Relationship Id="rIdFooter1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>',
     ...hyperlinks.map(
       (h) =>
         `<Relationship Id="${h.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xmlEscape(
           h.target,
         )}" TargetMode="External"/>`,
     ),
-    ...(footerXml
-      ? ['<Relationship Id="rIdFooter1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>']
-      : []),
     ...images.map(
       (img) =>
         `<Relationship Id="${img.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${xmlEscape(
@@ -874,11 +996,9 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
   <Default Extension="jpeg" ContentType="image/jpeg"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
-  <Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>${
-    footerXml
-      ? '\n  <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'
-      : ""
-  }
+  <Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>
+  <Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>
+  <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
   <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
 </Types>`;
@@ -909,7 +1029,8 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
     { name: "word/_rels/document.xml.rels", data: docRelsXml },
     { name: "word/styles.xml", data: stylesXml },
     { name: "word/numbering.xml", data: numberingXml },
-    ...(footerXml ? [{ name: "word/footer1.xml", data: footerXml }] : []),
+    { name: "word/header1.xml", data: headerXml },
+    { name: "word/footer1.xml", data: footerXml },
     ...images.map((img) => ({
       name: `word/media/${img.mediaName}`,
       data: img.data,
