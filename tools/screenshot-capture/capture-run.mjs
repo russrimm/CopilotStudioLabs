@@ -13,6 +13,7 @@ import path from "node:path";
 
 import { buildSidecar, resolveCallouts, sidecarName } from "./callouts.mjs";
 import { needsAgent, preparePractice, runShotSetup } from "./autonomous.mjs";
+import { overlayLine } from "./executor.mjs";
 import { noteRecipeFailure, prepareScratchShot } from "./scratch.mjs";
 import { PANELS, landmarkNote } from "./automation.mjs";
 import { scoreLabels } from "./image-verify.mjs";
@@ -755,12 +756,11 @@ export async function runCaptureShot({
     harnessReached: harnessReached ? { ...harnessReached } : null,
   };
   } finally {
-    // What the steps opened is closed again, so the next screen starts clean. A dialog that a recipe opened and that will not close stops the whole run:
-    // nothing else is clicked until a person has looked.
+    // What the steps opened is closed again, so the next screen starts clean. Something that will not close does not stop the run here: the next picture's start closes it
+    // again and, when it still stays, opens the practice agent's page once more on purpose (scratch.mjs, clearLeftovers). Only a dialog that stays after that stops the run.
     const cleaned = await stopSetup();
-    if (scratchRun?.family && cleaned && cleaned.left > 0 && session.scratch && !session.scratch.halted) {
-      session.scratch.halted = { kind: "dialog-open", message: "A dialog opened for a picture would not close, so the computer stopped. Nothing else was clicked." };
-      trace?.event("dialog-left-open", { shot: shot.filename, family: scratchRun.family.id });
+    if (scratchRun?.family && cleaned && cleaned.left > 0 && session.scratch) {
+      trace?.event("dialog-left-open", { shot: shot.filename, family: scratchRun.family.id, left: cleaned.left, tried: cleaned.tried || [], overlays: (cleaned.overlays || []).map(overlayLine), recovery: "next-shot" });
     }
   }
 }

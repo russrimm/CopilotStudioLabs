@@ -508,6 +508,8 @@ export function classifyControl(desc, { action = "click", intent = "", product =
   if (action === "hover" && !isText) return verdict(TIER.LOOK, "hover", "Pointing at a control to bring it into view changes nothing.");
 
   const commit = names.some(startsWithCommit);
+  // The button of a menu or a list that is open (aria-expanded and aria-haspopup) is a toggle: clicking it again closes what it opened. Only a close step reaches this (the cleanup after a picture), never a name the rules above refuse.
+  if (action === "close" && !isText && !inDialog && !commit && desc.hasPopup && desc.expanded) return verdict(TIER.TRY, "close-popup", "Clicking the button of a menu that is open closes the menu again.");
   // Moving around the product reads. Only a name that is itself a commit ("Publish", "Save", "Done") is not navigation.
   const navigating = action === "open-nav" || action === "select-tab" || action === "expand" || action === "open-item" || action === "reveal";
   if (navigating && !inDialog && (NAV_ROLES.has(role) || role === "button" || role === "") && !names.some(startsWithStrictCommit)) {

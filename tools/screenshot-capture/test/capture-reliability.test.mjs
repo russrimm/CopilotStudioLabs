@@ -79,6 +79,90 @@ test("the Test panel's menu that a picture left open is closed by the cleanup af
   });
 });
 
+// ── Round three (companion 1.8.13): an overlay that Escape does not close ──
+// The second real run (1.8.12) still stopped two slots after `test-agent-panel.png` with "A dialog from the last picture would not close": the cleanup took the slow path (8.5 seconds) and something stayed open.
+// What stayed open could not be reproduced on the demo tenant, so the cleanup now tries more ways and says exactly what stayed open, and a leftover no longer stops the run by itself (see scratch-browser.test.mjs).
+
+const STUBBORN_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Pretend page</title></head><body><main><p>Plain text</p>
+<button type="button" id="more" aria-label="More" aria-haspopup="menu" aria-expanded="false">...</button>
+<button type="button" id="share" aria-label="Share" aria-haspopup="menu" aria-expanded="true" hidden>S</button>
+<div role="menu" id="menu" aria-label="More options" hidden style="position:fixed;left:40px;top:120px;width:260px;height:140px;background:#fff;border:1px solid #475569"><div role="menuitem" tabindex="-1">Show activity map when testing</div><div role="menuitem" tabindex="-1">Track between topics</div></div>
+<div role="dialog" id="stuck" aria-label="Unplanned prompt" hidden style="position:fixed;left:40px;top:300px;width:300px;height:120px;background:#fff;border:1px solid #475569"><p>Waiting</p></div>
+</main><script>
+window.__clicks = [];
+const q = new URLSearchParams(location.search);
+const more = document.getElementById("more"), menu = document.getElementById("menu"), share = document.getElementById("share");
+more.addEventListener("click", () => { const open = menu.hidden; menu.hidden = !open; more.setAttribute("aria-expanded", String(open)); });
+share.addEventListener("click", () => window.__clicks.push("share"));
+// Nothing here closes on Escape: the key is swallowed before any handler of the page sees it.
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+if (q.get("share")) { menu.hidden = false; share.hidden = false; }
+if (q.get("stuck")) document.getElementById("stuck").hidden = false;
+</script></body></html>`;
+
+const withTrace = () => {
+  const events = [];
+  return { events, trace: { event: (name, data) => events.push({ event: name, ...data }) } };
+};
+
+test("a menu that Escape cannot close is closed by clicking the button that opened it again, through the same rules as every click", { skip, timeout: 90_000 }, async () => {
+  const { events, trace } = withTrace();
+  await withPage(STUBBORN_PAGE, `${BASE}/overview`, { trace, shot: "test-agent-panel.png" }, async ({ page, executor }) => {
+    const result = await executor.run(steps(R.panelSteps(["More"], "Test panel menu", { exact: true })));
+    assert.equal(result.ok, true, JSON.stringify(result.failed || result.steps));
+    assert.equal(await page.locator("#menu").isVisible(), true);
+    await executor.prepareForCapture();
+    const cleaned = await executor.cleanup();
+    assert.deepEqual(cleaned, { closed: true, left: 0 });
+    assert.equal(await page.locator("#menu").isVisible(), false);
+    const gate = events.find((e) => e.event === "gate" && e.strategy === "opener");
+    assert.deepEqual([gate.category, gate.allowed], ["close-popup", true]);
+  });
+});
+
+test("the button of an open menu is clicked only when the rules allow it: a Share button is never clicked, and what stayed open is named", { skip, timeout: 90_000 }, async () => {
+  const { events, trace } = withTrace();
+  await withPage(STUBBORN_PAGE, `${BASE}/overview?share=1`, { trace, shot: "test-agent-panel.png" }, async ({ page, executor }) => {
+    const cleaned = await executor.cleanup();
+    assert.equal(cleaned.closed, false);
+    assert.equal(cleaned.left, 1);
+    assert.deepEqual(await page.evaluate(() => window.__clicks), [], "Share was not clicked");
+    assert.deepEqual(cleaned.overlays.map((o) => [o.kind, o.role, o.name]), [["menu", "menu", "More options"]]);
+    assert.ok(cleaned.overlays[0].controls.includes("Track between topics"), "the control names say which menu it is");
+    assert.ok(cleaned.tried.includes("escape-each"));
+    const gate = events.find((e) => e.event === "gate" && e.strategy === "opener");
+    assert.deepEqual([gate.category, gate.allowed, gate.denied], ["external", false, "never"]);
+    const left = events.find((e) => e.event === "overlay-left-open");
+    assert.deepEqual([left.shot, left.left, left.overlays], ["test-agent-panel.png", 1, ["menu:menu:More options"]], "the trace says exactly what stayed open");
+    assert.ok(left.controls.includes("0:Track between topics"), "and the names of the controls in it");
+  });
+});
+
+test("a dialog that nothing closes is left alone and named by its role and name, with nothing clicked", { skip, timeout: 90_000 }, async () => {
+  const { events, trace } = withTrace();
+  await withPage(STUBBORN_PAGE, `${BASE}/overview?stuck=1`, { trace, shot: "x.png" }, async ({ page, executor }) => {
+    const cleaned = await executor.cleanup();
+    assert.equal(cleaned.left, 1);
+    assert.deepEqual(cleaned.overlays.map((o) => [o.kind, o.role, o.tag, o.name]), [["dialog", "dialog", "div", "Unplanned prompt"]]);
+    assert.ok(events.some((e) => e.event === "overlay-left-open" && e.overlays[0] === "dialog:dialog:Unplanned prompt"));
+    assert.deepEqual(await page.evaluate(() => window.__clicks), []);
+  });
+});
+
+test("the button of a menu that is open is a toggle for a close step only, and only when no rule refuses its name", () => {
+  const toggle = { name: "More", role: "button", hasPopup: true, expanded: true, inDialog: false };
+  const verdict = classifyControl(toggle, { action: "close", intent: "close" });
+  assert.deepEqual([verdict.tier, verdict.category], [TIER.TRY, "close-popup"]);
+  assert.notEqual(classifyControl(toggle, { action: "click", intent: "click" }).category, "close-popup", "a click that is not a close step is judged as before");
+  assert.notEqual(classifyControl({ ...toggle, expanded: false }, { action: "close", intent: "close" }).category, "close-popup", "a menu that is not open has nothing to close");
+  assert.notEqual(classifyControl({ ...toggle, hasPopup: false }, { action: "close", intent: "close" }).category, "close-popup");
+  assert.notEqual(classifyControl({ ...toggle, inDialog: true, dialogTitle: "Add knowledge" }, { action: "close", intent: "close" }).category, "close-popup", "inside a dialog the rule does not apply");
+  for (const name of ["Share", "Delete agent", "Open account menu for Someone", "Publish"]) {
+    assert.notEqual(classifyControl({ ...toggle, name }, { action: "close", intent: "close" }).category, "close-popup", name);
+  }
+  assert.equal(classifyControl({ ...toggle, name: "Share" }, { action: "close", intent: "close" }).tier, TIER.NEVER);
+});
+
 // ── The answer is waited for until it is really there, and the trace is opened from it ──
 
 // The chat of the Microsoft Copilot Preview tab, as it was read: the sent message appears at once, a line "Thinking" (when there is one) comes a little later, the answer after that, and a numbered

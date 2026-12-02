@@ -266,6 +266,25 @@ test("a menu a picture left open is closed before the next step, and the page is
   }
 });
 
+test("a dialog that a recipe's picture left open and that only a new page closes does not stop the run: the next picture opens the page again, and every picture is taken (the second real run of 1.8.12 stopped two slots)", { skip, timeout: 240_000 }, async () => {
+  const scenario = await scenarioFor({ stuckKnowledgeDialog: true }, ["mc-create-agent", "mc-instructions", "mc-knowledge", "mc-preview-test"]);
+  const traceFile = path.join(scenario.home, "stuck-dialog-trace.log");
+  const trace = createTrace({ file: traceFile, terms: [], header: { test: "stuck dialog after a recipe picture" } });
+  try {
+    const out = await run(scenario, { trace });
+    const events = fs.readFileSync(traceFile, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    const left = events.filter((e) => e.event === "dialog-left-open");
+    assert.ok(left.length >= 1, "a picture of the dialog left it open");
+    assert.ok(left.every((e) => e.recovery === "next-shot" && e.overlays.some((line) => /^dialog:dialog:/.test(line))), "and the event names what stayed open: " + JSON.stringify(left));
+    assert.ok(events.some((e) => e.event === "overlay-left-open" && e.overlays.some((line) => /^dialog:/.test(line)) && Array.isArray(e.tried)), "the cleanup wrote what it found");
+    assert.ok(events.filter((e) => e.event === "page-recovery").length >= 1, "the page was opened again to close it");
+    assert.deepEqual(out.rows.filter((r) => r.cause === "run-stopped").map((r) => r.filename), [], "no picture was stopped by the leftover");
+    assert.equal(captured(out).length, out.rows.length, out.rows.map((r) => `${r.filename}:${r.status}:${r.cause || ""}`).join(", "));
+  } finally {
+    await scenario.close();
+  }
+});
+
 test("closing the browser mid-run pauses it, and the next run uses the same agent without making another", { skip }, async () => {
   const scenario = await scenarioFor();
   try {
