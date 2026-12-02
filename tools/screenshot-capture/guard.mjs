@@ -281,6 +281,7 @@ const isTestViewName = wordMatcher(["activity map", "show activity map", "open a
 // OBSERVED on a real Microsoft Copilot harness Preview tab (2026-12-02): under an answer, with Debug mode on, a button named by the number of steps ("1 item complete") opens the thinking trace
 // (buttons "Thought process", "Used tool: ..."). It shows what already happened, so it is a view of the test pane like the activity map. The plural is inferred, not observed.
 export const TRACE_TOGGLE_RE = /^\d+ items? complete$/;
+const DEBUG_MODE_RE = /^debug mode$/;
 // The only controls the switch to the classic experience may touch, by accessible name: the ellipsis, Open classic experience, Skip feedback, and the
 // older New experience switch. "Submit" and "Send feedback" are not in the list: the computer never submits feedback.
 const SWITCH_NAMES = new Set([...CLASSIC_SWITCH.menu.names, ...CLASSIC_SWITCH.item.names, ...CLASSIC_SWITCH.skipFeedback.names, ...CLASSIC_SWITCH.toggle.names].map((n) => normalizeControlName(n)).filter(Boolean));
@@ -375,7 +376,9 @@ export function describeControlForGate(element) {
   const onPreviewTab = previewTab && !dialog && !closest("nav, [role=navigation], [role=tablist], [role=menu], header, [role=banner]");
   // The Standard agent's Test panel is a card with the heading "Test your agent" (observed 2026-11-26): a control whose nearest heading says so is in it, whatever its markup.
   const inTestPane = landmarks.some((label) => chatPattern.test(label)) || chatPattern.test(String(closest("[data-testid],[id],[class]")?.getAttribute?.("data-testid") || "")) || onPreviewTab || (!dialog && chatPattern.test(section));
-  const name = labelOf(element) || (tag === "input" || tag === "textarea" ? "" : textOf(element)) || String(element.getAttribute?.("title") || "") || String(element.getAttribute?.("alt") || "") || String(element.getAttribute?.("placeholder") || "") || String(element.getAttribute?.("value") || "");
+  // A switch drawn as a checkbox input is named by its label element (OBSERVED 2026-12-02: the Preview tab's Debug mode switch has no aria-label); only a switch is read that way.
+  const switchLabel = explicitRole === "switch" && tag === "input" && element.labels ? [...element.labels].map((label) => textOf(label)).filter(Boolean).join(" ").slice(0, 160) : "";
+  const name = labelOf(element) || switchLabel || (tag === "input" || tag === "textarea" ? "" : textOf(element)) || String(element.getAttribute?.("title") || "") || String(element.getAttribute?.("alt") || "") || String(element.getAttribute?.("placeholder") || "") || String(element.getAttribute?.("value") || "");
   const link = closest("a, [href]");
   // The names of the buttons of the dialog the control is in: how an unsaved-changes prompt is told apart from every other dialog (it offers Close, Discard, and Cancel and nothing else).
   const dialogButtons = [];
@@ -480,6 +483,8 @@ export function classifyControl(desc, { action = "click", intent = "", product =
     if (!(role === "tab" || role === "radio")) return verdict(TIER.NEVER, "dialog-hazard", "This dialog is about something that must never be confirmed, so only Cancel or Close is used.");
   }
 
+  // The Preview tab's Debug mode switch (OBSERVED 2026-12-02: on at every page load, and not kept when it is switched off) is a view of the page, not a setting of the agent.
+  if (role === "switch" && !inDialog && names.some((n) => DEBUG_MODE_RE.test(n))) return verdict(TIER.TRY, "test-view", "Showing the debug trace beside an answer changes nothing in the agent.");
   // The test pane: a conversation that is not saved to the agent.
   if (!isText && !inDialog && (names.some(isTestViewName) || names.some((n) => TRACE_TOGGLE_RE.test(n)))) return verdict(TIER.TRY, "test-view", "Showing the activity map or the activity trace beside an answer changes nothing.");
   if (desc.inTestPane) {

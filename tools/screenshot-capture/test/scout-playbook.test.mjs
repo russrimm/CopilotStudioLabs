@@ -60,7 +60,9 @@ test("the Preview trace has the landmark the real page shows, and no recipe asks
   const trace = familyShowSteps({ automation: { family: "conversation", panel: "trace", landmarks: ["Thought process"] }, shot: shot("x"), harness: "microsoft-copilot", stage: "preview" });
   const open = trace.steps.find((s) => s.id === "panel-open");
   assert.deepEqual([open.optional, open.onlyIfOff, open.target.name], [true, true, "1 item complete"]);
-  assert.equal(open.findMs, 15_000, "the trace button was not on the real page 3 seconds after the answer finished, so it is waited for");
+  assert.equal(open.findMs, 8_000, "the first look is short: an answer with no steps has no trace button at all (see capture-reliability.test.mjs)");
+  const again = trace.steps.find((s) => s.id === "panel-open-again");
+  assert.deepEqual([again.optional, again.findMs], [undefined, 15_000], "after the second question the button is required, and waited for");
   const more = familyShowSteps({ automation: { family: "conversation", panel: "topic-trace", landmarks: ["Track between topics"] }, shot: shot("x"), harness: "standard", stage: "preview" });
   const moreStep = more.steps.find((s) => s.id === "panel-open");
   assert.deepEqual([moreStep.exact, moreStep.unique], [true, true], "the Test panel More is found by its exact name, and a second button with that name is never guessed (on the real page its nearest heading is Details, so a section cannot tell it apart)");

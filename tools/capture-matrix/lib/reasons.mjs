@@ -4,7 +4,7 @@
 // sentence written in the companion's source, never the names inside its quotation marks.
 
 import { BLOCKERS } from "../../screenshot-capture/walkthrough.mjs";
-import { CLASSIC_UNSEEN_SLOTS } from "../../screenshot-capture/scratch-recipes.mjs";
+import { CLASSIC_UNSEEN_SLOTS, TRACE_MISSING } from "../../screenshot-capture/scratch-recipes.mjs";
 import { AGENT_BUILDER_UNSEEN_SLOTS } from "../../screenshot-capture/recipes-builtin.mjs";
 import { REQUIREMENTS } from "../../screenshot-capture/targets.mjs";
 import { CAUSES } from "../../screenshot-capture/causes.mjs";
@@ -75,6 +75,8 @@ export const REASON_KEYS = Object.freeze([
   ["classic-menu-item-not-clicked", /could not click Open classic experience/i, "Open classic experience could not be clicked"],
   ["classic-switch-not-found", /could not find the ellipsis in the lower left/i, "The lower left switch was not found"],
   ["harness-not-proven", /could not (?:prove|tell) which harness|harness (?:was|could) not (?:be )?proven/i, "The harness could not be proven"],
+  // The Preview trace recipe stops, on purpose, when neither answer took steps (scratch-recipes.mjs TRACE_MISSING): the picture would not show the Thought process
+  ["trace-not-shown", lead(TRACE_MISSING), "The answers took no steps, so there was no trace button and the picture was not taken"],
   // Steps inside a recipe (executor.mjs, scratch.mjs)
   ["control-not-on-page", /was not on the page after waiting/i, "A control was not on the page in time"],
   ["control-ambiguous", /controls are named .* did not guess/i, "Several controls share a name"],

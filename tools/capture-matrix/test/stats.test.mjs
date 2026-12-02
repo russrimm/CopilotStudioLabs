@@ -240,6 +240,7 @@ test("failure sentences become short keys from a fixed list, and unknown sentenc
     "Set the instructions: The Edit Instructions button was not found on the agent's Overview page, so the instructions were not set.": "edit-instructions-missing",
     "The product showed a license prompt that the computer was not expecting, so it stopped instead of guessing.": "unexpected-prompt",
     "Name field was not on the page after waiting 7 seconds": "control-not-on-page",
+    "The answer took no steps, so there was no trace button to open and no Thought process to show.": "trace-not-shown",
     "The computer could not find a way to create an agent in this environment (x).": "create-control-not-found",
     "Copilot Studio did not open an environment for this account, so there is nowhere to build the practice agent.": "no-environment",
     "This screen is in another product (Power Automate, Teams, Microsoft Foundry, Visual Studio Code), not in the agent.": "stops-other-product",
