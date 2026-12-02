@@ -22,6 +22,7 @@ import { findTermsInText, checkTrainingLibrary, loadTrainingLibrary } from "../l
 import { findLabStepLeaks } from "../lib/lab-builder/training-guard.js";
 import { averageGrade } from "../lib/lab-builder/training-text.js";
 import { TRAINING_MINUTES, TRAINING_SCHEMA_VERSION, buildTrainingPlan, formatTrainingDuration } from "../lib/lab-builder/training-plan.js";
+import { learnLinksFor } from "../lib/lab-builder/training-slides.js";
 import { TRAINING_STATE_FILE, ensureGeneratedLabTrainingDecks, planDecks, readCachedTrainingDeck, renderTrainingDeckBuffer, writeFileAtomic } from "../lib/lab-builder/training-decks.js";
 import { renderTrainingDeck } from "../lib/lab-builder/training-pptx.js";
 import { checkPptxPackage } from "../../tools/lab-builder/lib/ooxml-strict.mjs";
@@ -255,6 +256,32 @@ test("regenerate-decks writes the decks to a new folder and leaves the lab alone
   const inPlace = run("--lab", labId, "--root", built.root, "--in-place");
   assert.equal(inPlace.status, 0, inPlace.stdout + inPlace.stderr);
   assert.ok(existsSync(join(outputDir, "training", TRAINING_STATE_FILE)), "--in-place refreshes the lab's own training folder");
+});
+
+test("a source link shows one clean sentence about its page or nothing, and a cover never shows filler for a subtitle", () => {
+  const topic = {
+    title: "Agent instructions",
+    docUrls: [],
+    learnTakeaways: [
+      { title: "Write agent instructions", url: "https://learn.microsoft.com/en-us/x/write", summary: "Write agent instructions Writing great instructions 1. ) in topic names that you use as tools." },
+      { title: "Use the design framework", url: "https://learn.microsoft.com/en-us/x/design", summary: "Use the design framework Building blocks of agent design." },
+      { title: "Configure agent details", url: "https://learn.microsoft.com/en-us/x/config", summary: "# Configure agent details ## Use Copilot to draft [a link](https://example.com)." },
+      { title: "Tune instructions", url: "https://learn.microsoft.com/en-us/x/tune", summary: "Well-written instructions help the agent stay on topic, respond in the right tone, and handle edge cases." },
+    ],
+  };
+  const links = learnLinksFor(topic, null);
+  assert.equal(links.length, 4);
+  assert.deepEqual(links.filter((l) => l.note).map((l) => l.title), ["Tune instructions"], "a snippet that repeats the title, carries a stray list number, or still has markdown is dropped");
+  assert.match(links.find((l) => l.note).note, /^Well-written instructions help the agent stay on topic/);
+  assert.equal(learnLinksFor({ ...topic, docUrls: ["https://learn.microsoft.com/x/write?view=foo#top"] }, null).length, 4, "the same page under another query or fragment is one link");
+
+  for (const [name, lab] of Object.entries(ctx.labs)) {
+    for (const deck of lab.decks) {
+      const subtitle = deck.spec.slides[0].body?.subtitle || "";
+      assert.doesNotMatch(subtitle, /^A plain-words introduction/, `${name} ${deck.descriptor.fileName}: no filler subtitle`);
+      assert.doesNotMatch(subtitle, /^(?:With|On|In|When|If|For|By|After|Before)\s[^,.]{4,60}$/, `${name} ${deck.descriptor.fileName}: the subtitle is a claim, not a lead-in clause`);
+    }
+  }
 });
 
 test("the AI writing path finds the prose on the slides, writes it back only while the source is unchanged, and never touches a title or a quiz", () => {

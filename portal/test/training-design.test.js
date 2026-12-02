@@ -529,6 +529,24 @@ test("no shape leaves the slide and no text box lands on another's text, in shor
   assert.ok(slides > 300, `${slides} slides checked`);
 });
 
+test("a slide with a single idea fills the room: the card runs down to the callout instead of leaving a gap", () => {
+  const gaps = [];
+  let checked = 0;
+  for (const deck of ctx.all) {
+    for (const s of slidesOf(deck)) {
+      if (s.spec.kind !== "needToKnow") continue;
+      const cards = named(s.shapes, /^Idea \d+ Stripe$/);
+      if (cards.length !== 1) continue;
+      checked += 1;
+      const bottom = cards[0].y + cards[0].cy;
+      const next = Math.min(...s.shapes.filter((x) => /^(Builds On|Words to Know)/.test(x.name)).map((x) => x.y), GRID.bottom);
+      if (next - bottom > inch(0.6)) gaps.push(`${deck.descriptor.key} slide ${s.number}: ${((next - bottom) / 914400).toFixed(2)} in`);
+    }
+  }
+  assert.deepEqual(gaps, []);
+  assert.ok(checked >= 1, `${checked} single-idea slides checked`);
+});
+
 // ── Fonts and bold ───────────────────────────────────────────────────────────
 
 test("a brand font does not make every run bold: headings are bold, body text is not (the renderRunXml fix)", () => {

@@ -144,18 +144,30 @@ function substitute(text, scenario, sample) {
 /** The same Learn page under a different locale, query, fragment, or trailing slash is one page. */
 const urlKey = (url) => String(url || "").toLowerCase().replace(/[?#].*$/, "").replace(/\/+$/, "").replace(/\/[a-z]{2}-[a-z]{2}\//, "/");
 
-function learnLinksFor(topic, brief) {
+export function learnLinksFor(topic, brief) {
   const links = [];
-  // What a page covers is its own summary from the Learn snapshot, one safe sentence of it. A summary that still carries
-  // markdown (a heading mark, a backtick, a link) is not prose, so it is left out.
-  const proseNote = (summary) => {
-    const sentence = slideSentences(summary, { limit: 1, maxWords: 26 })[0] || "";
-    return /[#`*[\]]|https?:/.test(sentence) ? "" : sentence;
+  // What a page covers is its own summary from the Learn snapshot: one clean sentence of it, or nothing. A snippet is never
+  // shown as a fragment, so a sentence that repeats the page title, carries a stray list number or bracket, or still has
+  // markdown in it is left out.
+  const summaries = new Map((topic.learnTakeaways || []).map((t) => [urlKey(t.url), t.summary]));
+  const proseNote = (summary, title) => {
+    const own = urlKey(title).replace(/[^a-z0-9]+/g, " ").trim();
+    for (const sentence of slideSentences(summary, { limit: 4, maxWords: 26 })) {
+      const flat = sentence.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      if (sentence.length < 40 || sentence.length > 190) continue;
+      if (/[#`*[\]]|https?:|\b\d+\.\s|\s\)|\(\s/.test(sentence)) continue;
+      if ((sentence.match(/\(/g) || []).length !== (sentence.match(/\)/g) || []).length) continue;
+      if (/^[a-z]/.test(sentence) || !/[.!?]$/.test(sentence)) continue;
+      if (own && (flat.startsWith(own) || flat.includes(` ${own} `))) continue;
+      return sentence;
+    }
+    return "";
   };
-  const notes = new Map((topic.learnTakeaways || []).map((t) => [urlKey(t.url), proseNote(t.summary)]));
   const add = (title, url) => {
     if (!url || !/^https:\/\/learn\.microsoft\.com\//i.test(url) || links.some((l) => urlKey(l.url) === urlKey(url))) return;
-    links.push({ title: plainText(title) || `Microsoft Learn: ${topic.title}`, url, ...(notes.get(urlKey(url)) ? { note: notes.get(urlKey(url)) } : {}) });
+    const shown = plainText(title) || `Microsoft Learn: ${topic.title}`;
+    const note = summaries.has(urlKey(url)) ? proseNote(summaries.get(urlKey(url)), shown) : "";
+    links.push({ title: shown, url, ...(note ? { note } : {}) });
   };
   for (const l of brief?.learn || []) add(l.title, l.url);
   for (const t of topic.learnTakeaways || []) add(t.title, t.url);
@@ -212,14 +224,16 @@ function longDate(iso) {
 
 const latestDate = (dates) => dates.filter(Boolean).sort().pop() || "";
 
+/** A clause that opens with "On the ..." or "When ..." is the lead-in to a claim, not the claim. */
+const LEAD_IN = /^(?:On|In|At|When|If|With|For|By|After|Before|Once|While|During|Because|Although|Using|From|Within|Under)\b/i;
+
 /** A sentence as a slide title: the whole sentence when it is short, its first clause when that is a claim of its own, otherwise "". */
 function claimTitle(text, max = 62) {
   const s = plainText(text).replace(/[.!?]+$/, "");
   if (!s) return "";
   if (s.length <= max) return s;
   const comma = s.search(/,\s/);
-  // A clause that opens with "On the ..." or "When ..." is the lead-in to a claim, not the claim.
-  return comma >= 24 && comma <= max && !/^(?:On|In|At|When|If|With|For|By|After|Before|Once|While|During|Because|Although|Using|From|Within|Under)\b/i.test(s) ? s.slice(0, comma) : "";
+  return comma >= 24 && comma <= max && !LEAD_IN.test(s) ? s.slice(0, comma) : "";
 }
 
 /** A title no longer than `max` characters: the first choice that fits, else the last. */
@@ -228,14 +242,17 @@ function fitTitle(options, max = 66) {
   return choices.find((t) => t.length <= max) || choices[choices.length - 1] || "";
 }
 
-/** One line for a cover subtitle: the first sentence that is short enough, else its first clause, else the fallback. Never cut mid-phrase. */
-function oneLiner(candidates, fallback, max = 110) {
+/**
+ * One line for a cover subtitle: the topic's own claim, as the first sentence that is short enough, else its first clause
+ * when that is a claim and not a lead-in. When the data has none the subtitle is left out ("" is the fallback), never filler.
+ */
+function oneLiner(candidates, fallback = "", max = 110) {
   for (const raw of candidates) {
     const first = (splitSentences(raw)[0] || "").replace(/[.!?]+$/, "");
     if (!first) continue;
     if (first.length <= max) return first;
     const comma = first.search(/,\s/);
-    if (comma >= 30 && comma <= max) return first.slice(0, comma);
+    if (comma >= 30 && comma <= max && !LEAD_IN.test(first)) return first.slice(0, comma);
   }
   return fallback;
 }
@@ -400,7 +417,7 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
         blockLabels.length >= 3 ? `Name its main parts: ${listFromLabels(blockLabels)}` : `Describe how it works from start to finish`,
         `Know when to use it, and what to check first`,
       ];
-  const subtitle = oneLiner([full ? brief.definition : "", featureLine, topic.summary], `A plain-words introduction to ${name}`);
+  const subtitle = oneLiner([full ? brief.definition : "", featureLine, topic.summary]);
   const pills = (full ? brief.blocks.slice(0, 5).map((b) => shortName(b.label, 22)) : [kindLabel, levelText]).filter(Boolean);
   if (!complete || standalone) {
     add({
@@ -790,7 +807,7 @@ export function buildFoundationsDeck(plan, foundation, { library = loadTrainingL
       id: "title",
       title: `Foundations: ${short}`,
       eyebrow: `FOUNDATIONS \u00b7 ${total} MINUTES`,
-      body: { subtitle: oneLiner([whatItIs, product?.summary || ""], `A plain-words introduction to ${name}`), tags: ["Start here", `${topics.length} topic${topics.length === 1 ? "" : "s"}`], outcomes: [], series: footerName(plan.labTitle, 64) },
+      body: { subtitle: oneLiner([whatItIs, product?.summary || ""]), tags: ["Start here", `${topics.length} topic${topics.length === 1 ? "" : "s"}`], outcomes: [], series: footerName(plan.labTitle, 64) },
       texts: [short, whatItIs],
     });
   }

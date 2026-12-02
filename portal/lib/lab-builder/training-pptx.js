@@ -602,6 +602,10 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 // ── Slide kinds ──────────────────────────────────────────────────────────────
 
+// The slide kinds of the reference standard (why, definition, needToKnow, blocks, flow, example, fit, know, terms, labCase,
+// demo, quiz, next, sources, agenda) are drawn by training-layouts.js, which installLayouts() below puts over the entries of
+// the same name here. Edit those layouts there. What stays here are the kinds only the foundations deck, the combined deck,
+// and the dividers use: adds, compare, fitHub, vocab, where, day, divider.
 const DRAW = {
   scenario(p, slide, body, ctx) {
     const { d } = p;

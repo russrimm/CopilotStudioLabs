@@ -191,7 +191,7 @@ export function installLayouts(DRAW, helpers) {
     const introH = introParas.length ? need(p, introParas, w) + inch(0.2) : 0;
     const paras = (it, s) => [p.head(it.head, s + 5, { color: d.accentText, after: 8, min: 16 }), p.para(it.text, s, { min: 12 })];
     const heightAt = (list, s) => list.reduce((sum, it) => sum + need(p, paras(it, s), inner) + inch(0.5), 0) + (list.length - 1) * GRID.gap;
-    const sizes = items.length <= 2 ? [24, 22, 20, 18, 17, 16, 15, 14] : LADDER;
+    const sizes = items.length === 1 ? [30, 28, 26, 24, 22, 20, 18, 17, 16, 15, 14] : items.length <= 2 ? [24, 22, 20, 18, 17, 16, 15, 14] : LADDER;
     const r = reserve(p, ctx, body.callout, "Builds On", 15, (bottom) => sizes.filter((s) => s <= 20).some((s) => heightAt(items, s) <= bottom - GRID.top - introH));
     // Rather than set text under 14 pt or on top of the words strip, drop the intro line, then the last ideas.
     let shown = items;
@@ -205,7 +205,7 @@ export function installLayouts(DRAW, helpers) {
     const avail = roomNow();
     const size = p.pickSize(sizes, (s) => heightAt(shown, s), avail);
     const base = shown.map((it) => need(p, paras(it, size), inner) + inch(0.5));
-    const extra = spread(avail - heightAt(shown, size), shown.length, inch(0.5));
+    const extra = spread(avail - heightAt(shown, size), shown.length, inch(shown.length === 1 ? 3.0 : 0.5));
     if (withIntro) p.text("Intro", GRID.margin, GRID.top, w, introH, introParas, { anchor: "ctr" });
     let y = GRID.top + (withIntro ? introH : 0);
     shown.forEach((it, i) => {
