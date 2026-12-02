@@ -207,11 +207,11 @@
         "instructions": [
           "Open the agent and select the **Preview** tab.",
           "Send a prompt that makes the agent use knowledge or a tool.",
-          "Open the activity trace for the response and capture the **Preview** tab with the trace and the **End user preview** toggle visible."
+          "Open the activity trace for the response and capture the **Preview** tab with the trace and the **Debug mode** switch visible."
         ],
         "callouts": [
           { "label": "Preview tab", "text": "Preview", "note": "Chat with the agent as you build it." },
-          { "label": "End user preview", "text": "End user preview", "note": "Switches between maker view and end user view." }
+          { "label": "Debug mode", "text": "Debug mode", "note": "Switches between maker view and end user view." }
         ]
       }
     ],

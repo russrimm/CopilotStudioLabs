@@ -4547,14 +4547,14 @@
         "Review the response, and open the activity trace to see the knowledge sources consulted, the tools invoked, and the reasoning steps.",
         "Select a source or tool chip in the trace to jump to that component on the Build tab.",
         "Rate a response with thumbs up or thumbs down, and add written feedback if you want.",
-        "Turn the End user preview toggle on to see the agent as end users see it, and turn it off to return to the maker view.",
+        "Turn Debug mode off to see the preview as end users see it, and turn it on again to return to the maker view with the reasoning card.",
         "Note the running estimated Copilot Credits total in the Preview chat after the test conversation.",
         "Open the conversation history and filter it by status, such as Failed or Completed, to review earlier test conversations."
       ],
       "instructions": [
         "Open the agent and select the Preview tab.",
         "Send a prompt that makes the agent use knowledge or a tool.",
-        "Open the activity trace for the response and capture the Preview tab with the trace and the End user preview toggle visible."
+        "Open the activity trace for the response and capture the Preview tab with the trace and the Debug mode switch visible."
       ],
       "callouts": [
         {
@@ -4565,8 +4565,8 @@
         },
         {
           "n": 2,
-          "label": "End user preview",
-          "text": "End user preview",
+          "label": "Debug mode",
+          "text": "Debug mode",
           "note": "Switches between maker view and end user view."
         }
       ]

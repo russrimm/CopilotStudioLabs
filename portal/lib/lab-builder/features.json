@@ -3131,7 +3131,7 @@
         "Review the response, and open the activity trace to see the knowledge sources consulted, the tools invoked, and the reasoning steps.",
         "Select a source or tool chip in the trace to jump to that component on the **Build** tab.",
         "Rate a response with thumbs up or thumbs down, and add written feedback if you want.",
-        "Turn the **End user preview** toggle on to see the agent as end users see it, and turn it off to return to the maker view.",
+        "Turn **Debug mode** off to see the preview as end users see it, and turn it on again to return to the maker view with the reasoning card.",
         "Note the running estimated Copilot Credits total in the **Preview** chat after the test conversation.",
         "Open the conversation history and filter it by status, such as **Failed** or **Completed**, to review earlier test conversations."
       ],
