@@ -18,7 +18,7 @@ import {
   allocateMinutes, claimOf, composeNotes, isWeakLine, leadSentences, minutesText, parseMinutes, parseTroubleItem, plainOf,
   sentencesOf, slideMarkdown, stepLead, uniqueTitle, wordCount,
 } from "./lab-deck-content.js";
-import { BODY_BOTTOM, CONTENT_W, GAP, MARGIN, callout, calloutNeed, cardNeed, codePanel, columns, coverMotif, isPanorama, labStyle, lead, numberCircle, para, pill, stackedCards, stripeCards } from "./lab-deck-kit.js";
+import { BODY_BOTTOM, CONTENT_W, GAP, MARGIN, callout, calloutNeed, cardNeed, codePanel, columns, coverMotif, isPanorama, labStyle, lead, numberCircle, para, pill, stackFits, stackedCards, stripeCards } from "./lab-deck-kit.js";
 
 const lettered = (i) => String.fromCharCode(97 + i);
 const dedupe = (list) => {
@@ -90,15 +90,21 @@ function planWalkthrough(g) {
     from = cut;
   }
   const out = [];
+  const fn = (s) => stepParagraphs(g, s, 15);
+  const heightEmu = 5000000 - 330000;
+  const wide = { widthEmu: CONTENT_W - 455000, heightEmu, comfortPt: 18, maxPerChunk: 6 };
+  const narrow = { widthEmu: 4500000 - 455000, heightEmu, comfortPt: 14, maxPerChunk: 5 };
   for (const seg of segments) {
-    const withPicture = seg.pictures.length > 0;
-    const chunks = B.packByFit(seg.steps, (s) => stepParagraphs(g, s, 15), {
-      widthEmu: (withPicture ? 4500000 : CONTENT_W) - 455000,
-      heightEmu: 5000000 - 330000,
-      comfortPt: withPicture ? 14 : 16,
-      maxPerChunk: withPicture ? 5 : 6,
-    });
-    chunks.forEach((chunk, i) => out.push({ steps: chunk, picture: i === chunks.length - 1 ? seg.pictures[0] || null : null, extraPictures: i === chunks.length - 1 ? seg.pictures.slice(1) : [] }));
+    if (!seg.pictures.length) {
+      for (const chunk of B.packByFit(seg.steps, fn, wide)) out.push({ steps: chunk, picture: null, extraPictures: [] });
+      continue;
+    }
+    // The last group of steps sits beside the figure that shows its result; the steps before it use the full width, so no slide is left half empty.
+    const beside = B.packByFit(seg.steps, fn, narrow);
+    const tail = beside[beside.length - 1];
+    const head = seg.steps.slice(0, seg.steps.length - tail.length);
+    if (head.length) for (const chunk of B.packByFit(head, fn, wide)) out.push({ steps: chunk, picture: null, extraPictures: [] });
+    out.push({ steps: tail, picture: seg.pictures[0], extraPictures: seg.pictures.slice(1) });
   }
   return out;
 }
@@ -157,15 +163,21 @@ function planSlides(g) {
 
   // Concept slides, each in the layout its content calls for.
   const terms = g.concepts;
-  if (terms.length >= 2) add({ id: "terms", kind: "terms", section: "How it works", badge: training.availabilityBadge || "Concepts", title: title(claimOf(terms[0], { maxWords: 10, maxChars: 62 }), "how it works"), data: { terms }, weight: 2 });
-  if (g.docs.length >= 1) add({ id: "docs", kind: "docs", section: "From Microsoft Learn", badge: "Microsoft Learn", title: title(claimOf(g.docs[0].text, { maxWords: 11, maxChars: 66 }), "from the documentation"), data: { docs: g.docs.slice(0, 3) } });
+  const termsPlanned = terms.length >= 2;
+  const noteDoc = termsPlanned && terms.length <= 3 && g.docs.length >= 1 ? g.docs[0] : null;
+  const docsLeft = noteDoc ? g.docs.slice(1) : g.docs;
+  if (termsPlanned) add({ id: "terms", kind: "terms", section: "How it works", badge: training.availabilityBadge || "Concepts", title: title(claimOf(terms[0], { maxWords: 10, maxChars: 62 }), "how it works"), data: { terms, docNote: noteDoc }, weight: 2 });
+  if (docsLeft.length >= 2 || (docsLeft.length === 1 && !termsPlanned)) add({ id: "docs", kind: "docs", section: "From Microsoft Learn", badge: "Microsoft Learn", title: title(claimOf(docsLeft[0].text, { maxWords: 11, maxChars: 66 }), "from the documentation"), data: { docs: docsLeft.slice(0, 3) } });
   const cmp = comparisonRows(g);
   if (cmp) add({ id: "compare", kind: "compare", section: "Compare", badge: `${cmp.otherName}`, title: title(`${cmp.thisName} compared with the ${cmp.otherName} harness`.slice(0, 120), "compared"), data: { cmp } });
   else if (training.surfaceComparisons?.rows?.length >= 2) {
     const rows = training.surfaceComparisons.rows.slice(0, 5).map((r) => r.map((c) => slideMarkdown(c)));
     add({ id: "compare", kind: "compare", section: "Compare", badge: "Across harnesses", title: title(`${claimOf(training.surfaceComparisons.conceptTitle || topic, { maxWords: 7, maxChars: 40 })} across Microsoft AI surfaces`, "surfaces"), data: { cmp: { headers: ["Surface", "Terminology and support", "How it works and key limits"], rows, limits: [], colRatios: [0.2, 0.28, 0.52] } } });
   }
-  if (g.practices.length >= 1 && g.avoid.length >= 1) add({ id: "doavoid", kind: "doavoid", section: "Best practices", badge: "Do and avoid", title: title(claimOf(g.practices[0], { maxWords: 10, maxChars: 62 }), "best practice"), data: { practices: g.practices, avoid: g.avoid } });
+  const sameStart = (a, b) => plainOf(a).toLowerCase().slice(0, 50) === plainOf(b).toLowerCase().slice(0, 50);
+  const practices = g.practices.filter((p) => !terms.some((t) => sameStart(t, p)));
+  const doAvoidPlanned = practices.length >= 1 && g.avoid.length >= 1 && practices.length + g.avoid.length >= 4;
+  if (doAvoidPlanned) add({ id: "doavoid", kind: "doavoid", section: "Best practices", badge: "Do and avoid", title: title(claimOf(practices[0], { maxWords: 10, maxChars: 62 }), "best practice"), data: { practices, avoid: g.avoid } });
   for (const [i, tbl] of parsed.tables.entries()) {
     add({ id: `table${i}`, kind: "table", section: "Reference", badge: "Reference", title: title(claimOf(tbl.title, { maxWords: 9, maxChars: 56 }), "reference values"), data: { tbl } });
   }
@@ -193,13 +205,13 @@ function planSlides(g) {
 
   // Check your work, troubleshooting, and pitfalls.
   const symptoms = g.troubleParsed.filter((t) => t.kind === "symptom");
-  const usesWarn = g.practices.length >= 1 && g.avoid.length >= 1;
+  const usesWarn = doAvoidPlanned;
   const pitfalls = g.troubleParsed.filter((t) => t.kind === "watch" || t.kind === "tip" || (t.kind === "warn" && !usesWarn));
-  if (g.checks.length) add({ id: "check", kind: "check", section: "Check your work", badge: "Check", title: title(`Check your work: ${claimOf(g.checks[0], { maxWords: 9, maxChars: 56 })}`, "confirm"), data: { checks: g.checks, symptoms, expected: tidy(parsed.expectedResults.length ? parsed.expectedResults : training.expectedResults) } });
-  if (pitfalls.length >= 2 || (!g.checks.length && g.troubleParsed.length)) {
-    const list = pitfalls.length ? pitfalls : g.troubleParsed;
-    const countWord = ["", "One", "Two", "Three", "Four", "Five", "Six"][Math.min(list.length, 6)] || String(list.length);
-    add({ id: "pitfalls", kind: "pitfalls", section: "Pitfalls", badge: "Watch for", title: title(`${countWord} pitfalls to watch for in ${topic}`, "pitfalls"), data: { pitfalls: list } });
+  if (g.checks.length) add({ id: "check", kind: "check", section: "Check your work", badge: "Check", title: title(`Check your work: ${claimOf(g.checks[0], { maxWords: 9, maxChars: 56 })}`, "confirm"), data: { checks: g.checks, expected: tidy(parsed.expectedResults.length ? parsed.expectedResults : training.expectedResults) } });
+  if (symptoms.length || pitfalls.length) {
+    const countWord = ["", "One", "Two", "Three", "Four", "Five", "Six"][Math.min(pitfalls.length, 6)] || String(pitfalls.length);
+    const heading = symptoms.length ? `Troubleshooting: ${claimOf(symptoms[0].lead.replace(/^["“]|["”]$/g, ""), { maxWords: 9, maxChars: 56 })}` : `${countWord} pitfalls to watch for in ${topic}`;
+    add({ id: "trouble", kind: "trouble", section: "Troubleshooting", badge: "Fix it fast", title: title(heading, "troubleshooting"), data: { symptoms, pitfalls: pitfalls.slice(0, 3) } });
   }
 
   // Knowledge check: three questions to a slide while they fit.
@@ -231,9 +243,17 @@ function drawWhy(slide, g, e, ctx) {
   const leftCx = 6050000;
   const rightX = MARGIN + leftCx + GAP;
   const rightCx = CONTENT_W - leftCx - GAP;
-  const h1 = callout(slide, { x: MARGIN, y: T, cx: leftCx, cy: 2300000, label: "Why it matters:", text: leadSentences(g.why, 360), toneHex: g.style.brand, maxBodyPt: 18, name: "Why It Matters Callout" });
   const outcomes = ctx.outcomes.map((o, i) => para(o, { prefix: `${i + 1}  `, prefixColorHex: g.style.primary, sizePt: 14, spaceAfterPt: 9 }));
-  stripeCards(slide, [{ name: "Outcomes Card", heading: "By the end you can", x: MARGIN, y: T + h1 + GAP, cx: leftCx, cy: BODY_BOTTOM - T - h1 - GAP, maxBodyPt: 17, stripeHex: g.style.emphasis, paragraphs: outcomes }]);
+  const outSpec = { name: "Outcomes Card", heading: "By the end you can", x: MARGIN, cx: leftCx, maxBodyPt: 17, stripeHex: g.style.emphasis, paragraphs: outcomes };
+  // The callout takes what the outcomes do not need, so both read at a size a room can see; a long reason gives way sentence by sentence.
+  const needOut = cardNeed(outSpec, 14);
+  const whyText = [360, 280, 200, 140].map((c) => leadSentences(g.why, c)).find((t) => calloutNeed({ label: "Why it matters:", text: t, cx: leftCx, pt: 14 }) + needOut + GAP <= availH(slide)) || leadSentences(g.why, 140);
+  // A wide brand font can leave too little room: the callout keeps what it needs at 13 pt and the outcomes give way last-first.
+  const whyNeed = calloutNeed({ label: "Why it matters:", text: whyText, cx: leftCx, pt: 13 }) + 40000;
+  while (outcomes.length > 2 && cardNeed({ ...outSpec, paragraphs: outcomes }, 13) + whyNeed + GAP > availH(slide)) outcomes.pop();
+  const calloutCy = Math.max(whyNeed, Math.min(2300000, availH(slide) - cardNeed({ ...outSpec, paragraphs: outcomes }, 14) - GAP));
+  const h1 = callout(slide, { x: MARGIN, y: T, cx: leftCx, cy: calloutCy, label: "Why it matters:", text: whyText, toneHex: g.style.brand, maxBodyPt: 18, name: "Why It Matters Callout" });
+  stripeCards(slide, [{ ...outSpec, y: T + h1 + GAP, cy: BODY_BOTTOM - T - h1 - GAP }]);
   const rows = ctx.blocks.map((b) => [b.name, minutesText(b.minutes).replace(" min", "")]);
   const tableH = slide.addTable({ x: rightX, y: T, cx: rightCx, headers: ["Block", "Min"], rows, colRatios: [0.8, 0.2], maxCy: availH(slide) - 520000, alt: `Plan table: ${ctx.blocks.map((b) => `${b.name} ${b.minutes} minutes`).join("; ")}.` });
   slide.addShape({ name: "Plan Total", x: rightX, y: T + tableH + 90000, cx: rightCx, cy: 380000, insets: { l: 0, t: 0, r: 91440, b: 0 }, paragraphs: [{ text: `Total: ${ctx.total} minutes`, sizePt: 15, bold: true, colorHex: g.style.primaryDark, font: B.currentFonts().heading, align: "r" }] });
@@ -250,9 +270,12 @@ function drawAgenda(slide, g, e, ctx) {
   const showDetail = rh >= 700000 && rows.every((r) => !r.detail || B.measureStackEmu([{ text: r.name, sizePt: 15, bold: true, font: B.currentFonts().heading, spaceAfterPt: 2 }, { markdown: r.detail, sizePt: 13, spaceAfterPt: 0 }], nameW) <= rh - 70000);
   rows.forEach((row, i) => {
     const y = T + i * (rh + rowGap);
+    const paragraphs = [{ text: row.name, sizePt: 15, bold: true, isHeading: true, colorHex: B.COLORS.ink, font: B.currentFonts().heading, spaceAfterPt: showDetail ? 2 : 0 }, ...(showDetail && row.detail ? [{ markdown: row.detail, sizePt: 13, colorHex: B.COLORS.body, spaceAfterPt: 0 }] : [])];
+    const textH = B.measureStackEmu(paragraphs, nameW);
+    const pad = Math.max(30000, Math.floor((rh - textH) / 2));
     slide.addCards([{
-      name: "Agenda Row", x: MARGIN, y, cx: CONTENT_W - pillW - GAP, cy: rh, maxBodyPt: 16, anchor: "ctr", insets: { l: 820000, t: 30000, r: 150000, b: 30000 },
-      paragraphs: [{ text: row.name, sizePt: 15, bold: true, isHeading: true, colorHex: B.COLORS.ink, font: B.currentFonts().heading, spaceAfterPt: showDetail ? 2 : 0 }, ...(showDetail && row.detail ? [{ markdown: row.detail, sizePt: 13, colorHex: B.COLORS.body, spaceAfterPt: 0 }] : [])],
+      name: "Agenda Row", x: MARGIN, y, cx: CONTENT_W - pillW - GAP, cy: rh, maxBodyPt: 16, anchor: "t", insets: { l: 820000, t: pad, r: 150000, b: pad },
+      paragraphs,
     }]);
     numberCircle(slide, g.deck, { x: MARGIN + 230000, y: y + Math.floor((rh - 400000) / 2), d: 400000, n: i + 1 });
     pill(slide, { name: "Minute Pill", x: MARGIN + CONTENT_W - pillW, y: y + Math.floor((rh - 340000) / 2), cx: pillW, cy: 340000, text: minutesText(row.minutes), fillHex: g.style.tint, textHex: g.style.primaryDark, borderHex: g.style.border });
@@ -262,9 +285,13 @@ function drawAgenda(slide, g, e, ctx) {
 
 function drawTerms(slide, g, e) {
   const terms = e.data.terms;
+  const note = e.data.docNote;
+  const noteText = note ? `${leadSentences(note.text, 240)}${note.url ? ` [Read it on Microsoft Learn](${note.url})` : ""}` : "";
+  const noteH = note ? calloutNeed({ label: "From Microsoft Learn:", text: noteText, cx: CONTENT_W, pt: 15 }) + 40000 : 0;
+  const avail = availH(slide) - (note ? noteH + GAP : 0);
   const grid = terms.length === 4;
   const cols = columns(MARGIN, CONTENT_W, grid ? 2 : terms.length);
-  const rowH = grid ? Math.floor((availH(slide) - GAP) / 2) : availH(slide);
+  const rowH = grid ? Math.floor((avail - GAP) / 2) : avail;
   const specs = terms.map((t, i) => {
     const m = t.match(/^([^:]{4,70}):\s+(.+)$/);
     const paragraphs = m
@@ -273,9 +300,16 @@ function drawTerms(slide, g, e) {
     const col = grid ? cols[i % 2] : cols[i];
     return { name: "Term Card", x: col.x, y: slide.top + (grid ? Math.floor(i / 2) * (rowH + GAP) : 0), cx: col.cx, cy: rowH, maxBodyPt: 20, stripeHex: i % 2 ? g.style.emphasis : g.style.brand, paragraphs };
   });
-  if (!grid) return void stripeCards(slide, specs);
-  stripeCards(slide, specs.slice(0, 2));
-  stripeCards(slide, specs.slice(2));
+  // One text size across the cards: the largest the longest card fits at.
+  const pt = Math.min(...specs.map((s) => slide.cardBodyPt(s)));
+  const heights = grid
+    ? [...stripeCards(slide, specs.slice(0, 2).map((s) => ({ ...s, maxBodyPt: pt }))), ...stripeCards(slide, specs.slice(2).map((s) => ({ ...s, maxBodyPt: pt })))]
+    : stripeCards(slide, specs.map((s) => ({ ...s, maxBodyPt: pt })));
+  if (note) {
+    const bottom = grid ? slide.top + Math.max(heights[0], heights[1]) + GAP + Math.max(heights[2], heights[3]) : slide.top + Math.max(...heights);
+    const y = bottom + GAP;
+    callout(slide, { x: MARGIN, y, cx: CONTENT_W, cy: BODY_BOTTOM - y, label: "From Microsoft Learn:", text: noteText, toneHex: g.style.emphasis, maxBodyPt: 17, name: "Docs Callout" });
+  }
 }
 
 function drawDocs(slide, g, e) {
@@ -288,14 +322,23 @@ function drawDocs(slide, g, e) {
   const rightX = MARGIN + leftCx + GAP;
   const rightCx = CONTENT_W - leftCx - GAP;
   const each = Math.floor((availH(slide) - (rest.length - 1) * GAP) / rest.length);
-  stripeCards(slide, rest.map((d, i) => ({ name: "Docs Card", heading: d.title, x: rightX, y: T + i * (each + GAP), cx: rightCx, cy: each, maxBodyPt: 16, stripeHex: g.style.brand, paragraphs: [body(leadSentences(d.text, 200), { sizePt: 14, spaceAfterPt: 8 }), linkLine(d)].filter(Boolean) })));
+  const specFor = (d, i, chars) => ({ name: "Docs Card", heading: d.title, x: rightX, y: T + i * (each + GAP), cx: rightCx, cy: each, maxBodyPt: 16, stripeHex: g.style.brand, paragraphs: [body(leadSentences(d.text, chars), { sizePt: 14, spaceAfterPt: 8 }), linkLine(d)].filter(Boolean) });
+  // The side cards carry as many whole sentences as fit at 13 pt or more (a wide brand font fits fewer).
+  const chars = [200, 150, 110, 70].find((c) => rest.every((d, i) => cardNeed(specFor(d, i, c), 13) <= each));
+  if (chars) {
+    stripeCards(slide, rest.map((d, i) => specFor(d, i, chars)));
+  } else {
+    // Even the shortest side cards do not fit in a wide font: one side card takes the whole column.
+    const whole = { ...specFor(rest[0], 0, 110), cy: availH(slide) };
+    stripeCards(slide, [whole]);
+  }
 }
 
 function drawCompare(slide, g, e) {
   const { cmp } = e.data;
   const T = slide.top;
   const hasLimits = cmp.limits?.length;
-  const tableH = slide.addTable({ x: MARGIN, y: T, cx: CONTENT_W, headers: cmp.headers, rows: cmp.rows, colRatios: cmp.colRatios || [0.18, 0.41, 0.41], maxCy: availH(slide) - (hasLimits ? 1250000 : 300000), cellMaxChars: 600, alt: `Comparison table with columns ${cmp.headers.filter(Boolean).join(", ")}.` });
+  const tableH = slide.addTable({ x: MARGIN, y: T, cx: CONTENT_W, headers: cmp.headers, rows: cmp.rows, colRatios: cmp.colRatios || [0.18, 0.41, 0.41], maxCy: availH(slide) - (hasLimits ? 1250000 : 300000), cellMaxChars: 600, sizes: [18, 17, 16, 15, 14, 13, 12], minRowEmu: 560000, alt: `Comparison table with columns ${cmp.headers.filter(Boolean).join(", ")}.` });
   if (hasLimits) callout(slide, { x: MARGIN, y: T + tableH + GAP, cx: CONTENT_W, cy: BODY_BOTTOM - T - tableH - GAP, label: "Heads-up:", text: cmp.limits.join(" "), toneHex: g.style.watch, maxBodyPt: 16, name: "Limits Callout" });
 }
 
@@ -342,8 +385,9 @@ function drawWalk(slide, g, e) {
     return;
   }
   const wide = expected.length ? 6900000 : CONTENT_W;
-  const [h] = stripeCards(slide, [{ name: "Walkthrough Steps", x: MARGIN, y: T, cx: wide, cy: availH(slide), minCy: 3000000, maxBodyPt: 18, stripeHex: g.style.brand, paragraphs: stepParas(16) }]);
-  if (expected.length) expectedCallout(MARGIN + wide + GAP, T, CONTENT_W - wide - GAP, Math.max(h, 2200000));
+  // Each step is its own striped row, so a slide of a few steps is filled rather than left half empty.
+  stackedCards(slide, steps.map((s) => ({ name: "Walkthrough Steps", x: MARGIN, cx: wide, stripeHex: g.style.brand, paragraphs: stepParagraphs(g, s, 16) })), { y: T, avail: availH(slide), gap: 110000, maxPt: 20 });
+  if (expected.length) expectedCallout(MARGIN + wide + GAP, T, CONTENT_W - wide - GAP, Math.min(availH(slide), Math.max(2600000, calloutNeed({ label: "What you should see:", text: expectedText, cx: CONTENT_W - wide - GAP, pt: 13 }) + 60000)));
 }
 
 function drawFigure(slide, g, e) {
@@ -373,6 +417,10 @@ function drawPrompt(slide, g, e) {
   const cards = [];
   if (snip.intro) cards.push({ label: "How to use it:", text: endSentence(slideMarkdown(snip.intro).replace(/:\s*$/, "")), toneHex: g.style.brand, name: "Prompt Use Callout" });
   if (used) cards.push({ label: `Used in step ${used.number}:`, text: slideMarkdown(used.text), toneHex: g.style.emphasis, name: "Prompt Step Callout" });
+  if (g.parsed.inYourScenario) cards.push({ label: "In your scenario:", text: slideMarkdown(g.parsed.inYourScenario), toneHex: g.style.do, name: "Prompt Scenario Callout" });
+  // A callout that cannot be set at 13 pt or more in the room under the prompt is left out of the slide (it stays in the notes).
+  const roomBelow = BODY_BOTTOM - (T + h + GAP);
+  while (cards.length > 1 && cards.some((c) => calloutNeed({ label: c.label, text: c.text, cx: columns(MARGIN, CONTENT_W, cards.length)[0].cx, pt: 13 }) > roomBelow)) cards.pop();
   if (long) {
     const y = T + h + GAP;
     const cols = columns(MARGIN, CONTENT_W, Math.max(1, cards.length));
@@ -387,44 +435,45 @@ function drawPrompt(slide, g, e) {
 }
 
 function drawCheck(slide, g, e) {
-  const { checks, symptoms, expected } = e.data;
+  const { checks, expected } = e.data;
   const T = slide.top;
-  const hasTable = symptoms.length > 0;
-  const leftCx = hasTable ? 4700000 : 6300000;
-  const [h] = stripeCards(slide, [{ name: "Check Your Work Card", heading: "Check your work", headingColorHex: g.style.do, x: MARGIN, y: T, cx: leftCx, cy: availH(slide), minCy: 2400000, maxBodyPt: 19, stripeHex: g.style.do, fillHex: B.blendHex(g.style.do, "FFFFFF", 0.94), borderHex: B.blendHex(g.style.do, "FFFFFF", 0.75), paragraphs: checks.map((c) => para(c, { sizePt: 14, bulletChar: "☐", bulletColorHex: g.style.do, spaceAfterPt: 10 })) }]);
-  const rightX = MARGIN + leftCx + GAP;
-  const rightCx = CONTENT_W - leftCx - GAP;
-  // "What you should see" is shown with as many of its lines as fit at 13 pt or more; a callout that cannot fit is left to the walkthrough.
-  const fitExpected = (room, cx) => {
-    for (const n of [2, 1]) {
-      const text = expected.slice(0, n).join(" ");
-      if (text && calloutNeed({ label: "What you should see:", text, cx, pt: 13 }) <= room) return text;
-    }
-    return "";
-  };
-  if (hasTable) {
-    const rows = symptoms.map((s) => [plainOf(s.lead) || "Something is off", slideMarkdown(s.body)]);
-    const tableH = slide.addTable({ x: rightX, y: T, cx: rightCx, headers: ["If this happens", "Do this"], rows, colRatios: [0.4, 0.6], maxCy: availH(slide), cellMaxChars: 600, alt: `Troubleshooting table: ${symptoms.length} symptoms and their fixes.` });
-    const room = BODY_BOTTOM - T - tableH - GAP;
-    const text = fitExpected(room, rightCx);
-    if (text) callout(slide, { x: rightX, y: T + tableH + GAP, cx: rightCx, cy: room, label: "What you should see:", text, toneHex: g.style.brand, maxBodyPt: 15, name: "Expected Callout" });
-  } else if (expected.length) {
-    const text = fitExpected(Math.max(h, 2400000), rightCx);
-    if (text) callout(slide, { x: rightX, y: T, cx: rightCx, cy: Math.max(h, 2400000), label: "What you should see:", text, toneHex: g.style.brand, maxBodyPt: 18, name: "Expected Callout" });
-  }
+  const specs = checks.map((c) => ({
+    name: "Check Your Work Card", x: MARGIN, cx: CONTENT_W, stripeHex: g.style.do, fillHex: B.blendHex(g.style.do, "FFFFFF", 0.94), borderHex: B.blendHex(g.style.do, "FFFFFF", 0.75),
+    paragraphs: [para(c, { sizePt: 15, bulletChar: "☐", bulletColorHex: g.style.do, spaceAfterPt: 0 })],
+  }));
+  // "What you should see" goes under the checks, with as many of its lines as fit at 14 pt or more.
+  const lines = [2, 1].map((n) => expected.slice(0, n).join(" ")).filter(Boolean);
+  const calloutRoom = lines.length ? Math.min(2000000, Math.floor(availH(slide) * 0.4)) : 0;
+  const fits = (t) => calloutNeed({ label: "What you should see:", text: t, cx: CONTENT_W, pt: 14 }) <= calloutRoom;
+  const text = lines.find(fits) || "";
+  const checksAvail = availH(slide) - (text ? calloutRoom + GAP : 0);
+  stackedCards(slide, specs, { y: T, avail: checksAvail, gap: 110000, maxPt: 20, spareCap: 0.3 });
+  if (text) callout(slide, { x: MARGIN, y: BODY_BOTTOM - calloutRoom, cx: CONTENT_W, cy: calloutRoom, label: "What you should see:", text, toneHex: g.style.brand, maxBodyPt: 20, name: "Expected Callout" });
 }
 
-function drawPitfalls(slide, g, e) {
-  const items = e.data.pitfalls.slice(0, 6);
-  const perRow = items.length <= 3 ? items.length : items.length === 4 ? 2 : 3;
-  const rows = Math.ceil(items.length / perRow);
-  const rowH = Math.floor((availH(slide) - (rows - 1) * GAP) / rows);
-  const cols = columns(MARGIN, CONTENT_W, perRow);
-  const specs = items.map((it, i) => ({
-    name: "Pitfall Card", heading: it.lead || "Watch for this", headingColorHex: g.style.watch, x: cols[i % perRow].x, y: slide.top + Math.floor(i / perRow) * (rowH + GAP), cx: cols[i % perRow].cx, cy: rowH, maxBodyPt: 20, stripeHex: g.style.watch,
-    paragraphs: [body(it.body, { sizePt: 14, spaceAfterPt: 0 })],
-  }));
-  for (let r = 0; r < rows; r += 1) stripeCards(slide, specs.slice(r * perRow, (r + 1) * perRow));
+function drawTrouble(slide, g, e) {
+  const { symptoms, pitfalls } = e.data;
+  const T = slide.top;
+  let y = T;
+  if (symptoms.length) {
+    const rows = symptoms.map((s) => [plainOf(s.lead) || "Something is off", slideMarkdown(s.body)]);
+    const room = pitfalls.length ? Math.floor(availH(slide) * 0.5) : availH(slide);
+    const minRow = Math.min(800000, Math.floor(room / (rows.length + 1.4)));
+    const tableH = slide.addTable({ x: MARGIN, y, cx: CONTENT_W, headers: ["If this happens", "Do this"], rows, colRatios: [0.38, 0.62], maxCy: room, cellMaxChars: 600, sizes: [18, 17, 16, 15, 14, 13, 12], minRowEmu: minRow, alt: `Troubleshooting table: ${symptoms.length} symptoms and their fixes.` });
+    y += tableH + GAP;
+  }
+  if (!pitfalls.length) return;
+  const room = BODY_BOTTOM - y;
+  const build = (items) => {
+    const cols = columns(MARGIN, CONTENT_W, items.length);
+    return items.map((it, i) => ({ name: "Pitfall Card", heading: it.lead || "Watch for this", headingColorHex: g.style.watch, x: cols[i].x, y, cx: cols[i].cx, cy: room, maxBodyPt: 20, stripeHex: g.style.watch, paragraphs: [body(it.body, { sizePt: 14, spaceAfterPt: 0 })] }));
+  };
+  // A pitfall that cannot be set at 13 pt or more in the room left is dropped from the slide (it stays in the speaker notes).
+  const list = [...pitfalls];
+  while (list.length > 1 && Math.max(...build(list).map((s) => cardNeed(s, 13))) > room) list.pop();
+  const specs = build(list);
+  const pt = Math.min(...specs.map((s) => slide.cardBodyPt(s)));
+  stripeCards(slide, specs.map((s) => ({ ...s, maxBodyPt: pt })));
 }
 
 function drawQuiz(slide, g, e) {
@@ -487,25 +536,45 @@ function sourceList(g) {
   return out;
 }
 
-/** The sources in two columns per slide, as many per slide as fit at 13 pt, so no link is cut or shrunk. */
+/** The sources in rows (up to six) or in two columns per slide, as many per slide as fit at 13 pt, so no link is cut or shrunk. */
 function paginateSources(list) {
+  const rowSpecsOf = (items) => items.map((s) => ({ x: MARGIN, cx: CONTENT_W, paragraphs: [{ markdown: `[${plainOf(s.title)}](${s.url})`, sizePt: 16, isHeading: true, spaceAfterPt: 3 }, { text: s.url, sizePt: 14, font: B.currentFonts().code, spaceAfterPt: 0 }] }));
+  const rowAvail = BODY_BOTTOM - 1180000 - 900000 - GAP;
+  if (list.length <= 5 && stackFits(rowSpecsOf(list), { avail: rowAvail, gap: 100000 })) return [{ rows: list, cols: null }];
   const colW = Math.floor((CONTENT_W - GAP) / 2) - 265000 - 190000;
   const colH = BODY_BOTTOM - 1180000 - 900000 - GAP - 300000;
   const code = B.currentFonts().code;
-  const heightOf = (s) => B.measureStackEmu([{ markdown: `[${plainOf(s.title)}](${s.url})`, sizePt: 13, spaceAfterPt: 1 }, { text: s.url, sizePt: 12, font: code, spaceAfterPt: 9 }], colW);
+  const heightOf = (s) => Math.round(1.08 * B.measureStackEmu([{ markdown: `[${plainOf(s.title)}](${s.url})`, sizePt: 13, spaceAfterPt: 1 }, { text: s.url, sizePt: 12, font: code, spaceAfterPt: 9 }], colW));
+  const heights = list.map(heightOf);
+  const total = heights.reduce((a, b) => a + b, 0);
+  // Balanced: the same number of pages as needed, each page and column filled toward an equal share.
+  const pageCount = Math.max(1, Math.ceil(total / (2 * colH)));
+  const target = Math.min(colH, Math.ceil(total / (2 * pageCount) * 1.1));
   const pages = [];
   let page = null;
-  for (const item of list) {
-    const h = heightOf(item);
-    if (!page || (page.used[0] + h > colH && page.used[1] + h > colH)) {
+  list.forEach((item, i) => {
+    const h = heights[i];
+    if (!page) {
       page = { cols: [[], []], used: [0, 0] };
       pages.push(page);
     }
-    const col = page.used[0] + h <= colH ? 0 : 1;
+    let col = page.used[0] + h <= target || page.cols[0].length === 0 ? 0 : 1;
+    if (col === 1 && page.used[1] + h > target && page.cols[1].length && pages.length < pageCount) {
+      page = { cols: [[], []], used: [0, 0] };
+      pages.push(page);
+      col = 0;
+    } else if (col === 1 && page.used[1] + h > colH) {
+      page = { cols: [[], []], used: [0, 0] };
+      pages.push(page);
+      col = 0;
+    }
     page.cols[col].push(item);
     page.used[col] += h;
-  }
-  return pages.map((p) => p.cols);
+  });
+  return pages.map((p) => {
+    const items = p.cols.flat();
+    return items.length <= 5 && stackFits(rowSpecsOf(items), { avail: rowAvail, gap: 100000 }) ? { rows: items, cols: null } : { rows: null, cols: p.cols };
+  });
 }
 
 function drawSources(slide, g, e) {
@@ -514,17 +583,19 @@ function drawSources(slide, g, e) {
     ? `Validated against Microsoft Learn on ${g.parsed.validatedOn}. Features marked Preview can change, so check Learn before you teach it.`
     : "Check Microsoft Learn for the latest wording. Features marked Preview can change, so check Learn before you teach it.";
   const calloutH = 900000;
-  const cols = columns(MARGIN, CONTENT_W, 2);
-  e.data.page.forEach((items, i) => {
-    if (!items.length) return;
-    stripeCards(slide, [{
-      name: "Sources Card", x: cols[i].x, y: T, cx: cols[i].cx, cy: BODY_BOTTOM - T - calloutH - GAP, maxBodyPt: 15, stripeHex: g.style.brand,
-      paragraphs: items.flatMap((s) => [
-        { markdown: `[${plainOf(s.title)}](${s.url})`, sizePt: 13, bold: false, colorHex: B.COLORS.body, spaceAfterPt: 1 },
-        { runs: [{ text: s.url, url: s.url, sizePt: 12, colorHex: B.COLORS.muted, font: B.currentFonts().code }], font: B.currentFonts().code, sizePt: 12, minPt: 12, spaceAfterPt: 9 },
-      ]),
-    }]);
-  });
+  const code = B.currentFonts().code;
+  const link = (s, pt) => ({ markdown: `[${plainOf(s.title)}](${s.url})`, sizePt: pt, colorHex: B.COLORS.body, spaceAfterPt: 1 });
+  const urlLine = (s, pt, after) => ({ runs: [{ text: s.url, url: s.url, sizePt: pt, colorHex: B.COLORS.muted, font: code }], font: code, sizePt: pt, minPt: 12, spaceAfterPt: after });
+  if (e.data.page.rows) {
+    const specs = e.data.page.rows.map((s) => ({ name: "Source Card", x: MARGIN, cx: CONTENT_W, stripeHex: g.style.brand, paragraphs: [{ ...link(s, 16), isHeading: true, spaceAfterPt: 3 }, urlLine(s, 14, 0)] }));
+    stackedCards(slide, specs, { y: T, avail: BODY_BOTTOM - T - calloutH - GAP, gap: 100000, maxPt: 20, spareCap: specs.length <= 2 ? 2.2 : 0.5 });
+  } else {
+    const cols = columns(MARGIN, CONTENT_W, 2);
+    e.data.page.cols.forEach((items, i) => {
+      if (!items.length) return;
+      stripeCards(slide, [{ name: "Sources Card", x: cols[i].x, y: T, cx: cols[i].cx, cy: BODY_BOTTOM - T - calloutH - GAP, maxBodyPt: 15, stripeHex: g.style.brand, paragraphs: items.flatMap((s) => [link(s, 13), urlLine(s, 12, 9)]) }]);
+    });
+  }
   callout(slide, { x: MARGIN, y: BODY_BOTTOM - calloutH, cx: CONTENT_W, cy: calloutH, label: "Accuracy notes:", text: accuracy, toneHex: g.style.emphasis, maxBodyPt: 15, name: "Accuracy Callout" });
 }
 
@@ -542,12 +613,13 @@ function drawCover(g, ctx) {
   const subtitleText = endSentence(leadSentences(g.doing || g.why, 150).replace(/\*\*/g, ""));
   const subtitle = plainOf(subtitleText);
   // The lab's name goes on up to two lines at 13 pt (never cut); the eyebrow, title, and subtitle follow it.
-  const labLines = Math.min(2, wrapText(meta.labTitle, w, 13, fonts.heading, { bold: true }).length);
-  const labH = linesHeightEmu(labLines, 13, fonts.heading, 118000) + 30000;
+  const labLines = wrapText(meta.labTitle, w, 13, fonts.heading, { bold: true }).length;
+  const labSize = labLines > 2 ? 12 : 13;
+  const labH = linesHeightEmu(wrapText(meta.labTitle, w, labSize, fonts.heading, { bold: true }).length, labSize, fonts.heading, 118000) + 30000;
   const stackTop = logo ? 1250000 : 950000;
   const eyebrowY = stackTop + labH + 140000;
   const titleY = eyebrowY + 420000;
-  slide.addShape({ name: "Cover Series", x, y: stackTop, cx: w, cy: labH, insets: { l: 0, t: 0, r: 0, b: 0 }, paragraphs: [{ text: meta.labTitle, sizePt: 13, bold: true, colorHex: style.onDarkMuted, font: fonts.heading }] });
+  slide.addShape({ name: "Cover Series", x, y: stackTop, cx: w, cy: labH, insets: { l: 0, t: 0, r: 0, b: 0 }, paragraphs: [{ text: meta.labTitle, sizePt: labSize, bold: true, colorHex: style.onDarkMuted, font: fonts.heading }] });
   slide.addShape({ name: "Slide Kicker", x, y: eyebrowY, cx: w, cy: 280000, insets: { l: 0, t: 0, r: 0, b: 0 }, paragraphs: [{ text: eyebrow.text, sizePt: eyebrow.sizePt, bold: true, colorHex: style.onDark, font: fonts.heading, tracking: 100 }] });
   slide.addShape({ name: "Cover Title", placeholder: "title", x, y: titleY, cx: w, cy: titleFit.heightEmu, insets: { l: 0, t: 0, r: 0, b: 0 }, paragraphs: [{ text: titleFit.text, sizePt: titleFit.sizePt, bold: true, colorHex: "FFFFFF", font: fonts.heading, lineSpacingPct: titleFit.spacingPct, spaceAfterPt: 0 }] });
   const subH = paragraphsHeightEmu([{ text: subtitle, sizePt: 18, fontName: fonts.body }], w);
@@ -559,11 +631,14 @@ function drawCover(g, ctx) {
   let chipY = Math.max(subY + subH + 360000, 5000000);
   for (const text of chips) {
     const label = plainOf(text);
-    const width = Math.min(3600000, Math.round(measureWidthPt(label, 12, fonts.heading, { bold: true }) * 12700 + 360000));
+    const width = Math.round(measureWidthPt(label, 12, fonts.heading, { bold: true }) * 12700 + 360000);
+    if (width > w) continue;
     if (cx + width > x + w) {
       cx = x;
       chipY += 440000;
     }
+    // Chips stay above the footer; a wide font or a long title leaves room for fewer.
+    if (chipY + 340000 > 6280000) break;
     pill(slide, { name: "Fact Chip", x: cx, y: chipY, cx: width, cy: 340000, text: label, fillHex: style.darkLift(0.22), textHex: "FFFFFF", borderHex: style.darkLift(0.45) });
     cx += width + 140000;
   }
@@ -689,24 +764,28 @@ function notesFor(g, e, ctx, index) {
         demo: "Copy the text from the slide, paste it into the field the step names, and read the result aloud.",
       });
     }
-    case "check":
+    case "check": {
+      const symptoms = g.troubleParsed.filter((t) => t.kind === "symptom");
       return make({
         important: "Do not move on until every box is checked.",
-        talk: [opener, ...e.data.checks.slice(0, 4).map((c) => `Check: ${spoken(c)}`), ...e.data.symptoms.slice(0, 2).map((s) => `If it is not true yet: ${spoken(s.body)}`)],
+        talk: [opener, ...e.data.checks.slice(0, 4).map((c) => `Check: ${spoken(c)}`), ...symptoms.slice(0, 2).map((s) => `If it is not true yet: ${spoken(s.body)}`)],
         extras: e.data.expected.slice(0, 1).map((t) => `What you should see: ${spoken(t)}`),
         question: "What if one box will not tick?",
-        answer: e.data.symptoms[0] ? spoken(e.data.symptoms[0].body, 220) : "Go back through the numbered steps in order, and confirm you are in the environment you chose at the start.",
+        answer: symptoms[0] ? spoken(symptoms[0].body, 220) : "Go back through the numbered steps in order, and confirm you are in the environment you chose at the start.",
         demo: "Walk through each box on a real screen and tick it out loud.",
       });
-    case "pitfalls":
+    }
+    case "trouble": {
+      const first = e.data.symptoms[0] || e.data.pitfalls[0];
       return make({
-        important: spoken(e.data.pitfalls[0].body, 160),
-        talk: [opener, ...e.data.pitfalls.slice(0, 5).map((p) => `${P(p.lead) || "Watch for this"}: ${spoken(p.body)}`)],
+        important: spoken(first.body, 160),
+        talk: [opener, ...e.data.symptoms.slice(0, 4).map((s) => `If ${lower1(P(s.lead).replace(/[.]+$/, ""))}: ${spoken(s.body)}`), ...e.data.pitfalls.slice(0, 3).map((p) => `${P(p.lead) || "Watch for this"}: ${spoken(p.body)}`)],
         extras: [],
         question: "Will this actually happen to me?",
-        answer: "It might. Knowing the pitfall now is cheaper than finding it halfway through a build.",
-        demo: "Show one pitfall on screen if you can reproduce it safely, or describe how you would notice it.",
+        answer: "It might. Knowing the fix now is cheaper than finding it halfway through a build.",
+        demo: "Show one of these on screen if you can reproduce it safely, or describe how you would notice it.",
       });
+    }
     case "quiz": {
       const keys = e.data.group.map((q) => {
         const letter = (q.correctLetter || "A").toUpperCase();
@@ -761,14 +840,14 @@ function coverNotes(g, ctx) {
 
 // ── The sequence ──────────────────────────────────────────────────────────────
 
-const DRAW = { why: drawWhy, agenda: drawAgenda, terms: drawTerms, docs: drawDocs, compare: drawCompare, doavoid: drawDoAvoid, table: drawTable, walk: drawWalk, figure: drawFigure, prompt: drawPrompt, check: drawCheck, pitfalls: drawPitfalls, quiz: drawQuiz, takeaways: drawTakeaways, sources: drawSources };
+const DRAW = { why: drawWhy, agenda: drawAgenda, terms: drawTerms, docs: drawDocs, compare: drawCompare, doavoid: drawDoAvoid, table: drawTable, walk: drawWalk, figure: drawFigure, prompt: drawPrompt, check: drawCheck, trouble: drawTrouble, quiz: drawQuiz, takeaways: drawTakeaways, sources: drawSources };
 
 const BLOCKS = [
   ["Why it matters and the plan", ["why", "agenda"]],
   ["How it works", ["terms", "docs", "compare", "doavoid", "table"]],
   ["Hands-on walkthrough", ["walk", "figure"]],
   ["Copy-ready prompt", ["prompt"]],
-  ["Check and troubleshoot", ["check", "pitfalls"]],
+  ["Check and troubleshoot", ["check", "trouble"]],
   ["Knowledge check", ["quiz"]],
   ["Key takeaways", ["takeaways"]],
 ];
@@ -782,6 +861,31 @@ function outcomesOf(g) {
   return out.slice(0, 4);
 }
 
+/** One sources slide (or two) for a whole lab, from every topic's links. */
+export function appendLabSources(deck, lab, sources) {
+  const style = labStyle(deck);
+  const g = { style, parsed: { validatedOn: lab.verifiedOn } };
+  const pages = paginateSources(sources);
+  pages.forEach((page, i) => {
+    const list = page.rows || page.cols.flat();
+    const steps = list.map((s) => s.step).filter(Boolean);
+    const span = steps.length ? (steps[0] === steps[steps.length - 1] ? steps[0] : `${steps[0]} to ${steps[steps.length - 1]}`) : "";
+    const title = span ? `Sources: ${span}` : i === 0 ? "Sources" : `More sources (${i + 1})`;
+    const slide = deck.createSlide({ kicker: "Lab · Sources", badge: "Microsoft Learn", title, footerContext: lab.labTitle, footerShort: lab.labTitle, bgHex: style.page });
+    drawSources(slide, g, { data: { page } });
+    slide.setNotes(composeNotes({
+      important: "Every module's steps and facts come from these pages.",
+      talk: ["These are the pages behind the lab.", ...list.slice(0, 6).map((s) => `${P(s.title)}.`), lab.verifiedOn ? `We last checked them on ${lab.verifiedOn}.` : "Open a link if you want the newest wording.", "Features marked Preview can change."],
+      extras: [],
+      min: 60,
+      question: "Which link should I read first?",
+      answer: `Start with ${P(list[0]?.title || "the first link")}, because it covers the first module.`,
+      demo: "Open the first link and show where the first module's steps come from.",
+      seed: i,
+    }));
+  });
+}
+
 /**
  * Append the slides of one lab topic. `options.mode` is "topic" for a standalone deck (it opens with a cover and an agenda
  * and closes with sources) or "lab" inside a whole-lab deck (the lab has its own cover, agenda, and sources slide).
@@ -792,10 +896,10 @@ export function appendLabTopicSlides(deck, parsed, hints = {}, options = {}) {
   const sources = sourceList(g);
   if (g.mode === "topic" && sources.length) {
     const pages = paginateSources(sources);
-    pages.forEach((page, i) => entries.push({ id: `sources${i}`, kind: "sources", section: "Sources", badge: "Microsoft Learn", title: pages.length > 1 ? `Sources (${i + 1} of ${pages.length})` : "Sources", weight: 0, data: { sources: page.flat(), page } }));
+    pages.forEach((page, i) => entries.push({ id: `sources${i}`, kind: "sources", section: "Sources", badge: "Microsoft Learn", title: i === 0 ? "Sources" : "More sources and further reading", weight: 0, data: { sources: page.rows || page.cols.flat(), page } }));
   }
   if (g.mode === "lab") {
-    for (const s of sources) (deck.labSources ||= new Map()).set(s.url.toLowerCase(), s);
+    for (const s of sources.slice(0, 2)) (deck.labSources ||= new Map()).set(s.url.toLowerCase(), { ...s, step: g.meta.stepLabel });
   }
   const live = entries.filter((e) => !(g.mode === "lab" && (e.kind === "agenda" || e.kind === "sources")));
   const weighted = live.filter((e) => e.weight > 0);
@@ -809,7 +913,7 @@ export function appendLabTopicSlides(deck, parsed, hints = {}, options = {}) {
   if (concept.length) agenda.push({ name: "How it works", detail: concept.slice(0, 2).map((e) => P(e.title)).join("; "), minutes: sumOf(["terms", "docs", "compare", "doavoid", "table"]) });
   for (const e of live.filter((x) => x.kind === "walk")) agenda.push({ name: e.title, detail: e.data.picture ? `Compare your screen with ${e.data.picture.figure || "the figure"}.` : "", minutes: e.minutes + live.filter((x) => x.kind === "figure" && x.id.startsWith(`fig${e.data.index}-`)).reduce((s, x) => s + x.minutes, 0) });
   if (live.some((e) => e.kind === "prompt")) agenda.push({ name: "Copy-ready prompt", detail: P(parsed.codeSnippets[0]?.label || ""), minutes: sumOf(["prompt"]) });
-  if (live.some((e) => ["check", "pitfalls"].includes(e.kind))) agenda.push({ name: "Check your work and troubleshoot", detail: g.checks.length ? `${g.checks.length} check${g.checks.length === 1 ? "" : "s"} and the fixes for common problems` : "Common problems and their fixes", minutes: sumOf(["check", "pitfalls"]) });
+  if (live.some((e) => ["check", "trouble"].includes(e.kind))) agenda.push({ name: "Check your work and troubleshoot", detail: g.checks.length ? `${g.checks.length} check${g.checks.length === 1 ? "" : "s"} and the fixes for common problems` : "Common problems and their fixes", minutes: sumOf(["check", "trouble"]) });
   if (live.some((e) => e.kind === "quiz")) agenda.push({ name: "Check your understanding", detail: `${parsed.knowledgeChecks.length} question${parsed.knowledgeChecks.length === 1 ? "" : "s"}`, minutes: sumOf(["quiz"]) });
   agenda.push({ name: "Key takeaways", detail: g.next ? `Then on to ${P(g.next.title)}` : "", minutes: sumOf(["takeaways"]) });
   const ctx = { outcomes: outcomesOf(g), blocks, agenda, total, notes: {} };

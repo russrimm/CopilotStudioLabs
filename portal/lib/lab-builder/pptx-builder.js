@@ -28,7 +28,8 @@ import { normalizeSubSteps, subStepLabel, takeSubSteps } from "./sub-steps.js";
 import { fitHeading, fitSingleLine, linesHeightEmu, paragraphsHeightEmu, wrapText } from "./pptx-text-fit.js";
 import { fillForWhiteText, readableOn } from "./color-contrast.js";
 import { moduleReadingHarness } from "./harness-parts.js";
-import { appendLabTopicSlides } from "./lab-deck-slides.js";
+import { appendLabSources, appendLabTopicSlides } from "./lab-deck-slides.js";
+import { appendLabClosing, appendLabOpening } from "./lab-deck-lab.js";
 
 const SLIDE_CX = 12192000; // 13.333 in * 914400 EMU/in (16:9 widescreen)
 const SLIDE_CY = 6858000;  // 7.500 in * 914400 EMU/in
@@ -400,7 +401,7 @@ const TABLE_MIN_ROW_EMU = 411480;
  * Column widths, row heights, and the type size of a table, from the text in it: the largest size from 15 down to the
  * 12 pt floor at which every row, wrapped at its column's width, fits `maxCy`. `total` is the height the rows add up to.
  */
-function tableLayout({ headers, rows, cx, maxCy = 4700000, cellMaxChars = 260, colRatios = null, sizes = TABLE_SIZES }) {
+function tableLayout({ headers, rows, cx, maxCy = 4700000, cellMaxChars = 260, colRatios = null, sizes = TABLE_SIZES, minRowEmu = TABLE_MIN_ROW_EMU }) {
   const colCount = Math.max(1, headers?.length || 0, ...(rows || []).map((r) => r.length));
   const totalCx = Math.round(cx);
   let colWidths;
@@ -422,7 +423,7 @@ function tableLayout({ headers, rows, cx, maxCy = 4700000, cellMaxChars = 260, c
         const lines = wrapText(text, colWidths[c] - TABLE_CELL_MARGIN.l - TABLE_CELL_MARGIN.r, sizePt, FONT_BODY, { bold: r === 0 }).length;
         tallest = Math.max(tallest, linesHeightEmu(lines, sizePt, FONT_BODY, TABLE_LINE_PCT));
       }
-      return Math.max(TABLE_MIN_ROW_EMU, tallest + TABLE_CELL_MARGIN.t + TABLE_CELL_MARGIN.b);
+      return Math.max(minRowEmu, tallest + TABLE_CELL_MARGIN.t + TABLE_CELL_MARGIN.b);
     });
   let sizePt = sizes[sizes.length - 1];
   let heights = heightsAt(sizePt);
@@ -2615,8 +2616,10 @@ class SlideBuilder {
     cellMaxChars = 260,
     colRatios = null,
     alt = "",
+    sizes,
+    minRowEmu,
   }) {
-    const layout = tableLayout({ headers, rows, cx, maxCy, cellMaxChars, colRatios });
+    const layout = tableLayout({ headers, rows, cx, maxCy, cellMaxChars, colRatios, ...(sizes ? { sizes } : {}), ...(minRowEmu ? { minRowEmu } : {}) });
     const { colCount, colWidths, allRows, heights, sizePt } = layout;
     const gridCols = colWidths.map((w) => `<a:gridCol w="${w}"/>`).join("");
     const totalCy = layout.total;
@@ -4899,28 +4902,22 @@ export function renderMarkdownToPptxBuffer(markdown, options = {}) {
       resolveImageBuffer: options.resolveImageBuffer,
     });
 
-    // Full-lab cover + overview slides from pre-Step-by-Step content
+    // Full-lab cover, why and plan, agenda, prerequisites, and scenario from the content before the steps.
     const stepByStepIdx = src.search(/^##\s+Step-by-Step\b/m);
-    const introMd =
-      stepByStepIdx > 0 ? src.slice(0, stepByStepIdx) : split.overview?.markdown || "";
-    const subtitleParts = [
-      options.manifest?.levelName || (options.manifest?.level ? `Level ${options.manifest.level}` : ""),
-      options.manifest?.duration || "",
-      `${split.modules.length} module${split.modules.length === 1 ? "" : "s"}`,
-    ].filter(Boolean);
-
-    appendGenericMarkdownSlides(deck, introMd, {
-      title: labTitle,
-      subtitle: subtitleParts.join("  •  "),
-      includeCover: true,
-      kickerPrefix: "LAB OVERVIEW",
+    const introMd = stepByStepIdx > 0 ? src.slice(0, stepByStepIdx) : split.overview?.markdown || "";
+    const postMatch0 = src.match(/\n(##\s+(?:Validation|End-of-Lab Validation|Summary|Next Steps)[\s\S]*)$/i);
+    const manifestMods = Array.isArray(options.manifest?.modules) ? options.manifest.modules : [];
+    appendLabOpening(deck, {
+      introMd,
+      postMd: postMatch0 ? postMatch0[1] : "",
+      labTitle,
+      modules: split.modules.map((m) => ({ stepLabel: m.stepLabel, title: m.title, minutes: (manifestMods.find((x) => Number(x.order) === Number(m.order)) || {}).minutes })),
     });
 
     // Append structured slide sequence for every topic in the lab
     const productsText = Array.isArray(options.manifest?.products)
       ? options.manifest.products.join(", ")
       : "";
-    const manifestMods = Array.isArray(options.manifest?.modules) ? options.manifest.modules : [];
     for (const mod of split.modules) {
       const mMeta =
         manifestMods.find((m) => Number(m.order) === Number(mod.order)) || mod.moduleInfo || {};
@@ -4941,15 +4938,8 @@ export function renderMarkdownToPptxBuffer(markdown, options = {}) {
       appendLabTopicSlides(deck, parsedMod, modHints, { mode: "lab" });
     }
 
-    // Post-module validation / next steps sections if present
-    const postMatch = src.match(/\n(##\s+(?:Validation|End-of-Lab Validation|Summary|Next Steps)[\s\S]*)$/i);
-    if (postMatch) {
-      appendGenericMarkdownSlides(deck, postMatch[1], {
-        title: labTitle,
-        includeCover: false,
-        kickerPrefix: "LAB WRAP-UP",
-      });
-    }
+    // The lab's own wrap-up (validation, end-to-end test, cleanup, glossary, recap) and one sources slide for every topic.
+    appendLabClosing(deck, { postMd: postMatch0 ? postMatch0[1] : "", labTitle }, appendLabSources);
 
     appendBrandInfoSlide(deck, labTitle);
     return deck.toPptxBuffer();

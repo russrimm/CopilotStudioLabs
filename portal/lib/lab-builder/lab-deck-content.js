@@ -144,11 +144,13 @@ export function parseTroubleItem(markdown) {
   const raw = slideMarkdown(markdown);
   const m = raw.match(/^\*\*(.+?)\*\*\s*(.*)$/);
   const lead = (m ? m[1] : "").replace(/[.:]\s*$/, "").trim();
-  const body = (m ? m[2] : raw).trim();
+  // "**Symptom** — fix" is the catalog's own symptom and fix form.
+  const dashed = Boolean(m && /^[—–-]\s+/.test(m[2]));
+  const body = (m ? m[2] : raw).replace(/^[—–-]\s+/, "").trim();
   let kind = "tip";
   if (/^watch for this/i.test(lead)) kind = "watch";
   else if (/warns?\b/i.test(lead)) kind = "warn";
-  else if (/does not match|doesn't match|not true yet|does not|did not|fails?|error|cannot|can't|isn't|missing|not available/i.test(lead)) kind = "symptom";
+  else if (dashed || /does not match|doesn't match|not true yet|does not|did not|fails?|error|cannot|can't|isn't|missing|not available/i.test(lead)) kind = "symptom";
   return { kind, lead, body };
 }
 

@@ -125,7 +125,7 @@ export function cardNeed(spec, pt) {
  * tall as its text needs, with the spare room shared among them (never more than 40 percent of a card's own height).
  * Draws them and returns the size.
  */
-export function stackedCards(slide, specs, { y, avail, gap = 120000, maxPt = 20 }) {
+export function stackedCards(slide, specs, { y, avail, gap = 120000, maxPt = 20, spareCap = 0.25 }) {
   const ladder = B.BODY_LADDER.filter((p) => p <= maxPt);
   let pt = ladder[ladder.length - 1];
   let needs = specs.map((s) => cardNeed(s, pt));
@@ -141,18 +141,26 @@ export function stackedCards(slide, specs, { y, avail, gap = 120000, maxPt = 20 
   const share = Math.floor(spare / specs.length);
   let top = y;
   specs.forEach((s, i) => {
-    const cy = needs[i] + Math.min(share, Math.floor(needs[i] * 0.4));
-    stripeCards(slide, [{ ...s, y: top, cy, hug: false, maxBodyPt: pt, anchor: "ctr" }]);
+    const cy = needs[i] + Math.min(share, Math.floor(needs[i] * spareCap));
+    // Spare room goes into the top and bottom insets (text at the top of its box), so the text sits in the middle of the card.
+    const base = s.insets || STRIPE_INSETS;
+    const extra = cy - needs[i];
+    stripeCards(slide, [{ ...s, y: top, cy, hug: false, maxBodyPt: pt, anchor: "t", insets: { ...base, t: base.t + Math.floor(extra / 2), b: base.b + Math.ceil(extra / 2) } }]);
     top += cy + gap;
   });
   return pt;
+}
+
+/** Whether cards stacked down a column fit `avail` at the 12 pt floor. */
+export function stackFits(specs, { avail, gap = 120000 }) {
+  return specs.reduce((sum, s) => sum + cardNeed(s, 12), 0) + gap * (specs.length - 1) <= avail;
 }
 
 /** A tinted box with a stripe and a bold lead-in ("Why it matters:"); returns its height. */
 export function callout(slide, { x, y, cx, cy = 1400000, label, text, toneHex, maxBodyPt = 17, name = "Callout", minCy = 600000 }) {
   const body = [{ markdown: `**${label}** ${text}`, sizePt: 14, colorHex: B.COLORS.body, spaceAfterPt: 0 }];
   const [h] = stripeCards(slide, [
-    { name, x, y, cx, cy, minCy, maxBodyPt, stripeHex: toneHex, fillHex: B.blendHex(toneHex, "FFFFFF", 0.9), borderHex: B.blendHex(toneHex, "FFFFFF", 0.75), paragraphs: body },
+    { name, x, y, cx, cy, minCy, maxBodyPt, stripeHex: toneHex, fillHex: B.blendHex(toneHex, "FFFFFF", 0.93), borderHex: B.blendHex(toneHex, "FFFFFF", 0.78), paragraphs: body },
   ]);
   return h;
 }

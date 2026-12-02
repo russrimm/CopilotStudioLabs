@@ -350,8 +350,8 @@ test("pure-Node PresentationML .pptx builder emits valid 16:9 OOXML slides, pagi
   assert.match(allSlidesXml, /Ground on SharePoint knowledge/);
   assert.match(allSlidesXml, /<p:pic>/, "Embedded screenshot rendered via <p:pic>");
   assert.match(allSlidesXml, /<a:tbl>/, "Markdown table rendered via <a:tbl>");
-  assert.match(allSlidesXml, /Knowledge Check/, "Includes Knowledge Check slide");
-  assert.match(allSlidesXml, /Microsoft Learn References/, "Includes References slide");
+  assert.match(allSlidesXml, /Check your understanding/, "Includes the knowledge check slide");
+  assert.match(allSlidesXml, /Sources/, "Includes the sources slide");
   assert.match(
     allSlidesXml,
     /<a:hlinkClick r:id="rId\d+"[^>]*\/>/,
