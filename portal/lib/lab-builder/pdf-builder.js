@@ -1049,8 +1049,9 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
         const colCount = Math.max(1, headers.length);
         const cellFontSize = colCount >= 5 ? T.tableWide : T.table;
         const cellLineH = cellFontSize * 1.35;
-        // Opt-in column weights (for example { 5: [6, 40, 14, 26, 14] }); every other table sizes its columns to its content.
-        const weights = options.tableColumnWeights?.[colCount];
+        // Opt-in column weights for a table whose first column is the checkbox column (for example { 5: [5, 40, 14, 29, 12] });
+        // every other table sizes its columns to its content.
+        const weights = headers[0].trim() === "" ? options.tableColumnWeights?.[colCount] : null;
         const weightTotal = Array.isArray(weights) && weights.length === colCount ? weights.reduce((a, b) => a + b, 0) : 0;
         const colWidths =
           weightTotal > 0
@@ -1118,8 +1119,11 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
         };
 
         cursorY -= 3;
-        // The header row and the first body row are never split from each other.
-        ensureSpace(rowHeight(layoutRow(headers, true)) + (rows.length ? rowHeight(layoutRow(rows[0], false)) : 0) + 6);
+        // The header row and the first body row are never split from each other, and a short table stays on one page.
+        const tableHeights = [rowHeight(layoutRow(headers, true)), ...rows.map((r) => rowHeight(layoutRow(r, false)))];
+        const tableTotal = tableHeights.reduce((a, b) => a + b, 0);
+        const shortTable = tableTotal <= (PAGE_HEIGHT - MARGIN_TOP - MARGIN_BOTTOM) * 0.45;
+        ensureSpace(shortTable ? tableTotal + 6 : tableHeights[0] + (tableHeights[1] || 0) + 6);
         drawTableRow(headers, true);
         rows.forEach((r, rowIdx) => {
           drawTableRow(r, false, rowIdx);

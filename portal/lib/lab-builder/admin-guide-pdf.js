@@ -6,7 +6,6 @@
  * that stay with their table, and a footer that names the document.
  */
 
-import { ensureReadableColor, normalizeHexColor6 } from "./brand-theme.js";
 import { renderMarkdownToPdfBuffer } from "./pdf-builder.js";
 import { adminGuideItemParts } from "./admin-guide.js";
 import { formatItemNumbers } from "./prereq-checklist.js";
@@ -83,12 +82,10 @@ export function renderAdministratorSetupGuidePdfMarkdown(model) {
  */
 export function renderAdministratorSetupGuidePdfBuffer(model, { branding } = {}) {
   const footerLabel = [`${model.title} - ${model.documentTitle}`, model.footerText].filter(Boolean).join("  |  ");
-  // Headings and links use the brand color, so keep it readable on white paper.
-  const primary = normalizeHexColor6(branding?.primaryColor);
-  const readable = primary ? { ...branding, primaryColor: ensureReadableColor(primary, ["#ffffff"], "#0b2a5b", 4.5) } : branding;
+  // The PDF builder keeps the brand color readable on white paper itself (see lab-document-style.js).
   return renderMarkdownToPdfBuffer(renderAdministratorSetupGuidePdfMarkdown(model), {
     title: `${model.title} - ${model.documentTitle}`,
-    branding: readable,
+    branding,
     tableColumnWeights: { 3: [6, 74, 20], 4: [7, 45, 28, 20] },
     drawCheckboxCells: true,
     repeatTableHeader: true,

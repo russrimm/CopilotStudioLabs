@@ -9,6 +9,7 @@
 
 import { buildZipBuffer, inspectImageDimensions, stripIllegalXmlChars } from "./docx-builder.js";
 import { contrastRatio, ensureReadableColor, getBrandFont, normalizeHexColor6 } from "./brand-theme.js";
+import { resolveLabDocStyle } from "./lab-document-style.js";
 import { PRODUCT_NAME, isDefaultCompanyName } from "../product-name.js";
 import {
   checklistInlineSegments,
@@ -50,7 +51,7 @@ function mixWithWhite(hex, amount) {
  */
 export function renderPrerequisitesChecklistDocxBuffer(model, { branding } = {}) {
   const brand = branding && typeof branding === "object" ? branding : {};
-  const primaryHex = hex6(brand.primaryColor, "0F6CBD");
+  const primaryHex = hex6(resolveLabDocStyle({ branding: brand }).structure, "7B3FE4");
   const accent = ensureReadableColor(`#${primaryHex}`, ["#ffffff"], "#0b2a5b", 4.5).slice(1).toUpperCase();
   const bandText = contrastRatio(`#${primaryHex}`, "#ffffff") >= contrastRatio(`#${primaryHex}`, "#0b0e14") ? "FFFFFF" : "0B0E14";
   const secondary = brand.secondaryColor ? hex6(brand.secondaryColor, "") : "";

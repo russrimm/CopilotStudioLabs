@@ -7,6 +7,7 @@
  */
 
 import { contrastRatio, ensureReadableColor, escapeHtmlText, getBrandFont, normalizeHexColor6 } from "./brand-theme.js";
+import { resolveLabDocStyle } from "./lab-document-style.js";
 import { isDefaultCompanyName } from "../product-name.js";
 import {
   checklistInlineSegments,
@@ -104,7 +105,7 @@ const FILTER_SCRIPT = `(function () {
  */
 export function renderPrerequisitesChecklistHtml(model, { branding } = {}) {
   const brand = branding && typeof branding === "object" ? branding : {};
-  const primary = normalizeHexColor6(brand.primaryColor) || DEFAULT_ACCENT;
+  const primary = normalizeHexColor6(resolveLabDocStyle({ branding: brand }).structure) || DEFAULT_ACCENT;
   const accentText = ensureReadableColor(primary, ["#ffffff", "#f8fafc"], "#0b2a5b", 4.5);
   const bandText = contrastRatio(primary, "#ffffff") >= contrastRatio(primary, "#0b0e14") ? "#ffffff" : "#0b0e14";
   const secondary = normalizeHexColor6(brand.secondaryColor);

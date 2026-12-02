@@ -598,19 +598,23 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
         const widths = widthsPt.map((w) => Math.floor(w * 20));
         widths[widths.length - 1] += TEXT_WIDTH_DXA - widths.reduce((a, b) => a + b, 0);
         const gridCols = widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("");
-        const cellXml = (text, cIdx, { header = false, fill = "" } = {}) =>
+        const cellXml = (text, cIdx, { header = false, fill = "", keep = false } = {}) =>
           `<w:tc><w:tcPr><w:tcW w:w="${widths[cIdx]}" w:type="dxa"/>${
             header ? `<w:shd w:val="clear" w:color="auto" w:fill="${STRUCT_FILL}"/>` : fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ""
           }</w:tcPr>${makeParagraph(
             renderInlineRuns(text, header ? { bold: true, color: "FFFFFF", sizeHalfPt: cellHalfPt } : { sizeHalfPt: cellHalfPt }),
-            { keepNext: header, spacingBefore: 30, spacingAfter: 30 },
+            { keepNext: header || keep, spacingBefore: 30, spacingAfter: 30 },
           )}</w:tc>`;
-        // The header row repeats on every page, rows never split across pages, and the header stays with the first body row.
+        // The header row repeats on every page, rows never split across pages, and the header stays with the first body
+        // row. A short table (12 rows or fewer) stays on one page.
+        const keepWhole = rows.length <= 12;
         const headerRowXml = `<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>${headers.map((h, cIdx) => cellXml(h, cIdx, { header: true })).join("")}</w:tr>`;
         const bodyRowsXml = rows
           .map(
             (row, rIdx) =>
-              `<w:tr><w:trPr><w:cantSplit/></w:trPr>${headers.map((_h, cIdx) => cellXml(row[cIdx] ?? "", cIdx, { fill: rIdx % 2 === 1 ? BAND : "" })).join("")}</w:tr>`,
+              `<w:tr><w:trPr><w:cantSplit/></w:trPr>${headers
+                .map((_h, cIdx) => cellXml(row[cIdx] ?? "", cIdx, { fill: rIdx % 2 === 1 ? BAND : "", keep: keepWhole && rIdx < rows.length - 1 }))
+                .join("")}</w:tr>`,
           )
           .join("");
         const border = (side) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="${BORDER}"/>`;
