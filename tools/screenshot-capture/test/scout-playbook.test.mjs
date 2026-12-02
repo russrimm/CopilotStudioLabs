@@ -48,6 +48,8 @@ test("the numbered trace toggle of an answer is a view of the test pane; pointin
   assert.equal(classifyControl(tile, { action: "choose", intent: "choose" }).tier, TIER.TRY);
   assert.equal(classifyControl({ ...tile, dialogTitle: "Microsoft 365 and Microsoft Teams channels" }, { action: "choose", intent: "choose" }).category, "external", "in another dialog the channel rule still refuses it");
   assert.equal(classifyControl({ ...tile, inDialog: false, dialogTitle: "" }, { action: "choose", intent: "choose" }).category, "external", "and outside a dialog too");
+  assert.equal(classifyControl({ name: "Publish to Teams", role: "button", inDialog: true, dialogTitle: "Add knowledge" }, { action: "choose", intent: "choose" }).category, "external", "no other name the channel rule matches is let through by the tile rule");
+  assert.equal(classifyControl({ name: "Add to Teams channel", role: "button", inDialog: true, dialogTitle: "Add knowledge" }, { action: "choose", intent: "choose" }).tier, TIER.NEVER);
 });
 
 test("the Preview trace has the landmark the real page shows, and no recipe asks for an Activity trace heading that does not exist", () => {

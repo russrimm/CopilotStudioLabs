@@ -398,7 +398,7 @@ document.addEventListener('click',function(e){
   else if(act==='r-combo'){var lb=$('r-listbox'); if(lb){lb.hidden=!lb.hidden; t.setAttribute('aria-expanded',String(!lb.hidden))}}
   else if(act==='tool-open'){var td=$('tool-dialog'); if(td) td.showModal()}
   else if(act==='tool-close'){var td2=$('tool-dialog'); if(td2) td2.close()}
-  else if(act==='r-slink'){document.querySelectorAll('[data-act=r-slink]').forEach(function(x){x.removeAttribute('aria-current')}); t.setAttribute('aria-current','page'); var sp=$('r-settings-panel'); if(sp) sp.innerHTML='<h2>'+t.textContent+'</h2><p>Settings for '+t.textContent+'.</p>'}
+  else if(act==='r-slink'){document.querySelectorAll('[data-act=r-slink]').forEach(function(x){x.removeAttribute('aria-current')}); t.setAttribute('aria-current','page'); var sp=$('r-settings-panel'); if(sp) sp.innerHTML='<h2>'+(t.textContent==='Generative AI'?'Orchestration':t.textContent)+'</h2><p>Settings for '+t.textContent+'.</p>'}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){var xm3=$('x-menu'); if(xm3) xm3.hidden=true; var rm2=$('r-menu'); if(rm2) rm2.hidden=true; var cm3=$('create-menu'); if(cm3) cm3.hidden=true; var ad3=$('account-dialog'); if(ad3) ad3.hidden=true}});
 document.addEventListener('beforeinput',function(e){var t=e.target; if(t&&t.id==='instr-box'&&t.getAttribute('data-view')==='1') e.preventDefault()});
@@ -477,7 +477,7 @@ if(CFG.leavePrompt){window.addEventListener('beforeunload',function(e){if(window
         ...common,
         title: `${agent.name} - Settings`,
         delay: delayFor("settings"),
-        content: `<h1>Settings</h1><nav aria-label="Settings sections">${links.map((l, i) => `<a href="#" data-act="r-slink"${i === 0 ? ' aria-current="page"' : ""}>${l}</a>`).join("<br>")}</nav><div id="r-settings-panel"><h2>Generative AI</h2><p>Settings for Generative AI.</p></div><p><button type="button" data-act="r-go" data-url="${base}/overview">Close</button> <button type="button" disabled>Save</button></p>`,
+        content: `<h1>Settings</h1><nav aria-label="Settings sections">${links.map((l, i) => `<a href="#" data-act="r-slink"${i === 0 ? ' aria-current="page"' : ""}>${l}</a>`).join("<br>")}</nav><div id="r-settings-panel"><h2>Orchestration</h2><p>Settings for Generative AI.</p></div><p><button type="button" data-act="r-go" data-url="${base}/overview">Close</button> <button type="button" disabled>Save</button></p>`,
         extraBody: `${experienceMenu()}`,
       });
     }
