@@ -129,6 +129,7 @@ export function readDeck(buffer) {
 
 const ROLE_TESTS = [
   ["check", /check (your )?understanding|knowledge check|quiz|test yourself/i],
+  ["verify", /check your work|verify your (work|result)|what you should see/i],
   ["sources", /^(sources|references|learn more|microsoft learn)\b|\bsources\b/i],
   ["agenda", /\bagenda\b|how we will spend|the plan\b/i],
   ["why", /why (it|this) matters|what you will (take away|learn|be able)|learning objectives/i],

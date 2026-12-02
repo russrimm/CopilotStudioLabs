@@ -87,7 +87,7 @@
       "noPictures": true
     },
     "lab": {
-      "requiredRoles": ["cover", "why", "check", "sources"],
+      "requiredRoles": ["cover", "why", "verify", "sources"],
       "orderedRoles": ["cover", "why", "sources"],
       "noPictures": false
     }

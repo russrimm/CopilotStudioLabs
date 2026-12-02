@@ -60,6 +60,33 @@ test("the fidelity scorer fails a deliberately poor deck and names each reason",
   assert.match(titles.message, /slot label|stem/);
 });
 
+/** A lab deck: a cover, an objectives slide, the lab's own verification slide and/or a quiz, and the sources. */
+function labDeck({ verify = false, quiz = false } = {}) {
+  const title = (text, size = 24) => box({ id: 2, name: "Title", x: 640080, y: 700000, cx: 10800000, cy: 600000, text, size });
+  const eyebrow = (text) => box({ id: 3, name: "Eyebrow", x: 640080, y: 380000, cx: 8000000, cy: 260000, text, size: 11 });
+  const body = box({ id: 4, name: "Body", x: 640080, y: 1500000, cx: 10800000, cy: 3000000, text: "The agent appears on the Agents page of your lab environment.", size: 18 });
+  const slides = [
+    slideXml("10303F", box({ id: 2, name: "Title", x: 640080, y: 1500000, cx: 7000000, cy: 1200000, text: "Create an agent", size: 40, color: "FFFFFF" })),
+    slideXml("F4F8FA", eyebrow("OBJECTIVES"), title("What you will learn in this lab"), body),
+    ...(verify ? [slideXml("F4F8FA", eyebrow("STEP 1 - CHECK YOUR WORK - 1 MIN"), title("Check your work: the agent appears on the Agents page"), body)] : []),
+    ...(quiz ? [slideXml("F4F8FA", eyebrow("KNOWLEDGE CHECK"), title("Check your understanding"), body)] : []),
+    slideXml("F4F8FA", eyebrow("SOURCES"), title("Sources"), body),
+  ];
+  return buildZipBuffer(slides.map((data, i) => ({ name: `ppt/slides/slide${i + 1}.xml`, data })));
+}
+
+test("a lab deck needs its Check your work slide, not a quiz: the verify role", () => {
+  const roles = (options) => scoreDeck(labDeck(options), { family: "lab" }).checks.find((c) => c.rule === "roles");
+  assert.equal(roles({ verify: true }).ok, true, "a Check your work slide and no quiz passes the roles rule");
+  assert.equal(roles({ verify: true, quiz: true }).ok, true, "a quiz on top of it is allowed");
+  const neither = roles({});
+  assert.equal(neither.ok, false);
+  assert.match(neither.message, /verify/);
+  assert.equal(roles({ quiz: true }).ok, false, "a quiz does not stand in for the lab's own verification slide");
+  // The training family keeps its quiz slide required.
+  assert.match(scoreDeck(labDeck({ verify: true }), { family: "training" }).checks.find((c) => c.rule === "roles").message, /check/);
+});
+
 test("the owner's reference decks pass the fidelity scorer (skipped when they are not on this machine)", (t) => {
   const decks = ["Deck1", "Deck2", "Deck3", "Deck4"].map((n) => join(referenceDir, `${n}.pptx`));
   if (!referenceDir || !decks.every((d) => existsSync(d))) return t.skip("set DECK_REFERENCE_DIR to a folder with Deck1.pptx to Deck4.pptx");
