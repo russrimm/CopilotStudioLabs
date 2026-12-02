@@ -778,8 +778,14 @@ export function renderMarkdownToDocxBuffer(markdown, options = {}) {
         );
         lastKept = true;
       } else {
-        // An intro line ("After the last numbered step:") or a one-line italic note stays with what follows it.
-        const introLine = /:\s*$/.test(paraText) || (italicOnly && lastKept && paraText.length < 160);
+        // An intro line ("After the last numbered step:"), a one-line italic note, or a lead-in to a table stays with what follows it.
+        let nextAt = i;
+        while (nextAt < lines.length && !lines[nextAt].trim()) nextAt += 1;
+        const leadsTable =
+          nextAt + 1 < lines.length &&
+          lines[nextAt].includes("|") &&
+          /^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/.test(lines[nextAt + 1]);
+        const introLine = /:\s*$/.test(paraText) || leadsTable || (italicOnly && lastKept && paraText.length < 160);
         blocks.push(
           makeParagraph(inline(paraText), {
             callout: blockOpts.callout,

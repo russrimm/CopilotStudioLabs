@@ -1264,8 +1264,14 @@ export function renderMarkdownToPdfBuffer(markdown, options = {}) {
       } else if (boldOnly) {
         emitStyledParagraph(paraText, { fontSize: T.label, lineHeight: 15, keepNext: true, spaceBefore: 6, spaceAfter: 3 });
       } else {
-        // An intro line ("After the last numbered step:") or a one-line italic note stays with what follows it.
-        const introLine = /:\s*$/.test(paraText) || (italicOnly && keepChain.length > 0 && paraText.length < 160);
+        // An intro line ("After the last numbered step:"), a one-line italic note, or a lead-in to a table stays with what follows it.
+        let nextAt = i;
+        while (nextAt < lines.length && !lines[nextAt].trim()) nextAt += 1;
+        const leadsTable =
+          nextAt + 1 < lines.length &&
+          lines[nextAt].includes("|") &&
+          /^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/.test(lines[nextAt + 1]);
+        const introLine = /:\s*$/.test(paraText) || leadsTable || (italicOnly && keepChain.length > 0 && paraText.length < 160);
         emitStyledParagraph(paraText, { keepNext: introLine, spaceAfter: introLine ? 3 : 6 });
       }
       afterTitle = false;
