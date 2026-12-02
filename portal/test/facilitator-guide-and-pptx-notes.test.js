@@ -463,16 +463,15 @@ test("Full-lab and per-topic PowerPoint decks embed spec-compliant ECMA-376 Spea
     const fullChecked = assertValidPptxSpeakerNotes(fullLabPptx, "full-lab-pptx");
     // Knowledge Check slide exists on slide surface, does NOT spoil "Correct answer:" on-slide,
     // and places the answer key + rationale inside notesSlides!
-    assert.match(fullChecked.combinedSlidesXml, /Knowledge Check/);
+    assert.match(fullChecked.combinedSlidesXml, /Check your understanding/);
     assert.doesNotMatch(
       fullChecked.combinedSlidesXml,
       /Correct answer:/i,
       "Projected slide XML must not give away the Knowledge Check answer",
     );
-    assert.match(fullChecked.combinedNotesXml, /INSTRUCTOR ANSWER KEY/);
-    assert.match(fullChecked.combinedNotesXml, /CORRECT ANSWER:/);
-    assert.match(fullChecked.combinedNotesXml, /MICROSOFT LEARN SOURCE:/);
-    assert.match(fullChecked.combinedNotesXml, /WORKSHOP WELCOME/);
+    assert.match(fullChecked.combinedNotesXml, /answer key/i);
+    assert.match(fullChecked.combinedNotesXml, /Most important point:/);
+    assert.match(fullChecked.combinedNotesXml, /Welcome/);
 
     // 2b. Validate per-topic .pptx written on disk during generateLab
     assert.equal(manifest.topicDocumentsVersion, TOPIC_DOCUMENTS_SCHEMA_VERSION);
@@ -481,8 +480,8 @@ test("Full-lab and per-topic PowerPoint decks embed spec-compliant ECMA-376 Spea
       const topicPptxBuf = readFileSync(join(labDir, topicDoc.pptxPath));
       const topicChecked = assertValidPptxSpeakerNotes(topicPptxBuf, topicDoc.pptxFileName);
       assert.doesNotMatch(topicChecked.combinedSlidesXml, /Correct answer:/i);
-      assert.match(topicChecked.combinedNotesXml, /CORRECT ANSWER:/);
-      assert.match(topicChecked.combinedNotesXml, /FACILITATOR PACING CUE:/);
+      assert.match(topicChecked.combinedNotesXml, /answer key/i);
+      assert.match(topicChecked.combinedNotesXml, /Most important point:/);
     }
 
     // 2c. Validate direct buildTopicPptxFromMarkdown with "(Correct)" option & blockquote answer
@@ -525,10 +524,7 @@ test("Full-lab and per-topic PowerPoint decks embed spec-compliant ECMA-376 Spea
       "Slide options must strip inline (Correct) markers",
     );
     assert.doesNotMatch(singleChecked.combinedSlidesXml, /Correct answer:/i);
-    assert.match(
-      singleChecked.combinedNotesXml,
-      /CORRECT ANSWER:\s*<\/a:t><\/a:r>\s*<a:r>[\s\S]*?<a:t>B\./,
-    );
+    assert.match(singleChecked.combinedNotesXml, /answer key: B[.)]/i);
     assert.match(singleChecked.combinedNotesXml, /Delegated Microsoft Entra ID authentication/);
 
     // 2d. Verify legacy generated labs (topicDocumentsVersion: 2) refresh topics/*.pptx on demand

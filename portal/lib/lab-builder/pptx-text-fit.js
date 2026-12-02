@@ -47,7 +47,7 @@ const FONT_FACTORS = [
   { match: /verdana|tahoma|dejavu/i, width: 1.25, line: 1.22 },
   { match: /georgia/i, width: 1.12, line: 1.14 },
   { match: /times/i, width: 1.0, line: 1.15 },
-  { match: /consolas|menlo|monaco|mono/i, width: 1.0, line: 1.2 },
+  { match: /consolas|menlo|monaco|mono/i, width: 1.1, line: 1.2 },
   { match: /courier/i, width: 1.1, line: 1.13 },
 ];
 const UNKNOWN_FONT = Object.freeze({ width: 1.22, line: 1.33 });

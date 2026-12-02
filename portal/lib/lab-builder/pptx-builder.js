@@ -19,7 +19,6 @@ import {
   renderArchitectureDocumentMarkdown,
 } from "./architecture-overview.js";
 import { splitGeneratedLabModules } from "./module-samples.js";
-import { resolveTopicTrainingDigest } from "./topic-training.js";
 import { getBrandFont, getBrandInfoModel } from "./brand-theme.js";
 import { stripEmbeddedHtml } from "./html-fragments.js";
 import { learnerGuideMarkdown } from "./learner-guide.js";
@@ -28,6 +27,8 @@ import { normalizeSubSteps, subStepLabel, takeSubSteps } from "./sub-steps.js";
 import { fitHeading, fitSingleLine, linesHeightEmu, paragraphsHeightEmu, wrapText } from "./pptx-text-fit.js";
 import { fillForWhiteText, readableOn } from "./color-contrast.js";
 import { moduleReadingHarness } from "./harness-parts.js";
+import { appendLabSources, appendLabTopicSlides } from "./lab-deck-slides.js";
+import { appendLabClosing, appendLabOpening } from "./lab-deck-lab.js";
 
 const SLIDE_CX = 12192000; // 13.333 in * 914400 EMU/in (16:9 widescreen)
 const SLIDE_CY = 6858000;  // 7.500 in * 914400 EMU/in
@@ -64,53 +65,6 @@ const HEADER_TITLE_STEPS = [
 ];
 // A logo on a title slide sits at the top right; lines beside it stay one line and clear of it.
 const HERO_LOGO_CLEAR = 1850000;
-
-
-/**
- * Fit the text stack of a topic title slide (lab line, badge line, topic title, subtitle, summary) into its panel.
- * The lab and badge lines stay on one line, clear of the logo. If the stack is too tall the topic title steps down
- * from 26 pt first, then the summary is trimmed, and only then is the title shortened (the full text goes to the notes).
- */
-function fitHeroPanel({ labLine, badgeLine, title, subtitle, summary, widthEmu, heightEmu, logoClearEmu }) {
-  const lab = fitSingleLine({ text: labLine, fontName: FONT_HEADING, widthEmu: widthEmu - logoClearEmu, sizes: [12, 11, 10] });
-  const badge = fitSingleLine({ text: badgeLine, fontName: FONT_HEADING, widthEmu: widthEmu - logoClearEmu, sizes: [14, 13, 12] });
-  const summaryText = (chars) => (summary && chars ? stripMarkdownFormatting(truncateText(summary, chars)) : "");
-  const stackHeight = (titleFit, chars) =>
-    paragraphsHeightEmu(
-      [
-        { text: lab.text, sizePt: lab.sizePt, fontName: FONT_HEADING, bold: true },
-        { text: badge.text, sizePt: badge.sizePt, fontName: FONT_HEADING, bold: true },
-        { text: titleFit.text, sizePt: titleFit.sizePt, fontName: FONT_HEADING, bold: true, spaceAfterPt: 8 },
-        ...(subtitle ? [{ text: subtitle, sizePt: 13, fontName: FONT_BODY, spaceAfterPt: 6 }] : []),
-        ...(summaryText(chars) ? [{ text: summaryText(chars), sizePt: 14, fontName: FONT_BODY }] : []),
-      ],
-      widthEmu,
-    );
-  const titleAt = (sizePt) => fitHeading({ text: title, fontName: FONT_HEADING, widthEmu, maxHeightEmu: Infinity, steps: [{ sizePt, spacingPct: 118000 }] });
-  const notes = [];
-  if (lab.shortened) notes.push(`FULL LAB TITLE: ${lab.fullText}`);
-  const result = (titleFit, summaryChars) => {
-    if (titleFit.shortened) notes.unshift(`FULL TITLE: ${titleFit.fullText}`);
-    return { lab, badge, title: titleFit, summaryChars: summaryText(summaryChars) ? summaryChars : 0, notes };
-  };
-  for (const chars of [300, 220, 150, 100, 0]) {
-    for (const sizePt of [34, 32, 30, 28, 26, 24, 22]) {
-      const fit = titleAt(sizePt);
-      if (stackHeight(fit, chars) <= heightEmu) return result(fit, chars);
-    }
-  }
-  const fixedHeight = paragraphsHeightEmu(
-    [
-      { text: lab.text, sizePt: lab.sizePt, fontName: FONT_HEADING, bold: true },
-      { text: badge.text, sizePt: badge.sizePt, fontName: FONT_HEADING, bold: true },
-      ...(subtitle ? [{ text: subtitle, sizePt: 13, fontName: FONT_BODY, spaceAfterPt: 6 }] : []),
-    ],
-    widthEmu,
-  );
-  const room = heightEmu - fixedHeight - 8 * 12700;
-  const shortened = fitHeading({ text: title, fontName: FONT_HEADING, widthEmu, maxHeightEmu: Math.max(room, linesHeightEmu(1, 22, FONT_HEADING, 118000)), steps: [{ sizePt: 22, spacingPct: 118000 }] });
-  return result(shortened, 0);
-}
 
 const COLORS = Object.freeze({
   canvasBg: "F8FAFC",
@@ -193,14 +147,6 @@ function stripMarkdownFormatting(text) {
     .trim();
 }
 
-/** Fixes the stray punctuation that synthesized sentences carry: ".," between sentences, ":." at the end, and a doubled period. */
-function tidySentence(text) {
-  return String(text || "")
-    .replace(/\.,(?=\S)/g, ". ")
-    .replace(/:\.(\s|$)/g, ".$1")
-    .replace(/(?<!\.)\.\.(?!\.)/g, ".");
-}
-
 function truncateText(text, maxChars = 220) {
   const clean = sanitizeXmlChars(text).replace(/\s+/g, " ").trim();
   if (clean.length <= maxChars) return clean;
@@ -233,7 +179,7 @@ function truncateText(text, maxChars = 220) {
 // shrink: the slide builders split the content across slides with `packByFit` before they draw it.
 
 /** Body sizes a card may use, largest first. */
-const BODY_LADDER = [20, 18, 17, 16, 15, 14, 13, 12];
+const BODY_LADDER = [24, 22, 20, 18, 17, 16, 15, 14, 13, 12];
 const BODY_FLOOR = 12;
 const EMU_PER_PT = 12700;
 const FIT_MAX_PT = 22;
@@ -399,7 +345,7 @@ const TABLE_MIN_ROW_EMU = 411480;
  * Column widths, row heights, and the type size of a table, from the text in it: the largest size from 15 down to the
  * 12 pt floor at which every row, wrapped at its column's width, fits `maxCy`. `total` is the height the rows add up to.
  */
-function tableLayout({ headers, rows, cx, maxCy = 4700000, cellMaxChars = 260, colRatios = null, sizes = TABLE_SIZES }) {
+function tableLayout({ headers, rows, cx, maxCy = 4700000, cellMaxChars = 260, colRatios = null, sizes = TABLE_SIZES, minRowEmu = TABLE_MIN_ROW_EMU }) {
   const colCount = Math.max(1, headers?.length || 0, ...(rows || []).map((r) => r.length));
   const totalCx = Math.round(cx);
   let colWidths;
@@ -421,7 +367,7 @@ function tableLayout({ headers, rows, cx, maxCy = 4700000, cellMaxChars = 260, c
         const lines = wrapText(text, colWidths[c] - TABLE_CELL_MARGIN.l - TABLE_CELL_MARGIN.r, sizePt, FONT_BODY, { bold: r === 0 }).length;
         tallest = Math.max(tallest, linesHeightEmu(lines, sizePt, FONT_BODY, TABLE_LINE_PCT));
       }
-      return Math.max(TABLE_MIN_ROW_EMU, tallest + TABLE_CELL_MARGIN.t + TABLE_CELL_MARGIN.b);
+      return Math.max(minRowEmu, tallest + TABLE_CELL_MARGIN.t + TABLE_CELL_MARGIN.b);
     });
   let sizePt = sizes[sizes.length - 1];
   let heights = heightsAt(sizePt);
@@ -589,6 +535,42 @@ function isTableSeparator(line) {
   return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(String(line || ""));
 }
 
+/** The labeled lines of a "How this differs on ..." block: `**Label.** text` pairs, their bullets, and the Learn sources with the date they were checked. */
+function parseHarnessDiff(block, heading) {
+  const items = [];
+  const sources = [];
+  let checkedOn = "";
+  let current = null;
+  let inSources = false;
+  for (const raw of String(block || "").split("\n")) {
+    const t = raw.trim();
+    if (!t) continue;
+    const label = t.match(/^\*\*([^*]+?)\*\*\s*(.*)$/);
+    if (label) {
+      const name = label[1].replace(/[.:]+$/, "").trim();
+      const dated = name.match(/^Sources\s*\(checked\s+(\d{4}-\d{2}-\d{2})\)/i);
+      if (dated) {
+        checkedOn = dated[1];
+        inSources = true;
+        current = null;
+        continue;
+      }
+      inSources = false;
+      current = { label: name, text: label[2].trim(), bullets: [] };
+      items.push(current);
+      continue;
+    }
+    const bullet = t.match(/^[-*+]\s+(.+)$/);
+    if (bullet) {
+      if (inSources) sources.push(...extractMarkdownLinks(bullet[1]));
+      else if (current) current.bullets.push(bullet[1].trim());
+      continue;
+    }
+    if (current) current.text = `${current.text} ${t}`.trim();
+  }
+  return { heading: stripMarkdownFormatting(heading || ""), items, sources, checkedOn };
+}
+
 /**
  * Parse a standalone topic module Markdown (as generated by `composer.js` /
  * `splitGeneratedLabModules`) into structured pedagogical sections for rich
@@ -704,6 +686,11 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
   const troubleshooting = [];
   const quizAnswerByNumber = new Map();
   const extraLearnLinks = [];
+  let harnessDiff = null;
+  let checkedOn = "";
+  let readOn = "";
+  const troubleItems = [];
+  const sourceRefs = [];
 
   const withoutDetails = bodyText.replace(
     /<details\b[^>]*>([\s\S]*?)<\/details>/gi,
@@ -749,6 +736,14 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
         return "";
       }
 
+      // "How this differs on the other harness": its labeled lines become structured differences, never loose bullets.
+      if (/^how this differs/i.test(summary)) {
+        harnessDiff = parseHarnessDiff(rest, summary);
+        if (harnessDiff.checkedOn) checkedOn = harnessDiff.checkedOn;
+        for (const src of harnessDiff.sources) sourceRefs.push(src);
+        return "";
+      }
+
       // Preserve any other details block as note lines
       return rest;
     }
@@ -776,6 +771,10 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
   let section = "intro";
   let currentQuiz = null;
   let pendingSampleLabel = "";
+  let pendingSampleIntro = "";
+  let whatYouAreDoingLead = "";
+  let fromTheDocsLink = null;
+  const labelMeta = { levelText: "", minutes: "" };
 
   const remLines = withoutDetails.split("\n");
   for (let i = 0; i < remLines.length; i += 1) {
@@ -800,8 +799,10 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
           label: pendingSampleLabel || (lang && lang !== "text" ? `${lang.toUpperCase()} snippet` : "Sample input / prompt"),
           language: lang,
           code: codeLines.join("\n"),
+          intro: pendingSampleIntro,
         });
         pendingSampleLabel = "";
+        pendingSampleIntro = "";
       }
       continue;
     }
@@ -832,19 +833,29 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
     // Standalone image line
     const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\s*$/);
     if (imgMatch) {
+      // The caption is the italic line after the picture; a blank line may sit between them, and a "Figure N." caption
+      // belongs to the picture above it. A trailing "Reused from lab ..." note is the lab's own bookkeeping, not slide text.
       let caption = "";
-      if (i + 1 < remLines.length) {
-        const nextTrimmed = remLines[i + 1].trim();
+      let peek = i + 1;
+      while (peek < remLines.length && !remLines[peek].trim()) peek += 1;
+      if (peek < remLines.length) {
+        const nextTrimmed = remLines[peek].trim();
         const capMatch = nextTrimmed.match(/^_([^_]+)_\s*$/) || nextTrimmed.match(/^\*([^*]+)\*\s*$/);
-        if (capMatch) {
+        if (capMatch && (peek === i + 1 || /^Figure\s+\d/i.test(capMatch[1].trim()))) {
           caption = capMatch[1].trim();
-          i += 1;
+          i = peek;
         }
       }
+      const figureMatch = caption.match(/^(Figure\s+\d+(?:\.\d+)?)\.?\s*(.*)$/i);
+      const figure = figureMatch ? figureMatch[1] : "";
+      if (figureMatch) caption = figureMatch[2].trim();
+      caption = caption.replace(/\s*Reused from lab\b.*$/i, "").trim();
       images.push({
         alt: imgMatch[1].trim() || "Topic screenshot",
         src: imgMatch[2].trim(),
         caption,
+        figure,
+        afterStep: steps.length,
       });
       continue;
     }
@@ -863,8 +874,11 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
       const quoteText = quoteLines.join(" ").trim();
       if (/^\*\*Why this matters:\*\*/i.test(quoteText)) {
         whyItMatters = quoteText.replace(/^\*\*Why this matters:\*\*\s*/i, "").trim();
-      } else if (/^\*\*From the documentation:\*\*/i.test(quoteText)) {
-        fromTheDocs = quoteText.replace(/^\*\*From the documentation:\*\*\s*/i, "").trim();
+      } else if (/^\*\*From the (?:documentation|docs):\*\*/i.test(quoteText)) {
+        const docsText = quoteText.replace(/^\*\*From the (?:documentation|docs):\*\*\s*/i, "").trim();
+        const docsLink = docsText.match(/\s*[—–-]\s*\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)\s*$/);
+        fromTheDocs = docsLink ? docsText.slice(0, docsLink.index).trim() : docsText;
+        if (docsLink) fromTheDocsLink = { title: docsLink[1].trim(), url: docsLink[2].trim() };
       } else if (/^\*\*In your scenario:\*\*/i.test(quoteText)) {
         inYourScenario = quoteText.replace(/^\*\*In your scenario:\*\*\s*/i, "").trim();
         if (!meta.agentName) {
@@ -909,21 +923,56 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
       section = "concepts";
       continue;
     }
-    if (/^\*\*Why this matters:?\*\*\s+/i.test(trimmed)) {
-      whyItMatters = trimmed.replace(/^\*\*Why this matters:?\*\*\s+/i, "").trim();
+    if (/^\*\*Why (?:this|it) matters[.:]?\*\*\s+/i.test(trimmed)) {
+      whyItMatters = trimmed.replace(/^\*\*Why (?:this|it) matters[.:]?\*\*\s+/i, "").trim();
+      continue;
+    }
+    if (/^\*\*What you are doing[.:]?\*\*\s+/i.test(trimmed)) {
+      whatYouAreDoingLead = trimmed.replace(/^\*\*What you are doing[.:]?\*\*\s+/i, "").trim();
+      whatYouAreDoing.push(whatYouAreDoingLead);
+      continue;
+    }
+    if (/^\*\*In your scenario[.:]?\*\*\s+/i.test(trimmed)) {
+      inYourScenario = trimmed.replace(/^\*\*In your scenario[.:]?\*\*\s+/i, "").trim();
+      if (!meta.agentName) {
+        const boldMatch = inYourScenario.match(/\*\*([^*]{2,80})\*\*/);
+        if (boldMatch) meta.agentName = boldMatch[1].trim();
+      }
+      continue;
+    }
+    if (/^\*Level\s+\d+[^*]*\*$/i.test(trimmed)) {
+      labelMeta.levelText = (trimmed.match(/Level\s+\d+/i) || [""])[0];
+      labelMeta.minutes = (trimmed.match(/(?:about\s+)?(\d+)\s+min/i) || ["", ""])[1];
+      continue;
+    }
+    if (/^\*{0,2}_?Read from\b/i.test(trimmed)) {
+      provenance = trimmed;
+      const readDate = trimmed.match(/(\d{4}-\d{2}-\d{2})/);
+      if (readDate) readOn = readDate[1];
+      for (const l of extractMarkdownLinks(trimmed)) sourceRefs.push(l);
+      continue;
+    }
+    if (/^\*\*Sources\s*\(checked\s+(\d{4}-\d{2}-\d{2})\)[.:]?\*\*/i.test(trimmed)) {
+      checkedOn = trimmed.match(/(\d{4}-\d{2}-\d{2})/)[1];
+      section = "references";
+      continue;
+    }
+    if (/^\*\*Troubleshooting[.:]?\*\*$/i.test(trimmed)) {
+      section = "troubleshooting";
       continue;
     }
     if (/^\*\*Do this:?\*\*$/i.test(trimmed)) {
       section = "steps";
       continue;
     }
-    if (/^\*\*What you should see:?\*\*/i.test(trimmed)) {
-      const inline = trimmed.replace(/^\*\*What you should see:?\*\*\s*/i, "").trim();
-      if (inline) expectedResults.push(inline);
+    if (/^\*\*What you should see[.:]?\*\*/i.test(trimmed)) {
+      // The lead-in ("After the last numbered step:") only introduces the bullets that follow, so it is not a result.
+      const inline = trimmed.replace(/^\*\*What you should see[.:]?\*\*\s*/i, "").trim();
+      if (inline && !/^(?:after|once|when)\b[^.]*:\s*$/i.test(inline)) expectedResults.push(inline);
       section = "expected";
       continue;
     }
-    if (/^\*\*Check your work:?\*\*$/i.test(trimmed)) {
+    if (/^\*\*Check your work[.:]?\*\*$/i.test(trimmed)) {
       section = "check";
       continue;
     }
@@ -931,7 +980,7 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
       section = "quiz";
       continue;
     }
-    if (/^\*\*References:?\*\*$/i.test(trimmed)) {
+    if (/^\*\*(?:Microsoft Learn references|Further reading on Microsoft Learn|References)[.:]?\*\*$/i.test(trimmed)) {
       section = "references";
       continue;
     }
@@ -1000,7 +1049,12 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
       const labelMatch = trimmed.match(/^\*\*([^*]+?)\.\*\*\s*(.*)$/);
       if (labelMatch) {
         pendingSampleLabel = labelMatch[1].trim();
-        if (labelMatch[2] && !remLines[i + 1]?.trim()?.startsWith("```")) {
+        let ahead = i + 1;
+        while (ahead < remLines.length && !remLines[ahead].trim()) ahead += 1;
+        const codeFollows = /^(`{3,}|~{3,})/.test(remLines[ahead]?.trim() || "");
+        if (labelMatch[2] && codeFollows) {
+          pendingSampleIntro = labelMatch[2].trim();
+        } else if (labelMatch[2]) {
           inYourScenario = inYourScenario
             ? `${inYourScenario} ${trimmed}`
             : trimmed;
@@ -1047,11 +1101,15 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
       if (section === "references") {
         for (const l of extractMarkdownLinks(itemText)) {
           learnReferences.push({ ...l, category: "Microsoft Learn" });
+          sourceRefs.push(l);
         }
       } else if (section === "concepts") concepts.push(itemText);
       else if (section === "expected") expectedResults.push(itemText);
       else if (section === "check") checkYourWork.push({ checked: false, text: itemText });
-      else otherBullets.push(itemText);
+      else if (section === "troubleshooting") {
+        troubleItems.push(itemText);
+        troubleshooting.push(itemText);
+      } else otherBullets.push(itemText);
       continue;
     }
 
@@ -1104,17 +1162,29 @@ export function parseTopicMarkdownStructure(markdown, hints = {}) {
       stepLabel: meta.stepLabel || hints.stepLabel || "",
       moduleText: meta.moduleText || meta.stepLabel || "",
       topicTitle: meta.topicTitle || hints.topicTitle || "Lab Topic",
-      levelText: meta.levelText || hints.levelText || "",
-      estimatedTime: meta.estimatedTime || hints.estimatedTime || "",
+      levelText: meta.levelText || hints.levelText || labelMeta.levelText || "",
+      estimatedTime: meta.estimatedTime || hints.estimatedTime || (labelMeta.minutes ? `~${labelMeta.minutes} min` : ""),
       products: meta.products || hints.products || "",
       agentName: meta.agentName || hints.agentName || "",
     },
     whatYouAreDoing,
+    whatYouAreDoingLead,
     whyItMatters,
     fromTheDocs,
+    fromTheDocsLink,
     inYourScenario,
     sharepointSite,
     provenance,
+    validatedOn: checkedOn || readOn || "",
+    harnessDiff,
+    troubleItems,
+    sourceLinks: dedupeLinks([
+      ...learnReferences,
+      ...vendorReferences,
+      ...sourceRefs,
+      ...(fromTheDocsLink ? [fromTheDocsLink] : []),
+      ...(hints.references || []),
+    ]),
     concepts,
     steps,
     expectedResults,
@@ -2009,7 +2079,7 @@ class SlideBuilder {
           {
             text: footerLeft,
             sizePt: 10,
-            colorHex: COLORS.muted,
+            colorHex: this.meta.footerHex || COLORS.muted,
           },
         ],
         insets: { l: 0, t: 0, r: 0, b: 0 },
@@ -2026,7 +2096,7 @@ class SlideBuilder {
           {
             text: `Slide ${slideNumber} of ${totalSlides}`,
             sizePt: 10,
-            colorHex: COLORS.muted,
+            colorHex: this.meta.footerHex || COLORS.muted,
             align: "r",
           },
         ],
@@ -2243,8 +2313,8 @@ class SlideBuilder {
     return `<p:sp>
       <p:nvSpPr>
         ${cNvPr}
-        <p:cNvSpPr txBox="1"/>
-        <p:nvPr/>
+        ${spec.placeholder ? `<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>` : `<p:cNvSpPr txBox="1"/>`}
+        ${spec.placeholder ? `<p:nvPr><p:ph type="${spec.placeholder}"/></p:nvPr>` : `<p:nvPr/>`}
       </p:nvSpPr>
       <p:spPr>
         <a:xfrm>
@@ -2417,7 +2487,10 @@ class SlideBuilder {
     const rId = this.registerImage(media);
     if (!rId) return null;
     const pad = 76200;
-    const captionH = caption ? 560000 : 0;
+    // The caption is set in full (never cut with an ellipsis) at the box's width, under the frame; the picture takes the rest.
+    const plainCaption = caption ? stripMarkdownFormatting(caption) : "";
+    const captionLines = plainCaption ? wrapText(plainCaption, maxCx - 91440, 12, FONT_BODY, { bold: 0.3 }).length : 0;
+    const captionH = plainCaption ? 80000 + linesHeightEmu(captionLines, 12, FONT_BODY, 118000) : 0;
     const availCx = Math.max(457200, maxCx - pad * 2);
     const availCy = Math.max(457200, maxCy - captionH - pad * 2);
     const ratio = media.widthPx / Math.max(1, media.heightPx);
@@ -2463,22 +2536,18 @@ class SlideBuilder {
         <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
       </p:spPr>
     </p:pic>`);
-    if (caption) {
-      // The caption is held to two lines at the frame's width, so a long one is shortened to fit rather than overflow.
-      const plainCaption = stripMarkdownFormatting(caption);
-      let captionText = truncateText(plainCaption, 120);
-      for (let max = 110; max >= 30 && wrapText(captionText, frameCx - 91440, 12, FONT_BODY, { bold: 0.3 }).length > 2; max -= 10) captionText = truncateText(plainCaption, max);
+    if (plainCaption) {
       this.addShape({
         name: "Image Caption",
-        x: frameX,
+        x,
         y: y + frameCy + 50000,
-        cx: frameCx,
+        cx: maxCx,
         cy: captionH - 50000,
         insets: { l: 45720, t: 0, r: 45720, b: 0 },
-        paragraphs: [{ text: captionText, sizePt: 12, italic: true, colorHex: COLORS.muted, align: "ctr" }],
+        paragraphs: [{ text: plainCaption, sizePt: 12, italic: true, colorHex: COLORS.muted, align: "ctr" }],
       });
     }
-    return { x: frameX, y, cx: frameCx, bottom: y + frameCy + captionH };
+    return { x: frameX, y, cx: frameCx, cy: frameCy, bottom: y + frameCy + captionH };
   }
 
   addTable({
@@ -2491,8 +2560,10 @@ class SlideBuilder {
     cellMaxChars = 260,
     colRatios = null,
     alt = "",
+    sizes,
+    minRowEmu,
   }) {
-    const layout = tableLayout({ headers, rows, cx, maxCy, cellMaxChars, colRatios });
+    const layout = tableLayout({ headers, rows, cx, maxCy, cellMaxChars, colRatios, ...(sizes ? { sizes } : {}), ...(minRowEmu ? { minRowEmu } : {}) });
     const { colCount, colWidths, allRows, heights, sizePt } = layout;
     const gridCols = colWidths.map((w) => `<a:gridCol w="${w}"/>`).join("");
     const totalCy = layout.total;
@@ -2768,1314 +2839,157 @@ class SlideBuilder {
   }
 }
 
-/**
- * Append a complete, instructor-ready multi-slide training & walkthrough
- * sequence for a topic into a `PptxDeckAssembler`.
- */
-function appendStructuredTopicSlides(deck, parsedTopic, topicHints = {}) {
-  const { meta } = parsedTopic;
-  const training = resolveTopicTrainingDigest(parsedTopic, topicHints);
-  const stepBadge = meta.stepLabel || "Lab Topic";
-  const footerContext = `${meta.labTitle}${meta.stepLabel ? ` • ${meta.stepLabel}` : ""} — ${meta.topicTitle}`;
-  const fullContentCx = SLIDE_CX - 1280160;
-  const colCx = Math.floor((fullContentCx - 228600) / 2);
-  const rightColX = 640080 + colCx + 228600;
+// ── The lab deck's own header and master ──────────────────────────────────────
+//
+// A lab slide has a small letter-spaced eyebrow (the section and its minutes), a status pill at the right, a 28 pt takeaway
+// title (26 or 24 pt on two lines, never shortened without keeping the full text), and no divider. The title is a real
+// title placeholder, so the slide has a name in the outline and for a screen reader. `slide.top` is where content starts.
+const LAB_TITLE_STEPS = [
+  { sizePt: 28, spacingPct: 100000, maxLines: 1 },
+  { sizePt: 26, spacingPct: 95000, maxLines: 2 },
+  { sizePt: 24, spacingPct: 95000, maxLines: 2 },
+];
+const LAB_TITLE_Y = 500000;
+const LAB_TITLE_LIMIT = 1400000;
+const LAB_BODY_TOP_MIN = 1180000;
+const LAB_BODY_GAP = 140000;
+const LAB_TITLE_PLACEHOLDER_TEXT = "Click to edit Master title style";
 
-  // 1. Topic Title & Learning Objectives Slide
-  const titleSlide = deck.createSlide({
-    isHero: true,
-    bgHex: COLORS.cardBg,
-    footerContext,
-  });
-
-  titleSlide.addShape({
-    name: "Hero Brand Top Bar",
-    decorative: true,
-    x: 0,
-    y: 0,
-    cx: SLIDE_CX,
-    cy: 114300,
-    fillHex: deck.primaryBrandHex,
-    paragraphs: [{ text: "", sizePt: 4 }],
-  });
-
-  const heroSummary =
-    training.capabilitySummary ||
-    parsedTopic.whatYouAreDoing[0] ||
-    training.whyItMatters ||
-    "";
-  const hero = fitHeroPanel({
-    labLine: meta.labTitle.toUpperCase(),
-    badgeLine: `${stepBadge}  •  ${training.availabilityBadge || "Generally Available"}`,
-    title: meta.topicTitle,
-    subtitle: deck.coverSubtitle ? truncateText(deck.coverSubtitle, 160) : "",
-    summary: heroSummary,
-    widthEmu: fullContentCx - 640080,
-    heightEmu: 2420000 - 228600 - 205740,
-    logoClearEmu: deck.logoMedia ? HERO_LOGO_CLEAR : 0,
-  });
-  titleSlide.addShape({
-    name: "Hero Accent Panel",
-    x: 640080,
-    y: 280000,
-    cx: fullContentCx,
-    cy: 2420000,
-    geom: "roundRect",
-    fillHex: COLORS.canvasBg,
-    borderHex: deck.primaryBorderHex,
-    insets: { l: 320040, t: 228600, r: 320040, b: 205740 },
-    paragraphs: [
-      {
-        text: hero.lab.text,
-        sizePt: hero.lab.sizePt,
-        bold: true,
-        colorHex: deck.primaryHex,
-        font: FONT_HEADING,
-        spaceAfterPt: 4,
-      },
-      {
-        text: hero.badge.text,
-        sizePt: hero.badge.sizePt,
-        bold: true,
-        colorHex: deck.primaryDarkHex,
-        font: FONT_HEADING,
-        spaceAfterPt: 4,
-      },
-      {
-        text: hero.title.text,
-        sizePt: hero.title.sizePt,
-        bold: true,
-        colorHex: COLORS.ink,
-        font: FONT_HEADING,
-        spaceAfterPt: 8,
-      },
-      ...(deck.coverSubtitle
-        ? [
-            {
-              text: truncateText(deck.coverSubtitle, 160),
-              sizePt: 13,
-              italic: true,
-              colorHex: COLORS.muted,
-              spaceAfterPt: 6,
-            },
-          ]
-        : []),
-      ...(hero.summaryChars
-        ? [
-            {
-              markdown: truncateText(heroSummary, hero.summaryChars),
-              sizePt: 14,
-              colorHex: COLORS.body,
-              spaceAfterPt: 4,
-            },
-          ]
-        : []),
-    ],
-  });
-
-  if (deck.logoMedia) {
-    titleSlide.addPicture({
-      media: deck.logoMedia,
-      x: SLIDE_CX - 2560000,
-      y: 380000,
-      maxCx: 1600000,
-      maxCy: 560000,
-      alt: deck.organizationName || "Organization logo",
-    });
+class LabSlide extends SlideBuilder {
+  constructor(deck, meta = {}) {
+    super(deck, meta);
+    // The footer names the lab and the topic in full; when that is too long for the line, the shorter form is used, and
+    // only then are words dropped (never an ellipsis in the middle of the footer).
+    const branding = deck.footerText || deck.organizationName || "";
+    const limit = Math.min(76, 115 - (branding ? branding.length + 5 : 0));
+    const candidates = [meta.footerContext, meta.footerShort].filter(Boolean);
+    const fit = candidates.find((c) => c.length <= limit);
+    if (fit) this.meta.footerContext = fit;
+    else if (candidates.length) this.meta.footerContext = candidates[candidates.length - 1].split(" ").reduce((acc, w) => (`${acc} ${w}`.trim().length <= limit ? `${acc} ${w}`.trim() : acc), "");
   }
 
-  titleSlide.addCard({
-    name: "Learning Objectives Card",
-    heading: "Learning Objectives — What You Will Master",
-    x: 640080,
-    y: 2840000,
-    cx: fullContentCx,
-    cy: 2260000,
-    maxBodyPt: 17,
-    fillHex: deck.primaryTintHex,
-    borderHex: deck.primaryBorderHex,
-    insets: { l: 251460, t: 160020, r: 251460, b: 160020 },
-    paragraphs: (training.learningObjectives || []).slice(0, 4).map((obj) => ({
-      markdown: truncateText(obj, 260),
-      sizePt: 12,
-      bulletChar: "•",
-      bulletColorHex: deck.primaryHex,
-      spaceAfterPt: 6,
-    })),
-  });
-
-  const metaCards = [
-    {
-      label: "PRODUCT(S)",
-      value: meta.products || training.productLabel || "Microsoft Copilot Studio",
-    },
-    {
-      label: "LEVEL & TIER",
-      value: `${meta.levelText || "Hands-On"}${
-        training.availabilityBadge ? ` • ${training.availabilityBadge}` : ""
-      }`,
-    },
-    { label: "ESTIMATED TIME", value: meta.estimatedTime || "Self-paced" },
-    {
-      label: "SCENARIO / AGENT",
-      value: meta.agentName || training.domainLabel || meta.moduleText || stepBadge,
-    },
-  ];
-  const cardGap = 182880;
-  const singleCardCx = Math.floor(
-    (fullContentCx - cardGap * (metaCards.length - 1)) / metaCards.length
-  );
-  titleSlide.addCards(
-    metaCards.map((chip, i) => ({
-      name: `Metadata ${chip.label}`,
-      x: 640080 + i * (singleCardCx + cardGap),
-      y: 5300000,
-      cx: singleCardCx,
-      cy: 1020000,
-      maxBodyPt: 15,
-      fillHex: COLORS.cardBg,
-      borderHex: COLORS.border,
-      insets: { l: 160020, t: 114300, r: 160020, b: 91440 },
-      paragraphs: [
-        {
-          text: chip.label,
-          sizePt: 11,
-          minPt: 11,
-          bold: true,
-          colorHex: COLORS.muted,
-          font: FONT_HEADING,
-          tracking: 60,
-          spaceAfterPt: 4,
-        },
-        {
-          text: truncateText(chip.value, 44),
-          sizePt: 14,
-          colorHex: COLORS.ink,
-        },
-      ],
-    }))
-  );
-
-  titleSlide.setNotes([
-    `FACILITATOR PACING CUE: Target ${meta.estimatedTime || "~15 min"} total for ${stepBadge} (${meta.topicTitle}). Spend 3–5 minutes on live framing and walkthrough orientation before releasing attendees for hands-on configuration.`,
-    `OPENING HOOK (WHY LEARNERS CARE): ${
-      training.whyItMatters ||
-      heroSummary ||
-      `Show how ${meta.topicTitle} moves an enterprise AI solution from prototype behavior to reliable, auditable runtime execution.`
-    }`,
-    `LIVE FRAMING TALKING POINTS:`,
-    `- Anchor ${meta.topicTitle} inside ${meta.agentName || training.domainLabel || "the workshop agent"} on ${meta.products || training.productLabel || "Microsoft Copilot Studio"}.`,
-    ...(training.learningObjectives || []).slice(0, 3).map((obj) => `- Outcome checkpoint: ${obj}`),
-    `COACHING TIP: Confirm everyone has their browser zoomed to 100%–125% and their target environment selected before advancing to the architecture slide.`,
-    ...hero.notes,
-  ]);
-
-  // 2. Core Concepts: What It Is & How It Works
-  const conceptsSlide = deck.createSlide({
-    kicker: `${stepBadge} • CORE CONCEPTS & ARCHITECTURE`,
-    badge: training.conceptName || meta.estimatedTime || "How It Works",
-    title: `${meta.topicTitle} — Core Concepts & How It Works`,
-    footerContext,
-  });
-
-  const leftMentalModelParas = [];
-  if (training.whyItMatters) {
-    leftMentalModelParas.push({
-      text: "Why This Capability Matters",
-      sizePt: 12.5,
-      bold: true,
-      colorHex: deck.primaryDarkHex,
-      font: FONT_HEADING,
-      spaceAfterPt: 4,
-    });
-    leftMentalModelParas.push({
-      markdown: truncateText(training.whyItMatters, 520),
-      sizePt: 11.5,
-      colorHex: COLORS.body,
-      spaceAfterPt: 8,
-    });
-  }
-  if (Array.isArray(training.architectureFlow) && training.architectureFlow.length > 0) {
-    leftMentalModelParas.push({
-      text: "Runtime Execution Lifecycle",
-      sizePt: 12,
-      bold: true,
-      colorHex: deck.primaryDarkHex,
-      font: FONT_HEADING,
-      spaceBeforePt: 4,
-      spaceAfterPt: 4,
-    });
-    training.architectureFlow.slice(0, 4).forEach((stage, idx) => {
-      leftMentalModelParas.push({
-        prefix: `${idx + 1}. `,
-        prefixColorHex: deck.primaryHex,
-        markdown: truncateText(stage, 210),
-        sizePt: 10.5,
-        colorHex: COLORS.body,
-        spaceAfterPt: 4,
-      });
-    });
-  }
-
-  const mentalCard = {
-    name: "Mental Model Card",
-    x: 640080,
-    y: 1220000,
-    cx: colCx,
-    cy: 4980000,
-    hug: true,
-    fillHex: COLORS.cardBg,
-    borderHex: COLORS.border,
-    paragraphs:
-      leftMentalModelParas.length > 0
-        ? leftMentalModelParas
-        : [{ text: meta.topicTitle, sizePt: 13, colorHex: COLORS.body }],
-  };
-
-  const primaryCoreConcepts = (training.coreConcepts || []).slice(0, 4);
-  const rightConceptParas = [];
-  if (primaryCoreConcepts.length > 0) {
-    for (const c of primaryCoreConcepts) {
-      rightConceptParas.push({
-        markdown: truncateText(c, 340),
-        sizePt: 11.5,
-        bulletChar: "•",
-        bulletColorHex: deck.primaryHex,
-        spaceAfterPt: 7,
-      });
-    }
-  } else {
-    rightConceptParas.push({
-      markdown: `Configure **${meta.topicTitle}** in **${meta.products || training.productLabel || "your lab environment"}** and verify runtime behavior before moving to downstream modules.`,
-      sizePt: 12,
-      bulletChar: "•",
-      bulletColorHex: deck.primaryHex,
-      spaceAfterPt: 8,
-    });
-  }
-  if (parsedTopic.provenance) {
-    rightConceptParas.push({
-      markdown: truncateText(parsedTopic.provenance, 220),
-      sizePt: 10,
-      italic: true,
-      colorHex: COLORS.muted,
-      spaceBeforePt: 4,
-    });
-  }
-
-  conceptsSlide.addCards([
-    mentalCard,
-    {
-      name: "Core Mechanics Card",
-      heading: "Core Mechanics & Platform Concepts",
-      x: rightColX,
-      y: 1220000,
-      cx: colCx,
-      cy: 4980000,
-      hug: true,
-      fillHex: deck.primaryTintHex,
-      borderHex: deck.primaryBorderHex,
-      paragraphs: rightConceptParas,
-    },
-  ]);
-
-  conceptsSlide.setNotes([
-    `PACING & TEACHING GOAL: Spend ~2 minutes building the mental model for ${meta.topicTitle} before attendees start clicking in the portal.`,
-    `ARCHITECTURE WALKTHROUGH:`,
-    ...(Array.isArray(training.architectureFlow) && training.architectureFlow.length > 0
-      ? training.architectureFlow.slice(0, 4).map((stage, idx) => `- Stage ${idx + 1}: ${stage}`)
-      : [
-          `- Trace how user input enters ${meta.products || training.productLabel || "the agent"}, invokes ${meta.topicTitle}, and returns a grounded response.`,
-        ]),
-    `KEY CONCEPTS TO EMPHASIZE:`,
-    ...primaryCoreConcepts.slice(0, 3).map((c) => `- ${c}`),
-    `COACHING CALLOUT: Pause for 15 seconds and ask if any attendee uses a different term for this capability in another Microsoft AI surface before moving on.`,
-  ]);
-
-  // 2b. Microsoft Learn Deep-Dive Takeaways & Additional Concepts Slide(s)
-  // A line that is only a label, a figure caption, or a bare link is not a takeaway; the figures and links are shown on their own slides.
-  const isTakeaway = (text) => {
-    const raw = String(text || "").trim();
-    const plain = stripMarkdownFormatting(raw);
-    if (!raw || /^\[[^\]]+\]\([^)]+\)\.?$/.test(raw) || /^Figure\s+\d/i.test(plain)) return false;
-    return plain.split(/\s+/).filter(Boolean).length >= 6;
-  };
-  const tidyLine = tidySentence;
-  const deepDiveEntries = [];
-  for (const extraConcept of (training.coreConcepts || []).slice(4)) {
-    if (isTakeaway(extraConcept)) deepDiveEntries.push({ kind: "concept", markdown: tidyLine(extraConcept) });
-  }
-  for (const takeaway of training.learnTakeaways || []) {
-    if (!takeaway?.summary) continue;
-    deepDiveEntries.push({
-      kind: "learn",
-      title: takeaway.title || "Microsoft Learn",
-      summary: takeaway.summary,
-      url: takeaway.url || null,
-    });
-  }
-  if (parsedTopic.fromTheDocs && deepDiveEntries.length === 0) {
-    deepDiveEntries.push({
-      kind: "quote",
-      markdown: parsedTopic.fromTheDocs,
-    });
-  }
-
-  if (deepDiveEntries.length > 0) {
-    const showHeadingsStrip = Array.isArray(training.docHeadings) && training.docHeadings.length > 0;
-    const takeawayCardCy = showHeadingsStrip ? 4040000 : 4980000;
-    const takeawayParagraph = (entry) => {
-      if (entry.kind === "learn") {
-        const linkSuffix = entry.url ? ` ([Learn](${entry.url}))` : "";
-        return {
-          markdown: `**${truncateText(entry.title, 88)}:** ${truncateText(entry.summary, 400)}${linkSuffix}`,
-          sizePt: 12,
-          bulletChar: "•",
-          bulletColorHex: deck.primaryHex,
-          spaceAfterPt: 10,
-        };
-      }
-      return {
-        markdown: truncateText(entry.markdown, 420),
-        sizePt: 12,
-        bulletChar: "•",
-        bulletColorHex: deck.primaryHex,
-        spaceAfterPt: 10,
-      };
-    };
-    const deepDiveChunks = packByFit(deepDiveEntries, (entry) => [takeawayParagraph(entry)], {
-      widthEmu: fullContentCx - CARD_INSETS.l - CARD_INSETS.r,
-      heightEmu: takeawayCardCy - CARD_INSETS.t - CARD_INSETS.b - 380000,
-      comfortPt: 16,
-      maxPerChunk: 5,
-    });
-    deepDiveChunks.forEach((chunk, dIdx) => {
-      const pageSuffix = deepDiveChunks.length > 1 ? ` (${dIdx + 1} of ${deepDiveChunks.length})` : "";
-      const learnSlide = deck.createSlide({
-        kicker: `${stepBadge} • MICROSOFT LEARN INSIGHTS & KEY CONCEPTS`,
-        badge:
-          deepDiveChunks.length > 1
-            ? `Insights (${dIdx + 1}/${deepDiveChunks.length})`
-            : "Microsoft Learn",
-        title: `${meta.topicTitle} — Essential Topic Takeaways${pageSuffix}`,
-        footerContext,
-      });
-
-      const takeawayHeight = learnSlide.addCard({
-        name: "Learn Takeaways Card",
-        heading: "Important Facts & Guidance from Official Documentation",
-        x: 640080,
-        y: 1220000,
-        cx: fullContentCx,
-        cy: takeawayCardCy,
-        hug: true,
-        minCy: 2400000,
-        fillHex: COLORS.cardBg,
-        borderHex: COLORS.border,
-        paragraphs: chunk.map(takeawayParagraph),
-      });
-
-      if (showHeadingsStrip && dIdx === 0) {
-        learnSlide.addCard({
-          name: "Documentation Topics Strip",
-          x: 640080,
-          y: 1220000 + takeawayHeight + 150000,
-          cx: fullContentCx,
-          cy: 820000,
-          hug: true,
-          fillHex: COLORS.subtleBg,
-          borderHex: COLORS.border,
-          insets: { l: 182880, t: 102870, r: 182880, b: 91440 },
-          maxBodyPt: 14,
-          paragraphs: [
-            {
-              markdown: `**Key Documentation Sections:** ${training.docHeadings
-                .slice(0, 6)
-                .map((h) => truncateText(h, 48))
-                .join("  •  ")}`,
-              sizePt: 12,
-              colorHex: COLORS.muted,
-            },
-          ],
-        });
-      }
-
-      learnSlide.setNotes([
-        `MICROSOFT LEARN DEEP-DIVE CUE: Highlight 1–2 official documentation facts rather than reading every bullet verbatim.`,
-        ...chunk.map((entry) =>
-          entry.kind === "learn"
-            ? `- ${entry.title}: ${entry.summary}${entry.url ? ` (Source: ${entry.url})` : ""}`
-            : `- Key takeaway: ${entry.markdown}`
-        ),
-        `FACILITATOR TIP: Remind attendees that portal blade names evolve across release waves; the linked Microsoft Learn articles remain the authoritative source post-workshop.`,
-      ]);
-    });
-  }
-
-  // 3. Design Best Practices, Use Cases & Scenario Application
-  const hasPracticesOrScenario =
-    Boolean(training.whenToUse) ||
-    (training.bestPractices && training.bestPractices.length > 0) ||
-    Boolean(training.inYourScenario) ||
-    Boolean(parsedTopic.sharepointSite) ||
-    (training.surfaceComparisons?.notes?.length || 0) > 0;
-
-  if (hasPracticesOrScenario) {
-    const practiceSlide = deck.createSlide({
-      kicker: `${stepBadge} • BEST PRACTICES & SCENARIO DESIGN`,
-      badge: "Design Guidance",
-      title: `${meta.topicTitle} — When to Use It & Design Best Practices`,
-      footerContext,
-    });
-
-    const leftPracticeParas = [];
-    if (training.whenToUse) {
-      leftPracticeParas.push({
-        text: "When to Use This Capability",
-        sizePt: 12.5,
-        bold: true,
-        colorHex: deck.primaryDarkHex,
-        font: FONT_HEADING,
-        spaceAfterPt: 4,
-      });
-      leftPracticeParas.push({
-        markdown: truncateText(tidySentence(training.whenToUse), 360),
-        sizePt: 11.5,
-        colorHex: COLORS.body,
-        spaceAfterPt: 8,
-      });
-    }
-    const bestPracticeList = (training.bestPractices || []).slice(0, 4);
-    if (bestPracticeList.length > 0) {
-      leftPracticeParas.push({
-        text: "Implementation Best Practices",
-        sizePt: 12,
-        bold: true,
-        colorHex: deck.primaryDarkHex,
-        font: FONT_HEADING,
-        spaceBeforePt: 2,
-        spaceAfterPt: 4,
-      });
-      for (const bp of bestPracticeList) {
-        leftPracticeParas.push({
-          markdown: truncateText(tidySentence(bp), 320),
-          sizePt: 11,
-          bulletChar: "•",
-          bulletColorHex: deck.primaryHex,
-          spaceAfterPt: 6,
-        });
-      }
-    }
-
-    const practiceCard = {
-      name: "Best Practices Card",
-      x: 640080,
-      y: 1220000,
-      cx: colCx,
-      cy: 4980000,
-      hug: true,
-      fillHex: COLORS.cardBg,
-      borderHex: COLORS.border,
-      paragraphs:
-        leftPracticeParas.length > 0
-          ? leftPracticeParas
-          : [
-              {
-                markdown: `Use **${meta.topicTitle}** when building modular, enterprise-ready agent workflows with explicit validation checkpoints.`,
-                sizePt: 12,
-                colorHex: COLORS.body,
-              },
-            ],
-    };
-    // A wide brand font can make this card too tall even at the 12 pt floor; the last best practices then give way (all of
-    // them stay in the speaker notes) rather than running off the card.
-    while (leftPracticeParas.length > 3 && leftPracticeParas[leftPracticeParas.length - 1].bulletChar && !practiceSlide.fitsAtFloor(practiceCard)) {
-      leftPracticeParas.pop();
-    }
-
-    const rightScenarioParas = [];
-    const scenarioBody =
-      training.inYourScenario ||
-      `Apply **${meta.topicTitle}** directly in **${
-        meta.agentName || training.domainLabel || "your lab scenario"
-      }** so learners experience realistic prompts, enterprise data boundaries, and end-to-end verification.`;
-    rightScenarioParas.push({
-      text: "In Your Lab Scenario",
-      sizePt: 12.5,
-      bold: true,
-      colorHex: deck.primaryDarkHex,
-      font: FONT_HEADING,
-      spaceAfterPt: 4,
-    });
-    rightScenarioParas.push({
-      markdown: truncateText(scenarioBody, 420),
-      sizePt: 11.5,
-      colorHex: COLORS.body,
-      spaceAfterPt: 8,
-    });
-
-    if (parsedTopic.sharepointSite) {
-      rightScenarioParas.push({
-        text: "Target SharePoint Site",
-        sizePt: 12,
-        bold: true,
-        colorHex: deck.primaryDarkHex,
-        font: FONT_HEADING,
-        spaceBeforePt: 4,
-        spaceAfterPt: 3,
-      });
-      rightScenarioParas.push({
-        markdown: truncateText(parsedTopic.sharepointSite, 340),
-        sizePt: 11,
-        colorHex: COLORS.body,
-        spaceAfterPt: 8,
-      });
-    }
-
-    const surfaceNotes = (training.surfaceComparisons?.notes || []).slice(0, 2);
-    if (surfaceNotes.length > 0) {
-      rightScenarioParas.push({
-        text: "Platform & Surface Notes",
-        sizePt: 12,
-        bold: true,
-        colorHex: deck.primaryDarkHex,
-        font: FONT_HEADING,
-        spaceBeforePt: 4,
-        spaceAfterPt: 4,
-      });
-      for (const note of surfaceNotes) {
-        rightScenarioParas.push({
-          markdown: truncateText(note, 280),
-          sizePt: 10.5,
-          bulletChar: "•",
-          bulletColorHex: deck.primaryHex,
-          spaceAfterPt: 5,
-        });
-      }
-    }
-
-    practiceSlide.addCards([
-      practiceCard,
-      {
-        name: "Scenario Application Card",
-        x: rightColX,
-        y: 1220000,
-        cx: colCx,
-        cy: 4980000,
-        hug: true,
-        fillHex: deck.primaryTintHex,
-        borderHex: deck.primaryBorderHex,
-        paragraphs: rightScenarioParas,
-      },
-    ]);
-
-    practiceSlide.setNotes([
-      `DESIGN COACHING CUE: Connect recommended design patterns directly to ${meta.agentName || training.domainLabel || "the customer scenario"}.`,
-      ...(training.whenToUse ? [`WHEN TO USE IT: ${training.whenToUse}`] : []),
-      `BEST-PRACTICE TALKING POINTS:`,
-      ...bestPracticeList.map((bp) => `- ${bp}`),
-      ...(parsedTopic.sharepointSite
-        ? [
-            `SHAREPOINT GROUNDING REMINDER: Verify attendees use ${parsedTopic.sharepointSite} and confirm signed-in test accounts have at least Read access so delegated ACL trimming returns citations.`,
-          ]
-        : []),
-    ]);
-  }
-
-  // 3b. Cross-Harness Surface Comparison Table Slide (when applicable)
-  const surfaceRows = training.surfaceComparisons?.rows || [];
-  if (surfaceRows.length >= 2) {
-    const surfaceSlide = deck.createSlide({
-      kicker: `${stepBadge} • SURFACE & HARNESS COMPARISON`,
-      badge: "Cross-Platform",
-      title: `${meta.topicTitle} — ${truncateText(
-        training.surfaceComparisons.conceptTitle || "Across Microsoft AI Surfaces",
-        58
-      )}`,
-      footerContext,
-    });
-    surfaceSlide.addTable({
-      x: 640080,
-      y: 1260000,
-      cx: fullContentCx,
-      headers: ["Surface / Harness", "Terminology & Support", "How It Works & Key Limits"],
-      rows: surfaceRows.slice(0, 5),
-      colRatios: [0.22, 0.28, 0.5],
-      cellMaxChars: 260,
-    });
-    surfaceSlide.setNotes([
-      `CROSS-HARNESS COACHING CUE: Attendees with M365 Copilot, Copilot Studio, or Microsoft Foundry backgrounds often map the same concept to different UI labels.`,
-      ...surfaceRows
-        .slice(0, 4)
-        .map((row) => `- ${row[0]}: ${row[1]} — ${row[2]}`),
-      `PACING TIP: Spend 60 seconds clarifying which column applies to today's lab harness so learners do not hunt for settings from another portal.`,
-    ]);
-  }
-
-  // 4. Availability and cautions. The administrator's own settings for a topic (data policies, connectors,
-  // environment, tenant) are in the Administrator setup guide and never appear in a learner deck.
-  const guardrails = training.guardrails || [];
-  if (training.availabilityGuidance || guardrails.length > 0) {
-    const govSlide = deck.createSlide({
-      kicker: `${stepBadge} • AVAILABILITY & CAUTIONS`,
-      badge: training.availabilityBadge || "Availability",
-      title: `${meta.topicTitle} — Availability & Cautions`,
-      footerContext,
-    });
-
-    const guardrailParas = [];
-    if (training.availabilityGuidance) {
-      guardrailParas.push({
-        markdown: `**Availability (${training.availabilityBadge || "GA"}):** ${truncateText(
-          training.availabilityGuidance,
-          320
-        )}`,
-        sizePt: 11.5,
-        colorHex: COLORS.body,
-        spaceAfterPt: 8,
-      });
-    }
-    for (const g of guardrails.slice(0, 5)) {
-      guardrailParas.push({
-        markdown: truncateText(g, 340),
-        sizePt: 11.5,
-        bulletChar: "•",
-        bulletColorHex: COLORS.warnAccent,
-        spaceAfterPt: 7,
-      });
-    }
-    govSlide.addCard({
-      name: "Cautions Card",
-      heading: "Cautions, Quotas & Availability",
-      headingColorHex: COLORS.warnAccent,
-      x: 640080,
-      y: 1220000,
-      cx: fullContentCx,
-      cy: 4980000,
-      hug: true,
-      minCy: 2400000,
-      fillHex: COLORS.warnBg,
-      borderHex: COLORS.warnBorder,
-      paragraphs: guardrailParas,
-    });
-
-    govSlide.setNotes([
-      ...(training.availabilityGuidance
-        ? [`RELEASE TIER (${training.availabilityBadge || "GA"}): ${training.availabilityGuidance}`]
-        : []),
-      ...guardrails.slice(0, 2).map((g) => `- Caution: ${g}`),
-      `If something in this topic is not available to an attendee, note it and tell the workshop host.`,
-    ]);
-  }
-
-  // 5. Configuration Reference Tables & Copy-Ready Prompt / Payload Assets
-  if (parsedTopic.tables.length > 0) {
-    for (const tbl of parsedTopic.tables) {
-      const rowChunks = packTableRows(tbl.headers, tbl.rows, { cx: fullContentCx, maxCy: 4700000, cellMaxChars: 260 });
-      (rowChunks.length ? rowChunks : [[]]).forEach((rChunk, rIdx) => {
-        const tblSlide = deck.createSlide({
-          kicker: `${stepBadge} • CONFIGURATION TABLE`,
-          badge: rowChunks.length > 1 ? `Table (${rIdx + 1}/${rowChunks.length})` : "Reference",
-          title: `${meta.topicTitle} — ${truncateText(tbl.title, 70)}`,
-          footerContext,
-        });
-        tblSlide.addTable({
-          x: 640080,
-          y: 1260000,
-          cx: fullContentCx,
-          headers: tbl.headers,
-          rows: rChunk,
-          cellMaxChars: 260,
-        });
-        tblSlide.setNotes([
-          `CONFIGURATION REFERENCE CUE: Keep this slide projected while learners fill in configuration fields for ${meta.topicTitle}.`,
-          ...rChunk
-            .slice(0, 4)
-            .map((row) => `- ${row.filter(Boolean).join(" -> ")}`),
-          `COACHING TIP: Direct attendees to copy exact field values from the module's sample-files/ starter sheet so typos in variable or schema names do not break downstream steps.`,
-        ]);
-      });
-    }
-  } else if (
-    Array.isArray(training.synthesizedConfigRows) &&
-    training.synthesizedConfigRows.length >= 3
-  ) {
-    const refTblSlide = deck.createSlide({
-      kicker: `${stepBadge} • CONFIGURATION QUICK-REFERENCE`,
-      badge: "Reference",
-      title: `${meta.topicTitle} — Configuration Summary`,
-      footerContext,
-    });
-    refTblSlide.addTable({
-      x: 640080,
-      y: 1260000,
-      cx: fullContentCx,
-      headers: ["Configuration Aspect", "Target / Scope", "Guidance & Expected State"],
-      rows: training.synthesizedConfigRows.slice(0, 6),
-      colRatios: [0.24, 0.28, 0.48],
-      cellMaxChars: 240,
-    });
-    refTblSlide.setNotes([
-      `CONFIGURATION SUMMARY CUE: Walk through the target scope and expected state before starting the click-by-click steps.`,
-      ...training.synthesizedConfigRows
-        .slice(0, 4)
-        .map((row) => `- ${row[0]} (${row[1]}): ${row[2]}`),
-      `PACING TIP: Leave this summary visible on a secondary screen or remind learners it is in their per-topic handout.`,
-    ]);
-  }
-
-  for (const snippet of parsedTopic.codeSnippets) {
-    const codeParagraph = (line) => ({
-      text: line.length ? truncateText(line, 700) : " ",
-      sizePt: 13,
-      colorHex: COLORS.codeText,
-      font: FONT_CODE,
-      spaceAfterPt: 3,
-      lineSpacingPct: 112000,
-    });
-    const lineChunks = packByFit(snippet.code.split("\n"), (line) => [codeParagraph(line)], {
-      widthEmu: fullContentCx - CARD_INSETS.l - CARD_INSETS.r,
-      heightEmu: 4900000 - CARD_INSETS.t - CARD_INSETS.b,
-      comfortPt: 14,
-    });
-    lineChunks.forEach((linesPart, lIdx) => {
-      const codeSlide = deck.createSlide({
-        kicker: `${stepBadge} • COPY-READY PROMPT & INPUT`,
-        badge: snippet.language || "Prompt",
-        title: `${meta.topicTitle} — ${truncateText(snippet.label, 68)}${
-          lineChunks.length > 1 ? ` (${lIdx + 1}/${lineChunks.length})` : ""
-        }`,
-        footerContext,
-      });
-      codeSlide.addCard({
-        name: "Code Card",
-        x: 640080,
-        y: 1260000,
-        cx: fullContentCx,
-        cy: 4900000,
-        hug: true,
-        minCy: 1500000,
-        maxBodyPt: 16,
-        fillHex: COLORS.codeBg,
-        borderHex: COLORS.codeBorder,
-        paragraphs: linesPart.map(codeParagraph),
-      });
-      codeSlide.setNotes([
-        `COPY-READY ASSET CUE (${snippet.label}): Do NOT have attendees re-type this block from the projector.`,
-        `- Instruct attendees to copy this ${snippet.language || "prompt/payload"} block directly from their lab handout or the module sample-files/ folder.`,
-        `- Point out any placeholder tokens, URLs, or variable names that must match their tenant environment.`,
-        `RESCUE TIP: Paste the snippet into workshop chat (Teams / Zoom) right now so any learner on a split screen can copy it in one click.`,
-      ]);
-    });
-  }
-
-  // 6. Paginated Hands-On Lab Walkthrough Slides (`Do this`)
-  const resolvedImages = parsedTopic.images
-    .map((img) => ({
-      ...img,
-      media: deck.resolveTopicImage(img.src),
-    }))
-    .filter((img) => img.media !== null);
-
-  const stepsBesideImage = resolvedImages.length > 0;
-  const walkStepCx = stepsBesideImage ? Math.floor(fullContentCx * 0.44) : fullContentCx;
-  const walkStepParagraphs = (step) =>
-    stepParagraphs(step, {
-      numberText: `${step.number}. `,
-      primaryHex: deck.primaryHex,
-      sizePt: 12,
-      leadChars: 440,
-      subChars: 400,
-      spaceAfterPt: 10,
-    });
-  const expectedOutcomes =
-    parsedTopic.expectedResults.length > 0
-      ? parsedTopic.expectedResults
-      : training.expectedResults || [];
-  // Steps are packed by how much text each slide really holds (at 14 pt or larger), then evened out, so no slide is a stub.
-  const stepChunks = packByFit(parsedTopic.steps, walkStepParagraphs, {
-    widthEmu: walkStepCx - CARD_INSETS.l - CARD_INSETS.r,
-    heightEmu: 4980000 - CARD_INSETS.t - CARD_INSETS.b - 440000 - (expectedOutcomes.length > 0 && !stepsBesideImage ? 1100000 : 0),
-    comfortPt: 14,
-  });
-
-  if (stepChunks.length > 0) {
-    stepChunks.forEach((chunk, chunkIdx) => {
-      const pairedImage = resolvedImages[chunkIdx] || (chunkIdx === 0 ? resolvedImages[0] : null);
-      const hasVisual = Boolean(pairedImage);
-      const pageSuffix =
-        stepChunks.length > 1 ? ` (${chunkIdx + 1} of ${stepChunks.length})` : "";
-      const stepRange = chunk.length > 1 ? `Steps ${chunk[0].number}–${chunk[chunk.length - 1].number}` : `Step ${chunk[0].number}`;
-
-      const walkSlide = deck.createSlide({
-        kicker: `${stepBadge} • HANDS-ON WALKTHROUGH${pageSuffix}`,
-        badge: stepRange,
-        title: `${meta.topicTitle} — ${stepRange}`,
-        footerContext,
-      });
-
-      const stepCardCx = hasVisual ? walkStepCx : fullContentCx;
-      const isLastWalkSlide = chunkIdx === stepChunks.length - 1;
-      const showExpectedInline =
-        isLastWalkSlide && expectedOutcomes.length > 0 && !hasVisual;
-      const stepCardCy = showExpectedInline ? 3780000 : 4980000;
-
-      const stepCardHeight = walkSlide.addCard({
-        name: "Walkthrough Steps",
-        heading: "Step-by-Step Instructions",
-        x: 640080,
-        y: 1220000,
-        cx: stepCardCx,
-        cy: stepCardCy,
-        hug: true,
-        minCy: hasVisual ? 3000000 : 2000000,
-        maxBodyPt: 16,
-        paragraphs: chunk.flatMap(walkStepParagraphs),
-      });
-
-      if (hasVisual) {
-        const imgX = 640080 + stepCardCx + 205740;
-        const imgCx = SLIDE_CX - 640080 - imgX;
-        const wantsExpected = isLastWalkSlide && expectedOutcomes.length > 0;
-        const shot = walkSlide.addScreenshot({
-          media: pairedImage.media,
-          x: imgX,
-          y: 1220000,
-          maxCx: imgCx,
-          maxCy: wantsExpected ? 3600000 : 4980000,
-          alt: pairedImage.alt,
-          caption: pairedImage.caption || pairedImage.alt,
-        });
-        if (wantsExpected && shot) {
-          walkSlide.addCard({
-            name: "Expected Result Card",
-            heading: "What You Should See",
-            x: imgX,
-            y: shot.bottom + 130000,
-            cx: imgCx,
-            cy: Math.max(900000, 6200000 - (shot.bottom + 130000)),
-            hug: true,
-            maxBodyPt: 15,
-            fillHex: COLORS.successBg,
-            borderHex: COLORS.successBorder,
-            headingColorHex: COLORS.successAccent,
-            insets: { l: 160020, t: 114300, r: 160020, b: 114300 },
-            paragraphs: expectedOutcomes.slice(0, 2).map((er) => ({
-              markdown: truncateText(er, 220),
-              sizePt: 12,
-              colorHex: COLORS.body,
-              spaceAfterPt: 4,
-            })),
-          });
-        }
-      } else if (showExpectedInline) {
-        walkSlide.addCard({
-          name: "Expected Result Card",
-          heading: "What You Should See",
-          x: 640080,
-          y: 1220000 + stepCardHeight + 150000,
-          cx: fullContentCx,
-          cy: Math.max(900000, 6200000 - (1220000 + stepCardHeight + 150000)),
-          hug: true,
-          maxBodyPt: 16,
-          fillHex: COLORS.successBg,
-          borderHex: COLORS.successBorder,
-          headingColorHex: COLORS.successAccent,
-          insets: { l: 182880, t: 114300, r: 182880, b: 114300 },
-          paragraphs: expectedOutcomes.slice(0, 2).map((er) => ({
-            markdown: truncateText(er, 320),
-            sizePt: 12,
-            colorHex: COLORS.body,
-            spaceAfterPt: 4,
-          })),
-        });
-      }
-
-      walkSlide.setNotes([
-        `LIVE DEMO & HANDS-ON PACING (Steps ${chunk[0].number}–${chunk[chunk.length - 1].number}): ${
-          chunkIdx === 0
-            ? "Demonstrate the navigation path on screen for 2–3 minutes at 125% browser zoom, then have learners execute Steps " +
-              `${chunk[0].number}–${chunk[chunk.length - 1].number} in their own environment.`
-            : "Coach learners through these steps while circulating or monitoring chat for thumbs-up completion signals."
-        }`,
-        `STEP-BY-STEP COACHING CUES:`,
-        ...chunk.flatMap((step) => [
-          `- Step ${step.number}: ${truncateText(step.text, 220)}`,
-          ...step.subSteps.map((sub, subIndex) => `    ${subStepLabel(subIndex)}. ${truncateText(sub, 200)}`),
-        ]),
-        ...(isLastWalkSlide && expectedOutcomes.length > 0
-          ? [`EXPECTED SCREEN RESULT: ${expectedOutcomes[0]}`]
-          : []),
-        `PACING CHECKPOINT: Ask for a quick reaction/thumbs-up once Step ${chunk[chunk.length - 1].number} is saved before advancing.`,
-      ]);
-    });
-  }
-
-  // Extra screenshots beyond step chunks get dedicated visual slides
-  if (resolvedImages.length > Math.max(1, stepChunks.length)) {
-    for (let imgIdx = Math.max(1, stepChunks.length); imgIdx < resolvedImages.length; imgIdx += 1) {
-      const img = resolvedImages[imgIdx];
-      const figSlide = deck.createSlide({
-        kicker: `${stepBadge} • VISUAL REFERENCE`,
-        badge: `Figure ${imgIdx + 1}`,
-        title: `${meta.topicTitle} — Visual Reference`,
-        footerContext,
-      });
-      figSlide.addScreenshot({
-        media: img.media,
-        x: 914400,
-        y: 1240000,
-        maxCx: SLIDE_CX - 1828800,
-        maxCy: 4920000,
-        alt: img.alt,
-        caption: img.caption || img.alt,
-      });
-      figSlide.setNotes([
-        `VISUAL LANDMARK CALLOUT (Figure ${imgIdx + 1}): Point out the highlighted portal controls in "${img.caption || img.alt}".`,
-        `COACHING TIP: Help attendees orient by left-navigation rail and top command bar rather than pixel position, as responsive window widths shift panel layouts.`,
-      ]);
-    }
-  }
-
-  // 7. Common Pitfalls, Troubleshooting & Validation Checklist Slide(s)
-  const checkSource =
-    training.checkItems && training.checkItems.length > 0
-      ? training.checkItems
-      : parsedTopic.checkYourWork;
-  const troubleSource =
-    training.troubleshootingItems && training.troubleshootingItems.length > 0
-      ? training.troubleshootingItems
-      : parsedTopic.troubleshooting;
-
-  if (checkSource.length > 0 || troubleSource.length > 0) {
-    // Each list is split by what a half-width card really holds; a list that has run out leaves its card off the later
-    // slides (the other list then takes the full width), so no item is ever shown twice.
-    const checkParagraph = (item) => ({
-      markdown: truncateText(item.text, 400),
-      sizePt: 12,
-      bulletChar: item.checked ? "☑" : "☐",
-      bulletColorHex: COLORS.successAccent,
-      spaceAfterPt: 10,
-    });
-    const troubleParagraph = (item) => ({
-      markdown: truncateText(item, 400),
-      sizePt: 12,
-      bulletChar: "•",
-      bulletColorHex: COLORS.warnAccent,
-      spaceAfterPt: 10,
-    });
-    const packOptions = { widthEmu: colCx - CARD_INSETS.l - CARD_INSETS.r, heightEmu: 4980000 - CARD_INSETS.t - CARD_INSETS.b - 440000, comfortPt: 15 };
-    const fullPackOptions = { ...packOptions, widthEmu: fullContentCx - CARD_INSETS.l - CARD_INSETS.r };
-    const checkChunks = packByFit(checkSource, (item) => [checkParagraph(item)], packOptions);
-    const troubleChunks = packByFit(troubleSource, (item) => [troubleParagraph(item)], packOptions);
-    // The two lists share slides side by side while both have items; what is left of the longer list is packed again at the
-    // full width, so a slide never carries one stray item.
-    const paired = Math.min(checkChunks.length, troubleChunks.length);
-    const valPlan = Array.from({ length: paired }, (_v, i) => ({ checks: checkChunks[i], troubles: troubleChunks[i] }));
-    if (checkChunks.length > paired) for (const chunk of packByFit(checkChunks.slice(paired).flat(), (item) => [checkParagraph(item)], fullPackOptions)) valPlan.push({ checks: chunk, troubles: [] });
-    if (troubleChunks.length > paired) for (const chunk of packByFit(troubleChunks.slice(paired).flat(), (item) => [troubleParagraph(item)], fullPackOptions)) valPlan.push({ checks: [], troubles: chunk });
-    const totalValSlides = valPlan.length;
-
-    for (let vIdx = 0; vIdx < totalValSlides; vIdx += 1) {
-      const { checks, troubles } = valPlan[vIdx];
-      const valSlide = deck.createSlide({
-        kicker: `${stepBadge} • VERIFICATION & TROUBLESHOOTING`,
-        badge: totalValSlides > 1 ? `Part ${vIdx + 1}/${totalValSlides}` : "Validation",
-        title: `${meta.topicTitle} — Check Your Work & Troubleshooting${totalValSlides > 1 ? ` (${vIdx + 1} of ${totalValSlides})` : ""}`,
-        footerContext,
-      });
-
-      const hasBoth = checks.length > 0 && troubles.length > 0;
-      const checkCard = (cx) => ({
-        name: "Check Your Work Card",
-        heading: "Check Your Work",
-        headingColorHex: COLORS.successAccent,
-        x: 640080,
-        y: 1220000,
-        cx,
-        cy: 4980000,
-        hug: true,
-        fillHex: COLORS.successBg,
-        borderHex: COLORS.successBorder,
-        paragraphs: checks.map(checkParagraph),
-      });
-      const troubleCard = (x, cx) => ({
-        name: "Troubleshooting Card",
-        heading: "Troubleshooting & Common Pitfalls",
-        headingColorHex: COLORS.warnAccent,
-        x,
-        y: 1220000,
-        cx,
-        cy: 4980000,
-        hug: true,
-        fillHex: COLORS.warnBg,
-        borderHex: COLORS.warnBorder,
-        paragraphs: troubles.map(troubleParagraph),
-      });
-      if (hasBoth) {
-        valSlide.addCards([checkCard(colCx), troubleCard(rightColX, colCx)]);
-      } else if (checks.length > 0) {
-        valSlide.addCard(checkCard(fullContentCx));
-      } else {
-        valSlide.addCard(troubleCard(640080, fullContentCx));
-      }
-
-      const fallbackRefUrl =
-        (parsedTopic.references && parsedTopic.references[0]?.url) ||
-        (training.references && training.references[0]?.url) ||
-        "https://learn.microsoft.com/en-us/microsoft-copilot-studio/";
-      valSlide.setNotes([
-        `VALIDATION & FAST RESCUE PLAYBOOK: Confirm at least 85% of attendees pass these checks before moving past ${stepBadge}.`,
-        ...checks.map((item) => `- Verification check: ${item.text}`),
-        `FAST ATTENDEE RESCUE STEPS (DO NOT DERAIL CLASS PACING):`,
-        ...(troubles.length > 0
-          ? troubles.map((t) => `- Rescue cue: ${t}`)
-          : [
-              `- If a learner's test pane still shows stale behavior, have them click Save, wait 10 seconds for indexing/orchestration sync, and click Refresh in the Test pane.`,
-            ]),
-        `DEBRIEF DISCUSSION PROMPT: Ask the room: "Which guardrail or verification check in ${meta.topicTitle} would your security or operations team require before production rollout?"`,
-        ...(parsedTopic.knowledgeChecks.length === 0 && vIdx === totalValSlides - 1
-          ? [
-              `OPTIONAL LIVE KNOWLEDGE CHECK (ANSWER KEY & RATIONALE):`,
-              `- Question: Why do we validate ${meta.topicTitle} in the test harness before layering downstream modules?`,
-              `- Correct Answer: A — Isolating and verifying ${meta.topicTitle} now confirms authentication, connector permissions, and grounding citations work before downstream tools depend on them.`,
-              `- Rationale: ${
-                training.whyItMatters ||
-                `Verifying ${meta.topicTitle} in isolation prevents cascading troubleshooting across multi-step agent flows.`
-              } (Microsoft Learn: ${fallbackRefUrl})`,
-            ]
-          : []),
-      ]);
-    }
-  }
-
-  // 8. Knowledge Check Slide(s) (when mini-quiz content is present)
-  // Keep the answer key & rationale strictly in Presenter View speaker notes so
-  // projecting the slide never spoils the quiz for learners!
-  if (parsedTopic.knowledgeChecks.length > 0) {
-    const sanitizeOptions = (quiz) => quiz.options.map((opt) => String(opt || "").replace(/\s*\(\s*Correct\s*\)\s*$/i, "").trim());
-    const questionCard = (quiz, options) => ({
-      name: `Question ${quiz.number} Prompt`,
-      heading: `Question ${quiz.number}`,
-      headingColorHex: COLORS.quizAccent,
-      x: 640080,
-      y: 1220000,
-      cx: fullContentCx,
-      cy: 3980000,
-      hug: true,
-      minCy: 2400000,
-      maxBodyPt: 20,
-      fillHex: COLORS.cardBg,
-      borderHex: COLORS.border,
-      paragraphs: [
-        {
-          markdown: truncateText(quiz.prompt, 280),
-          sizePt: 14,
-          bold: true,
-          colorHex: COLORS.ink,
-          spaceAfterPt: 12,
-        },
-        ...options.map((opt) => ({
-          markdown: truncateText(opt, 220),
-          sizePt: 12,
-          colorHex: COLORS.body,
-          spaceAfterPt: 8,
-        })),
-      ],
-    });
-    // Every question of a topic is set in the same size: the largest the longest question fits at.
-    const probeSlide = new SlideBuilder(deck, { isHero: true });
-    const quizBodyPt = Math.min(...parsedTopic.knowledgeChecks.map((quiz) => probeSlide.cardBodyPt(questionCard(quiz, sanitizeOptions(quiz)))));
-    parsedTopic.knowledgeChecks.forEach((quiz, qIdx) => {
-      const qSlide = deck.createSlide({
-        kicker: `${stepBadge} • KNOWLEDGE CHECK (${qIdx + 1} OF ${parsedTopic.knowledgeChecks.length})`,
-        badge: `Question ${quiz.number}`,
-        title: `${meta.topicTitle} — Knowledge Check`,
-        footerContext,
-      });
-
-      const sanitizedSlideOptions = quiz.options.map((opt) =>
-        String(opt || "").replace(/\s*\(\s*Correct\s*\)\s*$/i, "").trim()
-      );
-
-      const questionHeight = qSlide.addCard({ ...questionCard(quiz, sanitizeOptions(quiz)), maxBodyPt: quizBodyPt });
-
-      const pollRefs =
-        quiz.learnLinks && quiz.learnLinks.length > 0
-          ? quiz.learnLinks.slice(0, 2)
-          : (training.references || []).slice(0, 1);
-      const pollParas = [
-        {
-          runs: [
-            { text: "Think, vote, and discuss: ", bold: true, sizePt: 12, colorHex: COLORS.quizAccent, font: FONT_HEADING },
-            { text: "pick the best answer (A–D) and be ready to explain why before the debrief.", sizePt: 12, colorHex: COLORS.body },
-          ],
-          spaceAfterPt: pollRefs.length > 0 ? 6 : 2,
-        },
-      ];
-      for (const ref of pollRefs.slice(0, 1)) {
-        if (!ref?.url) continue;
-        pollParas.push({
-          runs: [
-            {
-              text: "Microsoft Learn Reference: ",
-              bold: true,
-              sizePt: 12,
-              colorHex: COLORS.quizAccent,
-            },
-            {
-              text: truncateText(ref.title || ref.url, 110),
-              url: ref.url,
-              sizePt: 12,
-              colorHex: deck.primaryHex,
-            },
-          ],
-          spaceAfterPt: 3,
-        });
-      }
-
-      const pollY = 1220000 + questionHeight + 150000;
-      qSlide.addCard({
-        name: `Question ${quiz.number} Poll Prompt`,
-        x: 640080,
-        y: pollY,
-        cx: fullContentCx,
-        cy: Math.max(820000, 6200000 - pollY),
-        hug: true,
-        maxBodyPt: 14,
-        fillHex: COLORS.quizBg,
-        borderHex: COLORS.quizBorder,
-        insets: { l: 182880, t: 114300, r: 182880, b: 114300 },
-        paragraphs: pollParas,
-      });
-
-      const correctLetter = (quiz.correctLetter || "A").toUpperCase();
-      const matchedCorrectOpt = sanitizedSlideOptions.find((opt) =>
-        new RegExp(`^${correctLetter}[.)]\\s+`, "i").test(opt)
-      );
-      const distractorNotes = sanitizedSlideOptions
-        .filter((opt) => !new RegExp(`^${correctLetter}[.)]\\s+`, "i").test(opt))
-        .map(
-          (opt) =>
-            `- Distractor (${opt}): Explain why this choice either bypasses ${meta.topicTitle} governance/grounding or describes an anti-pattern.`
-        );
-      const primaryLearnRef =
-        (quiz.learnLinks && quiz.learnLinks[0]?.url) ||
-        (training.references && training.references[0]?.url) ||
-        "https://learn.microsoft.com/en-us/microsoft-copilot-studio/";
-
-      qSlide.setNotes([
-        `INSTRUCTOR ANSWER KEY — DO NOT REVEAL ON SCREEN BEFORE CLASS POLL:`,
-        `CORRECT ANSWER: ${matchedCorrectOpt || correctLetter}`,
-        `WHY ${correctLetter} IS CORRECT (RATIONALE): ${
-          quiz.explanation ||
-          training.whyItMatters ||
-          `${correctLetter} reflects the documented Microsoft architecture and runtime behavior for ${meta.topicTitle}.`
-        }`,
-        ...distractorNotes,
-        `MICROSOFT LEARN SOURCE: ${primaryLearnRef}`,
-        `FACILITATOR DELIVERY CUE: Give learners 30–45 seconds to vote in chat or by show of hands, ask one volunteer why they picked ${correctLetter}, then debrief any common distractor.`,
-      ]);
-    });
-  }
-
-  // 9. Microsoft Learn Deep-Dive References Slide(s)
-  const combinedRefs = [];
-  const seenRefUrls = new Set();
-  for (const r of [...(parsedTopic.references || []), ...(training.references || [])]) {
-    if (!r?.url || seenRefUrls.has(r.url)) continue;
-    seenRefUrls.add(r.url);
-    combinedRefs.push(r);
-  }
-
-  if (combinedRefs.length > 0) {
-    const takeawayByUrl = new Map(
-      (training.learnTakeaways || [])
-        .filter((t) => t?.url && t?.summary)
-        .map((t) => [t.url, t.summary])
+  buildStandardHeader() {
+    this.top = LAB_BODY_TOP_MIN;
+    this.chromeXml.push(
+      this.renderShapeXml({
+        name: "Brand Bar",
+        decorative: true,
+        x: 0,
+        y: 0,
+        cx: SLIDE_CX,
+        cy: 68580,
+        fillHex: this.deck.primaryBrandHex,
+        paragraphs: [{ text: "", sizePt: 4 }],
+      }),
     );
-    const refParagraphs = (ref) => {
-      const out = [
-        {
-          bulletChar: "•",
-          bulletColorHex: deck.primaryHex,
-          runs: [
-            {
-              text: `${ref.category || "Microsoft Learn"}: `,
-              bold: true,
-              sizePt: 12,
-              colorHex: COLORS.ink,
-              font: FONT_HEADING,
-            },
-            {
-              text: truncateText(ref.title || ref.url, 120),
-              url: ref.url,
-              sizePt: 12,
-              colorHex: deck.primaryHex,
-            },
-          ],
-          spaceAfterPt: 2,
-        },
-      ];
-      const takeawayLine = takeawayByUrl.get(ref.url);
-      if (takeawayLine) {
-        out.push({
-          text: truncateText(takeawayLine, 180),
-          sizePt: 12,
-          colorHex: COLORS.body,
-          marginLeftEmu: BULLET_INDENT_EMU,
-          hangEmu: 0,
-          spaceAfterPt: 2,
-        });
-      }
-      out.push({
-        runs: [
-          {
-            text: truncateText(ref.url, 80),
-            url: ref.url,
-            sizePt: 12,
-            colorHex: COLORS.muted,
-          },
-        ],
-        marginLeftEmu: BULLET_INDENT_EMU,
-        hangEmu: 0,
-        spaceAfterPt: 10,
+    if (this.deck.secondaryHex) {
+      this.chromeXml.push(
+        this.renderShapeXml({
+          name: "Brand Bar Secondary",
+          decorative: true,
+          x: 0,
+          y: 68580,
+          cx: SLIDE_CX,
+          cy: 27432,
+          fillHex: this.deck.secondaryHex,
+          paragraphs: [{ text: "", sizePt: 2 }],
+        }),
+      );
+    }
+    if (this.meta.kicker) {
+      const kickerW = this.meta.badge ? 8300000 : 10900000;
+      const kicker = fitSingleLine({ text: String(this.meta.kicker).toUpperCase(), fontName: FONT_HEADING, widthEmu: kickerW - 400000, sizes: [11, 10] });
+      this.chromeXml.push(
+        this.renderShapeXml({
+          name: "Slide Kicker",
+          x: 640080,
+          y: 215000,
+          cx: kickerW,
+          cy: 230000,
+          paragraphs: [{ text: kicker.text, sizePt: kicker.sizePt, bold: true, colorHex: this.deck.primaryHex, font: FONT_HEADING, tracking: 80 }],
+          insets: { l: 0, t: 0, r: 0, b: 0 },
+        }),
+      );
+    }
+    if (this.meta.badge) {
+      this.chromeXml.push(
+        this.renderShapeXml({
+          name: "Slide Badge",
+          x: SLIDE_CX - 640080 - 2500000,
+          y: 190000,
+          cx: 2500000,
+          cy: 280000,
+          geom: "roundRect",
+          adj: 50000,
+          fillHex: this.deck.primaryTintHex,
+          borderHex: this.deck.primaryBorderHex,
+          align: "ctr",
+          anchor: "ctr",
+          paragraphs: [{ text: this.meta.badge, sizePt: 10, bold: true, colorHex: this.deck.primaryDarkHex, align: "ctr" }],
+          insets: { l: 68580, t: 22860, r: 68580, b: 22860 },
+        }),
+      );
+    }
+    if (this.meta.title) {
+      const fit = fitHeading({
+        text: sanitizeXmlChars(String(this.meta.title)),
+        fontName: FONT_HEADING,
+        widthEmu: SLIDE_CX - 1280160,
+        maxHeightEmu: LAB_TITLE_LIMIT - LAB_TITLE_Y,
+        steps: LAB_TITLE_STEPS,
       });
-      return out;
-    };
-    const refChunks = packByFit(combinedRefs, refParagraphs, {
-      widthEmu: fullContentCx - CARD_INSETS.l - CARD_INSETS.r,
-      heightEmu: 4980000 - CARD_INSETS.t - CARD_INSETS.b - 440000,
-      comfortPt: 14,
-      maxPerChunk: 5,
-    });
-    refChunks.forEach((rChunk, rIdx) => {
-      const refSlide = deck.createSlide({
-        kicker: `${stepBadge} • DOCUMENTATION & GROUNDING`,
-        badge: refChunks.length > 1 ? `Links (${rIdx + 1}/${refChunks.length})` : "Microsoft Learn",
-        title: `${meta.topicTitle} — Microsoft Learn References${refChunks.length > 1 ? ` (${rIdx + 1} of ${refChunks.length})` : ""}`,
-        footerContext,
-      });
+      if (fit.shortened) this.shortenedTitle = fit.fullText;
+      this.top = Math.max(LAB_BODY_TOP_MIN, LAB_TITLE_Y + fit.heightEmu + LAB_BODY_GAP);
+      this.chromeXml.push(
+        this.renderShapeXml({
+          name: "Slide Title",
+          placeholder: "title",
+          descr: fit.shortened ? fit.fullText : undefined,
+          x: 640080,
+          y: LAB_TITLE_Y,
+          cx: SLIDE_CX - 1280160,
+          cy: fit.heightEmu,
+          anchor: "t",
+          paragraphs: [{ text: fit.text, sizePt: fit.sizePt, bold: true, colorHex: COLORS.ink, font: FONT_HEADING, lineSpacingPct: fit.spacingPct, spaceAfterPt: 0 }],
+          insets: { l: 0, t: 0, r: 0, b: 0 },
+        }),
+      );
+    }
+  }
+}
 
-      refSlide.addCard({
-        name: "References Card",
-        heading: "Official Documentation & Study Links",
-        x: 640080,
-        y: 1220000,
-        cx: fullContentCx,
-        cy: 4980000,
-        hug: true,
-        minCy: 2400000,
-        maxBodyPt: 16,
-        paragraphs: rChunk.flatMap(refParagraphs),
-      });
+class LabDeck extends PptxDeckAssembler {
+  createSlide(meta = {}) {
+    const slide = new LabSlide(this, meta);
+    this.slides.push(slide);
+    return slide;
+  }
 
-      refSlide.setNotes([
-        `MODULE WRAP-UP & TRANSITION CUE: Summarize what learners accomplished in ${stepBadge} (${meta.topicTitle}) and point them to these official Microsoft Learn links for deeper post-workshop study.`,
-        ...rChunk.map((ref) => `- ${ref.title || "Reference"}: ${ref.url}`),
-        `TRANSITION BRIDGE: Confirm everyone saved their work in the portal before transitioning to the next module.`,
-      ]);
-    });
+  renderSlideMasterXml() {
+    return super.renderSlideMasterXml().replace(
+      /(<\/p:grpSpPr>)(\s*<\/p:spTree>)/,
+      `$1
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="2" name="Title Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="640080" y="${LAB_TITLE_Y}"/><a:ext cx="${SLIDE_CX - 1280160}" cy="${LAB_TITLE_LIMIT - LAB_TITLE_Y}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+        <p:txBody><a:bodyPr vert="horz" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="t"><a:normAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>${LAB_TITLE_PLACEHOLDER_TEXT}</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></p:txBody>
+      </p:sp>$2`,
+    );
+  }
+
+  renderSlideLayoutXml() {
+    return super.renderSlideLayoutXml()
+      .replace('type="blank"', 'type="titleOnly"')
+      .replace('<p:cSld name="Blank">', '<p:cSld name="Title Only">')
+      .replace(
+        /(<\/p:grpSpPr>)(\s*<\/p:spTree>)/,
+        `$1
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="2" name="Title 1"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+        <p:spPr/>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>${LAB_TITLE_PLACEHOLDER_TEXT}</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></p:txBody>
+      </p:sp>$2`,
+      );
   }
 }
 
@@ -4576,13 +3490,13 @@ export function renderTopicToPptxBuffer(topicMarkdown, options = {}) {
       ? `${parsed.meta.labTitle} - ${parsed.meta.stepLabel} - ${parsed.meta.topicTitle}`
       : parsed.meta.topicTitle);
 
-  const deck = new PptxDeckAssembler({
+  const deck = new LabDeck({
     title: deckTitle,
     branding: options.branding,
     resolveImageBuffer: options.resolveImageBuffer,
   });
 
-  appendStructuredTopicSlides(deck, parsed, hints);
+  appendLabTopicSlides(deck, parsed, hints, { mode: "topic" });
   return deck.toPptxBuffer();
 }
 
@@ -4615,34 +3529,28 @@ export function renderMarkdownToPptxBuffer(markdown, options = {}) {
       options.manifest?.title ||
       split.overview?.title?.replace(/\s+—\s+Overview$/, "") ||
       "Hands-On Lab";
-    const deck = new PptxDeckAssembler({
+    const deck = new LabDeck({
       title: labTitle,
       branding: options.branding,
       resolveImageBuffer: options.resolveImageBuffer,
     });
 
-    // Full-lab cover + overview slides from pre-Step-by-Step content
+    // Full-lab cover, why and plan, agenda, prerequisites, and scenario from the content before the steps.
     const stepByStepIdx = src.search(/^##\s+Step-by-Step\b/m);
-    const introMd =
-      stepByStepIdx > 0 ? src.slice(0, stepByStepIdx) : split.overview?.markdown || "";
-    const subtitleParts = [
-      options.manifest?.levelName || (options.manifest?.level ? `Level ${options.manifest.level}` : ""),
-      options.manifest?.duration || "",
-      `${split.modules.length} module${split.modules.length === 1 ? "" : "s"}`,
-    ].filter(Boolean);
-
-    appendGenericMarkdownSlides(deck, introMd, {
-      title: labTitle,
-      subtitle: subtitleParts.join("  •  "),
-      includeCover: true,
-      kickerPrefix: "LAB OVERVIEW",
+    const introMd = stepByStepIdx > 0 ? src.slice(0, stepByStepIdx) : split.overview?.markdown || "";
+    const postMatch0 = src.match(/\n(##\s+(?:Validation|End-of-Lab Validation|Summary|Next Steps)[\s\S]*)$/i);
+    const manifestMods = Array.isArray(options.manifest?.modules) ? options.manifest.modules : [];
+    appendLabOpening(deck, {
+      introMd,
+      postMd: postMatch0 ? postMatch0[1] : "",
+      labTitle,
+      modules: split.modules.map((m) => ({ stepLabel: m.stepLabel, title: m.title, minutes: (manifestMods.find((x) => Number(x.order) === Number(m.order)) || {}).minutes })),
     });
 
     // Append structured slide sequence for every topic in the lab
     const productsText = Array.isArray(options.manifest?.products)
       ? options.manifest.products.join(", ")
       : "";
-    const manifestMods = Array.isArray(options.manifest?.modules) ? options.manifest.modules : [];
     for (const mod of split.modules) {
       const mMeta =
         manifestMods.find((m) => Number(m.order) === Number(mod.order)) || mod.moduleInfo || {};
@@ -4660,18 +3568,11 @@ export function renderMarkdownToPptxBuffer(markdown, options = {}) {
         manifest: options.manifest || null,
       };
       const parsedMod = parseTopicMarkdownStructure(mod.markdown, modHints);
-      appendStructuredTopicSlides(deck, parsedMod, modHints);
+      appendLabTopicSlides(deck, parsedMod, modHints, { mode: "lab" });
     }
 
-    // Post-module validation / next steps sections if present
-    const postMatch = src.match(/\n(##\s+(?:Validation|End-of-Lab Validation|Summary|Next Steps)[\s\S]*)$/i);
-    if (postMatch) {
-      appendGenericMarkdownSlides(deck, postMatch[1], {
-        title: labTitle,
-        includeCover: false,
-        kickerPrefix: "LAB WRAP-UP",
-      });
-    }
+    // The lab's own wrap-up (validation, end-to-end test, cleanup, glossary, recap) and one sources slide for every topic.
+    appendLabClosing(deck, { postMd: postMatch0 ? postMatch0[1] : "", labTitle }, appendLabSources);
 
     appendBrandInfoSlide(deck, labTitle);
     return deck.toPptxBuffer();
@@ -4685,17 +3586,17 @@ export function renderMarkdownToPptxBuffer(markdown, options = {}) {
   };
   const candidateTopic = parseTopicMarkdownStructure(src, standaloneHints);
   if (candidateTopic.isStructuredTopic && candidateTopic.steps.length > 0) {
-    const deck = new PptxDeckAssembler({
+    const deck = new LabDeck({
       title: options.title || candidateTopic.meta.topicTitle,
       branding: options.branding,
       resolveImageBuffer: options.resolveImageBuffer,
     });
-    appendStructuredTopicSlides(deck, candidateTopic, standaloneHints);
+    appendLabTopicSlides(deck, candidateTopic, standaloneHints, { mode: "topic" });
     return deck.toPptxBuffer();
   }
 
   // Generic Markdown fallback (e.g. `00 - Overview` or custom Markdown)
-  const deck = new PptxDeckAssembler({
+  const deck = new LabDeck({
     title: options.title || candidateTopic.meta.topicTitle || "Presentation",
     branding: options.branding,
     resolveImageBuffer: options.resolveImageBuffer,
@@ -4719,3 +3620,8 @@ export const buildTopicPptxFromMarkdown = renderTopicToPptxBuffer;
 // The deck assembler and its drawing helpers, for the pre-lab training decks (training-pptx.js), which draw
 // their own slides on the same theme, notes, and package code as every other deck.
 export { PptxDeckAssembler, SlideBuilder, SLIDE_CX, SLIDE_CY, COLORS, blendHex, normalizeHexColor, xmlEscape, stripMarkdownFormatting };
+
+// What the lab deck's slide builders (lab-deck-kit.js, lab-deck-slides.js) measure and size text with. The two modules import
+// this file and are imported by it, so they read these only inside functions, never while the modules load.
+export { CARD_INSETS, BODY_LADDER, fitParagraphStack, measureStackEmu, scaleParagraphs, packByFit, tableLayout, packTableRows };
+export const currentFonts = () => ({ heading: FONT_HEADING, body: FONT_BODY, code: FONT_CODE });

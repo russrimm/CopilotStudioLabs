@@ -189,7 +189,25 @@ It prints, per lab, how many decks pass, then the totals (pass, data gap, fail, 
 
 ## Lab decks with screenshots
 
-The whole-lab deck and the per-topic decks keep their lab-day layouts (a thin brand bar, a kicker and a badge, numbered cards, steps beside a framed screenshot) and meet the same quality bars where they apply.
+The whole-lab deck and the per-topic decks follow the same standard as the training decks, with the customer's brand profile for colors and fonts (a brand profile changes colors and fonts, never layouts). The code is `portal/lib/lab-builder/lab-deck-slides.js` (per topic), `lab-deck-lab.js` (the whole lab's own slides), `lab-deck-kit.js` (drawing), and `lab-deck-content.js` (titles, notes, minutes). Every word on a slide is the lab's own text; a slide whose data is missing is left out and never padded.
+
+### Per-topic sequence
+
+1. Cover: dark panel, concentric circles and a disc, an eyebrow with the step, level, and minutes, the topic title, the customer's name and cohort line from the brand profile, and fact chips.
+2. Why it matters, with "By the end you can" and the plan table (minutes per block).
+3. Agenda: one row per part with a minute pill; the pills add up to the total, and a long walkthrough is one row.
+4. Concept slides, each in the layout its content calls for: terms cards, the Learn quote with its source cards, the harness comparison table, Do and Avoid, or a reference table.
+5. Hands-on: numbered steps beside the lab's own screenshot (a figure slide when the picture needs the room), with "What you should see". The lab's SharePoint site, when it has one, is a real link on the first slide of steps.
+6. Copy-ready prompt: the code panel is sized to its text and is never cut.
+7. Check your work (green cards), then troubleshooting as a symptom and fix table, or pitfall cards.
+8. Check your understanding: the questions only; the answers are in the speaker notes.
+9. Key takeaways with the next topic, then Sources with the validated-on date.
+
+Titles are takeaway claims built from the content (a claim never ends on a dangling word and is never cut with an ellipsis). A topic's quiz slides are titled by their first question. Speaker notes are the house format ("Most important point", a talk track, an audience question with its answer, what to demo) at 150 to 220 words.
+
+The whole-lab deck adds its own cover, the plan with every module's minutes, the agenda, prerequisites, and the scenario in front, and the lab validation, the end-to-end test, cleanup and next labs, the glossary (paged to fit), the recap, and one sources slide behind.
+
+Tests: `portal/test/lab-deck-standard.test.js`. Gates: `check-deck-design --family lab --strict` and `visual-qa.mjs`.
 
 ### Screenshots
 
