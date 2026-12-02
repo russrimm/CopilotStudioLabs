@@ -119,6 +119,8 @@ export function parseSlide(xml) {
         decorative,
         inGroup,
         placeholder: /<p:ph\b/.test(body),
+        phType: (body.match(/<p:ph\b[^>]*\btype="([^"]*)"/) || [null, ""])[1],
+        slideNumberField: /<a:fld\b[^>]*type="slidenum"/.test(body),
         ...r,
         fill: fillMatch ? fillMatch[1].toUpperCase() : null,
         insets: { l: inset("lIns", 91440), t: inset("tIns", 45720), r: inset("rIns", 91440), b: inset("bIns", 45720) },
@@ -129,11 +131,26 @@ export function parseSlide(xml) {
     } else if (type === "pic") {
       items.push({ type: "pic", name, descr, decorative, inGroup, ...r, at: m.index });
     } else {
+      const grid = [...body.matchAll(/<a:gridCol w="(\d+)"/g)].map((c) => Number(c[1]));
+      const rows = [...body.matchAll(/<a:tr h="(\d+)">([\s\S]*?)<\/a:tr>/g)].map((row) => ({
+        h: Number(row[1]),
+        cells: [...row[2].matchAll(/<a:tc(?: ([^>]*))?>([\s\S]*?)<\/a:tc>/g)].map((c) => {
+          const tcPr = (c[2].match(/<a:tcPr([^>]*)>/) || [null, ""])[1];
+          return {
+            span: Number(attrOf(c[1] || "", "gridSpan") || 1),
+            paragraphs: parseParagraphs(c[2]),
+            marL: Number(attrOf(tcPr, "marL") ?? 91440),
+            marR: Number(attrOf(tcPr, "marR") ?? 91440),
+            marT: Number(attrOf(tcPr, "marT") ?? 45720),
+            marB: Number(attrOf(tcPr, "marB") ?? 45720),
+          };
+        }),
+      }));
       const cells = [...body.matchAll(/<a:tc>([\s\S]*?)<\/a:tc>/g)].map((c) => ({
         paragraphs: parseParagraphs(c[1]),
         fill: ((c[1].match(/<\/a:lnB>\s*<a:solidFill><a:srgbClr val="([0-9A-Fa-f]{6})"/) || [null, ""])[1] || "").toUpperCase() || null,
       }));
-      items.push({ type: "table", name, descr, decorative, inGroup, ...r, cells, at: m.index });
+      items.push({ type: "table", name, descr, decorative, inGroup, ...r, cells, grid, rows, at: m.index });
     }
   }
   const bg = ((xml.match(/<p:bg>[\s\S]*?<a:srgbClr val="([0-9A-Fa-f]{6})"/) || [null, "FFFFFF"])[1]).toUpperCase();
@@ -157,7 +174,7 @@ export function estimateTextHeight(item) {
 }
 
 /** Where a text shape's text actually sits: its full width, and the height its text needs placed by its anchor. */
-function textExtent(item) {
+export function textExtent(item) {
   const need = estimateTextHeight(item);
   const areaTop = item.y + item.insets.t;
   const areaH = Math.max(0, item.cy - item.insets.t - item.insets.b);
@@ -166,6 +183,25 @@ function textExtent(item) {
   if (item.anchor === "ctr") top = areaTop + (areaH - h) / 2;
   else if (item.anchor === "b") top = areaTop + areaH - h;
   return { x: item.x + item.insets.l, r: item.x + item.cx - item.insets.r, y: top, b: top + h };
+}
+
+/** The height a table really takes: PowerPoint grows a row to fit its wrapped text, so the frame in the file can be too short. */
+export function tableHeight(item) {
+  if (!item.rows?.length) return item.cy;
+  const cols = item.grid?.length ? item.grid : [item.cx];
+  let total = 0;
+  for (const row of item.rows) {
+    let need = row.h;
+    let col = 0;
+    for (const cell of row.cells) {
+      const width = cols.slice(col, col + cell.span).reduce((a, b) => a + b, 0) || item.cx / Math.max(1, row.cells.length);
+      col += cell.span;
+      const textH = estimateTextHeight({ cx: width, insets: { l: cell.marL, r: cell.marR }, paragraphs: cell.paragraphs });
+      need = Math.max(need, textH + cell.marT + cell.marB);
+    }
+    total += need;
+  }
+  return total;
 }
 
 const hasText = (item) => item.type === "text" && item.paragraphs.some((p) => p.text.trim());
