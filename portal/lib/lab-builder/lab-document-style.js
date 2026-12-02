@@ -20,12 +20,19 @@
  */
 
 import { DEFAULT_BRAND, contrastRatio, ensureReadableColor, normalizeHexColor6 } from "./brand-theme.js";
+import { DECK_PALETTES } from "./deck-palettes.js";
+
+// Structure, emphasis, and ink come from the training decks' palette table, so a lab and its deck never drift apart.
+const fromDeck = (id, navy, inkOverride) => {
+  const p = DECK_PALETTES[id];
+  return Object.freeze({ label: p.name, structure: `#${p.structure.toLowerCase()}`, emphasis: `#${p.emphasis.toLowerCase()}`, navy, ink: inkOverride || `#${p.ink.toLowerCase()}` });
+};
 
 /** Palettes keyed by the same ids the training decks use, so a lab can take the palette of its deck. */
 export const LAB_DOC_PALETTES = Object.freeze({
-  "purple-pink": Object.freeze({ label: "Purple and pink", structure: "#7b3fe4", emphasis: "#e5488a", navy: "#24103f", ink: "#222b33" }),
-  "teal-amber": Object.freeze({ label: "Teal and amber", structure: "#13827c", emphasis: "#e9a23b", navy: "#0b2f2d", ink: "#1a2927" }),
-  "blue-orange": Object.freeze({ label: "Blue and orange", structure: "#0f6cbd", emphasis: "#e8683c", navy: "#0b2a44", ink: "#1a2633" }),
+  "purple-pink": fromDeck("purple-pink", "#24103f", "#222b33"),
+  "teal-amber": fromDeck("teal-amber", "#0b2f2d"),
+  "blue-orange": fromDeck("blue-orange", "#0b2a44"),
 });
 
 export const DEFAULT_LAB_DOC_PALETTE = "purple-pink";
