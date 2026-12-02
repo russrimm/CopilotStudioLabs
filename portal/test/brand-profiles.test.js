@@ -593,7 +593,9 @@ test("a lab customization applies to Markdown, HTML, DOCX, PDF, and PPTX output"
   assert.match(docXml, /Spring cohort/);
   assert.match(docXml, /Need help\?/);
   assert.match(docx.get("word/styles.xml").toString("utf8"), /w:ascii="Georgia"/);
-  assert.match(docx.get("word/styles.xml").toString("utf8"), /C2410C/i, "secondary color is used in heading styles");
+  const whyDocx = readZipFiles(renderMarkdownToDocxBuffer("> **Why this wording?** The brand secondary color marks it.\n", { branding: { primaryColor: "#0b3d91", secondaryColor: "#c2410c" } }));
+  assert.match(whyDocx.get("word/document.xml").toString("utf8"), /w:color="C2410C"/i, "the brand secondary color draws the bar of a why callout");
+  assert.match(docx.get("word/styles.xml").toString("utf8"), /0B3D91/i, "the brand primary color is used in heading styles");
   assert.match(docx.get("word/footer1.xml").toString("utf8"), /Contoso Internal Training/);
   assert.match(docx.get("[Content_Types].xml").toString("utf8"), /footer1\.xml/);
 
@@ -603,7 +605,9 @@ test("a lab customization applies to Markdown, HTML, DOCX, PDF, and PPTX output"
   const text = pdfText(pdf);
   assert.match(text, /Contoso Ltd/);
   assert.match(text, /Contoso Internal Training/);
-  assert.match(text, /0\.761 0\.255 0\.047 rg/, "secondary stripe color is drawn");
+  assert.match(text, /0\.043 0\.239 0\.569 rg/, "the brand primary color fills the table header rows");
+  const whyPdf = pdfText(renderMarkdownToPdfBuffer("> **Why this wording?** The brand secondary color marks it.\n", { branding: { primaryColor: "#0b3d91", secondaryColor: "#c2410c" } }));
+  assert.match(whyPdf, /0\.761 0\.255 0\.047 rg/, "the brand secondary color draws the bar of a why callout");
 
   const pptx = readZipFiles(renderGeneratedLabPptx(labRoot, id).buffer);
   const slides = [...pptx.entries()].filter(([name]) => /^ppt\/slides\/slide\d+\.xml$/.test(name)).map(([, data]) => data.toString("utf8"));
@@ -673,8 +677,11 @@ test("labs without a customization follow the active profile, and unbranded labs
 test("DOCX, PDF, and PPTX builders still work with the classic branding shape", () => {
   const classic = { companyName: "Classic Co", tagline: "Classic", primaryColor: "#107c41" };
   const md = "# Lab\n\n## Step 1\n\nDo the thing.\n";
-  assert.ok(readZipFiles(renderMarkdownToDocxBuffer(md, { branding: classic })).has("word/document.xml"));
-  assert.equal(readZipFiles(renderMarkdownToDocxBuffer(md, { branding: classic })).has("word/footer1.xml"), false);
+  const classicFiles = readZipFiles(renderMarkdownToDocxBuffer(md, { branding: classic }));
+  assert.ok(classicFiles.has("word/document.xml"));
+  // Every lab document carries the running header and the "Fictional training content. Page N" footer, branded or not.
+  assert.match(classicFiles.get("word/footer1.xml").toString("utf8"), /Classic Co  \|  Fictional training content\. Page /);
+  assert.match(classicFiles.get("word/header1.xml").toString("utf8"), /<w:jc w:val="right"\/>/);
   assert.equal(renderMarkdownToPdfBuffer(md, { branding: classic }).subarray(0, 5).toString("latin1"), "%PDF-");
   assert.ok(readZipFiles(renderMarkdownToPptxBuffer(md, { branding: classic })).has("ppt/presentation.xml"));
   assert.match(prependBrandingBanner("# T", classic), /Classic Co/);

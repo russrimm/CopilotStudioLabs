@@ -12,6 +12,7 @@ import {
 } from "./architecture-overview.js";
 import { enhanceInteractiveLabHtml } from "./interactive-elements.js";
 import { ensureReadableColor, getBrandFont, normalizeHexColor6 } from "./brand-theme.js";
+import { blendHex, calloutKindForLead, resolveLabDocStyle, splitStepHeading } from "./lab-document-style.js";
 import { stripEmbeddedHtml } from "./html-fragments.js";
 import { isSubStepStart, normalizeSubSteps, takeSubSteps } from "./sub-steps.js";
 import { PENDING_SHOT_CSS, replacePendingPictures } from "./pending-shot-card.js";
@@ -525,6 +526,23 @@ function pickButtonPair(rawHex, fallbackBg, fallbackFg) {
   return { bg: adjustedBg, fg: "#ffffff" };
 }
 
+/**
+ * Mark up the parts of a lab page the document style treats by role: the step number in a step heading, a picture and the
+ * "Figure" caption under it, and the kind of each callout (picked by its bold lead-in). The text of every heading stays the same.
+ */
+export function applyLabDocumentRoles(html) {
+  let out = String(html ?? "");
+  out = out.replace(/<h3([^>]*)>\s*((?:Step|Recap|Module|Part)\s+\d+[A-Za-z]?)(\s*[-\u2013\u2014:.]\s*)([^<]+)<\/h3>/g, (full, attrs, label, dash, title) =>
+    splitStepHeading(`${label}${dash}${title}`) ? `<h3${attrs}><span class="lab-step-no">${label}</span>${dash}${title}</h3>` : full,
+  );
+  out = out.replace(/<p>(\s*<img\b[^>]*>\s*)<\/p>(\s*)<p>(\s*<em>\s*Figure\b)/g, '<p class="lab-figure">$1</p>$2<p class="lab-caption">$3');
+  out = out.replace(/<blockquote>(\s*<p>\s*<strong>([^<]*)<\/strong>)/g, (_full, rest, lead) => {
+    const kind = calloutKindForLead(lead);
+    return kind === "info" ? `<blockquote>${rest}` : `<blockquote class="lab-callout-${kind}">${rest}`;
+  });
+  return out;
+}
+
 export function renderStandaloneLabHtml(markdown, options = {}) {
   const renderMd = typeof options.renderMarkdown === "function" ? options.renderMarkdown : renderLabMarkdownFallback;
   // The page shows plain text whatever the Markdown carries (a lab saved before the no-emoji rule, for one).
@@ -540,7 +558,7 @@ export function renderStandaloneLabHtml(markdown, options = {}) {
     });
   }
 
-  const pages = splitLabHtmlIntoPages(bodyHtml);
+  const pages = splitLabHtmlIntoPages(applyLabDocumentRoles(bodyHtml));
   const rawTitle =
     options.title ||
     extractFirstHeadingText(bodyHtml, "h1") ||
@@ -556,23 +574,36 @@ export function renderStandaloneLabHtml(markdown, options = {}) {
       .slice(0, 80) || "standalone-lab";
 
   const branding = options.branding && typeof options.branding === "object" ? options.branding : null;
-  const customBrandHex =
-    branding?.primaryColor && /^#[0-9a-f]{3,8}$/i.test(branding.primaryColor)
-      ? branding.primaryColor
-      : null;
+  // The same palette roles as the PDF and Word documents: the brand primary color (or the palette's structure color) draws
+  // the table header, step numbers, links, and buttons; the second brand color draws "why" callouts.
+  const docStyle = resolveLabDocStyle({ branding, palette: options.palette });
+  const lightSurfaces = ["#ffffff", "#f8fafc", "#f1f5f9", docStyle.band];
+  const darkSurfaces = ["#181c26", "#1f2533", "#111520"];
+  const darkBand = blendHex(docStyle.structure, "#181c26", 0.86);
 
-  const lightButton = customBrandHex
-    ? pickButtonPair(customBrandHex, "#1a56c7", "#ffffff")
-    : { bg: "#1a56c7", fg: "#ffffff" };
-  const darkButton = customBrandHex
-    ? pickButtonPair(customBrandHex, "#4f8ff7", "#0b0e14")
-    : { bg: "#4f8ff7", fg: "#0b0e14" };
-  const lightLinkColor = customBrandHex
-    ? ensureContrastHex(customBrandHex, ["#ffffff", "#f8fafc", "#f1f5f9"], "#123f9a", 4.6)
-    : "#1a56c7";
-  const darkLinkColor = customBrandHex
-    ? ensureContrastHex(customBrandHex, ["#181c26", "#1f2533", "#111520"], "#93c5fd", 4.6)
-    : "#6ba1ff";
+  const lightButton = pickButtonPair(docStyle.structureFill, "#1a56c7", "#ffffff");
+  const darkButton = pickButtonPair(docStyle.structure, "#4f8ff7", "#0b0e14");
+  const lightLinkColor = ensureContrastHex(docStyle.structure, lightSurfaces, docStyle.navy, 4.6);
+  const darkLinkColor = ensureContrastHex(docStyle.structure, [...darkSurfaces, darkBand], "#ffffff", 4.6);
+
+  /** The color variables of the lab document roles for one theme: title, band, table header, and a bar and lead-in per callout kind. */
+  const labPaletteVars = (mode) => {
+    const dark = mode === "dark";
+    const lines = [
+      `--lab-title: ${dark ? "var(--text)" : docStyle.navy};`,
+      `--lab-band: ${dark ? darkBand : docStyle.band};`,
+      `--lab-th-bg: ${docStyle.structureFill};`,
+      "--lab-th-text: #ffffff;",
+    ];
+    for (const [kind, colors] of Object.entries(docStyle.callout)) {
+      const bar = dark ? ensureContrastHex(colors.bar, ["#181c26"], "#ffffff", 3) : colors.bar;
+      const lead = dark ? ensureContrastHex(colors.lead, [darkBand, "#181c26"], "#ffffff", 4.6) : colors.lead;
+      lines.push(`--lab-bar-${kind}: ${bar};`, `--lab-lead-${kind}: ${lead};`);
+    }
+    return lines.join("\n      ");
+  };
+  const lightPaletteVars = labPaletteVars("light");
+  const darkPaletteVars = labPaletteVars("dark");
 
   const brandingHeader =
     branding && (branding.companyName || branding.tagline || branding.logoUrl)
@@ -641,6 +672,7 @@ ${page.html}
       --accent: ${lightButton.bg};
       --accent-contrast: ${lightButton.fg};
       --link: ${lightLinkColor};${lightSecondaryVar}
+      ${lightPaletteVars}
       --code-bg: #f1f5f9;
       --code-border: #d5dce9;
       --success-bg: #e6f6f0;
@@ -705,6 +737,7 @@ ${page.html}
         --accent: ${darkButton.bg};
         --accent-contrast: ${darkButton.fg};
         --link: ${darkLinkColor};${darkSecondaryVar}
+        ${darkPaletteVars}
         --code-bg: #111520;
         --code-border: #2c3447;
         --success-bg: #102a22;
@@ -769,6 +802,7 @@ ${page.html}
       --accent: ${darkButton.bg};
       --accent-contrast: ${darkButton.fg};
       --link: ${darkLinkColor};${darkSecondaryVar}
+      ${darkPaletteVars}
       --code-bg: #111520;
       --code-border: #2c3447;
       --success-bg: #102a22;
@@ -984,14 +1018,16 @@ ${page.html}
     }
     /* The class above sets display, which beats the browser's own [hidden] rule: without this the badge never hides. */
     .lab-complete-badge[hidden] { display: none; }
-    .lab-article h1 { font-size: 28px; line-height: 1.25; margin: 0 0 18px; border-bottom: 2px solid var(--border); padding-bottom: 12px; color: var(--text); }
-    .lab-article h2 { font-size: 21px; line-height: 1.3; margin: 32px 0 14px; padding-top: 18px; border-top: 1px solid var(--border); color: var(--text); }
+    .lab-article h1 { font-size: 28px; line-height: 1.25; margin: 0 0 8px; color: var(--lab-title); }
+    .lab-article h2 { font-size: 21px; line-height: 1.3; margin: 32px 0 12px; color: var(--link); }
     .lab-article .lab-page > h2:first-child,
     .lab-article h1 + h2 { margin-top: 0; padding-top: 0; border-top: 0; }
-    .lab-article h3 { font-size: 17.5px; line-height: 1.35; margin: 28px 0 10px; padding-top: 18px; border-top: 1px solid var(--border); color: var(--text); }
+    .lab-article h3 { font-size: 17.5px; line-height: 1.35; margin: 28px 0 10px; color: var(--text); }
+    .lab-article .lab-step-no { color: var(--link); }
     .lab-article h2 + h3,
     .lab-article .lab-page > h3:first-child { margin-top: 12px; padding-top: 0; border-top: 0; }
     .lab-article h4, .lab-article h5 { margin: 18px 0 8px; line-height: 1.35; color: var(--text); }
+    .lab-article h1 + p > em:only-child { font-style: normal; color: var(--text-muted); font-size: 1.1em; }
     .lab-article p { margin: 0 0 14px; line-height: 1.72; max-width: 78ch; }
     .lab-article ul, .lab-article ol { padding-left: 26px; margin: 8px 0 16px; }
     .lab-article li { margin: 0 0 8px; line-height: 1.68; max-width: 76ch; }
@@ -1036,12 +1072,14 @@ ${page.html}
     .lab-article .lab-scenario-callout {
       margin: 16px 0;
       padding: 12px 16px;
-      border-radius: 8px;
-      border: 1px solid var(--callout-border);
-      background: var(--callout-bg);
-      color: var(--callout-text);
+      border-radius: 0 6px 6px 0;
+      border: 0;
+      border-left: 4px solid var(--lab-bar-scenario);
+      background: var(--lab-band);
+      color: var(--text);
       max-width: none;
     }
+    .lab-article .lab-scenario-callout > strong:first-child { color: var(--lab-lead-scenario); }
     .lab-article hr { border: 0; border-top: 1px solid var(--border); margin: 26px 0; }
     .lab-article a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
     .lab-article code {
@@ -1059,6 +1097,8 @@ ${page.html}
       border-radius: 8px;
       padding: 14px 16px;
       overflow-x: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
       font-size: 13px;
       line-height: 1.55;
       margin: 14px 0 18px;
@@ -1067,11 +1107,19 @@ ${page.html}
     .lab-article blockquote {
       margin: 16px 0;
       padding: 12px 16px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface-muted);
+      border: 0;
+      border-left: 4px solid var(--lab-bar-info);
+      background: var(--lab-band);
       color: var(--text);
-      border-radius: 8px;
+      border-radius: 0 6px 6px 0;
     }
+    .lab-article blockquote > p:first-child > strong:first-child { color: var(--lab-lead-info); }
+    ${["validated", "note", "why", "docs", "scenario", "tip"]
+      .map(
+        (kind) =>
+          `.lab-article blockquote.lab-callout-${kind} { border-left-color: var(--lab-bar-${kind}); }\n    .lab-article blockquote.lab-callout-${kind} > p:first-child > strong:first-child { color: var(--lab-lead-${kind}); }`,
+      )
+      .join("\n    ")}
     .lab-article table {
       width: 100%;
       border-collapse: collapse;
@@ -1079,7 +1127,7 @@ ${page.html}
       font-size: 14px;
     }
     .lab-article th, .lab-article td {
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       padding: 9px 12px;
       text-align: left;
       vertical-align: top;
@@ -1089,32 +1137,42 @@ ${page.html}
       background: var(--surface-muted);
       font-weight: 600;
     }
+    .lab-article thead th {
+      background: var(--lab-th-bg);
+      color: var(--lab-th-text);
+      font-weight: 700;
+    }
+    .lab-article tbody tr:nth-child(even) td { background: var(--lab-band); }
     .lab-article img {
       max-width: 100%;
       height: auto;
-      border-radius: 8px;
+      border-radius: 4px;
       border: 1px solid var(--border-strong);
       margin: 10px 0 6px;
     }
+    .lab-article p.lab-figure { max-width: none; margin: 0; text-align: center; }
+    .lab-article p.lab-figure > img { width: 100%; max-width: 100%; }
+    .lab-article p.lab-caption { max-width: none; margin: 0 0 18px; text-align: center; font-size: 13px; color: var(--text-muted); }
     ${PENDING_SHOT_CSS}
     ${META_TABLE_CSS}
     .lab-article details {
       margin: 16px 0;
       padding: 12px 16px;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      background: var(--surface-muted);
+      border: 0;
+      border-left: 4px solid var(--lab-bar-info);
+      border-radius: 0 6px 6px 0;
+      background: var(--lab-band);
       color: var(--text);
     }
     .lab-article details[open] > summary {
       margin-bottom: 10px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--border-strong);
       padding-bottom: 8px;
     }
     .lab-article summary {
       cursor: pointer;
       font-weight: 600;
-      color: var(--text);
+      color: var(--lab-lead-info);
     }
     .lab-article summary:focus-visible,
     .lab-page-btn:focus-visible,

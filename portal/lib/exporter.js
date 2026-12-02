@@ -24,6 +24,7 @@ import { renderStandaloneLabHtml } from "./lab-builder/html-lab.js";
 import { moduleReadingHarness, SHARED_NOTE, harnessTitle } from "./lab-builder/harness-parts.js";
 import { resolveLabScreenshot } from "./lab-builder/captured.js";
 import { altOfTag, loadShotSlots } from "./lab-builder/pending-shot-card.js";
+import { prepareLabDocumentMarkdown } from "./lab-builder/lab-document.js";
 import { repairLabPlaceholders } from "./lab-builder/lab-screenshots.js";
 import { isBuilding } from "./lab-builder/lab-state.js";
 import { isPlaceholder } from "./lab-builder/placeholder-detect.js";
@@ -194,6 +195,23 @@ function brandRenderOptions(brand) {
 }
 
 /** Branding handed to DOCX/PDF/PPTX builders; plain defaults stay unbranded apart from the accent color. */
+/** What the lab document style needs from a lab's record: its manifest, its picture list, and which pictures really exist. */
+function labDocumentRecord({ labDir, manifest }) {
+  let shots = [];
+  for (const rel of ["shots.json", join("screenshots", "shots.json")]) {
+    try {
+      const parsed = JSON.parse(readFileSync(join(labDir, rel), "utf-8"));
+      if (Array.isArray(parsed?.shots) && parsed.shots.length) {
+        shots = parsed.shots;
+        break;
+      }
+    } catch {
+      // A lab without a picture list simply has no picture facts to report.
+    }
+  }
+  return { manifest, shots, hasPicture: (filename) => Boolean(filename && resolveLabScreenshot(labDir, filename)) };
+}
+
 function buildDocBranding(brand, custom, logoBuffer = null) {
   return custom
     ? { ...brandRenderOptions(brand), logoBuffer }
@@ -480,7 +498,7 @@ export function renderGeneratedLabHtml(
 
   const brand = resolveLabBrand(found.manifest, { brand: branding });
   const replacementEntries = Object.entries(replacements || {}).filter(([k, v]) => k && v && k !== v);
-  let content = learnerGuideMarkdown(readFileSync(join(found.labDir, "index.md"), "utf-8"));
+  let content = prepareLabDocumentMarkdown(learnerGuideMarkdown(readFileSync(join(found.labDir, "index.md"), "utf-8")), labDocumentRecord(found));
   for (const [search, replace] of replacementEntries) {
     content = content.split(search).join(replace);
   }
@@ -537,7 +555,7 @@ export function renderGeneratedLabDocx(
 
   const brand = resolveLabBrand(found.manifest, { brand: branding });
   const replacementEntries = Object.entries(replacements || {}).filter(([k, v]) => k && v && k !== v);
-  let content = learnerGuideMarkdown(readFileSync(join(found.labDir, "index.md"), "utf-8"));
+  let content = prepareLabDocumentMarkdown(learnerGuideMarkdown(readFileSync(join(found.labDir, "index.md"), "utf-8")), labDocumentRecord(found));
   for (const [search, replace] of replacementEntries) {
     content = content.split(search).join(replace);
   }
@@ -611,7 +629,7 @@ export function renderGeneratedLabPdf(
 
   const brand = resolveLabBrand(found.manifest, { brand: branding });
   const replacementEntries = Object.entries(replacements || {}).filter(([k, v]) => k && v && k !== v);
-  let content = learnerGuideMarkdown(readFileSync(join(found.labDir, "index.md"), "utf-8"));
+  let content = prepareLabDocumentMarkdown(learnerGuideMarkdown(readFileSync(join(found.labDir, "index.md"), "utf-8")), labDocumentRecord(found));
   for (const [search, replace] of replacementEntries) {
     content = content.split(search).join(replace);
   }
@@ -1012,7 +1030,7 @@ export function exportGeneratedLab(
       const htmlLogoRel = logoArchivePath
         ? relative(dirname(htmlArchiveName), logoArchivePath).replace(/\\/g, "/")
         : null;
-      const standaloneHtml = renderStandaloneLabHtml(applyBrandingToMarkdown(htmlSourceMd, branding), {
+      const standaloneHtml = renderStandaloneLabHtml(applyBrandingToMarkdown(prepareLabDocumentMarkdown(htmlSourceMd, labDocumentRecord({ labDir, manifest: found.manifest })), branding), {
         title: found.manifest?.title || labId,
         labId,
         renderMarkdown: renderLabMarkdown,
