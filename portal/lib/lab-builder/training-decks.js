@@ -155,7 +155,7 @@ export function planDecks(plan, library = loadTrainingLibrary()) {
   const introduced = new Map();
   const compared = new Set();
   for (const topic of plan.topics) {
-    const spec = combined ? buildTopicDeck(plan, topic, { library, introduced, complete: true, combined: true, pointer: "deck", compared }) : buildTopicDeck(plan, topic, { library });
+    const spec = combined ? buildTopicDeck(plan, topic, { library, introduced, complete: true, standalone: true, combined: true, pointer: "deck", compared }) : buildTopicDeck(plan, topic, { library });
     push(spec, { key: String(topic.order), kind: "topic", order: topic.order, stepLabel: topic.stepLabel, productId: topic.productId, title: topic.title, fileBaseName: topic.fileBaseName, partId: topic.harnessPart ?? null, harness: topic.harness ?? null });
   }
   return decks;
@@ -234,6 +234,24 @@ export function writeGeneratedLabTrainingDecks(labDir, options = {}) {
     }
   }
   return { summary, plan };
+}
+
+/**
+ * Build every training deck of a lab in memory and write nothing, the way writeGeneratedLabTrainingDecks would build them.
+ * The regeneration tool (tools/lab-builder/regenerate-decks.mjs) uses it to refresh decks into a new folder and to run the
+ * quality gates on the result.
+ *
+ * @returns {{plan: object, summary: object, decks: {descriptor: object, spec: object, buffer: Buffer, overflow: object[]}[]}}
+ */
+export function buildLabTrainingDecks(labDir, options = {}) {
+  const { resolved, labId, markdown, manifest } = labInputs(labDir, options);
+  const library = options.library || loadTrainingLibrary();
+  const plan = buildTrainingPlan({ markdown, manifest, labId, outputDir: resolved, library });
+  const decks = planDecks(plan, library).map(({ descriptor, spec }) => {
+    const { buffer, overflow } = renderTrainingDeck(spec, { branding: options.branding, library });
+    return { descriptor, spec, buffer, overflow };
+  });
+  return { plan, summary: summarizePlan(plan, decks.map((d) => d.descriptor)), decks };
 }
 
 /**

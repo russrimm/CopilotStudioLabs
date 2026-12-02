@@ -47,6 +47,16 @@ npm run dev
 
 Open [http://localhost:3005](http://localhost:3005)
 
+#### PowerPoint deck quality
+
+Every deck the portal builds is held to the owner's reference decks: [`docs/deck-design-guide.md`](../docs/deck-design-guide.md) is the standard, and two gates judge a finished deck (run from the repository root; the second needs desktop PowerPoint on Windows and is a local aid, the portal itself stays pure Node):
+
+```bash
+node tools/lab-builder/check-deck-design.mjs path/to/deck.pptx --strict          # hard checks + fidelity to the standard
+node tools/lab-builder/visual-qa.mjs path/to/deck.pptx --out ./visual-qa         # renders, measures, writes contact sheets
+node tools/lab-builder/regenerate-decks.mjs --lab all --root ../generated-labs --out ./regenerated-decks   # refresh stored decks into a new folder and run the structural gate
+```
+
 ### Docker deployment
 
 ```bash

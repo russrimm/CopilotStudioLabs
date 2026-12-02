@@ -14,12 +14,13 @@
  * budget (pptx-text-fit.js), so a long title never runs into the text above or below it.
  */
 
-import { PptxDeckAssembler, SLIDE_CX, SlideBuilder, xmlEscape } from "./pptx-builder.js";
+import { PptxDeckAssembler, SLIDE_CX, SlideBuilder, blendHex, xmlEscape } from "./pptx-builder.js";
 import { plainText } from "./training-text.js";
 import { loadTrainingLibrary } from "./training-library.js";
 import { fitHeading, fitSingleLine, linesHeightEmu, measureWidthPt, wrapText } from "./pptx-text-fit.js";
 import { harnessShortName } from "./harness-parts.js";
-import { GRID, PARTS, SPACING, TYPE, harnessColors, inch, resolveDesign } from "./training-design.js";
+import { GRID, PARTS, SPACING, TYPE, fillForWhiteText, harnessColors, inch, resolveDesign } from "./training-design.js";
+import { installLayouts } from "./training-layouts.js";
 
 const ZERO = Object.freeze({ l: 0, t: 0, r: 0, b: 0 });
 const PT = 12700;
@@ -108,7 +109,7 @@ class TrainingSlide extends SlideBuilder {
 class TrainingDeckAssembler extends PptxDeckAssembler {
   constructor(options = {}) {
     super(options);
-    this.design = resolveDesign(options.branding, this.brandFont);
+    this.design = resolveDesign(options.branding, this.brandFont, { paletteId: options.paletteId });
   }
 
   createSlide(meta = {}) {
@@ -517,11 +518,11 @@ function addEyebrow(slide, p, eyebrow, { x = GRID.margin, y = GRID.eyebrowY, h =
   );
 }
 
-/** A small pill at the right of the eyebrow row that names the harness (or both) a slide belongs to. */
+/** A small pill at the right of the eyebrow row that names the harness (or both) a slide belongs to, or a status such as Preview or Live demo. */
 function addPartTag(p, tag) {
   if (!tag?.text) return;
   const { d } = p;
-  const fill = tag.harness ? harnessColors(d, tag.harness).fill : d.accent;
+  const fill = tag.harness ? harnessColors(d, tag.harness).fill : tag.role === "live" ? d.accent : tag.role ? d.status[tag.role]?.fill || d.accent : d.accent;
   const h = inch(0.32);
   const w = Math.min(inch(3), p.measureWidth(tag.text, 11) + inch(0.5));
   const saved = p.out;
@@ -601,6 +602,10 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 // ── Slide kinds ──────────────────────────────────────────────────────────────
 
+// The slide kinds of the reference standard (why, definition, needToKnow, blocks, flow, example, fit, know, terms, labCase,
+// demo, quiz, next, sources, agenda) are drawn by training-layouts.js, which installLayouts() below puts over the entries of
+// the same name here. Edit those layouts there. What stays here are the kinds only the foundations deck, the combined deck,
+// and the dividers use: adds, compare, fitHub, vocab, where, day, divider.
 const DRAW = {
   scenario(p, slide, body, ctx) {
     const { d } = p;
@@ -683,20 +688,36 @@ const DRAW = {
   adds(p, slide, body, ctx) {
     const { d } = p;
     const w = GRID.contentW;
-    const recall = [p.para(body.recall, 15)];
+    // A short list is set large and in tall rows, so the slide is not a few lines in a big empty area.
+    const recall = [p.para(body.recall, body.items.length <= 2 ? 18 : 15)];
     const recallH = p.calloutHeight(recall, w);
     p.callout("Recall", GRID.margin, GRID.top, w, recallH, recall);
     const top = GRID.top + recallH + GRID.gap + inch(0.1);
     p.text("What This Adds Heading", GRID.margin, top, w, inch(0.4), [p.head(body.heading, 20, { color: d.accentText, min: 16 })], { anchor: "ctr" });
     const area = { x: GRID.margin, y: top + inch(0.5), cx: w, cy: ctx.bottom - top - inch(0.5) };
-    const rowH = Math.min(inch(0.9), Math.floor((area.cy - GRID.gapSmall * (body.items.length - 1)) / Math.max(1, body.items.length)));
-    body.items.forEach((item, i) => {
-      const y = area.y + i * (rowH + GRID.gapSmall);
+    const items = body.items;
+    const circle = PARTS.circle;
+    const textW = w - inch(0.26) - circle - inch(0.2) - GRID.pad;
+    let floor = inch(0.9);
+    const rowFor = (item, s) => Math.max(floor, stackHeight([p.para(item, s)], textW, d) + inch(0.3));
+    const totalAt = (list, s) => list.reduce((sum, item) => sum + rowFor(item, s), 0) + GRID.gapSmall * (list.length - 1);
+    // Rows tighten, then the last ones are left out (the notes still say them), before text goes under 15 pt or onto the words strip.
+    for (const candidate of [0.9, 0.7, 0.55]) {
+      floor = inch(candidate);
+      if (totalAt(items, 15) <= area.cy) break;
+    }
+    let shown = items;
+    while (shown.length > 1 && totalAt(shown, 15) > area.cy) shown = shown.slice(0, -1);
+    const size = [24, 22, 20, 18, 17, 16, 15].find((s) => totalAt(shown, s) <= area.cy) || 15;
+    const extra = clamp(Math.floor((area.cy - totalAt(shown, size)) / Math.max(1, shown.length)), 0, inch(0.5));
+    let y = area.y;
+    shown.forEach((item, i) => {
+      const rowH = rowFor(item, size) + extra;
       p.card(`Item ${i + 1}`, GRID.margin, y, w, rowH);
       p.stripe(`Item ${i + 1}`, GRID.margin, y, rowH, d.accent);
-      const size = Math.min(PARTS.circle, rowH - inch(0.16));
-      p.circle(`Item ${i + 1} Number`, GRID.margin + inch(0.26), y + (rowH - size) / 2, size, d.accent, i + 1);
-      p.text(`Item ${i + 1} Text`, GRID.margin + inch(0.26) + size + inch(0.2), y, w - inch(0.26) - size - inch(0.2) - GRID.pad, rowH, [p.para(item, 15)], { anchor: "ctr" });
+      p.circle(`Item ${i + 1} Number`, GRID.margin + inch(0.26), y + (rowH - circle) / 2, circle, d.accent, i + 1);
+      p.text(`Item ${i + 1} Text`, GRID.margin + inch(0.26) + circle + inch(0.2), y, textW, rowH, [p.para(item, size)], { anchor: "ctr" });
+      y += rowH + GRID.gapSmall;
     });
   },
 
@@ -1028,27 +1049,46 @@ const DRAW = {
   where(p, slide, body, ctx) {
     const { d } = p;
     const w = GRID.contentW;
-    const noteParagraphs = [p.para(body.note, 14)];
-    const noteH = p.calloutHeight(noteParagraphs, w);
-    let y = GRID.top;
+    const avail = ctx.bottom - GRID.top;
     const harnessIds = body.harnessIds || [];
-    if (body.sentence) {
-      const paragraphs = [p.head(body.sentence, 24, { min: 16 })];
-      const h = Math.min(inch(2.2), Math.max(inch(1.2), stackHeight(paragraphs, w - inch(0.28) - GRID.pad, d, { l: 0, t: inch(0.2), r: 0, b: inch(0.2) })));
+    const names = harnessIds.map((id) => harnessShortName(id));
+    const pillsW = names.reduce((sum, name) => sum + p.measureWidth(name, TYPE.pill) + PARTS.pillPadX * 2 + PARTS.pillGap, 0);
+    const innerW = w - inch(0.28) - GRID.pad;
+    // Three text sizes step down together until the blocks fit; the room that is left grows the first card and the gaps.
+    const steps = [[32, 20, 18], [28, 18, 16], [26, 17, 15], [24, 16, 15], [22, 15, 14], [20, 15, 14]];
+    const measure = ([s1, s2, s3]) => {
+      const sentence = body.sentence ? [p.head(body.sentence, s1, { min: 16 })] : null;
+      const harness = body.harness ? [p.para(body.harness, s2)] : null;
+      const note = [p.para(body.note, s3)];
+      return {
+        sentence,
+        harness,
+        note,
+        sentenceH: sentence ? Math.max(inch(1.2), stackHeight(sentence, innerW, d, { l: 0, t: inch(0.2), r: 0, b: inch(0.2) })) : 0,
+        harnessH: harness ? Math.max(inch(0.8), p.calloutHeight(harness, w - pillsW)) : 0,
+        noteH: p.calloutHeight(note, w),
+      };
+    };
+    const blocksOf = (m) => [m.sentenceH, m.harnessH, m.noteH].filter(Boolean);
+    const totalOf = (m) => blocksOf(m).reduce((sum, h) => sum + h, 0) + (blocksOf(m).length - 1) * GRID.gap;
+    const chosen = steps.map(measure).find((m) => totalOf(m) <= avail) || measure(steps[steps.length - 1]);
+    const leftover = Math.max(0, avail - totalOf(chosen));
+    const grow = body.sentence ? Math.min(leftover, inch(1.0)) : 0;
+    const gapExtra = clamp(Math.floor((leftover - grow) / Math.max(1, blocksOf(chosen).length - 1)), 0, inch(0.3));
+    let y = GRID.top;
+    if (chosen.sentence) {
+      const h = chosen.sentenceH + grow;
       p.card("Where", GRID.margin, y, w, h);
       p.stripe("Where", GRID.margin, y, h, d.accent);
-      p.text("Where", GRID.margin + inch(0.28), y, w - inch(0.28) - GRID.pad, h, paragraphs, { anchor: "ctr" });
-      y += h + GRID.gap;
+      p.text("Where", GRID.margin + inch(0.28), y, innerW, h, chosen.sentence, { anchor: "ctr" });
+      y += h + GRID.gap + gapExtra;
     }
-    if (body.harness) {
-      const names = harnessIds.map((id) => harnessShortName(id));
-      const pillsW = names.reduce((sum, name) => sum + p.measureWidth(name, TYPE.pill) + PARTS.pillPadX * 2 + PARTS.pillGap, 0);
-      const paragraphs = [p.para(body.harness, 15)];
-      const h = Math.max(inch(0.8), p.calloutHeight(paragraphs, w - pillsW));
+    if (chosen.harness) {
+      const h = chosen.harnessH;
       p.deco("Where Harness Panel", "rect", GRID.margin, y, w, h, d.accentTint);
       p.deco("Where Harness Stripe", "rect", GRID.margin, y, PARTS.calloutStripeW, h, d.highlight);
       const textX = GRID.margin + inch(0.28);
-      p.text("Where Harness", textX, y, GRID.margin + w - pillsW - GRID.pad - textX, h, paragraphs, { anchor: "ctr" });
+      p.text("Where Harness", textX, y, GRID.margin + w - pillsW - GRID.pad - textX, h, chosen.harness, { anchor: "ctr" });
       let x = GRID.margin + w - GRID.pad;
       [...harnessIds].reverse().forEach((id) => {
         const name = harnessShortName(id);
@@ -1057,9 +1097,9 @@ const DRAW = {
         p.pill(`Harness ${name}`, x, y + (h - PARTS.pillH) / 2, name, harnessColors(d, id).fill, { w: pw });
         x -= PARTS.pillGap;
       });
-      y += h + GRID.gap;
+      y += h + GRID.gap + gapExtra;
     }
-    p.callout("Where Note", GRID.margin, ctx.bottom - noteH, w, noteH, noteParagraphs);
+    p.callout("Where Note", GRID.margin, y, w, chosen.noteH, chosen.note);
   },
 
   day(p, slide, body, ctx) {
@@ -1075,11 +1115,12 @@ const DRAW = {
     const alreadyMore = Number.parseInt(String(body.more || "").match(/^(\d+)/)?.[1] || "0", 10);
     const hidden = alreadyMore + (body.rows.length - rows.length);
     const moreText = hidden ? `${hidden} more topics` : "";
-    const rowH = clamp(Math.floor(room / (rows.length + 1)), inch(0.34), PARTS.tableRowH);
+    // A short list gets taller rows and larger text, so the table fills the slide instead of sitting at the top.
+    const rowH = clamp(Math.floor(room / (rows.length + 1)), inch(0.34), inch(0.66));
     const colTrain = inch(2.0);
     const colHands = inch(2.0);
     const columns = [{ w: GRID.contentW - colTrain - colHands, align: "l" }, { w: colTrain, align: "l" }, { w: colHands, align: "l" }];
-    const cy = p.table("Day Table", `Table of ${rows.length} topics with minutes of training and hands-on time.`, GRID.margin, top, columns, ["Topic", "Training", "Hands-on"], rows.map((r) => [r.label, `${r.training} min`, r.handsOn ? `${r.handsOn} min` : "see the lab"]), { rowH, sizePt: rowH < inch(0.4) ? 12 : 13 });
+    const cy = p.table("Day Table", `Table of ${rows.length} topics with minutes of training and hands-on time.`, GRID.margin, top, columns, ["Topic", "Training", "Hands-on"], rows.map((r) => [r.label, `${r.training} min`, r.handsOn ? `${r.handsOn} min` : "see the lab"]), { rowH, sizePt: rowH >= inch(0.6) ? 17 : rowH >= inch(0.5) ? 15 : rowH < inch(0.4) ? 12 : 13 });
     let y = top + cy + inch(0.08);
     if (moreText) {
       p.text("Day More", GRID.margin, y, GRID.contentW, inch(0.3), [p.para(`…and ${moreText}`, 13, { color: d.gray })], { anchor: "ctr" });
@@ -1166,28 +1207,36 @@ const DRAW = {
 
 // ── Cover, divider, and closing: the dark slides ─────────────────────────────
 
-/** The coral bar and the concentric circles every dark slide carries (the circles only when there is room). */
+/** The emphasis bar and the concentric circles every dark slide carries (the circles only when there is room). */
 function drawBackdrop(p, { circles = true, scale = 1, dx = 0, dy = 0 } = {}) {
   const { d } = p;
   intoChrome(p, () => {
-    p.deco("Coral Bar", "rect", 0, 0, PARTS.cover.barW, GRID.slideH, d.highlight);
+    p.deco("Emphasis Bar", "rect", 0, 0, PARTS.cover.barW, GRID.slideH, d.highlight);
     if (!circles) return;
+    // The rings are translucent in the owner's decks; here each is the solid color the translucency gives over the one below it.
+    let under = d.navy;
     PARTS.cover.circles.forEach((c, i) => {
       const size = inch(c.d * scale);
-      const fill = c.tone === "highlight" ? d.highlight : d.accent;
       const x = inch(c.x) + dx + (inch(c.d) - size) / 2;
       const y = inch(c.y) + dy + (inch(c.d) - size) / 2;
-      p.deco(`Circle ${i + 1}`, "ellipse", x, y, size, size, fill, { line: fill });
+      if (c.tone === "highlight") {
+        p.deco(`Circle ${i + 1}`, "ellipse", x, y, size, size, d.highlight, { line: d.highlight });
+        return;
+      }
+      const fill = blendHex(under, d.accent, c.alpha);
+      p.deco(`Circle ${i + 1}`, "ellipse", x, y, size, size, fill, { line: blendHex(under, d.accent, 0.45), lineW: 12700 });
+      under = fill;
     });
   });
 }
 
-/** The harness (or neutral) pills of a title slide: the tags, then any harness not already named in them. */
+/** The pills of a title slide: the tags (a translucent structure color over the dark panel), then any harness not already named in them. */
 function coverPills(p, body) {
   const { d } = p;
   const ids = body.harnessIds || [];
   const names = new Map(ids.map((id) => [harnessShortName(id), id]));
-  const pills = (body.tags || []).map((text) => ({ text, fill: names.has(text) ? harnessColors(d, names.get(text)).fill : d.accent }));
+  const tagFill = fillForWhiteText(blendHex(d.navy, d.accent, 0.65));
+  const pills = (body.tags || []).map((text) => ({ text, fill: names.has(text) ? harnessColors(d, names.get(text)).fill : tagFill }));
   for (const [name, id] of names) if (!pills.some((x) => x.text === name)) pills.push({ text: name, fill: harnessColors(d, id).fill });
   return pills;
 }
@@ -1284,8 +1333,10 @@ function drawCover(p, slide, s, ctx) {
       px += pill.w + PARTS.pillGap;
     });
   });
-  const series = [slide.deck.organizationName || "", "Pre-lab training: ideas first, then the hands-on lab."].filter(Boolean).join("  ·  ");
-  p.text("Series", x, PARTS.cover.seriesY, w, inch(0.3), [p.para(series, TYPE.series, { color: d.onDarkSoft, min: 10 })], { anchor: "ctr" });
+  const series = [slide.deck.organizationName || "", body.series || "Pre-lab training: ideas first, then the hands-on lab."].filter(Boolean).join("  ·  ");
+  const seriesParas = [p.para(series, TYPE.series, { color: d.onDarkSoft, min: 10 })];
+  const seriesH = Math.max(inch(0.3), stackHeight(seriesParas, w, d) + inch(0.04));
+  p.text("Series", x, PARTS.cover.seriesY - (seriesH - inch(0.3)), w, seriesH, seriesParas, { anchor: "b" });
   if (slide.deck.logoMedia) {
     const plateW = inch(2.0);
     const plateH = inch(0.62);
@@ -1304,7 +1355,9 @@ DRAW.divider = function divider(p, slide, body, ctx) {
   const top = GRID.top;
   const listW = inch(7.4);
   const rowGap = inch(0.08);
-  const rowH = Math.min(inch(0.68), Math.floor((ctx.bottom - top - rowGap * (windowed.length - 1)) / windowed.length));
+  const rowH = Math.min(inch(1.0), Math.floor((ctx.bottom - top - rowGap * (windowed.length - 1)) / windowed.length));
+  const listH = rowH * windowed.length + rowGap * (windowed.length - 1);
+  const roomy = rowH >= inch(0.85);
   const current = rows[body.current];
   const currentColors = current?.harness ? harnessColors(d, current.harness) : { fill: d.accent };
   windowed.forEach((r, i) => {
@@ -1312,23 +1365,23 @@ DRAW.divider = function divider(p, slide, body, ctx) {
     const y = top + i * (rowH + rowGap);
     const colors = r.harness ? harnessColors(d, r.harness) : { fill: d.accent };
     if (isCurrent) p.deco(`Section ${r.n} Panel`, "rect", GRID.margin, y, listW, rowH, colors.fill);
-    const size = Math.min(inch(0.42), rowH - inch(0.12));
+    const size = Math.min(roomy ? inch(0.5) : inch(0.42), rowH - inch(0.12));
     p.circle(`Section ${r.n} Number`, GRID.margin + inch(0.18), y + (rowH - size) / 2, size, isCurrent ? d.white : d.navy, r.n, { color: isCurrent ? colors.fill : d.onDarkSoft, line: isCurrent ? d.white : d.onDarkSoft, lineW: PARTS.cardLine });
     const minutesW = inch(0.9);
     const x = GRID.margin + inch(0.18) + size + inch(0.2);
-    p.text(`Section ${r.n}`, x, y, listW - (x - GRID.margin) - minutesW - inch(0.15), rowH, [p.head(r.label, isCurrent ? 18 : 15, { color: isCurrent ? d.white : d.onDark, min: 12 })], { anchor: "ctr" });
-    p.text(`Section ${r.n} Minutes`, GRID.margin + listW - minutesW - inch(0.15), y, minutesW, rowH, [p.para(`${r.minutes} min`, 13, { color: isCurrent ? d.white : d.onDarkSoft, align: "r" })], { anchor: "ctr" });
+    p.text(`Section ${r.n}`, x, y, listW - (x - GRID.margin) - minutesW - inch(0.15), rowH, [p.head(r.label, isCurrent ? (roomy ? 22 : 18) : roomy ? 18 : 15, { color: isCurrent ? d.white : d.onDark, min: 12 })], { anchor: "ctr" });
+    p.text(`Section ${r.n} Minutes`, GRID.margin + listW - minutesW - inch(0.15), y, minutesW, rowH, [p.para(`${r.minutes} min`, roomy ? 15 : 13, { color: isCurrent ? d.white : d.onDarkSoft, align: "r" })], { anchor: "ctr" });
   });
   const cardX = GRID.margin + listW + inch(0.5);
   const cardW = GRID.margin + GRID.contentW - cardX;
-  const cardH = inch(3.0);
+  const cardH = Math.max(inch(3.0), listH);
   p.deco("Part Panel", "rect", cardX, top, cardW, cardH, currentColors.fill);
   const harnessName = current?.harness ? harnessShortName(current.harness) : "";
   const inner = cardW - inch(0.5);
   const paragraphs = [
     p.label(harnessName ? `This part · ${harnessName}` : "This part", d.white, { after: 8 }),
-    p.head(`About ${body.minutes} minutes`, 24, { color: d.white, after: 8, min: 16 }),
-    p.para(`The whole training is about ${body.totalMinutes} minutes.`, 14, { color: d.white }),
+    p.head(`About ${body.minutes} minutes`, roomy ? 30 : 24, { color: d.white, after: 8, min: 16 }),
+    p.para(`The whole training is about ${body.totalMinutes} minutes.`, roomy ? 18 : 14, { color: d.white }),
   ];
   p.text("Part Time", cardX + inch(0.25), top + inch(0.2), inner, cardH - inch(0.4), paragraphs, { anchor: "ctr" });
 };
@@ -1362,6 +1415,8 @@ DRAW.closing = function closing(p, slide, body, ctx) {
   if (body.more) p.text("More", GRID.margin, top + perCol * rowH, w, more, [p.para(`…and ${body.more}`, 14, { color: d.onDarkSoft })], { anchor: "ctr" });
 };
 
+installLayouts(DRAW, { stackHeight, clamp, ZERO, PT, gridCells, shortUrl, harnessShortName, harnessColors });
+
 const DARK_KINDS = new Set(["divider", "closing"]);
 
 // ── Render ───────────────────────────────────────────────────────────────────
@@ -1374,14 +1429,14 @@ const DARK_KINDS = new Set(["divider", "closing"]);
  * @returns {{buffer: Buffer, overflow: Array<{slide: string, shape: string, needed: number, have: number}>}}
  */
 export function renderTrainingDeck(spec, { branding, library = loadTrainingLibrary(), title } = {}) {
-  const deck = new TrainingDeckAssembler({ title: title || spec.title, branding });
+  const deck = new TrainingDeckAssembler({ title: title || spec.title, branding, paletteId: spec.paletteId });
   const overflow = [];
   const d = deck.design;
   spec.slides.forEach((s, index) => {
     const label = `${index + 1}. ${s.title}`;
     const isCover = s.kind === "title";
     const dark = isCover || DARK_KINDS.has(s.kind);
-    const slide = deck.createSlide({ isHero: true, bgHex: dark ? d.navy : d.page, footerLast: true, footerContext: spec.title, dark, noFooter: isCover });
+    const slide = deck.createSlide({ isHero: true, bgHex: dark ? d.navy : d.page, footerLast: true, footerContext: spec.footerContext || spec.title, dark, noFooter: isCover });
     const painter = new Painter(deck, slide, overflow, label);
     slide.altText = s.alt || "";
     const extraNotes = [];

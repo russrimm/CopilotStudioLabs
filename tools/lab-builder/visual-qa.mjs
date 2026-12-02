@@ -83,7 +83,7 @@ function writeSheets(name, pictures, failing) {
       const y = gap + Math.floor(i / 3) * (thumbH + gap);
       blit(sheet, resizeImage(p.image, thumbW, thumbH), x, y);
       if (failing.has(p.number)) strokeRect(sheet, x, y, thumbW, thumbH, [214, 40, 40], 5);
-      drawNumber(sheet, p.number, x + 6, y + 6, { scale: 3, bg: failing.has(p.number) ? [214, 40, 40] : [20, 20, 20] });
+      drawNumber(sheet, p.number, x + Math.floor(thumbW / 2) - 16, y + thumbH - 32, { scale: 3, bg: failing.has(p.number) ? [214, 40, 40] : [20, 20, 20] });
     });
     const file = path.join(outDir, `${name}-sheet-${start / per + 1}.png`);
     fs.writeFileSync(file, encodePng(sheet));

@@ -166,7 +166,7 @@ test("a deck downloads as PowerPoint, the cached file is served unchanged, and b
   assert.equal(outline.status, 200);
   assert.match(outline.headers.get("content-type") || "", /json/);
   const data = await outline.json();
-  assert.ok(data.slides.length >= 10 && data.slides.every((s) => s.title && s.minutes >= 1 && s.notes.some((n) => /^TIME: about/.test(n))));
+  assert.ok(data.slides.length >= 10 && data.slides.every((s) => s.title && s.minutes >= 1 && s.notes.some((n) => /^MOST IMPORTANT POINT: .+\(about \d+ minutes?\)/.test(n))));
 
   const errors = [
     ["/training/99", 404, /not found/i],

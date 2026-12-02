@@ -22,10 +22,10 @@ Every code path that produces a `.pptx` or a deck-like output, and where it stan
 
 | Output | Code | Family | Standard |
 | --- | --- | --- | --- |
-| Pre-lab training deck for one topic, the foundations deck, the complete deck, the combined complete deck (also the AI-reworded variants) | `training-slides.js` builds the slide model, `training-pptx.js` draws it (`renderTrainingDeck`), `training-decks.js` plans and caches, `topic-training.js` and `training-plan.js` supply the facts, `training-design.js` the tokens, `portal/lib/ai/deck-*.js` reword prose on the model | **Pre-lab training deck** (no screenshots) | **Under the standard**: the full sequence, layouts, palette, notes, and both gates (`family training`) |
+| Pre-lab training deck for one topic, the foundations deck, the complete deck, the combined complete deck (also the AI-reworded variants) | `training-slides.js` builds the slide model, `training-layouts.js` and `training-pptx.js` draw it (`renderTrainingDeck`), `training-notes.js` writes the speaker notes, `deck-palettes.js` picks the palette, `training-decks.js` plans and caches, `training-plan.js` supplies the facts, `training-design.js` the tokens, `portal/lib/ai/deck-*.js` reword prose on the model | **Pre-lab training deck** (no screenshots) | **Under the standard**: the full sequence, layouts, palette, notes, and both gates (`family training`; `training-short` for a foundations deck or a topic that Microsoft Learn alone describes, which has no quiz) |
 | Whole-lab deck and per-module deck (`renderMarkdownToPptxBuffer`) | `pptx-builder.js`, called from `exporter.js` (the package export) and `generated-labs.js` | **Lab deck with screenshots** | **Under the standard** where it applies: action titles, unique titles, fill, notes, no cut text or raw markdown, footer and number, palette; the lab-day layouts (steps beside a screenshot) replace the concept layouts (`family lab`) |
 | Per-topic lab deck (`renderTopicToPptxBuffer`, the `topics/*.pptx` files) | `pptx-builder.js` through `topic-documents.js` | **Lab deck with screenshots** | Same as the line above |
-| Serving, zipping, and listing decks | `training-routes.js`, `training-decks.js` (ZIP entries and README), `portal/lib/exports/*`, `server.js` routes, `tools/lab-builder/export-training-decks.mjs`, `export-topics.mjs`, `refresh-topics.mjs`, `build.mjs`, `lab-runner.mjs` | none (they call the builders above) | Exempt: they draw nothing |
+| Serving, zipping, listing, and regenerating decks | `training-routes.js`, `training-decks.js` (ZIP entries and README), `portal/lib/exports/*`, `server.js` routes, `tools/lab-builder/export-training-decks.mjs`, `regenerate-decks.mjs`, `export-topics.mjs`, `refresh-topics.mjs`, `build.mjs`, `lab-runner.mjs` | none (they call the builders above) | Exempt: they draw nothing |
 | Facilitator guide | `facilitator-guide.js` | Document (Word, PDF, HTML, Markdown). It describes the deck; it is not one | Exempt: it follows `docs/lab-document-style.md` |
 | Architecture overview | `architecture-overview.js` | An HTML and Markdown block in the lab, not a deck | Exempt: it is not PowerPoint |
 | Learn drift dashboard, module samples, prerequisite checklist | `learn-drift-dashboard.js`, `module-samples.js`, `prereq-checklist*.js` | HTML or document outputs | Exempt: not decks |
@@ -46,6 +46,30 @@ If you add a new code path that writes a `.pptx`, add a row here and make it pas
 10. **Sources.** The Learn pages in two columns, small, and an accuracy note: "Validated against Microsoft Learn on <date>; features marked Preview can change."
 
 A slide whose data is missing is left out. A slide is never padded to keep the sequence.
+
+### What the portal draws today
+
+The generator follows the sequence above with these slide kinds, each with its own layout. A topic deck is 11 to 17 slides:
+
+| Slide | Kind | Layout | Fed by |
+| --- | --- | --- | --- |
+| Cover | `title` | dark panel, concentric circles, topic pills | the topic, its minutes, the building blocks |
+| Why it matters | `why` | callout, numbered outcomes, table of minutes with a total | the topic brief and the plan |
+| What it is | `definition`, or `adds` / `compare` when an earlier topic taught the idea | claim card, analogy, where it shows up in the lab | the concept brief, `harness-differences.json` |
+| Before you start | `needToKnow` | one wide card per idea this builds on | the concept's prerequisites |
+| The building blocks | `blocks` | striped cards | the concept's parts |
+| How it works | `flow` | connector flow of numbered steps | the concept's steps |
+| See it in action | `example` | request card, arrow, result panel | the concept's worked example |
+| When to use it | `fit` | Do and Avoid cards | the concept's when-to-use and when-not data |
+| What to check first | `know` | status table with a pill per row | the feature's availability, licensing, data, and prerequisite facts from Learn |
+| Key terms | `terms` | term cards, two slides at most | the training library |
+| The lab case | `labCase` | situation, what you build, questions it answers | the lab's scenario |
+| Demo | `demo` | numbered steps beside a dark prompt panel | the concept's demo, only when it has one |
+| Check your understanding | `quiz` | numbered question cards; answers only in the notes | the curated knowledge check, only when it has one |
+| Key takeaways and next steps | `next` | numbered takeaways, next-lab cards with minutes | the deck's own content and the plan |
+| Sources | `sources` | link cards, up to two slides, an accuracy note with the validation date | the Learn pages and their snapshot date |
+
+A foundations deck swaps in a shared vocabulary, a hub diagram of how the pieces fit, where you will work, and how the day runs. A complete deck adds an agenda and a divider for each part, tells the fictional lab case once, and ends with one pooled quiz, key terms, takeaways, and sources. The layouts the reference decks use that the portal has no data for (decision tree, swimlanes, timeline, weak and good prompt panels, symptom and cause table, pitfalls grid) are not drawn: the slide is left out, never invented.
 
 ## Layout inventory
 
@@ -76,7 +100,7 @@ Pick the layout by the content, never by habit. The data column is what the port
 
 ## Color: one palette per deck
 
-Three curated palettes, picked from the deck's topic or product so the same input gives the same palette. A brand profile still overrides the colors (and the fonts), never the layouts.
+Three curated palettes, picked from the deck's topic or product so the same input gives the same palette (`pickDeckPalette(seed)` in `portal/lib/lab-builder/deck-palettes.js`, which also exports the table; the seed is hashed, so a cached deck and a rebuilt one never differ in color). A brand profile still overrides the colors (and the fonts), never the layouts.
 
 | Id | Ink | Structure | Emphasis | Page tint |
 | --- | --- | --- | --- | --- |
@@ -108,7 +132,7 @@ Margin 0.6 in. Eyebrow at 0.42 in, title at 0.72 in, content from 1.45 in to 6.9
 
 ## Speaker notes
 
-Every slide, 150 to 220 words (the sources slide may be shorter), in this order: an opening line with the point and the minutes ("Most important point: ... (about 2 minutes)"), a casual word-for-word talk track, a sample value or example, a likely audience question with its answer, and what to demo. Answer keys are only in the notes. Content that did not fit on the slide lives in the notes.
+Every slide, 150 to 220 words (the sources slide may be shorter), in this order: an opening line with the point and the minutes, a casual word-for-word talk track, a sample value or example, a likely audience question with its answer, and what to demo. The generator writes them with these labels: `MOST IMPORTANT POINT: ... (about 2 minutes).`, `SAY:`, `EXAMPLE:`, `LIKELY QUESTION:` with `ANSWER:`, and `DEMO:`, plus `SOURCE:`, `PRESENTER CHECK:`, and `ANSWER n:` lines where a slide needs them. The AI writing path rewords only the `SAY:` lines and the prose named in `portal/lib/ai/deck-blocks.js`; it never touches a title, a quiz, a source, or a fact. Answer keys are only in the notes. Content that did not fit on the slide lives in the notes.
 
 ## Quality bars
 
@@ -139,7 +163,7 @@ node tools/lab-builder/deck-fidelity.mjs path\to\deck.pptx --family training --m
 node --import ./test/setup-isolate-user-products.mjs --test test/deck-qa.test.js test/deck-fidelity.test.js   # from portal\
 ```
 
-`--family training|lab|auto` picks the roles the deck must have (auto reads the folder name, then looks for screenshots). Without `--strict` a fidelity failure is printed but only a hard problem fails the run.
+`--family training|training-short|lab|auto` picks the roles the deck must have (auto reads the folder name, then looks for screenshots, and calls a deck with no quiz and twelve slides or fewer `training-short`). Without `--strict` a fidelity failure is printed but only a hard problem fails the run. Two kinds of slide are not held to the fill rule: a section divider (it only marks where the session is) and an agenda (it is as full as the session has parts, and a one-topic lab has three rows); the visual gate still judges how they look. A deck whose only failure is a missing validation date is a data gap, not a layout problem: the deck says "No validation date is recorded for this topic" instead of inventing one.
 
 **2. Visual gate (needs desktop PowerPoint on Windows; local only).** `visual-qa.mjs` renders the deck to pictures through `render-deck-png.ps1` (which takes a machine-wide lock, so sessions render in turns, and refuses to run if someone has PowerPoint open), measures the pictures, writes contact sheets, and prints PASS or FAIL with reasons. It measures the largest blank rectangle in the content area, content density, text or lines against the slide edge, and content running into the footer line.
 
@@ -151,7 +175,17 @@ node tools/lab-builder/visual-qa.mjs --from-png C:\temp\png\Deck --out C:\temp\q
 
 The contact sheets (`<deck>-sheet-<n>.png`, nine slides each, the number in the corner, a red frame on a failing slide) are the thing to open and look at. The gate is not a substitute for looking.
 
-**Calibration.** The four reference decks, read in place, pass both gates (fidelity 100 of 100; blank rectangle 10 to 13 percent of the area on average). The decks the generator produced before this standard fail with clear reasons: fidelity 61 to 81 of 100 (missing roles, slot-label and repeated titles, half-blank slides, empty cards, short notes, cut text, raw Markdown), and a blank rectangle of 21 to 43 percent of the area on average. To run the reference decks through the test, set `DECK_REFERENCE_DIR` to a folder holding `Deck1.pptx` to `Deck4.pptx`; the test skips when it is unset.
+**Calibration.** The four reference decks, read in place, pass both gates (fidelity 100 of 100; blank rectangle 10 to 13 percent of the area on average). The decks the generator produced before this standard fail with clear reasons: fidelity 61 to 82 of 100 (missing roles, slot-label and repeated titles, half-blank slides, empty cards, short notes, cut text, raw Markdown), and on the rendered pictures a blank rectangle of 19 to 43 percent of the area on average (both old decks rendered fail, with slides that are 44 to 48 percent one blank block). The decks the generator produces now: fidelity 100 of 100 on the topic and foundations decks, and 580 of the 581 decks stored with the 71 generated labs on the machine this was measured on pass both structural gates (the one that does not is a topic with no recorded validation date, which the deck says instead of inventing one). On the rendered pictures the new decks average 60 to 62 percent blank, with the largest blank rectangle 13 to 18 percent of the area (12 of 14 decks passed the visual gate on the first full run; the misses were fixed or are a thin Learn-only topic that is one point over). To run the reference decks through the test, set `DECK_REFERENCE_DIR` to a folder holding `Deck1.pptx` to `Deck4.pptx`; the test skips when it is unset.
+
+**Regenerating stored decks.** The decks stored with generated labs (`generated-labs/<lab>/training/`) are local data, not committed. After a change to how decks are built, refresh them into a new folder and run the structural gate on every deck; the labs are not touched unless `--in-place` is given:
+
+```powershell
+node tools/lab-builder/regenerate-decks.mjs --lab all --root D:\path\to\generated-labs --out C:\temp\decks
+node tools/lab-builder/regenerate-decks.mjs --lab <lab-id>,<lab-id> --root D:\path\to\generated-labs --out C:\temp\decks --visual   # also the visual gate (PowerPoint)
+node tools/lab-builder/regenerate-decks.mjs --lab <lab-id> --root D:\path\to\generated-labs --in-place                              # refresh <lab>\training\ itself
+```
+
+It prints, per lab, how many decks pass, then the totals (pass, data gap, fail, labs that could not be built) and writes `regeneration-report.json` to the output folder. A new output folder inside the labs folder is refused. Exit code 1 when a deck has a hard problem or a fidelity failure; a missing validation date alone is a data gap and fails only with `--strict`.
 
 ## Lab decks with screenshots
 

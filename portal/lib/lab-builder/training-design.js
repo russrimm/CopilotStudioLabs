@@ -2,18 +2,19 @@
  * The design system of the pre-lab training decks: colors by role, fonts, type sizes, spacing, and the measurements of
  * the components every slide is built from (card, header band, pill, number circle, chevron, callout, layer, table).
  *
- * The look follows the owner's sample deck (a dark navy title and closing slide with a coral bar and concentric
- * circles; light content slides with an eyebrow, a title, a footer, and a slide number; white cards with colored
- * header bands; numbered circles; chevron flows; tinted callouts). Everything is a native PowerPoint shape: no pictures
- * and no embedded fonts.
+ * The look follows the owner's four reference decks (a dark cover with a left bar and concentric circles around a solid disc;
+ * light content slides with an eyebrow, a title, a footer, and a slide number; white cards with colored stripes; numbered
+ * circles; chevron flows; tinted callouts; status pills; code panels). Everything is a native PowerPoint shape: no pictures
+ * and no embedded fonts. The colors come from three curated palettes (deck-palettes.js), one per deck, picked from the topic.
  *
  * Color meaning (one meaning per color, in every deck):
- *   teal    structure: headers, numbers, pills, links (the "accent" role; a brand profile's primary color)
- *   coral   emphasis: the highlight role (a brand profile's secondary color), callout stripes, chevrons, number circles
- *   navy    the dark role: the title, divider, and closing slides, and the model layer of a stack
- *   green   the Standard harness           (always beside the harness name)
- *   purple  the Microsoft Copilot harness  (always beside the harness name)
- *   teal    the Customer Conversation harness
+ *   structure  headers, numbers, pills, links (the "accent" role; a brand profile's primary color)
+ *   emphasis   the cover disc, callout stripes, chevrons (the "highlight" role; a brand profile's secondary color)
+ *   dark       the cover, the divider, the dark panels, and the model layer of a stack
+ *   green, red, amber, violet   do, avoid, caution, preview (each beside its word)
+ *   green      the Standard harness           (always beside the harness name)
+ *   purple     the Microsoft Copilot harness  (always beside the harness name)
+ *   teal       the Customer Conversation harness
  *
  * Contrast: every text color is chosen for the surface it sits on (`readableOn`), so a pair that fails 4.5:1 is darkened
  * (or, on a dark surface, lightened) a little instead of changing the look. White text only sits on a fill that
@@ -23,6 +24,7 @@
 import { SLIDE_CX, SLIDE_CY, blendHex, normalizeHexColor } from "./pptx-builder.js";
 import { DEFAULT_BRAND } from "./brand-theme.js";
 import { contrastRatio, fillForWhiteText, luminance, readableOn } from "./color-contrast.js";
+import { getDeckPalette } from "./deck-palettes.js";
 
 export const EMU_PER_INCH = 914400;
 export const inch = (n) => Math.round(n * EMU_PER_INCH);
@@ -87,15 +89,15 @@ export const SPACING = Object.freeze({ heading: 92000, body: 100000 });
 export const GRID = Object.freeze({
   margin: inch(0.6),
   contentW: SLIDE_CX - inch(1.2),
-  top: inch(1.65),
-  bottom: inch(6.75),
+  top: inch(1.5),
+  bottom: inch(6.85),
   gap: inch(0.2),
   gapSmall: inch(0.1),
   pad: inch(0.25),
   eyebrowY: inch(0.42),
   eyebrowH: inch(0.3),
   titleY: inch(0.72),
-  titleLimitY: inch(1.62),
+  titleLimitY: inch(1.45),
   footerY: inch(7.08),
   footerH: inch(0.25),
   numberX: inch(12.13),
@@ -129,14 +131,15 @@ export const PARTS = Object.freeze({
     barW: inch(0.28),
     textX: inch(0.9),
     textW: inch(7.6),
-    eyebrowY: inch(1.0),
-    titleY: inch(1.4),
+    eyebrowY: inch(1.35),
+    titleY: inch(1.85),
     pillY: inch(5.85),
     seriesY: inch(6.85),
+    // Three translucent rings (12, 20, and 30 percent of the structure color over the dark panel) and a solid emphasis disc.
     circles: Object.freeze([
-      { d: 5.6, x: 8.4, y: 0.95, tone: "accent" },
-      { d: 4.2, x: 9.1, y: 1.65, tone: "accent" },
-      { d: 2.8, x: 9.8, y: 2.35, tone: "accent" },
+      { d: 5.6, x: 8.4, y: 0.95, tone: "accent", alpha: 0.12 },
+      { d: 4.2, x: 9.1, y: 1.65, tone: "accent", alpha: 0.2 },
+      { d: 2.8, x: 9.8, y: 2.35, tone: "accent", alpha: 0.3 },
       { d: 1.5, x: 10.45, y: 3.0, tone: "highlight" },
     ]),
   }),
@@ -168,25 +171,30 @@ const PORTAL_DEFAULT_PRIMARY = normalizeHexColor(DEFAULT_BRAND.primaryColor);
  * @param {{primaryColor?: string, secondaryColor?: string}|null} branding
  * @param {string|null} brandFont office typeface name of the brand font, or null
  */
-export function resolveDesign(branding = null, brandFont = null) {
+export function resolveDesign(branding = null, brandFont = null, { paletteId = null } = {}) {
   const P = SAMPLE_PALETTE;
+  const pal = getDeckPalette(paletteId);
   const asked = branding?.primaryColor ? normalizeHexColor(branding.primaryColor, "") : "";
   const primary = asked && asked !== PORTAL_DEFAULT_PRIMARY ? asked : "";
   const secondary = branding?.secondaryColor ? normalizeHexColor(branding.secondaryColor, "") : "";
+  const branded = Boolean(primary || secondary);
 
-  const page = P.page;
+  // A deck's palette sets its ink, page, structure, emphasis, tint, and dark colors. A brand profile that sets colors replaces
+  // the structure and emphasis colors (and the tint and dark tones derived from the structure color); the page goes neutral.
+  const ink = pal.ink;
+  const page = branded ? P.page : pal.page;
   const card = P.card;
   // Dark role: a very dark tone of the brand color; white and the on-dark grays read on it at 10:1 or better.
-  let navy = P.navy;
+  let navy = pal.dark;
   if (primary) {
     navy = blendHex(primary, "06121B", 0.8);
     for (let i = 0; i < 20 && contrastRatio(navy, "FFFFFF") < 11; i += 1) navy = blendHex(navy, "000000", 0.1);
   }
-  const accent = primary ? fillForWhiteText(primary) : P.teal;
-  const accentTint = primary ? blendHex(accent, "FFFFFF", 0.88) : P.tealTint;
+  const accent = primary ? fillForWhiteText(primary) : fillForWhiteText(pal.structure);
+  const accentTint = primary ? blendHex(accent, "FFFFFF", 0.88) : pal.tint;
   const accentText = readableOn(accent, [page, card, accentTint]);
-  const highlight = secondary || P.coral;
-  const highlightFill = secondary ? fillForWhiteText(secondary) : P.coralDark;
+  const highlight = secondary || pal.emphasis;
+  const highlightFill = fillForWhiteText(highlight);
   const highlightInk = readableOn(highlightFill, [page, card, accentTint]);
   const highlightOnDark = readableOn(highlight, navy);
 
@@ -195,14 +203,23 @@ export function resolveDesign(branding = null, brandFont = null) {
     // A harness color is a fixed meaning, so a brand never recolors it.
     harness[id] = { fill: fillForWhiteText(base.fill), tint: base.tint, text: readableOn(base.fill, [card, base.tint]) };
   }
+  // Fixed role colors, one meaning each in every deck: do, avoid, caution, preview. Each carries white text on its fill.
+  const role = (color, tint) => ({ fill: fillForWhiteText(color), tint, text: readableOn(color, [page, card, tint]) });
+  const status = {
+    do: role("1E7A55", "DDF0E6"),
+    avoid: role("C0392B", "FBE4E0"),
+    caution: role("B45309", "FCEBD2"),
+    preview: role("6B4FBB", "EDE5FB"),
+  };
 
   const heading = brandFont || FONTS.heading;
   const body = brandFont || FONTS.body;
   return Object.freeze({
     branded: Boolean(primary || secondary || brandFont),
-    colorsBranded: Boolean(primary || secondary),
-    font: Object.freeze({ heading, body, brand: brandFont || null }),
-    ink: P.ink,
+    colorsBranded: branded,
+    paletteId: pal.id,
+    font: Object.freeze({ heading, body, brand: brandFont || null, code: "Consolas" }),
+    ink,
     navy,
     page,
     card,
@@ -214,7 +231,7 @@ export function resolveDesign(branding = null, brandFont = null) {
     highlightFill,
     highlightInk,
     highlightOnDark,
-    gray: readableOn(P.gray, [page, card]),
+    gray: readableOn(pal.muted, [page, card]),
     grayDark: readableOn(P.grayDark, [page, card, accentTint, P.tile]),
     tile: P.tile,
     tileLine: P.tileLine,
@@ -222,8 +239,11 @@ export function resolveDesign(branding = null, brandFont = null) {
     onDark: P.onDark,
     onDarkSoft: P.onDarkSoft,
     onDarkFooter: P.onDarkFooter,
+    codeFill: "1B2733",
+    codeText: "E6EDF3",
     white: P.white,
     harness: Object.freeze(harness),
+    status: Object.freeze(status),
   });
 }
 

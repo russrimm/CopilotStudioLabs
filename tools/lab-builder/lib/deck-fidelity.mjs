@@ -59,8 +59,8 @@ const IS_UPPER = (text) => /[A-Z]/.test(text) && text === text.toUpperCase();
 export function readSlideModel(xml, number, notes, { first = false } = {}) {
   const { items, bg } = parseSlide(xml);
   const texts = items.filter(hasText);
-  const footerTop = 6.8 * EMU_PER_IN;
-  const isFooterZone = (t) => t.y >= footerTop && sizeOf(t) <= 11.5 && t.cy <= 0.5 * EMU_PER_IN;
+  const footerTop = 6.7 * EMU_PER_IN;
+  const isFooterZone = (t) => t.y >= footerTop && sizeOf(t) <= 11.5 && t.cy <= 0.6 * EMU_PER_IN;
   const numberText = (t) => t.slideNumberField || /^(slide\s*)?\d{1,3}(\s*(of|\/)\s*\d{1,3})?$/i.test(textOf(t).trim());
   const slideNumber = items.find((i) => i.type === "text" && (i.slideNumberField || (isFooterZone(i) && hasText(i) && numberText(i)) || /slide (number|counter)/i.test(i.name)));
   const footer = texts.find((t) => isFooterZone(t) && !numberText(t) && textOf(t).trim().length > 3);
@@ -139,6 +139,7 @@ const ROLE_TESTS = [
   ["demo", /\bdemo\b|walkthrough|hands-on|live (demo|build)/i],
   ["pitfalls", /pitfalls?|best practices|do and avoid|do \/ avoid|mistakes to avoid/i],
   ["troubleshooting", /troubleshoot|symptom|likely cause/i],
+  ["divider", /where we are/i],
 ];
 
 export const MINUTES = /\b\d+(?:\.\d+)?\s*(?:min|minutes)\b/gi;
@@ -208,7 +209,10 @@ const inside = (p, r) => p.x >= r.x && p.x <= r.r && p.y >= r.y && p.y <= r.b;
 export function findCards(slide, profile) {
   const minW = profile.geometry.cardMinWidthIn * EMU_PER_IN;
   const minH = profile.geometry.cardMinHeightIn * EMU_PER_IN;
-  const items = contentItems(slide);
+  // A card is often a shape with no text of its own that is marked decorative (a white panel behind a text box), so the
+  // decorative mark does not take a shape out of this count; the title, eyebrow, and footer still do.
+  const skip = new Set([slide.title, slide.eyebrow, slide.footer, slide.slideNumber]);
+  const items = slide.items.filter((i) => !skip.has(i) && !(i.type === "text" && i.cx > SLIDE_W * 0.97 && i.cy > SLIDE_H * 0.97));
   const texts = items.filter((i) => hasText(i));
   const cards = [];
   for (const shape of items) {
@@ -401,6 +405,8 @@ export function scoreDeck(buffer, { family = "training", deckTopic = "", profile
   const topicPattern = normTitle(topic) ? new RegExp(topic.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
   const stems = new Map();
   for (const s of content) {
+    // A numbered series ("Sources (1 of 2)") repeats its title by design; the slides of a series are told apart by their number.
+    if (/\(\d+ of \d+\)\s*$/.test(s.titleText)) continue;
     const stem = normTitle(topicPattern ? s.titleText.replace(topicPattern, "") : s.titleText).replace(/\b\d+ of \d+\b/g, "").replace(/\s+/g, " ").trim();
     if (stem.length > 3) stems.set(stem, [...(stems.get(stem) || []), s.number]);
   }
@@ -431,8 +437,9 @@ export function scoreDeck(buffer, { family = "training", deckTopic = "", profile
   const variety = content.length ? distinct / content.length : 1;
   add("layout-mix", "warn", variety >= t.minDistinctLayoutShare ? 1 : 0, 1, `${Math.round(variety * 100)}% of the content slides have their own composition (the reference decks are above ${Math.round(t.minDistinctLayoutShare * 100)}%)`);
 
-  // 4. Fill: slides and cards.
-  const fills = content.map((s) => ({ s, ...measureFill(s, profile) }));
+  // 4. Fill: slides and cards. A section divider only marks where the session is, and an agenda is as full as the session has parts
+  // (a one-topic lab has three rows), so neither is held to the fill rule; the visual gate still judges how they look.
+  const fills = content.filter((s) => !["divider", "agenda"].some((role) => rolesOf(s).has(role))).map((s) => ({ s, ...measureFill(s, profile) }));
   const sparse = fills.filter((f) => f.fill < t.minSlideFill || f.largestEmpty > t.maxLargestEmpty);
   add("slide-fill", "fail", fills.length - sparse.length, fills.length, sparse.length ? `${sparse.length} slide(s) are mostly blank (content fills under ${Math.round(t.minSlideFill * 100)}% of the area, or one blank block takes over ${Math.round(t.maxLargestEmpty * 100)}%)` : "slides are filled", sparse.map((f) => f.s.number));
   const avgFill = fills.length ? fills.reduce((a, f) => a + f.fill, 0) / fills.length : 1;
@@ -468,10 +475,12 @@ export function scoreDeck(buffer, { family = "training", deckTopic = "", profile
   const rawRules = [/\[[^\]\n]{1,120}\]\((?:https?:|\/|#)[^)\n]*\)/, /\bRead from \[/i, /\*\*[^*\n]{1,80}\*\*/, /(^|\n)#{1,6}\s+\S/, /`[^`\n]{1,80}`/, /\(\s*https?:\/\/[^)\s]+\s*\)/];
   for (const s of slides) {
     const isSources = rolesOf(s).has("sources");
+    // A question on a quiz slide may end in "..." because its answer options finish the sentence; that is not cut text.
+    const isQuiz = rolesOf(s).has("check");
     for (const p of s.paragraphs) {
       const text = p.text.trim();
       const mono = p.runs.every((r) => /consolas|courier|mono/i.test(r.font || ""));
-      if (text.length >= t.cutEllipsisMinChars && /(?:\u2026|\.\.\.)$/.test(text) && !mono) cut.push(s.number);
+      if (text.length >= t.cutEllipsisMinChars && /(?:\u2026|\.\.\.)$/.test(text) && !mono && !isQuiz) cut.push(s.number);
       if (!(isSources && /^https?:\/\//.test(text)) && rawRules.some((re) => re.test(text))) raw.push(s.number);
     }
   }
@@ -538,12 +547,14 @@ export function scoreDeck(buffer, { family = "training", deckTopic = "", profile
   };
 }
 
-/** Which family a deck on disk belongs to: by its folder or file name, then by whether it carries screenshots. */
+/** Which family a deck on disk belongs to: by its folder or file name, then by whether it carries screenshots. A short training deck (a foundations deck, or a topic only Learn describes) has no quiz slide. */
 export function guessFamily(file, deck) {
   const p = String(file).toLowerCase().replace(/\\/g, "/");
   if (/\/topics\//.test(p)) return "lab";
-  if (/\/training\//.test(p) || /training deck/.test(path.basename(p))) return "training";
-  return deck.slides.some((s) => s.pictures > 0) ? "lab" : "training";
+  const training = /\/training\//.test(p) || /training deck/.test(path.basename(p)) || !deck.slides.some((s) => s.pictures > 0);
+  if (!training) return "lab";
+  const hasQuiz = deck.slides.some((s) => rolesOf(s).has("check"));
+  return !hasQuiz && deck.slides.length <= 12 ? "training-short" : "training";
 }
 
 /** One line per failed or warned check, for a console or a test message. */
