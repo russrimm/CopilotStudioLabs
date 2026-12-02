@@ -20,7 +20,15 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-if (Get-Process POWERPNT -ErrorAction SilentlyContinue) { throw "PowerPoint is already running; not touching it. Close it and run again." }
+# Several sessions can ask for a render at once. A machine-wide lock makes them take turns, so one run never sees
+# the PowerPoint another run started and refuses.
+$renderLock = New-Object System.Threading.Mutex($false, "Global\CopilotStudioLabs.PowerPointRender")
+$haveLock = $false
+try { $haveLock = $renderLock.WaitOne([TimeSpan]::FromMinutes(20)) } catch [System.Threading.AbandonedMutexException] { $haveLock = $true }
+if (-not $haveLock) { throw "Another render has held the PowerPoint lock for 20 minutes. Try again later." }
+# A PowerPoint the previous render just quit can take a while to exit; only one that stays up is someone else's.
+for ($i = 0; $i -lt 160 -and (Get-Process POWERPNT -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }
+if (Get-Process POWERPNT -ErrorAction SilentlyContinue) { $renderLock.ReleaseMutex(); throw "PowerPoint is already running; not touching it. Close it and run again." }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $ppt = New-Object -ComObject PowerPoint.Application
 try {
@@ -42,5 +50,6 @@ try {
   $ppt.Quit()
   [void][Runtime.InteropServices.Marshal]::ReleaseComObject($ppt)
   [GC]::Collect(); [GC]::WaitForPendingFinalizers()
-  for ($i = 0; $i -lt 40 -and (Get-Process POWERPNT -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }
+  for ($i = 0; $i -lt 160 -and (Get-Process POWERPNT -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }
+  $renderLock.ReleaseMutex()
 }
