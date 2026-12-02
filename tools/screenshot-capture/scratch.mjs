@@ -13,7 +13,7 @@
 // (a license, a consent, a quota message) stops the whole run.
 
 import { AGENT_LIST_WAIT_MS, NEW_AGENT_ADDRESS_WAIT_MS, findAgentByName as lookupAgentByName, waitForAgentAddress } from "./agent-lookup.mjs";
-import { createExecutor, removableItemsInPage } from "./executor.mjs";
+import { createExecutor, overlayLine, removableItemsInPage } from "./executor.mjs";
 import { TIER } from "./guard.mjs";
 import { CUSTOMER_CONVERSATION, HARNESS_LABELS, MICROSOFT_COPILOT, STANDARD, isSpecificHarness } from "./harness.mjs";
 import { ensureClassicExperience, ensureDefaultExperience, layoutForHarness, proveAgentPage, unprovenMessage, wrongHarness } from "./harness-run.mjs";
@@ -360,7 +360,15 @@ async function clearLeftovers({ page, session, go, sleep = sleepDefault, trace =
   if (!scratch.layout) return false;
   const executor = makeExecutor({ page, session, practice: { agentId: scratch.agent.botId, envId: scratch.agent.envId }, trace, sleep, shot: "clean-start" });
   const cleaned = await executor.cleanup().catch(() => ({ closed: false, left: 0 }));
-  if (!cleaned.left || (scratch.leftoverResets || 0) >= MAX_LEFTOVER_RESETS) return false;
+  if (!cleaned.left) return false;
+  if ((scratch.leftoverResets || 0) >= MAX_LEFTOVER_RESETS) {
+    // A menu that stays is only in the way; a dialog that stays after the page was opened again several times is something nobody planned for: nothing else is clicked until a person has looked.
+    if ((cleaned.overlays || []).some((o) => o.kind === "dialog") && !scratch.halted) {
+      scratch.halted = { kind: "dialog-open", message: "A dialog opened for a picture would not close, so the computer stopped. Nothing else was clicked." };
+      trace?.event("dialog-left-open", { shot: "clean-start", left: cleaned.left, tried: cleaned.tried || [], overlays: cleaned.overlays.map(overlayLine), recovery: "stopped" });
+    }
+    return false;
+  }
   const drawn = await page.evaluate(() => document.readyState === "complete").catch(() => false);
   if (!drawn) return false;
   scratch.leftoverResets = (scratch.leftoverResets || 0) + 1;

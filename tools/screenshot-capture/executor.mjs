@@ -273,7 +273,7 @@ export function dialogsInPage() {
  * A menu closes on Escape only when the key reaches it, and the capture takes the focus off the page before the picture (a real Test panel menu stayed open
  * for the next screen after that), so a close that has no button to press starts here.
  */
-export function focusOpenOverlayInPage() {
+export function focusOpenOverlayInPage(index = -1) {
   const deepAll = (selector, root, found) => {
     for (const el of root.querySelectorAll(selector)) found.push(el);
     for (const el of root.querySelectorAll("*")) if (el.shadowRoot) deepAll(selector, el.shadowRoot, found);
@@ -286,7 +286,7 @@ export function focusOpenOverlayInPage() {
     return rect.width >= 20 && rect.height >= 20 && style.visibility !== "hidden" && style.display !== "none";
   };
   const open = deepAll("dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true], [role=menu], [role=listbox]", document, []).filter(visible);
-  const top = open[open.length - 1];
+  const top = index < 0 ? open[open.length - 1] : open[index];
   if (!top) return false;
   const inner = top.querySelector("[role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], button, a[href], input, [tabindex]");
   const target = inner || top;
@@ -294,6 +294,43 @@ export function focusOpenOverlayInPage() {
   target.focus({ preventScroll: true });
   return top.contains(document.activeElement) || document.activeElement === top;
 }
+
+/**
+ * Runs in the page (it must stay self-contained): the dialogs, menus, and lists that are open in one frame, in the order the page lists them (the order focusOpenOverlayInPage counts them),
+ * each by its kind, role, tag, short accessible name, and the names of up to eight controls in it. Names only, never page text. Used to say exactly what stayed open when something would not close.
+ */
+export function describeOverlaysInPage() {
+  const deepAll = (selector, root, found) => {
+    for (const el of root.querySelectorAll(selector)) found.push(el);
+    for (const el of root.querySelectorAll("*")) if (el.shadowRoot) deepAll(selector, el.shadowRoot, found);
+    return found;
+  };
+  const visible = (el) => {
+    if (el.closest("[data-capture-ui]") || el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true") return false;
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width >= 20 && rect.height >= 20 && style.visibility !== "hidden" && style.display !== "none";
+  };
+  const short = (value, max) => String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
+  const nameOf = (el) => short(el.getAttribute("aria-label") || (el.querySelector("h1,h2,h3,[role=heading]") || {}).textContent || "", 40);
+  const out = [];
+  for (const el of deepAll("dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true], [role=menu], [role=listbox]", document, [])) {
+    if (!visible(el)) continue;
+    const role = String(el.getAttribute("role") || "").toLowerCase();
+    const tag = el.tagName.toLowerCase();
+    const isDialog = el.matches("dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true]");
+    const controls = [];
+    for (const item of el.querySelectorAll("button, [role=button], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], [role=switch], a[href]")) {
+      const label = short(item.getAttribute("aria-label") || item.textContent, 30);
+      if (label && controls.length < 8) controls.push(label);
+    }
+    out.push({ kind: isDialog ? "dialog" : "menu", role: role || (tag === "dialog" ? "dialog" : ""), tag, name: nameOf(el), modal: el.getAttribute("aria-modal") === "true" || (tag === "dialog" && el.matches(":modal")), controls });
+  }
+  return out;
+}
+
+/** One overlay as one short line for the trace (the trace keeps only plain values): kind, role (or tag), and short name. */
+export const overlayLine = (overlay) => `${overlay.kind}:${overlay.role || overlay.tag}:${overlay.name || "(no name)"}`;
 
 /** The controls of the open dialog of one frame, by their names, and whether any of them is a choice or an alert. Names only, never page text. */
 export function dialogControlsInPage() {
@@ -1626,15 +1663,118 @@ export function createExecutor(ctx) {
     return { ok: !failed && !state.halted, steps: records, failed: state.halted ? { id: records.at(-1)?.id || "", action: records.at(-1)?.action || "", why: state.halted, code: haltCode } : failed, halted: state.halted, haltKind: state.haltKind, blocked: state.blocked.slice(0, 12), diagnostic };
   }
 
-  /** Close what the steps opened, so the next screen starts clean. Never throws. `left` is how many dialogs or menus are still open. */
+  const openOverlays = async () => (await readState(page)).dialogs.filter((d) => d.kind === "dialog" || d.kind === "menu");
+
+  /** Every dialog, menu, and list that is open, by kind, role, and short name (see describeOverlaysInPage). */
+  async function describeOverlays() {
+    const out = [];
+    for (const frame of framesOf(page)) {
+      try {
+        const listed = await frame.evaluate(describeOverlaysInPage);
+        if (Array.isArray(listed)) out.push(...listed);
+      } catch (err) {
+        if (isBrowserClosedError(err)) throw err;
+      }
+    }
+    return out;
+  }
+
+  /** Escape, with the keyboard focus put inside each open overlay in turn (the one on top first). Returns how many overlays are open afterwards. */
+  async function escapeEachOverlay(left) {
+    let now = left;
+    for (const frame of framesOf(page)) {
+      let total = 0;
+      try {
+        total = (await frame.evaluate(describeOverlaysInPage)).length;
+      } catch (err) {
+        if (isBrowserClosedError(err)) throw err;
+      }
+      for (let index = total - 1; index >= 0 && now > 0; index -= 1) {
+        let focused = false;
+        try {
+          focused = await frame.evaluate(focusOpenOverlayInPage, index);
+        } catch (err) {
+          if (isBrowserClosedError(err)) throw err;
+        }
+        if (!focused) continue;
+        await page.keyboard.press("Escape").catch(() => {});
+        await sleep(300);
+        now = Math.min(now, (await openOverlays()).length);
+      }
+    }
+    return now;
+  }
+
+  /**
+   * The button that opened a menu or a list (aria-expanded and aria-haspopup both true) is clicked again: it is a toggle. Only through the same rules as every other click
+   * (see the close-popup category in guard.mjs); a name the rules refuse (an account menu, a share button) is never clicked.
+   */
+  async function closeByOpener() {
+    for (const frame of framesOf(page)) {
+      const openers = frame.locator('[aria-expanded="true"][aria-haspopup]:not([aria-haspopup="false"])');
+      let count = 0;
+      try {
+        count = Math.min(await openers.count(), 3);
+      } catch (err) {
+        if (isBrowserClosedError(err)) throw err;
+        continue;
+      }
+      for (let i = 0; i < count; i += 1) {
+        const opener = openers.nth(i);
+        let visible = false;
+        try {
+          visible = await opener.isVisible();
+        } catch (err) {
+          if (isBrowserClosedError(err)) throw err;
+        }
+        if (!visible) continue;
+        const desc = await describeLocator(opener);
+        if (!desc) continue;
+        const step = { id: "cleanup-opener", action: "close", intent: "close", tier: 1, cleanup: true };
+        const decision = gate(step, desc);
+        trace?.event("gate", { shot, step: step.id, action: "close", tier: decision.tier, category: decision.category, allowed: decision.allowed, denied: decision.denied || "", strategy: "opener", role: desc.role });
+        if (!decision.allowed) continue;
+        const before = (await openOverlays()).length;
+        try {
+          await opener.click({ timeout: 1500 });
+        } catch (err) {
+          if (isBrowserClosedError(err)) throw err;
+          continue;
+        }
+        await sleep(300);
+        if ((await openOverlays()).length < before) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Close what the steps opened, so the next screen starts clean. Never throws. `left` is how many dialogs or menus are still open. The order, each tried only when the one before left something open:
+   * a dialog's own Cancel or Close, Escape (with the keyboard focus put inside the menu first), Escape for each open overlay in turn, and the button that opened a menu, clicked again.
+   * When something is still open, `overlays` says what (kind, role, short name, control names) and `tried` says what was done; both are also written to the trace.
+   */
   async function cleanup() {
     try {
       await dismissInterruptions();
-      const open = (await readState(page)).dialogs.filter((d) => d.kind === "dialog" || d.kind === "menu");
-      if (!open.length) return { closed: false, left: 0 };
-      const record = await runStep({ id: "cleanup", action: "close", intent: "close", tier: 1, cleanup: true, note: "Closed it with Cancel" });
-      const left = (await readState(page)).dialogs.filter((d) => d.kind === "dialog" || d.kind === "menu").length;
-      return { closed: record.status === "ok", left };
+      if (!(await openOverlays()).length) return { closed: false, left: 0 };
+      const tried = [];
+      const record = await runStep({ id: "cleanup", action: "close", intent: "close", tier: 1, cleanup: true, findMs: 1500, note: "Closed it with Cancel" });
+      tried.push(record.effect === "closed with Escape" ? "escape" : record.status === "ok" ? "button" : "none");
+      let left = (await openOverlays()).length;
+      if (left > 0) {
+        left = await escapeEachOverlay(left);
+        tried.push("escape-each");
+      }
+      if (left > 0 && (await closeByOpener())) {
+        left = (await openOverlays()).length;
+        tried.push("opener");
+      }
+      if (left > 0) {
+        const overlays = await describeOverlays();
+        trace?.event("overlay-left-open", { shot, left, tried, overlays: overlays.map(overlayLine), controls: overlays.flatMap((o, i) => o.controls.map((c) => `${i}:${c}`)).slice(0, 24), modal: overlays.map((o) => o.modal) });
+        return { closed: false, left, tried, overlays };
+      }
+      return { closed: true, left: 0 };
     } catch (err) {
       if (err instanceof BrowserClosedError || classifyBrowserError(err) === "browser-closed") throw err;
       return { closed: false, left: 0 };

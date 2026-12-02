@@ -92,6 +92,8 @@ function ask(text){
     },CFG.chatDelayMs||900);
   });
 }
+// A dialog nothing but a new page can close (the real runs left such an overlay open after a picture): Cancel does nothing and Escape is ignored.
+document.addEventListener('keydown',function(e){ if(CFG.stuckKnowledgeDialog && e.key==='Escape') e.preventDefault() },true);
 document.addEventListener('input',function(e){var id=e.target&&e.target.id; if(id!=='n-name'&&id!=='n-instr') return; var sb=$('n-save'); if(sb) sb.disabled=false});
 document.addEventListener('click',function(e){
   var path=e.composedPath?e.composedPath():[e.target]; var t=path[0]; t=t&&t.closest?t.closest('button,a'):null; if(!t) return;
@@ -144,7 +146,7 @@ document.addEventListener('click',function(e){
     if(CFG.knowledgeNeedsSave){ window.__knPending=url; var sbk=$('n-save'); if(sbk) sbk.disabled=false; added(); }
     else post('/__write/n-add-knowledge',{bot:bot(),url:url}).then(added);
   }
-  else if(act==='n-kn-cancel'){close('n-kn-dialog')}
+  else if(act==='n-kn-cancel'){if(!CFG.stuckKnowledgeDialog) close('n-kn-dialog')}
   else if(act==='n-tool-open'){open('n-tool-dialog')}
   else if(act==='n-tool-cancel'){close('n-tool-dialog')}
   else if(act==='n-model-open'){var ml=$('n-model-list'); if(ml) ml.hidden=!ml.hidden}
