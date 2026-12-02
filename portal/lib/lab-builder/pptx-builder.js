@@ -28,6 +28,7 @@ import { normalizeSubSteps, subStepLabel, takeSubSteps } from "./sub-steps.js";
 import { fitHeading, fitSingleLine, linesHeightEmu, paragraphsHeightEmu, wrapText } from "./pptx-text-fit.js";
 import { fillForWhiteText, readableOn } from "./color-contrast.js";
 import { moduleReadingHarness } from "./harness-parts.js";
+import { appendLabTopicSlides } from "./lab-deck-slides.js";
 
 const SLIDE_CX = 12192000; // 13.333 in * 914400 EMU/in (16:9 widescreen)
 const SLIDE_CY = 6858000;  // 7.500 in * 914400 EMU/in
@@ -2133,7 +2134,7 @@ class SlideBuilder {
           {
             text: footerLeft,
             sizePt: 10,
-            colorHex: COLORS.muted,
+            colorHex: this.meta.footerHex || COLORS.muted,
           },
         ],
         insets: { l: 0, t: 0, r: 0, b: 0 },
@@ -2150,7 +2151,7 @@ class SlideBuilder {
           {
             text: `Slide ${slideNumber} of ${totalSlides}`,
             sizePt: 10,
-            colorHex: COLORS.muted,
+            colorHex: this.meta.footerHex || COLORS.muted,
             align: "r",
           },
         ],
@@ -2367,8 +2368,8 @@ class SlideBuilder {
     return `<p:sp>
       <p:nvSpPr>
         ${cNvPr}
-        <p:cNvSpPr txBox="1"/>
-        <p:nvPr/>
+        ${spec.placeholder ? `<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>` : `<p:cNvSpPr txBox="1"/>`}
+        ${spec.placeholder ? `<p:nvPr><p:ph type="${spec.placeholder}"/></p:nvPr>` : `<p:nvPr/>`}
       </p:nvSpPr>
       <p:spPr>
         <a:xfrm>
@@ -2541,7 +2542,10 @@ class SlideBuilder {
     const rId = this.registerImage(media);
     if (!rId) return null;
     const pad = 76200;
-    const captionH = caption ? 560000 : 0;
+    // The caption is set in full (never cut with an ellipsis) at the box's width, under the frame; the picture takes the rest.
+    const plainCaption = caption ? stripMarkdownFormatting(caption) : "";
+    const captionLines = plainCaption ? wrapText(plainCaption, maxCx - 91440, 12, FONT_BODY, { bold: 0.3 }).length : 0;
+    const captionH = plainCaption ? 80000 + linesHeightEmu(captionLines, 12, FONT_BODY, 118000) : 0;
     const availCx = Math.max(457200, maxCx - pad * 2);
     const availCy = Math.max(457200, maxCy - captionH - pad * 2);
     const ratio = media.widthPx / Math.max(1, media.heightPx);
@@ -2587,22 +2591,18 @@ class SlideBuilder {
         <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
       </p:spPr>
     </p:pic>`);
-    if (caption) {
-      // The caption is held to two lines at the frame's width, so a long one is shortened to fit rather than overflow.
-      const plainCaption = stripMarkdownFormatting(caption);
-      let captionText = truncateText(plainCaption, 120);
-      for (let max = 110; max >= 30 && wrapText(captionText, frameCx - 91440, 12, FONT_BODY, { bold: 0.3 }).length > 2; max -= 10) captionText = truncateText(plainCaption, max);
+    if (plainCaption) {
       this.addShape({
         name: "Image Caption",
-        x: frameX,
+        x,
         y: y + frameCy + 50000,
-        cx: frameCx,
+        cx: maxCx,
         cy: captionH - 50000,
         insets: { l: 45720, t: 0, r: 45720, b: 0 },
-        paragraphs: [{ text: captionText, sizePt: 12, italic: true, colorHex: COLORS.muted, align: "ctr" }],
+        paragraphs: [{ text: plainCaption, sizePt: 12, italic: true, colorHex: COLORS.muted, align: "ctr" }],
       });
     }
-    return { x: frameX, y, cx: frameCx, bottom: y + frameCy + captionH };
+    return { x: frameX, y, cx: frameCx, cy: frameCy, bottom: y + frameCy + captionH };
   }
 
   addTable({
@@ -2889,6 +2889,160 @@ class SlideBuilder {
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster" Target="../notesMasters/notesMaster1.xml"/>
   <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide${slideNumber}.xml"/>
 </Relationships>`;
+  }
+}
+
+// ── The lab deck's own header and master ──────────────────────────────────────
+//
+// A lab slide has a small letter-spaced eyebrow (the section and its minutes), a status pill at the right, a 28 pt takeaway
+// title (26 or 24 pt on two lines, never shortened without keeping the full text), and no divider. The title is a real
+// title placeholder, so the slide has a name in the outline and for a screen reader. `slide.top` is where content starts.
+const LAB_TITLE_STEPS = [
+  { sizePt: 28, spacingPct: 100000, maxLines: 1 },
+  { sizePt: 26, spacingPct: 95000, maxLines: 2 },
+  { sizePt: 24, spacingPct: 95000, maxLines: 2 },
+];
+const LAB_TITLE_Y = 500000;
+const LAB_TITLE_LIMIT = 1400000;
+const LAB_BODY_TOP_MIN = 1180000;
+const LAB_BODY_GAP = 140000;
+const LAB_TITLE_PLACEHOLDER_TEXT = "Click to edit Master title style";
+
+class LabSlide extends SlideBuilder {
+  constructor(deck, meta = {}) {
+    super(deck, meta);
+    // The footer names the lab and the topic in full; when that is too long for the line, the shorter form is used, and
+    // only then are words dropped (never an ellipsis in the middle of the footer).
+    const branding = deck.footerText || deck.organizationName || "";
+    const limit = Math.min(76, 115 - (branding ? branding.length + 5 : 0));
+    const candidates = [meta.footerContext, meta.footerShort].filter(Boolean);
+    const fit = candidates.find((c) => c.length <= limit);
+    if (fit) this.meta.footerContext = fit;
+    else if (candidates.length) this.meta.footerContext = candidates[candidates.length - 1].split(" ").reduce((acc, w) => (`${acc} ${w}`.trim().length <= limit ? `${acc} ${w}`.trim() : acc), "");
+  }
+
+  buildStandardHeader() {
+    this.top = LAB_BODY_TOP_MIN;
+    this.chromeXml.push(
+      this.renderShapeXml({
+        name: "Brand Bar",
+        decorative: true,
+        x: 0,
+        y: 0,
+        cx: SLIDE_CX,
+        cy: 68580,
+        fillHex: this.deck.primaryBrandHex,
+        paragraphs: [{ text: "", sizePt: 4 }],
+      }),
+    );
+    if (this.deck.secondaryHex) {
+      this.chromeXml.push(
+        this.renderShapeXml({
+          name: "Brand Bar Secondary",
+          decorative: true,
+          x: 0,
+          y: 68580,
+          cx: SLIDE_CX,
+          cy: 27432,
+          fillHex: this.deck.secondaryHex,
+          paragraphs: [{ text: "", sizePt: 2 }],
+        }),
+      );
+    }
+    if (this.meta.kicker) {
+      const kickerW = this.meta.badge ? 8300000 : 10900000;
+      const kicker = fitSingleLine({ text: String(this.meta.kicker).toUpperCase(), fontName: FONT_HEADING, widthEmu: kickerW - 400000, sizes: [11, 10] });
+      this.chromeXml.push(
+        this.renderShapeXml({
+          name: "Slide Kicker",
+          x: 640080,
+          y: 215000,
+          cx: kickerW,
+          cy: 230000,
+          paragraphs: [{ text: kicker.text, sizePt: kicker.sizePt, bold: true, colorHex: this.deck.primaryHex, font: FONT_HEADING, tracking: 80 }],
+          insets: { l: 0, t: 0, r: 0, b: 0 },
+        }),
+      );
+    }
+    if (this.meta.badge) {
+      this.chromeXml.push(
+        this.renderShapeXml({
+          name: "Slide Badge",
+          x: SLIDE_CX - 640080 - 2500000,
+          y: 190000,
+          cx: 2500000,
+          cy: 280000,
+          geom: "roundRect",
+          adj: 50000,
+          fillHex: this.deck.primaryTintHex,
+          borderHex: this.deck.primaryBorderHex,
+          align: "ctr",
+          anchor: "ctr",
+          paragraphs: [{ text: this.meta.badge, sizePt: 10, bold: true, colorHex: this.deck.primaryDarkHex, align: "ctr" }],
+          insets: { l: 68580, t: 22860, r: 68580, b: 22860 },
+        }),
+      );
+    }
+    if (this.meta.title) {
+      const fit = fitHeading({
+        text: sanitizeXmlChars(String(this.meta.title)),
+        fontName: FONT_HEADING,
+        widthEmu: SLIDE_CX - 1280160,
+        maxHeightEmu: LAB_TITLE_LIMIT - LAB_TITLE_Y,
+        steps: LAB_TITLE_STEPS,
+      });
+      if (fit.shortened) this.shortenedTitle = fit.fullText;
+      this.top = Math.max(LAB_BODY_TOP_MIN, LAB_TITLE_Y + fit.heightEmu + LAB_BODY_GAP);
+      this.chromeXml.push(
+        this.renderShapeXml({
+          name: "Slide Title",
+          placeholder: "title",
+          descr: fit.shortened ? fit.fullText : undefined,
+          x: 640080,
+          y: LAB_TITLE_Y,
+          cx: SLIDE_CX - 1280160,
+          cy: fit.heightEmu,
+          anchor: "t",
+          paragraphs: [{ text: fit.text, sizePt: fit.sizePt, bold: true, colorHex: COLORS.ink, font: FONT_HEADING, lineSpacingPct: fit.spacingPct, spaceAfterPt: 0 }],
+          insets: { l: 0, t: 0, r: 0, b: 0 },
+        }),
+      );
+    }
+  }
+}
+
+class LabDeck extends PptxDeckAssembler {
+  createSlide(meta = {}) {
+    const slide = new LabSlide(this, meta);
+    this.slides.push(slide);
+    return slide;
+  }
+
+  renderSlideMasterXml() {
+    return super.renderSlideMasterXml().replace(
+      /(<\/p:grpSpPr>)(\s*<\/p:spTree>)/,
+      `$1
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="2" name="Title Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="640080" y="${LAB_TITLE_Y}"/><a:ext cx="${SLIDE_CX - 1280160}" cy="${LAB_TITLE_LIMIT - LAB_TITLE_Y}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+        <p:txBody><a:bodyPr vert="horz" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="t"><a:normAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>${LAB_TITLE_PLACEHOLDER_TEXT}</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></p:txBody>
+      </p:sp>$2`,
+    );
+  }
+
+  renderSlideLayoutXml() {
+    return super.renderSlideLayoutXml()
+      .replace('type="blank"', 'type="titleOnly"')
+      .replace('<p:cSld name="Blank">', '<p:cSld name="Title Only">')
+      .replace(
+        /(<\/p:grpSpPr>)(\s*<\/p:spTree>)/,
+        `$1
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="2" name="Title 1"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+        <p:spPr/>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>${LAB_TITLE_PLACEHOLDER_TEXT}</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></p:txBody>
+      </p:sp>$2`,
+      );
   }
 }
 
@@ -4700,13 +4854,13 @@ export function renderTopicToPptxBuffer(topicMarkdown, options = {}) {
       ? `${parsed.meta.labTitle} - ${parsed.meta.stepLabel} - ${parsed.meta.topicTitle}`
       : parsed.meta.topicTitle);
 
-  const deck = new PptxDeckAssembler({
+  const deck = new LabDeck({
     title: deckTitle,
     branding: options.branding,
     resolveImageBuffer: options.resolveImageBuffer,
   });
 
-  appendStructuredTopicSlides(deck, parsed, hints);
+  appendLabTopicSlides(deck, parsed, hints, { mode: "topic" });
   return deck.toPptxBuffer();
 }
 
@@ -4739,7 +4893,7 @@ export function renderMarkdownToPptxBuffer(markdown, options = {}) {
       options.manifest?.title ||
       split.overview?.title?.replace(/\s+—\s+Overview$/, "") ||
       "Hands-On Lab";
-    const deck = new PptxDeckAssembler({
+    const deck = new LabDeck({
       title: labTitle,
       branding: options.branding,
       resolveImageBuffer: options.resolveImageBuffer,
@@ -4784,7 +4938,7 @@ export function renderMarkdownToPptxBuffer(markdown, options = {}) {
         manifest: options.manifest || null,
       };
       const parsedMod = parseTopicMarkdownStructure(mod.markdown, modHints);
-      appendStructuredTopicSlides(deck, parsedMod, modHints);
+      appendLabTopicSlides(deck, parsedMod, modHints, { mode: "lab" });
     }
 
     // Post-module validation / next steps sections if present
@@ -4809,17 +4963,17 @@ export function renderMarkdownToPptxBuffer(markdown, options = {}) {
   };
   const candidateTopic = parseTopicMarkdownStructure(src, standaloneHints);
   if (candidateTopic.isStructuredTopic && candidateTopic.steps.length > 0) {
-    const deck = new PptxDeckAssembler({
+    const deck = new LabDeck({
       title: options.title || candidateTopic.meta.topicTitle,
       branding: options.branding,
       resolveImageBuffer: options.resolveImageBuffer,
     });
-    appendStructuredTopicSlides(deck, candidateTopic, standaloneHints);
+    appendLabTopicSlides(deck, candidateTopic, standaloneHints, { mode: "topic" });
     return deck.toPptxBuffer();
   }
 
   // Generic Markdown fallback (e.g. `00 - Overview` or custom Markdown)
-  const deck = new PptxDeckAssembler({
+  const deck = new LabDeck({
     title: options.title || candidateTopic.meta.topicTitle || "Presentation",
     branding: options.branding,
     resolveImageBuffer: options.resolveImageBuffer,
@@ -4843,3 +4997,8 @@ export const buildTopicPptxFromMarkdown = renderTopicToPptxBuffer;
 // The deck assembler and its drawing helpers, for the pre-lab training decks (training-pptx.js), which draw
 // their own slides on the same theme, notes, and package code as every other deck.
 export { PptxDeckAssembler, SlideBuilder, SLIDE_CX, SLIDE_CY, COLORS, blendHex, normalizeHexColor, xmlEscape, stripMarkdownFormatting };
+
+// What the lab deck's slide builders (lab-deck-kit.js, lab-deck-slides.js) measure and size text with. The two modules import
+// this file and are imported by it, so they read these only inside functions, never while the modules load.
+export { CARD_INSETS, BODY_LADDER, fitParagraphStack, measureStackEmu, scaleParagraphs, packByFit, tableLayout, packTableRows };
+export const currentFonts = () => ({ heading: FONT_HEADING, body: FONT_BODY, code: FONT_CODE });
