@@ -182,8 +182,11 @@ function drawWhy(deck, lab, ctx, seen) {
 }
 
 function drawAgenda(deck, lab, ctx, seen) {
+  // Three modules or fewer are already listed by the plan table, so they get no agenda slide.
+  if (ctx.rows.length <= 3) return;
   const style = labStyle(deck);
-  const perPage = 8;
+  const pageCount = Math.ceil(ctx.rows.length / 8);
+  const perPage = Math.ceil(ctx.rows.length / pageCount);
   const pages = [];
   for (let i = 0; i < ctx.rows.length; i += perPage) pages.push(ctx.rows.slice(i, i + perPage));
   pages.forEach((rows, pi) => {
@@ -191,12 +194,14 @@ function drawAgenda(deck, lab, ctx, seen) {
     const slide = newSlide(deck, lab.labTitle, "Agenda", pi === 0 ? 1 : 0, "Plan", uniqueTitle(`Agenda: ${span}`, seen), style);
     const T = slide.top;
     const rowGap = 80000;
-    const rh = Math.min(780000, Math.floor((availH(slide) - 420000 - (rows.length - 1) * rowGap) / rows.length));
+    const rh = Math.min(rows.length <= 5 ? 1000000 : 780000, Math.floor((availH(slide) - 420000 - (rows.length - 1) * rowGap) / rows.length));
     const pillW = 1150000;
     const nameW = CONTENT_W - pillW - GAP - 820000 - 150000;
+    const withDetail = (r) => [{ text: `${r.step}: ${r.name}`, sizePt: 15, bold: true, isHeading: true, colorHex: B.COLORS.ink, font: B.currentFonts().heading, spaceAfterPt: 2 }, ...(r.detail ? [{ markdown: leadSentences(r.detail, 110), sizePt: 13, colorHex: B.COLORS.body, spaceAfterPt: 0 }] : [])];
+    const showDetail = rh >= 700000 && rows.every((r) => !r.detail || B.measureStackEmu(withDetail(r), nameW) <= rh - 70000);
     rows.forEach((r, i) => {
       const y = T + i * (rh + rowGap);
-      const paragraphs = [{ text: `${r.step}: ${r.name}`, sizePt: 15, bold: true, isHeading: true, colorHex: B.COLORS.ink, font: B.currentFonts().heading, spaceAfterPt: 0 }];
+      const paragraphs = showDetail ? withDetail(r) : [withDetail(r)[0]];
       const pad = Math.max(30000, Math.floor((rh - B.measureStackEmu(paragraphs, nameW)) / 2));
       slide.addCards([{ name: "Agenda Row", x: MARGIN, y, cx: CONTENT_W - pillW - GAP, cy: rh, maxBodyPt: 16, anchor: "t", insets: { l: 820000, t: pad, r: 150000, b: pad }, paragraphs }]);
       numberCircle(slide, deck, { x: MARGIN + 230000, y: y + Math.floor((rh - 400000) / 2), d: 400000, n: pi * perPage + i + 1 });
@@ -263,7 +268,9 @@ function drawScenario(deck, lab, seen) {
   const cx = CONTENT_W - leftCx - GAP;
   let ry = T;
   if (lab.questions.length) {
-    const [h] = stripeCards(slide, [{ name: "Questions Card", heading: "Questions the finished agent should answer", x, y: ry, cx, cy: 2600000, maxBodyPt: 17, stripeHex: style.brand, paragraphs: lab.questions.map((q) => para(q, { sizePt: 14, bulletChar: "•", bulletColorHex: style.primary, spaceAfterPt: 8 })) }]);
+    const spec = { name: "Questions Card", heading: "Questions the finished agent should answer", x, cx, maxBodyPt: 17, stripeHex: style.brand, paragraphs: lab.questions.slice(0, 5).map((q) => para(q, { sizePt: 14, bulletChar: "•", bulletColorHex: style.primary, spaceAfterPt: 8 })) };
+    while (spec.paragraphs.length > 2 && cardNeed(spec, 13) > 2600000) spec.paragraphs.pop();
+    const [h] = stripeCards(slide, [{ ...spec, y: ry, cy: 2600000 }]);
     ry += h + GAP;
   }
   const facts = [lab.language && `**Domain language:** ${lab.language.replace(/^\*\*[^*]+\*\*\s*/, "")}`, lab.success && `**Measure of success:** ${lab.success.replace(/^\*\*[^*]+\*\*\s*/, "")}`].filter(Boolean);
@@ -281,7 +288,7 @@ function drawScenario(deck, lab, seen) {
 /** The lab's cover, why and plan, agenda, prerequisites, and scenario slides. */
 export function appendLabOpening(deck, { introMd, postMd, labTitle, modules }) {
   const lab = readLab(introMd, postMd, labTitle);
-  const rows = lab.timeRows.length ? lab.timeRows : modules.map((m) => ({ step: m.stepLabel, name: m.title, minutes: Number(m.minutes) || 15 }));
+  const rows = (lab.timeRows.length ? lab.timeRows : modules.map((m) => ({ step: m.stepLabel, name: m.title, minutes: Number(m.minutes) || 15 }))).map((r) => ({ ...r, detail: (lab.objectives.find((o) => o.step && o.step.startsWith(r.step)) || {}).text || "" }));
   const total = rows.reduce((s, r) => s + (r.minutes || 0), 0) || minutesOf(lab.fields.get("TIME"));
   const ctx = { modules: rows.length, total, rows };
   deck.labInfo = { lab, ctx };
@@ -330,18 +337,30 @@ function drawValidation(deck, lab, seen) {
     pages.push(groups.slice(i, i + take));
     i += take;
   }
+  let offset = 0;
   pages.forEach((page, pi) => {
     const first = page[0].step;
     const last = page[page.length - 1].step;
-    const rangeText = first === last ? first.split(" - ")[0] : `${first.split(" - ")[0]} to ${last.split(" - ")[0]}`;
+    // "Step 3" when the label starts that way, otherwise "module 3" by position: a long module name never goes into the title.
+    const short = (label, n) => { const m = /^(Step|Module|Part|Lab)\s+\d+/i.exec(label); return m ? m[0] : `module ${n}`; };
+    const a = short(first, offset + 1);
+    const b = short(last, offset + page.length);
+    offset += page.length;
+    const rangeText = first === last ? a : `${a} to ${b}`;
     const checkTitle = /^checks$/i.test(first) ? "Check your work: confirm the lab end to end" : `Check your work: confirm ${rangeText}`;
     const slide = newSlide(deck, lab.labTitle, "Check your work", 2, "Validation", uniqueTitle(checkTitle, seen, `part ${pi + 1}`), style);
     const T = slide.top;
-    const specs = gridSpecs(page).map((s) => ({ ...s, y: T }));
-    const rowH = specs[0].cy;
-    specs.forEach((s, i) => { s.y = T + Math.floor(i / 2) * (rowH + GAP); });
-    const pt = Math.min(...specs.map((s) => slide.cardBodyPt(s)));
-    for (let r = 0; r < Math.ceil(specs.length / 2); r += 1) stripeCards(slide, specs.slice(r * 2, r * 2 + 2).map((s) => ({ ...s, maxBodyPt: pt })));
+    if (page.length === 1) {
+      // One group (the lab's own checks with no step label): each check is its own row.
+      const rowSpecs = page[0].checks.map((c) => ({ name: "Check Your Work Card", x: MARGIN, cx: CONTENT_W, stripeHex: style.do, fillHex: B.blendHex(style.do, "FFFFFF", 0.94), borderHex: B.blendHex(style.do, "FFFFFF", 0.78), paragraphs: [para(c, { sizePt: 15, bulletChar: "☐", bulletColorHex: style.do, spaceAfterPt: 0 })] }));
+      stackedCards(slide, rowSpecs, { y: T, avail: availH(slide), gap: 100000, maxPt: 20, spareCap: 0.3 });
+    } else {
+      const specs = gridSpecs(page).map((s) => ({ ...s, y: T }));
+      const rowH = specs[0].cy;
+      specs.forEach((s, i) => { s.y = T + Math.floor(i / 2) * (rowH + GAP); });
+      const pt = Math.min(...specs.map((s) => slide.cardBodyPt(s)));
+      for (let r = 0; r < Math.ceil(specs.length / 2); r += 1) stripeCards(slide, specs.slice(r * 2, r * 2 + 2).map((s) => ({ ...s, maxBodyPt: pt })));
+    }
     slide.setNotes(composeNotes({
       important: "Do not call the lab done until every box here is checked.",
       talk: ["Let us walk the checks for the whole lab.", ...page.flatMap((gr) => [`${gr.step}:`, ...gr.checks.slice(0, 2).map((c) => P(c))])],
@@ -370,15 +389,25 @@ function drawEndToEnd(deck, lab, seen) {
 }
 
 function drawCleanup(deck, lab, seen) {
-  if (!lab.cleanup.length && !lab.related.length) return;
+  if (lab.cleanup.length + Math.min(lab.related.length, 5) < 4) return;
   const style = labStyle(deck);
   const slide = newSlide(deck, lab.labTitle, "Cleanup and next", 1, "Wrap-up", uniqueTitle("Clean up, then go deeper", seen), style);
   const clean = (b) => b.replace(/^`|`$/g, "");
-  const specs = [
-    ...lab.cleanup.map((b) => ({ name: "Cleanup Card", x: MARGIN, cx: CONTENT_W, stripeHex: style.watch, paragraphs: [para(`**Clean up:** ${clean(b)}`, { sizePt: 15, spaceAfterPt: 0 })] })),
-    ...lab.related.slice(0, 5).map((b) => ({ name: "Related Labs Card", x: MARGIN, cx: CONTENT_W, stripeHex: style.brand, paragraphs: [para(`**Go deeper:** ${clean(b)}`, { sizePt: 15, spaceAfterPt: 0 })] })),
-  ];
-  stackedCards(slide, specs, { y: slide.top, avail: availH(slide), gap: 100000, maxPt: 20, spareCap: 0.3 });
+  const related = lab.related.slice(0, 5);
+  if (lab.cleanup.length && related.length) {
+    // Two columns: what to remove, then where to go next.
+    const cols = columns(MARGIN, CONTENT_W, 2);
+    const mk = (items, i, heading, stripeHex) => ({ name: i ? "Related Labs Card" : "Cleanup Card", heading, headingColorHex: i ? style.primary : style.watch, x: cols[i].x, y: slide.top, cx: cols[i].cx, cy: availH(slide), maxBodyPt: 17, stripeHex, paragraphs: items.map((t) => para(clean(t), { sizePt: 14, bulletChar: "•", bulletColorHex: stripeHex, spaceAfterPt: 9 })) });
+    const specs = [mk(lab.cleanup, 0, "Clean up", style.watch), mk(related, 1, "Go deeper", style.brand)];
+    const pt = Math.min(...specs.map((s) => slide.cardBodyPt(s)));
+    stripeCards(slide, specs.map((s) => ({ ...s, maxBodyPt: pt })));
+  } else {
+    const specs = [
+      ...lab.cleanup.map((b) => ({ name: "Cleanup Card", x: MARGIN, cx: CONTENT_W, stripeHex: style.watch, paragraphs: [para(`**Clean up:** ${clean(b)}`, { sizePt: 15, spaceAfterPt: 0 })] })),
+      ...related.map((b) => ({ name: "Related Labs Card", x: MARGIN, cx: CONTENT_W, stripeHex: style.brand, paragraphs: [para(`**Go deeper:** ${clean(b)}`, { sizePt: 15, spaceAfterPt: 0 })] })),
+    ];
+    stackedCards(slide, specs, { y: slide.top, avail: availH(slide), gap: 100000, maxPt: 20, spareCap: 0.3 });
+  }
   slide.setNotes(composeNotes({
     important: "Nothing in this lab needs to stay running, so clean up before you leave.",
     talk: ["Before you go, clean up.", ...lab.cleanup.map(P), lab.related.length ? `If you want to go deeper, these labs cover the same features: ${lab.related.map((r) => P(r)).join(", ")}.` : ""],
@@ -390,7 +419,7 @@ function drawCleanup(deck, lab, seen) {
 }
 
 function drawGlossary(deck, lab, seen) {
-  if (lab.glossary.length < 2) return;
+  if (lab.glossary.length < 4) return;
   const style = labStyle(deck);
   const slide = newSlide(deck, lab.labTitle, "Glossary", 1, "Terms", uniqueTitle(`Glossary: ${lab.glossary.length} ideas in one line each`, seen), style);
   const T = slide.top;
@@ -424,7 +453,11 @@ function drawRecap(deck, lab, ctx, seen) {
   const needIntro = calloutNeed({ label: "Lab complete:", text: intro, cx: CONTENT_W, pt: 16 }) + 40000;
   callout(slide, { x: MARGIN, y: T, cx: CONTENT_W, cy: needIntro, label: "Lab complete:", text: intro, toneHex: style.do, maxBodyPt: 18, name: "Lab Complete Callout" });
   const items = lab.objectives.slice(0, 8);
-  if (items.length) {
+  if (items.length && items.length <= 4) {
+    // A few modules are listed as full-width rows, so the slide is filled.
+    const rowSpecs = items.map((o, i) => ({ name: "Recap Card", x: MARGIN, cx: CONTENT_W, stripeHex: i % 2 ? style.emphasis : style.brand, paragraphs: [para(`**${o.step || `Module ${i + 1}`}:** ${leadSentences(o.text, 160)}`, { sizePt: 15, spaceAfterPt: 0 })] }));
+    stackedCards(slide, rowSpecs, { y: T + needIntro + GAP, avail: BODY_BOTTOM - T - needIntro - GAP, gap: 100000, maxPt: 20, spareCap: 0.4 });
+  } else if (items.length) {
     const y = T + needIntro + GAP;
     const cols = columns(MARGIN, CONTENT_W, 2);
     // As many modules as fit at 13 pt or more, each with a whole-sentence reason.

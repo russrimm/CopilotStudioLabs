@@ -208,7 +208,7 @@ function planSlides(g) {
   const usesWarn = doAvoidPlanned;
   const pitfalls = g.troubleParsed.filter((t) => t.kind === "watch" || t.kind === "tip" || (t.kind === "warn" && !usesWarn));
   if (g.checks.length) add({ id: "check", kind: "check", section: "Check your work", badge: "Check", title: title(`Check your work: ${claimOf(g.checks[0], { maxWords: 9, maxChars: 56 })}`, "confirm"), data: { checks: g.checks, expected: tidy(parsed.expectedResults.length ? parsed.expectedResults : training.expectedResults) } });
-  if (symptoms.length || pitfalls.length) {
+  if (symptoms.length || pitfalls.length >= 2) {
     const countWord = ["", "One", "Two", "Three", "Four", "Five", "Six"][Math.min(pitfalls.length, 6)] || String(pitfalls.length);
     const heading = symptoms.length ? `Troubleshooting: ${claimOf(symptoms[0].lead.replace(/^["“]|["”]$/g, ""), { maxWords: 9, maxChars: 56 })}` : `${countWord} pitfalls to watch for in ${topic}`;
     add({ id: "trouble", kind: "trouble", section: "Troubleshooting", badge: "Fix it fast", title: title(heading, "troubleshooting"), data: { symptoms, pitfalls: pitfalls.slice(0, 3) } });
@@ -443,11 +443,11 @@ function drawCheck(slide, g, e) {
   }));
   // "What you should see" goes under the checks, with as many of its lines as fit at 14 pt or more.
   const lines = [2, 1].map((n) => expected.slice(0, n).join(" ")).filter(Boolean);
-  const calloutRoom = lines.length ? Math.min(2000000, Math.floor(availH(slide) * 0.4)) : 0;
+  const calloutRoom = lines.length ? Math.min(2400000, Math.floor(availH(slide) * 0.45)) : 0;
   const fits = (t) => calloutNeed({ label: "What you should see:", text: t, cx: CONTENT_W, pt: 14 }) <= calloutRoom;
   const text = lines.find(fits) || "";
   const checksAvail = availH(slide) - (text ? calloutRoom + GAP : 0);
-  stackedCards(slide, specs, { y: T, avail: checksAvail, gap: 110000, maxPt: 20, spareCap: 0.3 });
+  stackedCards(slide, specs, { y: T, avail: checksAvail, gap: 110000, maxPt: 20, spareCap: checks.length <= 2 ? 0.9 : 0.3 });
   if (text) callout(slide, { x: MARGIN, y: BODY_BOTTOM - calloutRoom, cx: CONTENT_W, cy: calloutRoom, label: "What you should see:", text, toneHex: g.style.brand, maxBodyPt: 20, name: "Expected Callout" });
 }
 
@@ -455,11 +455,21 @@ function drawTrouble(slide, g, e) {
   const { symptoms, pitfalls } = e.data;
   const T = slide.top;
   let y = T;
+  if (symptoms.length === 1 && !pitfalls.length) {
+    // One symptom reads better as a question and its answer, large, than as a one-row table.
+    const s = symptoms[0];
+    const specs = [
+      { name: "Symptom Card", x: MARGIN, cx: CONTENT_W, stripeHex: g.style.watch, paragraphs: [para(`**If this happens:** ${plainOf(s.lead) || "Something is off"}`, { sizePt: 16, spaceAfterPt: 0 })] },
+      { name: "Fix Card", x: MARGIN, cx: CONTENT_W, stripeHex: g.style.do, paragraphs: [para(`**Do this:** ${slideMarkdown(s.body)}`, { sizePt: 16, spaceAfterPt: 0 })] },
+    ];
+    stackedCards(slide, specs, { y: T, avail: availH(slide), gap: 120000, maxPt: 20, spareCap: 0.5 });
+    return;
+  }
   if (symptoms.length) {
     const rows = symptoms.map((s) => [plainOf(s.lead) || "Something is off", slideMarkdown(s.body)]);
     const room = pitfalls.length ? Math.floor(availH(slide) * 0.5) : availH(slide);
-    const minRow = Math.min(800000, Math.floor(room / (rows.length + 1.4)));
-    const tableH = slide.addTable({ x: MARGIN, y, cx: CONTENT_W, headers: ["If this happens", "Do this"], rows, colRatios: [0.38, 0.62], maxCy: room, cellMaxChars: 600, sizes: [18, 17, 16, 15, 14, 13, 12], minRowEmu: minRow, alt: `Troubleshooting table: ${symptoms.length} symptoms and their fixes.` });
+    const minRow = Math.min(pitfalls.length ? 800000 : 1400000, Math.floor(room / (rows.length + 1.3)));
+    const tableH = slide.addTable({ x: MARGIN, y, cx: CONTENT_W, headers: ["If this happens", "Do this"], rows, colRatios: [0.38, 0.62], maxCy: room, cellMaxChars: 600, sizes: [20, 18, 17, 16, 15, 14, 13, 12], minRowEmu: minRow, alt: `Troubleshooting table: ${symptoms.length} symptoms and their fixes.` });
     y += tableH + GAP;
   }
   if (!pitfalls.length) return;
