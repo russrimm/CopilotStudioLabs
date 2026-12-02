@@ -6,12 +6,14 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
+import { applyDeckWriting, extractDeckBlocks, savedEntry } from "../lib/ai/deck-blocks.js";
+import { scoreDeck } from "../../tools/lab-builder/lib/deck-fidelity.mjs";
 import { buildFacilitatorGuideModel, renderFacilitatorGuideMarkdown } from "../lib/lab-builder/facilitator-guide.js";
 import { buildAdminPrerequisites } from "../lib/lab-builder/admin-prereqs.js";
 import { getConcepts } from "../lib/lab-builder/concepts.js";
@@ -91,7 +93,7 @@ test("every module and recap gets a deck, with one foundations deck per product 
 });
 
 test("each topic deck follows the storyline within the slide, time, and note limits", () => {
-  const order = ["title", "scenario", "definition", "needToKnow?", "blocks", "flow", "example", "fit", "know", "terms+", "quiz", "labPreview", "learn"];
+  const order = ["title", "why", "definition", "needToKnow?", "blocks", "flow", "example", "fit", "know", "terms*", "labCase", "demo?", "quiz", "next", "sources"];
   let checked = 0;
   for (const [name, lab] of Object.entries(ctx.labs)) {
     for (const deck of topicDecks(lab)) {
@@ -103,20 +105,29 @@ test("each topic deck follows the storyline within the slide, time, and note lim
       assert.equal(new Set(titles).size, titles.length, `${label}: unique slide titles`);
       assert.ok(titles.every(Boolean), `${label}: every slide has a real title`);
       for (const slide of read.slides) {
-        assert.ok(slide.notes.some((l) => /^TIME: about \d+ minutes?\.$/.test(l)), `${label} slide ${slide.number}: notes give the time`);
-        assert.ok(slide.notes.some((l) => /^(SAY|EXAMPLE TO SAY OUT LOUD): /.test(l)), `${label} slide ${slide.number}: notes have a talk track`);
-        assert.ok(slide.lines.length <= 45 && slide.lines.join(" ").split(/\s+/).length <= 240, `${label} slide ${slide.number}: not a text wall`);
+        assert.ok(slide.notes.some((l) => /^MOST IMPORTANT POINT: .+\(about \d+ minutes?\)\.$/.test(l)), `${label} slide ${slide.number}: notes give the point and the time`);
+        assert.ok(slide.notes.some((l) => /^SAY: /.test(l)), `${label} slide ${slide.number}: notes have a talk track`);
+        assert.ok(slide.notes.some((l) => /^LIKELY QUESTION: /.test(l)) && slide.notes.some((l) => /^ANSWER: /.test(l)), `${label} slide ${slide.number}: notes have a likely question and its answer`);
+        const noteWords = slide.notes.join(" ").split(/\s+/).filter(Boolean).length;
+        assert.ok(noteWords >= 120, `${label} slide ${slide.number}: ${noteWords} words of notes`);
+        assert.ok(slide.lines.length <= 60 && slide.lines.join(" ").split(/\s+/).length <= 250, `${label} slide ${slide.number}: not a text wall`);
       }
       if (descriptor.thin) continue;
       checked += 1;
-      const pattern = new RegExp(`^${order.map((k) => (k.endsWith("?") ? `(?:${k.slice(0, -1)},)?` : k.endsWith("+") ? `(?:${k.slice(0, -1)},){1,2}` : `${k},`)).join("")}$`);
+      const pattern = new RegExp(`^${order.map((k) => (k.endsWith("?") ? `(?:${k.slice(0, -1)},)?` : k.endsWith("*") ? `(?:${k.slice(0, -1)},){0,2}` : `${k},`)).join("")}$`);
       assert.match(`${spec.slides.map((s) => s.kind).join(",")},`, pattern, `${label}: storyline`);
-      assert.ok(spec.slides.length >= 10 && spec.slides.length <= 14, `${label}: ${spec.slides.length} slides`);
+      assert.ok(spec.slides.length >= 11 && spec.slides.length <= 17, `${label}: ${spec.slides.length} slides`);
       assert.equal(spec.minutes, descriptor.kind === "topic" && lab.plan.topics[Number(descriptor.key) - 1].isRecap ? TRAINING_MINUTES.refresher : TRAINING_MINUTES.topic, `${label}: minutes`);
       assert.ok(spec.minutes >= 20 && spec.minutes <= 30);
+      const why = spec.slides.find((s) => s.kind === "why");
+      assert.equal(why.body.total, spec.minutes, `${label}: the table of minutes adds up to the deck's minutes`);
+      assert.equal(why.body.plan.reduce((sum, r) => sum + r.minutes, 0), spec.minutes, `${label}: and so do its rows`);
       const quiz = spec.slides.findIndex((s) => s.kind === "quiz");
       assert.ok(read.slides[quiz].notes.filter((l) => /^ANSWER \d/.test(l)).length >= 3, `${label}: answers are in the notes`);
-      assert.ok(read.slides[spec.slides.length - 1].lines.some((l) => /^https:\/\/learn\.microsoft\.com\//.test(l) || /learn\.microsoft\.com/.test(l)), `${label}: Microsoft Learn links`);
+      assert.ok(!read.slides[quiz].lines.some((l) => /^Answer \d|answer:/i.test(l)), `${label}: the quiz slide shows no answers`);
+      const last = read.slides[spec.slides.length - 1];
+      assert.ok(last.lines.some((l) => /learn\.microsoft\.com/.test(l)), `${label}: Microsoft Learn links`);
+      assert.ok(last.lines.some((l) => /Validated against Microsoft Learn on [A-Z][a-z]+ \d{1,2}, \d{4}/.test(l)), `${label}: the accuracy note carries a validation date`);
     }
   }
   assert.ok(checked >= 20, "many decks were checked");
@@ -144,7 +155,7 @@ test("slide text and notes read at a middle-school to early high-school level", 
     for (const deck of lab.decks) {
       const label = `${name} ${deck.descriptor.fileName}`;
       const slideText = deck.read.slides.flatMap((s) => s.lines);
-      const notes = deck.read.slides.flatMap((s) => s.notes.filter((l) => /^(SAY|EXAMPLE TO SAY OUT LOUD|ASK THE ROOM): /.test(l)).map((l) => l.replace(/^[A-Z ]+: /, "")));
+      const notes = deck.read.slides.flatMap((s) => s.notes.filter((l) => /^(SAY|EXAMPLE|LIKELY QUESTION|ANSWER): /.test(l)).map((l) => l.replace(/^[A-Z ]+: /, "")));
       assert.ok(averageGrade(slideText) <= 10, `${label}: slide grade ${averageGrade(slideText).toFixed(1)}`);
       assert.ok(averageGrade(notes) <= 10, `${label}: notes grade ${averageGrade(notes).toFixed(1)}`);
     }
@@ -161,8 +172,8 @@ test("a term is defined on the slide where it first appears, and never defined a
       deck.spec.slides.forEach((slide, i) => {
         for (const id of slide.words || []) seen.add(id);
         for (const id of slide.vocabIds || []) seen.add(id);
-        // Learn links name pages by their own titles, and the key terms and vocabulary slides are where terms are defined.
-        if (["learn", "terms", "vocab"].includes(slide.kind)) return;
+        // Learn links, the next-steps cards, and the cover's topic pills name things by their own titles; the key terms and vocabulary slides are where terms are defined.
+        if (["learn", "sources", "terms", "vocab", "next", "title"].includes(slide.kind)) return;
         const listed = new Set();
         // The "word to know" lines are where a term is defined, so a name inside a definition is not a use.
         const used = deck.read.slides[i].lines.filter((l) => !/ — /.test(l));
@@ -186,7 +197,8 @@ test("the complete deck has an agenda with the total time, a divider per section
   const kinds = complete.spec.slides.map((s) => s.kind);
   assert.equal(kinds[0], "title");
   assert.equal(kinds[1], "agenda");
-  assert.equal(kinds.at(-1), "closing");
+  assert.equal(kinds.at(-1), "sources", "the deck ends with its sources and the accuracy note");
+  assert.ok(kinds.includes("next"), "key takeaways and the hands-on lab come before the sources");
   const dividers = complete.spec.slides.filter((s) => s.kind === "divider");
   assert.equal(dividers.length, lab.decks.length - 1, "a divider for each foundations part and each topic");
   const agendaText = complete.read.slides[1].lines.join(" ");
@@ -199,13 +211,77 @@ test("the complete deck has an agenda with the total time, a divider per section
   assert.ok(complete.spec.slides.some((s) => s.kind === "adds"), "a repeated concept gets a short 'what this adds' slide");
 });
 
+test("every deck the sample labs build passes the fidelity gate: roles, unique takeaway titles, varied layouts, filled slides, long notes", () => {
+  const failures = [];
+  let scored = 0;
+  for (const [name, lab] of Object.entries(ctx.labs)) {
+    for (const deck of lab.decks) {
+      const family = deck.spec.slides.some((s) => s.kind === "quiz") ? "training" : "training-short";
+      const result = scoreDeck(deck.buffer, { family });
+      scored += 1;
+      // A lab that Microsoft Learn alone describes records no validation date, and its decks say so instead of inventing one.
+      const failed = result.failures.filter((c) => !(name === "learnOnly" && c.rule === "accuracy-date"));
+      if (failed.length) failures.push(`${name} ${deck.descriptor.fileName}: ${result.score}/100 ${failed.map((c) => `${c.rule}: ${c.message}`).join(" | ")}`);
+    }
+  }
+  assert.deepEqual(failures, []);
+  assert.ok(scored >= 20, `${scored} decks scored`);
+});
+
+test("regenerate-decks writes the decks to a new folder and leaves the lab alone, refuses an output folder inside the labs, and refreshes in place only when asked", async () => {
+  const built = await buildSampleLabs(["level100"]);
+  cleanups.push(built.cleanup);
+  const outRoot = mkdtempSync(join(tmpdir(), "regen-out-"));
+  cleanups.push(() => rmSync(outRoot, { recursive: true, force: true }));
+  const tool = join(here, "..", "..", "tools", "lab-builder", "regenerate-decks.mjs");
+  const { labId, outputDir } = built.labs.level100;
+  const run = (...rest) => spawnSync(process.execPath, [tool, ...rest], { encoding: "utf8", env: process.env });
+  const listing = (dir) => readdirSync(dir, { recursive: true }).sort().join("|");
+  const before = listing(outputDir);
+
+  const fresh = run("--lab", labId, "--root", built.root, "--out", join(outRoot, "decks"));
+  assert.equal(fresh.status, 0, fresh.stdout + fresh.stderr);
+  const written = readdirSync(join(outRoot, "decks", labId)).filter((name) => name.endsWith(".pptx"));
+  assert.ok(written.length >= 5 && written.some((name) => /Complete/.test(name)), `${written.length} decks written`);
+  assert.match(fresh.stdout, new RegExp(`${written.length} pass`), "every regenerated deck passes both structural gates");
+  assert.ok(existsSync(join(outRoot, "decks", "regeneration-report.json")));
+  assert.equal(listing(outputDir), before, "the lab folder is not touched");
+
+  const refused = run("--lab", labId, "--root", built.root, "--out", join(built.root, "inside"));
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /Refusing/);
+  assert.equal(listing(outputDir), before, "a refused run writes nothing");
+
+  const inPlace = run("--lab", labId, "--root", built.root, "--in-place");
+  assert.equal(inPlace.status, 0, inPlace.stdout + inPlace.stderr);
+  assert.ok(existsSync(join(outputDir, "training", TRAINING_STATE_FILE)), "--in-place refreshes the lab's own training folder");
+});
+
+test("the AI writing path finds the prose on the slides, writes it back only while the source is unchanged, and never touches a title or a quiz", () => {
+  const deck = topicDecks(ctx.labs.level200).find((d) => d.spec.slides.some((s) => s.kind === "quiz") && d.spec.slides.some((s) => s.kind === "why"));
+  const { spec } = deck;
+  const blocks = extractDeckBlocks("t", spec);
+  const whyAt = spec.slides.findIndex((s) => s.kind === "why");
+  const quizAt = spec.slides.findIndex((s) => s.kind === "quiz");
+  const why = blocks.find((b) => b.id === `t.s${whyAt}.body`);
+  assert.ok(why, "the why-it-matters text can be reworded");
+  assert.ok(blocks.some((b) => b.kind === "note"), "and so can the talk track");
+  assert.ok(!blocks.some((b) => b.id === `t.s${quizAt}.body`), "quiz questions and answers are never sent");
+  const reworded = "A reworded sentence that says why this topic matters to the people on the team.";
+  const out = applyDeckWriting("t", spec, { decks: { t: { [why.id]: savedEntry(why, [reworded]) } } });
+  assert.equal(out.slides[whyAt].body.why, reworded);
+  assert.equal(out.slides[whyAt].title, spec.slides[whyAt].title, "titles stay as the data wrote them");
+  assert.notEqual(spec.slides[whyAt].body.why, reworded, "the standard spec is not changed in place");
+  assert.equal(applyDeckWriting("t", spec, { decks: { t: { [why.id]: { source: "stale", items: [reworded] } } } }), spec, "text written from an older source is ignored");
+});
+
 test("a Level 300 topic explains the ideas it builds on, and a Level 100 topic does not need to", () => {
   const level300 = topicDecks(ctx.labs.level300).filter((d) => !ctx.labs.level300.plan.topics[Number(d.descriptor.key) - 1].isRecap);
   assert.ok(level300.length >= 1);
   for (const deck of level300) {
     const slide = deck.spec.slides.find((s) => s.kind === "needToKnow");
     assert.ok(slide, "the 'You will need to know' slide");
-    assert.match(slide.title, /^You will need to know: /);
+    assert.match(slide.title, /builds on |^Know |^Before you start: /);
     assert.ok(slide.body.items.length >= 2 && slide.body.items.length <= 4);
     const prereqIds = ctx.labs.level300.plan.topics[Number(deck.descriptor.key) - 1].prereqConceptIds;
     assert.ok(prereqIds.length >= slide.body.items.length, "the items come from its prerequisite topics");
@@ -226,7 +302,7 @@ test("a Learn-only topic gets the short deck, tells the presenter to review it, 
   assert.equal(deck.spec.minutes, TRAINING_MINUTES.short);
   assert.ok(deck.spec.slides.length >= 5 && deck.spec.slides.length < 10, "shorter, never padded");
   assert.match(deck.read.slides[0].notes.join("\n"), /^REVIEW FIRST: /m);
-  assert.ok(!deck.spec.slides.some((s) => s.kind === "scenario" || s.kind === "blocks"), "no invented building blocks");
+  assert.ok(!deck.spec.slides.some((s) => s.kind === "blocks" || s.kind === "quiz" || s.kind === "demo"), "no invented building blocks, quiz, or demo");
   for (const other of lab.decks.filter((d) => d !== deck && d.descriptor.kind === "topic")) assert.equal(other.descriptor.unreviewed, false, other.descriptor.fileName);
   const complete = lab.decks.find((d) => d.descriptor.kind === "complete");
   assert.ok(complete.read.slides.some((s) => s.notes.some((l) => /^REVIEW FIRST: /.test(l))), "the complete deck keeps the review note");

@@ -74,20 +74,21 @@ test("the complete deck has sections in order, a divider for each, and an agenda
   assert.ok(dividers.every((s) => s.title.length <= 60), "divider titles are short");
 
   const agenda = complete.slides.find((s) => s.kind === "agenda");
-  assert.equal(agenda.title, "Agenda: both harnesses");
+  assert.equal(agenda.title, `Agenda: ${complete.minutes} minutes across both harnesses`);
   assert.deepEqual(agenda.body.rows.map((r) => [r.label, r.minutes]), complete.sections.map((s) => [s.name, s.minutes]));
   assert.equal(agenda.body.totalMinutes, complete.minutes);
 
-  // The slides run title, agenda, then each divider followed by its section, then the closing slide.
+  // The slides run title, agenda, then each divider followed by its section, then the sources and the accuracy note.
   const order = complete.slides.map((s) => s.kind);
   assert.deepEqual(order.slice(0, 3), ["title", "agenda", "divider"]);
-  assert.equal(order.at(-1), "closing");
+  assert.equal(order.at(-1), "sources");
   assert.deepEqual(complete.slides.filter((s) => s.section).map((s) => s.section), [...complete.slides.filter((s) => s.section)].map((s) => s.section).sort((a, b) => a - b), "slides stay in section order");
 
   // Each harness section holds only its own topics (a shared topic is in a shared section).
-  const titles = (section) => complete.slides.filter((s) => s.kind === "title" && s.section === section).map((s) => s.title);
-  assert.ok(titles(1).includes("Choose a harness: standard or Microsoft Copilot") || titles(1).some((t) => /^Choose a harness/.test(t)));
-  assert.ok(titles(2).every((t) => !/\(Microsoft Copilot\)/.test(t)), "no Microsoft Copilot topic in the Standard part");
+  const topicsOf = (section) => complete.sections[section - 1].topicOrders.map((o) => plan.topics.find((t) => t.order === o));
+  assert.ok(topicsOf(1).some((t) => t.id === "mc-harness-choice"), "the harness choice is in the shared foundations");
+  assert.ok(topicsOf(2).length > 0 && topicsOf(2).every((t) => t.harness !== "microsoft-copilot"), "no Microsoft Copilot topic in the Standard part");
+  assert.ok(topicsOf(3).length > 0 && topicsOf(3).every((t) => t.harness !== "standard"), "no Standard topic in the Microsoft Copilot part");
   assert.deepEqual(plan.combined.parts.map((p) => p.id), ["shared", "standard", "microsoft-copilot", "shared-late"]);
 });
 
@@ -100,24 +101,35 @@ test("no deck repeats a slide: every title is unique, the duplication guard find
   }
 
   // A shared topic is taught once, in the shared section, and never again in a harness part.
-  const sharedTitle = plan.topics.find((t) => t.id === "dlp-governance").title;
-  assert.equal(complete.slides.filter((s) => s.kind === "title" && s.title === sharedTitle).length, 1);
-  assert.equal(complete.slides.filter((s) => s.section === 1 && s.kind === "title" && s.title === sharedTitle).length, 1);
+  const shared = plan.topics.find((t) => t.id === "dlp-governance");
+  assert.equal(complete.sections.filter((s) => s.topicOrders.includes(shared.order)).length, 1);
+  assert.deepEqual([...new Set(complete.slides.filter((s) => s.topicOrder === shared.order).map((s) => s.section))], [1], "all of its slides are in the shared section");
 
-  // The knowledge check, key terms, Learn links, and the lab preview are each said once, at the end.
+  // The knowledge check, key terms, sources, and next steps are each said once, at the end.
   const wrap = complete.sections.findIndex((s) => s.name === "Check, key terms, and next steps") + 1;
-  for (const kind of ["quiz", "terms", "learn"]) {
+  for (const kind of ["quiz", "terms", "sources", "next"]) {
     const slides = complete.slides.filter((s) => s.kind === kind);
     assert.ok(slides.length >= 1, `${kind}: there is one set`);
     assert.ok(slides.every((s) => s.section === wrap), `${kind}: only in the closing section`);
   }
-  assert.equal(complete.slides.filter((s) => s.kind === "labPreview").length, 0, "no per-topic lab previews");
-  assert.equal(complete.slides.filter((s) => s.kind === "closing").length, 1, "one what-you-will-do-next slide");
+  assert.equal(complete.slides.filter((s) => s.kind === "labCase").length, 1, "the fictional lab case is told once");
+  assert.equal(complete.slides.filter((s) => s.kind === "next").length, 1, "one key-takeaways-and-next-steps slide");
   const questions = complete.slides.filter((s) => s.kind === "quiz").flatMap((s) => s.body.questions.map((q) => q.q));
   assert.equal(new Set(questions).size, questions.length, "no question is asked twice");
   const terms = complete.slides.filter((s) => s.kind === "terms").flatMap((s) => s.body.items.map((i) => i.term));
   assert.equal(new Set(terms).size, terms.length, "no word is defined twice");
   assert.equal(complete.slides.filter((s) => s.kind === "vocab").length, 0, "the shared vocabulary joins the one key-terms set");
+});
+
+test("a topic deck of a lab that covers two harnesses is still a deck on its own: a cover, key takeaways and next steps, and sources", async () => {
+  const { decks } = await combinedLab();
+  const topics = decks.filter((d) => d.descriptor.kind === "topic");
+  assert.ok(topics.length >= 8, `${topics.length} topic decks`);
+  for (const { descriptor, spec } of topics) {
+    const kinds = spec.slides.map((s) => s.kind);
+    assert.equal(kinds[0], "title", `${descriptor.key}: starts with a cover`);
+    assert.deepEqual(kinds.slice(-2), ["next", "sources"], `${descriptor.key}: ends with the takeaways and the sources`);
+  }
 });
 
 test("where both harnesses have their own version of an idea, one 'Same idea, different place' slide shows them side by side", async () => {
@@ -144,9 +156,9 @@ test("where both harnesses have their own version of an idea, one 'Same idea, di
 
   // The second version has no repeated "what is it" or "why it matters" slides, but keeps what is specific to the harness.
   const second = plan.topics.find((t) => t.id === "mc-create-agent");
-  const slidesOf = (title) => complete.slides.filter((s) => s.section === 3 && typeof s.title === "string" && s.title.endsWith(`: ${title}`));
-  assert.equal(slidesOf(second.short).filter((s) => ["scenario", "definition"].includes(s.kind)).length, 0);
-  assert.ok(slidesOf(second.short).some((s) => s.kind === "blocks"));
+  const slidesOf = (order) => complete.slides.filter((s) => s.section === 3 && s.topicOrder === order);
+  assert.equal(slidesOf(second.order).filter((s) => ["why", "definition"].includes(s.kind)).length, 0);
+  assert.ok(slidesOf(second.order).some((s) => s.kind === "blocks"));
 });
 
 test("the minutes are never counted twice: the plan, the deck, its sections, and the lab's estimate all agree", async () => {
@@ -274,7 +286,7 @@ test("a single-harness lab's decks, summary, and descriptors are exactly what th
   assert.ok(decks.every((d) => !("partId" in d.descriptor) && !("harness" in d.descriptor) && !("sections" in d.descriptor)));
   assert.ok(!("combined" in summarizePlan(plan, decks.map((d) => d.descriptor))));
   const complete = decks.find((d) => d.descriptor.key === "complete").spec;
-  assert.ok(!complete.combined && complete.slides.some((s) => s.kind === "labPreview"), "the single-harness complete deck still has its per-topic slides");
+  assert.ok(!complete.combined && complete.slides.filter((s) => s.kind === "why").length >= plan.topics.length, "the single-harness complete deck still has its per-topic slides");
   assert.ok(!decks.some((d) => d.spec.slides.some((s) => s.kind === "compare")));
 
   // The combined layout is part of the fingerprint of a combined lab only.

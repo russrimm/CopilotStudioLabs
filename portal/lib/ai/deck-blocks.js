@@ -6,10 +6,10 @@
  * drawing code, so a change to how slides look (training-pptx.js, pptx-text-fit.js) does not change what is written. The
  * text still goes through the normal deck pipeline afterwards: text-fit, the duplicate-slide guard, plain text.
  *
- * Only prose that explains an idea is reworded: the situation and "why it matters" text, definitions and analogies, "what
- * this adds", things to know first, the parts of a diagram, good fit and not a fit, and what comes next in the lab, plus
- * the lines a presenter says aloud (`SAY:` in the speaker notes). Titles, key terms, quiz questions and answers, licensing
- * and availability facts, links and sources are never sent.
+ * Only prose that explains an idea is reworded: the "why it matters" text, definitions and analogies, "what this adds", things
+ * to know first, the parts of a diagram, and the Do and Avoid lists, plus the lines a presenter says aloud (`SAY:` in the
+ * speaker notes). Titles, key terms, quiz questions and answers, licensing and availability facts, links and sources are
+ * never sent.
  */
 
 import { createHash } from "node:crypto";
@@ -28,8 +28,8 @@ function bodyPaths(slide) {
   const b = slide.body || {};
   const list = (name) => (Array.isArray(b[name]) ? b[name].map((_, i) => [name, i]) : []);
   switch (slide.kind) {
-    case "scenario":
-      return [["situation"], ...(b.helpsItems?.length ? [] : [["helps"]])];
+    case "why":
+      return [["why"]];
     case "definition":
       return [["sentence"], ["analogy"], ["thisTopic"]];
     case "adds":
@@ -42,8 +42,6 @@ function bodyPaths(slide) {
       return (b.steps || []).map((_, i) => ["steps", i, "plain"]);
     case "fit":
       return [...list("use"), ...list("not")];
-    case "labPreview":
-      return [["outcome"]];
     default:
       return [];
   }

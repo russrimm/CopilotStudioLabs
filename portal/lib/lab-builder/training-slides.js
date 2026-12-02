@@ -3,15 +3,15 @@
  * `buildCompleteDeck` turn a training plan (training-plan.js) and the teaching library (training-library.js)
  * into slide specs that training-pptx.js draws.
  *
- * Storyline of a topic deck (about 12 or 13 slides, 25 minutes): title with three outcomes, why it matters in the
- * lab's own scenario, what it is, what you need to know first (higher levels), the building blocks, how it works,
- * see it in action, when to use it and when not to, things to know before you start, key terms, check your
- * understanding, what you will do in the hands-on lab, and Learn links. Concepts and orientation only: no lab
- * steps, no click paths, no administrator settings, no tenant values.
+ * The decks follow the owner's reference decks (docs/deck-design-guide.md): a cover, why it matters with the outcomes and
+ * a table of minutes, what it is, the ideas it builds on, the building blocks, how it works, a real example, do and avoid,
+ * what to check first, the key terms, the lab case, a demo, check your understanding, key takeaways with the next steps,
+ * and the sources with an accuracy note. A slide whose data the portal does not have is left out, never padded. Every
+ * title says what the slide concludes, and no two titles in a deck are alike. Concepts and orientation only: no lab steps,
+ * no click paths, no administrator settings, no tenant values.
  *
- * Every product word is explained the first time it appears, once across a combined deck (a "word to know" line on
- * the slide, or inline in the speaker notes), and every slide carries speaker notes with a talk track, an example,
- * a question for the room, what to demo, and its time.
+ * Every product word is explained the first time it appears, once across a combined deck (a "word to know" line on the
+ * slide, or inline in the speaker notes), and every slide carries speaker notes in the owner's format (training-notes.js).
  */
 
 import { findTermsInText, loadTrainingLibrary } from "./training-library.js";
@@ -22,11 +22,13 @@ import { availabilityLabel, getDifference } from "./differences.js";
 import { SHARED_LATE_PART, SHARED_NOTE, SHARED_PART, harnessShortName, harnessTitle, partLabel } from "./harness-parts.js";
 import { getProduct } from "./products.js";
 import { endWithPeriod, firstSentence, fleschKincaid, lowerFirst, plainText, splitSentences, wholeSentences } from "./training-text.js";
+import { pickDeckPalette } from "./deck-palettes.js";
+import { minutesWord, topicNotes, composeNotes } from "./training-notes.js";
 
 /** Relative weight of each slide kind when a deck's minutes are shared out among its slides. */
 const WEIGHTS = {
-  title: 1, scenario: 3, definition: 3, needToKnow: 3, blocks: 3, flow: 4, example: 3, fit: 2, know: 2, terms: 2, quiz: 3, labPreview: 1, learn: 1,
-  what: 2, fitHub: 3, vocab: 3, where: 2, day: 2, adds: 3, divider: 0, agenda: 1, closing: 1, compare: 3,
+  title: 1, why: 2, definition: 3, needToKnow: 3, blocks: 3, flow: 4, example: 3, fit: 3, know: 2, terms: 2, labCase: 2, demo: 3, quiz: 3, next: 1, sources: 1,
+  what: 2, fitHub: 3, vocab: 3, where: 2, day: 2, adds: 3, divider: 0, agenda: 1, compare: 3,
 };
 
 /** Share `total` minutes across slides by weight (largest remainder), at least one minute for any slide with weight. */
@@ -139,20 +141,26 @@ function substitute(text, scenario, sample) {
     .replace(/\{domain\}/g, scenario.domain);
 }
 
-function minutesWord(n) {
-  return `${n} minute${n === 1 ? "" : "s"}`;
-}
+/** The same Learn page under a different locale, query, fragment, or trailing slash is one page. */
+const urlKey = (url) => String(url || "").toLowerCase().replace(/[?#].*$/, "").replace(/\/+$/, "").replace(/\/[a-z]{2}-[a-z]{2}\//, "/");
 
 function learnLinksFor(topic, brief) {
   const links = [];
+  // What a page covers is its own summary from the Learn snapshot, one safe sentence of it. A summary that still carries
+  // markdown (a heading mark, a backtick, a link) is not prose, so it is left out.
+  const proseNote = (summary) => {
+    const sentence = slideSentences(summary, { limit: 1, maxWords: 26 })[0] || "";
+    return /[#`*[\]]|https?:/.test(sentence) ? "" : sentence;
+  };
+  const notes = new Map((topic.learnTakeaways || []).map((t) => [urlKey(t.url), proseNote(t.summary)]));
   const add = (title, url) => {
-    if (!url || !/^https:\/\/learn\.microsoft\.com\//i.test(url) || links.some((l) => l.url === url)) return;
-    links.push({ title: plainText(title) || `Microsoft Learn: ${topic.title}`, url });
+    if (!url || !/^https:\/\/learn\.microsoft\.com\//i.test(url) || links.some((l) => urlKey(l.url) === urlKey(url))) return;
+    links.push({ title: plainText(title) || `Microsoft Learn: ${topic.title}`, url, ...(notes.get(urlKey(url)) ? { note: notes.get(urlKey(url)) } : {}) });
   };
   for (const l of brief?.learn || []) add(l.title, l.url);
   for (const t of topic.learnTakeaways || []) add(t.title, t.url);
   for (const url of topic.docUrls || []) add(`Microsoft Learn: ${topic.title}`, url);
-  return links.slice(0, 4);
+  return links.slice(0, 6);
 }
 
 /** Sentences from catalog text that are safe and short enough for a slide. A sentence that names an interface label is left out. */
@@ -176,9 +184,118 @@ function pickSample(scenario, topic, index = 0) {
   return list[index % list.length];
 }
 
-function tag(prefix, name) {
-  return `${prefix}: ${name}`;
+const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** A lab title short enough for a footer: whole when it fits, else the part before the colon when that stands alone, else cut at a word. */
+function footerName(title, max = 40) {
+  const clean = String(title || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const head = clean.split(/:\s/)[0];
+  if (head.length >= 12 && head.length <= max) return head;
+  return shortName(clean, max, { tidy: true });
 }
+
+/** A lab title for a cover: whole when it fits, else what comes before a long dash (a lab named for several products), else cut at a word. */
+function coverName(title, max = 72) {
+  const clean = String(title || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const first = clean.split(/\s[\u2014\u2013]\s/)[0];
+  return first.length <= max ? first : shortName(first, max, { tidy: true });
+}
+
+/** "November 12, 2026" from an ISO date, or "" when there is none. */
+function longDate(iso) {
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : "";
+}
+
+const latestDate = (dates) => dates.filter(Boolean).sort().pop() || "";
+
+/** A sentence as a slide title: the whole sentence when it is short, its first clause when that is a claim of its own, otherwise "". */
+function claimTitle(text, max = 62) {
+  const s = plainText(text).replace(/[.!?]+$/, "");
+  if (!s) return "";
+  if (s.length <= max) return s;
+  const comma = s.search(/,\s/);
+  // A clause that opens with "On the ..." or "When ..." is the lead-in to a claim, not the claim.
+  return comma >= 24 && comma <= max && !/^(?:On|In|At|When|If|With|For|By|After|Before|Once|While|During|Because|Although|Using|From|Within|Under)\b/i.test(s) ? s.slice(0, comma) : "";
+}
+
+/** A title no longer than `max` characters: the first choice that fits, else the last. */
+function fitTitle(options, max = 66) {
+  const choices = options.filter(Boolean);
+  return choices.find((t) => t.length <= max) || choices[choices.length - 1] || "";
+}
+
+/** One line for a cover subtitle: the first sentence that is short enough, else its first clause, else the fallback. Never cut mid-phrase. */
+function oneLiner(candidates, fallback, max = 110) {
+  for (const raw of candidates) {
+    const first = (splitSentences(raw)[0] || "").replace(/[.!?]+$/, "");
+    if (!first) continue;
+    if (first.length <= max) return first;
+    const comma = first.search(/,\s/);
+    if (comma >= 30 && comma <= max) return first.slice(0, comma);
+  }
+  return fallback;
+}
+
+const accuracyCallout = (checkedOn) => {
+  const when = longDate(checkedOn);
+  return {
+    lead: "Accuracy notes:",
+    text: when ? `Validated against Microsoft Learn on ${when}; features marked Preview can change.` : "No validation date is recorded for this topic. Check Microsoft Learn before you present; features marked Preview can change.",
+  };
+};
+
+/** The row label each slide kind has in the table of minutes on the why-it-matters slide. */
+const PLAN_LABEL = {
+  title: "Why it matters and the plan", why: "Why it matters and the plan", definition: "What it is", adds: "What this adds", compare: "Same idea, different place", needToKnow: "Before you start",
+  blocks: "The building blocks", flow: "How it works", example: "See it in action", fit: "When to use it", know: "What to check first", terms: "Key terms", labCase: "The lab case",
+  demo: "Demo", quiz: "Check your understanding", next: "Takeaways and next steps", sources: "Takeaways and next steps", what: "What it is", vocab: "Words you will hear",
+  fitHub: "How the pieces fit", where: "Where you will work", day: "How the day runs",
+};
+
+/** The table of blocks and minutes: slides that share a label share a row. */
+function planRows(slides) {
+  const rows = [];
+  for (const slide of slides) {
+    const label = PLAN_LABEL[slide.kind];
+    if (!label || !(slide.minutes > 0)) continue;
+    const row = rows.find((r) => r.label === label);
+    if (row) row.minutes += slide.minutes;
+    else rows.push({ label, minutes: slide.minutes });
+  }
+  return rows;
+}
+
+/** Give every slide its eyebrow with the minutes it takes ("THE BUILDING BLOCKS · 3 MIN"). */
+function stampEyebrows(slides) {
+  for (const slide of slides) {
+    if (slide.kind === "title") continue;
+    const base = slide.eyebrowBase || slide.eyebrow;
+    slide.eyebrowBase = base;
+    slide.eyebrow = slide.minutes > 0 ? `${base} \u00b7 ${slide.minutes} MIN` : base;
+  }
+}
+
+/** The key takeaways of one topic, each a sentence the portal already holds (never a new claim). */
+function takeawaysFor({ brief, topic, featureLine }) {
+  const out = [];
+  const full = brief && !topic.thin;
+  const definition = full && brief.definition ? endWithPeriod(plainText(brief.definition)) : featureLine;
+  if (definition) out.push(definition);
+  if (full && brief.blocks?.length >= 3) out.push(`Its parts: ${listFromLabels(brief.blocks.slice(0, 5).map((b) => b.label))}.`);
+  const good = full ? brief.whenToUse?.[0] : "";
+  if (good) out.push(/:/.test(good) ? endWithPeriod(plainText(good)) : `A good fit: ${lowerFirst(endWithPeriod(plainText(good)))}`);
+  const watch = (full ? brief.whenNot?.[0] : "") || topic.limits?.[0] || "";
+  if (watch) out.push(/:/.test(watch) ? endWithPeriod(plainText(watch)) : `Watch for this: ${lowerFirst(endWithPeriod(plainText(watch)))}`);
+  return out.slice(0, 4);
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// The side-by-side slide for a lab that covers two harnesses
+// ───────────────────────────────────────────────────────────────────────────
 
 /**
  * "Same idea, different place": one side-by-side slide for a concept that both harnesses of a combined lab teach in
@@ -223,23 +340,33 @@ export function buildCompareSlide(plan, topic) {
   };
 }
 
+// ───────────────────────────────────────────────────────────────────────────
+// A topic deck
+// ───────────────────────────────────────────────────────────────────────────
+
+const STAGE_PILL = { ga: "GA", preview: "Preview", retired: "Retired", supported: "Supported", planned: "Planned", "not-supported": "Not supported", unknown: "Not confirmed" };
+const STAGE_ROLE = { ga: "do", supported: "do", preview: "preview", retired: "avoid", "not-supported": "avoid", planned: "caution", unknown: "caution" };
+
 /**
  * Build the slides of one topic deck.
  *
  * @param {object} plan   from buildTrainingPlan
  * @param {object} topic  one entry of plan.topics
- * @param {{library?: object, defined?: Set<string>, introduced?: Map<string, string>, complete?: boolean}} [options]
+ * @param {{library?: object, defined?: Set<string>, introduced?: Map<string, string>, complete?: boolean, standalone?: boolean}} [options]
  *   `defined` and `introduced` are shared across a combined deck so nothing is explained twice. A standalone deck
- *   starts with both empty.
+ *   starts with both empty. `complete` builds the topic as a part of the complete deck (no cover, no next steps or sources of
+ *   its own: the complete deck pools them); `standalone` keeps those slides for a topic deck of a lab that covers two
+ *   harnesses, which is built in lab order so it can point back to an earlier deck but is still a deck on its own.
  */
-export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), defined = new Set(), introduced = new Map(), complete = false, combined = false, pointer = "section", shownNeeds = null, compared = null } = {}) {
+export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), defined = new Set(), introduced = new Map(), complete = false, standalone = false, combined = false, pointer = "section", shownNeeds = null, compared = null } = {}) {
   const glossary = new Glossary(library, defined);
   const brief = briefFor(topic, library);
   const scenario = plan.scenario;
   const name = topic.title;
   const short = topic.short;
-  const sampleIndex = topic.order - 1;
-  const sample = pickSample(scenario, topic, sampleIndex);
+  const t28 = name.length <= 46 ? name : shortName(name, 36, { tidy: true });
+  const t22 = shortName(name, 22, { tidy: true });
+  const sample = pickSample(scenario, topic, topic.order - 1);
   const listed = new Set(brief?.terms || []);
   const slides = [];
   const total = topic.thin ? TRAINING_MINUTES.short : topic.minutes;
@@ -248,9 +375,12 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
   // comparison of an idea is shown once, on the first topic of the second harness that has it.
   const compareSlide = combined && priorConcept && !compared?.has(topic.conceptId) ? buildCompareSlide(plan, topic) : null;
   if (compareSlide) compared?.add(topic.conceptId);
+  const deckNo = Math.max(1, plan.topics.findIndex((t) => t.order === topic.order) + 1);
+  const deckCount = plan.topics.length;
+  const nextTopic = plan.topics[deckNo] || null;
 
   const add = (slide) => {
-    slides.push({ ...slide, texts: slide.texts || [] });
+    slides.push({ ...slide, topicOrder: topic.order, texts: slide.texts || [] });
     return slide;
   };
 
@@ -258,8 +388,10 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
   const levelText = topic.level ? `Level ${topic.level}` : "";
   const kindLabel = topic.isRecap ? "Refresher" : "Topic";
   const harnessTag = combined && plan.combined ? (topic.harness ? harnessShortName(topic.harness) : SHARED_NOTE) : "";
+  const full = Boolean(brief) && !topic.thin;
+  const contextLine = `In this lab you help ${scenario.audience} with ${scenario.agentName}.`;
 
-  // ── Title with the three outcomes ────────────────────────────────────────
+  // ── The cover ────────────────────────────────────────────────────────────
   const blockLabels = (brief?.blocks || []).slice(0, 4).map((b) => b.label.toLowerCase());
   const outcomes = topic.thin
     ? [`Say what ${name} is, using what Microsoft Learn says`, `Know what to check before you try it`, `Know what you will do in the hands-on lab`]
@@ -268,27 +400,27 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
         blockLabels.length >= 3 ? `Name its main parts: ${listFromLabels(blockLabels)}` : `Describe how it works from start to finish`,
         `Know when to use it, and what to check first`,
       ];
-  add({
-    kind: "title",
-    id: "title",
-    title: name,
-    eyebrow: `${topic.isRecap ? "REFRESHER" : "TRAINING"} · ${(getProduct(topic.productId)?.shortName || "").toUpperCase()}`.replace(/ · $/, ""),
-    body: { subtitle: plan.labTitle, tags: [kindLabel, levelText, harnessTag, `about ${total} minutes`].filter(Boolean), harnessIds: combined && plan.combined && topic.harness ? [topic.harness] : [], outcomesHeading: "In this session you will learn", outcomes },
-    texts: [name, plan.labTitle, ...outcomes],
-  });
+  const subtitle = oneLiner([full ? brief.definition : "", featureLine, topic.summary], `A plain-words introduction to ${name}`);
+  const pills = (full ? brief.blocks.slice(0, 5).map((b) => shortName(b.label, 22)) : [kindLabel, levelText]).filter(Boolean);
+  if (!complete || standalone) {
+    add({
+      kind: "title",
+      id: "title",
+      title: name,
+      eyebrow: `DECK ${deckNo} OF ${deckCount} \u00b7 ${total} MINUTES`,
+      body: { subtitle, tags: [...pills, harnessTag].filter(Boolean).slice(0, 6), harnessIds: combined && plan.combined && topic.harness ? [topic.harness] : [], outcomes: [], series: footerName(plan.labTitle, 64) },
+      texts: [name, subtitle],
+    });
+  }
 
-  // ── Why it matters ───────────────────────────────────────────────────────
+  // ── Why it matters, the outcomes, and the plan ───────────────────────────
   // Few new words here: the scenario is the warm-up, so a sentence that needs several explanations is left for later.
   const wordsNow = () => {
     const sim = new Glossary(library, new Set(defined));
     for (const s of slides) sim.newTerms([s.title, ...s.texts], listed);
     return sim;
   };
-  const situation = firstSentence(scenario.problem, 190);
-  const contextLine = `In this lab you help ${scenario.audience} with ${scenario.agentName}.`;
-  const calm = (...parts) => wordsNow().peek([situation, ...parts, contextLine], listed).length <= 2;
-  // A summary from the lab reads like a task ("Confirm or turn on ..."), so without a "why it matters" sentence
-  // the box lists the curated "when to use it" notes, which read fine as a short list.
+  const calm = (...parts) => wordsNow().peek([...parts, contextLine], listed).length <= 2;
   const whySentence = slideSentences(topic.whyItMatters, { limit: 4 }).find((s) => calm(s));
   const useItems = !whySentence && !topic.thin ? (brief?.whenToUse || []).map((line) => endWithPeriod(plainText(line))).filter(Boolean) : [];
   const helpsItems = [];
@@ -297,29 +429,25 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
     if (calm(item, ...helpsItems)) helpsItems.push(item);
   }
   if (!whySentence && !helpsItems.length && useItems.length) helpsItems.push(useItems[0]);
-  const helps = whySentence || helpsItems.join(" ") || describeFeature(name, topic.summary);
-  const whyBody = {
-    situationHeading: "The situation",
-    situation,
-    helpsHeading: helpsItems.length ? "Where it helps" : `How ${short} helps`,
-    helps,
-    helpsItems,
-    context: contextLine,
-  };
-  if (!topic.thin && !(combined && priorConcept)) {
-    add({ kind: "scenario", id: "why", title: tag("Why it matters", short), eyebrow: "WHY IT MATTERS", body: whyBody, texts: [situation, whyBody.helps, whyBody.context] });
+  const why = whySentence || helpsItems.join(" ") || featureLine;
+  if (!(combined && priorConcept)) {
+    add({
+      kind: "why",
+      id: "why",
+      title: fitTitle([`Why ${t28} matters, and what you will learn`, `Why ${t28} matters`]),
+      eyebrow: "WHY IT MATTERS",
+      body: { why, outcomesHeading: "By the end you can", outcomes: outcomes.map((o) => endWithPeriod(o).replace(/\.$/, "")), plan: [], total },
+      texts: [why, ...outcomes],
+    });
   }
 
   // ── What is it? ──────────────────────────────────────────────────────────
-  const pictureLeft = "A request comes in";
-  const pictureRight = "A result goes out";
   const definitionSentence = brief?.definition && !topic.thin ? endWithPeriod(brief.definition) : featureLine;
   const definitionBody = {
     sentence: definitionSentence,
     analogy: brief?.analogy && !topic.thin ? endWithPeriod(brief.analogy) : "",
     thisTopic: topic.thin || !brief?.definition ? (featureLine && featureLine !== definitionSentence ? featureLine : "") : "",
-    picture: { left: pictureLeft, middle: short, right: pictureRight },
-    pictureAlt: `Simple picture of three boxes joined by arrows: a request comes in, ${short} does its work, and a result goes out.`,
+    inLab: contextLine,
     learnOnly: topic.thin,
   };
   if (priorConcept && complete && compareSlide) {
@@ -331,28 +459,23 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
     add({
       kind: "adds",
       id: "adds",
-      title: tag("What this adds", short),
+      title: fitTitle([`${t28} adds to ${shortName(priorConcept, 26, { tidy: true })}`, `What ${t28} adds`]),
       eyebrow: "BUILDING ON",
-      body: {
-        recall: `This builds on the idea from ${priorConcept}. If you need a reminder, go back to that ${pointer}.`,
-        heading: `What ${short} adds`,
-        items: addsItems,
-      },
+      body: { recall: `This builds on the idea from ${priorConcept}. If you need a reminder, go back to that ${pointer}.`, heading: `What ${short} adds`, items: addsItems },
       texts: addsItems,
     });
   } else {
     add({
       kind: "definition",
       id: "what",
-      title: topic.thin ? tag("What it is", short) : `What is ${short}?`,
-      eyebrow: "WHAT IS IT?",
+      title: fitTitle([claimTitle(definitionSentence), `What ${t28} is, in plain words`, `What is ${t28}?`]),
+      eyebrow: "WHAT IS IT",
       body: definitionBody,
-      alt: definitionBody.pictureAlt,
-      texts: [definitionBody.sentence, definitionBody.analogy, definitionBody.thisTopic, pictureLeft, short, pictureRight],
+      texts: [definitionBody.sentence, definitionBody.analogy, definitionBody.thisTopic, contextLine],
     });
   }
 
-  // ── You will need to know ────────────────────────────────────────────────
+  // ── The ideas it builds on ───────────────────────────────────────────────
   let needItems = [];
   for (const conceptId of topic.prereqConceptIds || []) {
     if (introduced.has(conceptId) && complete) continue;
@@ -363,64 +486,64 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
     needItems.push({ head: label, text: wholeSentences(b.needToKnow, 230, 2) || b.needToKnow, conceptId });
   }
   // Keep the slide calm: no more new words than the "word to know" line can hold. The count is made as the deck stands now.
-  const wordsSoFar = () => {
-    const sim = new Glossary(library, new Set(defined));
-    for (const s of slides) sim.newTerms([s.title, ...s.texts], listed);
-    return sim;
-  };
   while (needItems.length > 1) {
     const probe = new Set([...listed, ...needItems.flatMap((i) => library.concepts[i.conceptId]?.terms || [])]);
-    if (wordsSoFar().peek(needItems.flatMap((i) => [i.head, i.text]), probe).length <= 4) break;
+    if (wordsNow().peek(needItems.flatMap((i) => [i.head, i.text]), probe).length <= 4) break;
     needItems = needItems.slice(0, -1);
   }
   if (needItems.length && !topic.thin) {
     for (const item of needItems) for (const termId of library.concepts[item.conceptId]?.terms || []) listed.add(termId);
     for (const item of needItems) shownNeeds?.add(item.conceptId);
+    const heads = needItems.map((i) => shortName(i.head, needItems.length === 1 ? 44 : 24, { tidy: true }));
     add({
       kind: "needToKnow",
       id: "need",
-      title: tag("You will need to know", short),
+      title: fitTitle([name.length <= 36 ? `${name} builds on ${listFromLabels(heads)}` : "", `Before you start: ${listFromLabels(heads)}`, `Know ${NUMBER_WORDS[needItems.length] || needItems.length} ${needItems.length === 1 ? "idea" : "ideas"} before ${t28}`]),
       eyebrow: "BEFORE YOU START",
-      body: { intro: "This builds on a few ideas. Here they are in plain words.", items: needItems },
-      texts: needItems.flatMap((i) => [i.head, i.text]),
+      body: { intro: "This builds on a few ideas. Here they are in plain words.", items: needItems, callout: topic.prereqNames.length ? { lead: "In this lab:", text: `${name} builds on ${listFromLabels(topic.prereqNames.slice(0, 3))}.` } : null },
+      texts: [...needItems.flatMap((i) => [i.head, i.text]), ...(topic.prereqNames.length ? [listFromLabels(topic.prereqNames.slice(0, 3))] : [])],
     });
   }
 
   // ── Building blocks and how it works (concept level; said once across a combined deck) ──
   const ov = (topic.id && library.featureOverrides[topic.id]) || {};
-  const showFull = Boolean(brief) && !topic.thin;
-  if (showFull && (!priorConcept || ov.blocks)) {
+  if (full && (!priorConcept || ov.blocks)) {
+    const n = brief.blocks.length;
+    const keep = brief.needToKnow ? wholeSentences(brief.needToKnow, 240, 2) : "";
     add({
       kind: "blocks",
       id: "blocks",
-      title: tag("The building blocks", short),
+      title: fitTitle([n <= 10 ? `${NUMBER_WORDS[n].replace(/^./, (c) => c.toUpperCase())} building blocks make up ${t28}` : "", `The building blocks of ${t28}`]),
       eyebrow: "THE BUILDING BLOCKS",
-      body: { nodes: brief.blocks },
+      body: { nodes: brief.blocks, callout: keep ? { lead: "Keep in mind:", text: keep } : null },
       alt: `Diagram of ${brief.blocks.length} building blocks: ${brief.blocks.map((b) => `${b.label}, ${plainText(b.plain)}`).join("; ")}`,
-      texts: brief.blocks.flatMap((b) => [b.label, b.plain]),
+      texts: [...brief.blocks.flatMap((b) => [b.label, b.plain]), keep],
     });
   }
-  if (showFull && (!priorConcept || ov.flow)) {
+  if (full && (!priorConcept || ov.flow)) {
+    const first = brief.flow[0].label;
+    const last = brief.flow[brief.flow.length - 1].label;
+    const ask = brief.askTheRoom ? plainText(brief.askTheRoom) : "";
     add({
       kind: "flow",
       id: "flow",
-      title: tag("How it works", short),
+      title: fitTitle([`From ${first} to ${last}: how ${t28} works`, `How ${t28} works, step by step`]),
       eyebrow: "HOW IT WORKS",
-      body: { steps: brief.flow },
+      body: { steps: brief.flow, callout: ask ? { lead: "Think about it:", text: ask } : null },
       alt: `Flow diagram with ${brief.flow.length} steps: ${brief.flow.map((s) => s.label).join(", then ")}.`,
-      texts: brief.flow.flatMap((s) => [s.label, s.plain]),
+      texts: [...brief.flow.flatMap((s) => [s.label, s.plain]), ask],
     });
   }
 
   // ── See it in action ─────────────────────────────────────────────────────
-  if (showFull && (!priorConcept || ov.example)) {
+  if (full && (!priorConcept || ov.example)) {
     const input = substitute(brief.example.input, scenario, sample);
     const output = substitute(brief.example.output, scenario, sample);
     const expect = slideSentences(topic.validation[0] || "", { limit: 1, maxWords: 26 })[0] || "";
     add({
       kind: "example",
       id: "example",
-      title: tag("See it in action", short),
+      title: fitTitle([`${t28} in action: a request in, a result out`, `${t22} in action: a request in, a result out`, `${t22} in action`]),
       eyebrow: "SEE IT IN ACTION",
       body: {
         inputHeading: "What starts it",
@@ -429,51 +552,103 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
         outputHeading: "What you get",
         output,
         expect: expect ? `In the lab you can check: ${lowerFirst(expect)}` : "",
+        callout: expect ? { lead: "In the lab you can check:", text: lowerFirst(expect) } : brief.sayOutLoud ? { lead: "Say it out loud:", text: plainText(brief.sayOutLoud) } : null,
       },
-      texts: [input, output, expect],
+      texts: [input, output, expect, brief.sayOutLoud || ""],
     });
   }
 
-  // ── When to use it, and when not to ──────────────────────────────────────
-  if (showFull && (!priorConcept || ov.whenToUse || ov.whenNot)) {
+  // ── Do and Avoid ─────────────────────────────────────────────────────────
+  if (full && (!priorConcept || ov.whenToUse || ov.whenNot)) {
+    const caution = topic.cautions?.[0] ? endWithPeriod(plainText(topic.cautions[0])) : "";
     add({
       kind: "fit",
       id: "fit",
-      title: tag("When to use it, and when not to", short),
-      eyebrow: "GOOD FIT, NOT A FIT",
-      body: { useHeading: "A good fit when", use: brief.whenToUse.slice(0, 4), notHeading: "Not a good fit when", not: brief.whenNot.slice(0, 4) },
-      texts: [...brief.whenToUse.slice(0, 4), ...brief.whenNot.slice(0, 4)],
+      title: fitTitle([`When ${t28} fits, and when it does not`, `When to use ${t28}, and when not to`]),
+      eyebrow: "WHEN TO USE IT",
+      body: {
+        useHeading: "Do: use it when",
+        use: brief.whenToUse.slice(0, 4),
+        notHeading: "Avoid: it is not a good fit when",
+        not: brief.whenNot.slice(0, 4),
+        callout: caution && caution.length <= 220 ? { lead: "Heads-up:", text: caution } : null,
+      },
+      texts: [...brief.whenToUse.slice(0, 4), ...brief.whenNot.slice(0, 4), caution],
     });
   }
 
-  // ── Things to know before you start ──────────────────────────────────────
+  // ── What to check first ──────────────────────────────────────────────────
   const know = [];
-  know.push({ label: "Availability", text: topic.availability.text, confirmed: topic.availability.confirmed });
+  know.push({ label: "Availability", text: topic.availability.text, confirmed: topic.availability.confirmed, pill: STAGE_PILL[topic.availability.stage] || (topic.availability.confirmed ? "From Learn" : "Not confirmed"), role: STAGE_ROLE[topic.availability.stage] || (topic.availability.confirmed ? "do" : "caution") });
   const product = getProduct(topic.productId);
-  if (product?.licenseNote) know.push({ label: "Licensing", text: wholeSentences(product.licenseNote, 200, 2) || firstSentence(product.licenseNote, 200), confirmed: !/Not confirmed in Microsoft Learn/i.test(product.licenseNote) });
-  if (topic.limits.length) know.push({ label: "Limits that matter", text: wholeSentences(topic.limits.join(" "), 230, 2), confirmed: true });
+  if (product?.licenseNote) {
+    const sure = !/Not confirmed in Microsoft Learn/i.test(product.licenseNote);
+    know.push({ label: "Licensing", text: wholeSentences(product.licenseNote, 200, 2) || firstSentence(product.licenseNote, 200), confirmed: sure, pill: sure ? "From Learn" : "Not confirmed", role: sure ? "do" : "caution" });
+  }
+  if (topic.limits.length) know.push({ label: "Limits that matter", text: wholeSentences(topic.limits.join(" "), 230, 2), confirmed: true, pill: "From Learn", role: "do" });
   const dataNote = brief?.dataNote ? endWithPeriod(brief.dataNote) : "";
-  know.push(dataNote ? { label: "Your data", text: dataNote, confirmed: true } : { label: "Your data", text: "Not confirmed in Microsoft Learn for this topic: what happens to data.", confirmed: false });
-  if (topic.prereqNames.length) know.push({ label: "Builds on", text: `${listFromLabels(topic.prereqNames.slice(0, 3))}.`, confirmed: true });
+  know.push(dataNote ? { label: "Your data", text: dataNote, confirmed: true, pill: "From Learn", role: "do" } : { label: "Your data", text: "Not confirmed in Microsoft Learn for this topic: what happens to data.", confirmed: false, pill: "Not confirmed", role: "caution" });
+  if (topic.prereqNames.length) know.push({ label: "Builds on", text: `${listFromLabels(topic.prereqNames.slice(0, 3))}.`, confirmed: true, pill: "In this lab", role: "do" });
   add({
     kind: "know",
     id: "know",
-    title: tag("Things to know before you start", short),
-    eyebrow: "BEFORE YOU START",
-    body: { items: know.slice(0, 5) },
-    texts: know.flatMap((k) => [k.label, k.text]),
+    title: fitTitle([`What to check before you try ${t28}`, `What to check before you try ${t22}`]),
+    eyebrow: "WHAT TO CHECK FIRST",
+    body: { items: know.slice(0, 5), callout: { lead: "Heads-up:", text: "Microsoft Learn is the authority. A fact marked Not confirmed needs checking before you promise it, and anything marked Preview can change." } },
+    texts: know.slice(0, 5).flatMap((k) => [k.label, k.text]),
   });
 
   // ── Key terms: filled in after every slide has been scanned ──────────────
   const termsPlaceholderIndex = slides.length;
 
+  // ── The lab case ─────────────────────────────────────────────────────────
+  const goal = toYouWill(topic.facts.whatYouAreDoing && isConceptSentence(plainText(topic.facts.whatYouAreDoing)) ? topic.facts.whatYouAreDoing : topic.summary);
+  const labTime = topic.handsOnMinutes ? `about ${minutesWord(topic.handsOnMinutes)}` : "about the time shown in the lab guide";
+  const situation = firstSentence(scenario.problem, 200);
+  // The fictional case is the same for every topic: a complete deck tells it once, with the first topic.
+  if (!complete || standalone || plan.topics.indexOf(topic) <= 0) add({
+    kind: "labCase",
+    id: "case",
+    title: fitTitle([`The lab case: ${scenario.agentName}`, "The lab case"]),
+    eyebrow: "THE LAB CASE (FICTIONAL)",
+    body: {
+      cards: [
+        { heading: "The situation", text: situation, tone: "highlight" },
+        { heading: "What you will build", text: scenario.outcome ? endWithPeriod(scenario.outcome) : `${scenario.agentName} for ${scenario.audience}, built one topic at a time.`, tone: "accent" },
+        { heading: "Questions it should answer", items: scenario.sampleQuestions.slice(0, 3).map((q) => `\u201c${q.replace(/^["\u201c]|["\u201d]$/g, "")}\u201d`), quote: true, tone: "do" },
+      ],
+      callout: { lead: "Your hands-on lab:", text: `${topic.stepLabel}: ${name}, ${labTime}.` },
+    },
+    texts: [situation, scenario.outcome || "", ...scenario.sampleQuestions.slice(0, 3)],
+  });
+
+  // ── The demo ─────────────────────────────────────────────────────────────
+  if (full && brief.demo && !priorConcept) {
+    const steps = plainText(brief.demo)
+      .split(/(?<=[.!?])\s+|,\s+then\s+/i)
+      .map((s) => endWithPeriod(upperFirstLocal(s.trim())))
+      .filter((s) => s.length > 8)
+      .slice(0, 3);
+    if (steps.length < 2) steps.push("Ask the sample question on the right and read the answer aloud.");
+    const expected = slideSentences(topic.validation[0] || "", { limit: 1, maxWords: 26 });
+    add({
+      kind: "demo",
+      id: "demo",
+      title: fitTitle([claimTitle(lowerFirst(steps[0]), 56) ? `Demo: ${claimTitle(lowerFirst(steps[0]), 56)}` : "", `Live demo: ${t28} on a real question`]),
+      eyebrow: "DEMO",
+      partTag: { text: "Live demo", role: "live" },
+      body: { steps, promptHeading: "Demo prompt (fictional)", prompt: sample, expectedHeading: "What to point out", expected, callout: { lead: "Demo rule:", text: "Say each step before you do it, and do not change any settings while you show it." } },
+      texts: [...steps, sample, ...expected],
+    });
+  }
+
   // ── Check your understanding ─────────────────────────────────────────────
-  if (showFull && (!priorConcept || ov.quiz)) {
+  if (full && (!priorConcept || ov.quiz)) {
     const questions = brief.quiz.slice(0, 4);
     add({
       kind: "quiz",
       id: "quiz",
-      title: tag("Check your understanding", short),
+      title: complete ? `Check your understanding: ${t28}` : "Check your understanding",
       eyebrow: "CHECK YOUR UNDERSTANDING",
       body: { questions: questions.map((q) => ({ q: q.q, options: q.options })) },
       // A combined deck pools every topic's questions, with their answers, into one check, so those slides keep them.
@@ -482,26 +657,36 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
     });
   }
 
-  // ── What you will do in the hands-on lab ─────────────────────────────────
-  const goal = toYouWill(topic.facts.whatYouAreDoing && isConceptSentence(plainText(topic.facts.whatYouAreDoing)) ? topic.facts.whatYouAreDoing : topic.summary);
-  const labTime = topic.handsOnMinutes ? `about ${minutesWord(topic.handsOnMinutes)}` : "about the time shown in the lab guide";
-  add({
-    kind: "labPreview",
-    id: "lab",
-    title: tag("Your hands-on lab", short),
-    eyebrow: "WHAT YOU WILL DO NEXT",
-    body: {
-      moduleLabel: `${topic.stepLabel}: ${name}`,
-      time: topic.isRecap ? `A short refresher, ${labTime}` : `Hands-on time: ${labTime}`,
-      outcome: goal,
-      note: "The lab guide gives you the steps. Today is only about the ideas.",
-    },
-    texts: [name, goal],
-  });
-
-  // ── Learn more ───────────────────────────────────────────────────────────
+  // ── Key takeaways and the next steps ─────────────────────────────────────
   const links = learnLinksFor(topic, brief);
-  add({ kind: "learn", id: "learn", title: tag("Learn more", short), eyebrow: "LEARN MORE", body: { links, intro: "These Microsoft Learn pages are the source for this session." }, texts: [] });
+  const takeaways = takeawaysFor({ brief, topic, featureLine });
+  if (!complete || standalone) {
+    add({
+      kind: "next",
+      id: "next",
+      title: fitTitle([`Key takeaways, and your next step: ${topic.stepLabel}`, "Key takeaways and next steps"]),
+      eyebrow: "KEY TAKEAWAYS AND NEXT STEPS",
+      body: {
+        takeawaysHeading: "Key takeaways",
+        takeaways,
+        nextHeading: "Next steps",
+        next: [
+          { label: topic.isRecap ? "A short refresher in the lab" : "Your hands-on lab", title: `${topic.stepLabel}: ${name}`, time: labTime, text: goal },
+          ...(nextTopic ? [{ label: "Next training deck", title: nextTopic.title, time: `about ${minutesWord(nextTopic.minutes)}`, text: "" }] : []),
+        ],
+      },
+      texts: [...takeaways, name, goal],
+    });
+    // ── Sources and the accuracy note ──────────────────────────────────────
+    add({
+      kind: "sources",
+      id: "sources",
+      title: `Sources and accuracy notes: ${t28}`,
+      eyebrow: "SOURCES",
+      body: { links, checkedOn: longDate(topic.checkedOn), callout: accuracyCallout(topic.checkedOn) },
+      texts: [],
+    });
+  }
 
   // ── Words to know: strips on the slides, then the glossary slide ────────
   for (const slide of slides) {
@@ -510,34 +695,40 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
     slide.words = glossary.newTerms(scan, listed);
   }
   const glossaryIds = [...glossary.order];
-  if (glossaryIds.length) {
-    const chunks = [];
-    for (let i = 0; i < glossaryIds.length && chunks.length < 2; i += 6) chunks.push(glossaryIds.slice(i, i + 6));
-    const termSlides = chunks.map((chunk, i) => ({
-      kind: "terms",
-      id: `terms${i + 1}`,
-      title: tag(`Key terms${chunks.length > 1 ? ` (${i + 1} of ${chunks.length})` : ""}`, short),
-      eyebrow: "KEY TERMS",
-      body: { items: chunk.map((id) => ({ term: library.terms[id].term, plain: library.terms[id].plain })) },
-      words: [],
-      texts: [],
-    }));
+  if (glossaryIds.length >= 3) {
+    const chunks = glossaryIds.length <= 6 ? [glossaryIds] : chunk(glossaryIds.slice(0, 12), Math.ceil(Math.min(glossaryIds.length, 12) / 2));
+    const termSlides = chunks.map((chunk, i) => {
+      const count = NUMBER_WORDS[chunk.length] ? NUMBER_WORDS[chunk.length].replace(/^./, (c) => c.toUpperCase()) : chunk.length;
+      const part = chunks.length > 1 ? ` (${i + 1} of ${chunks.length})` : "";
+      return {
+        kind: "terms",
+        id: `terms${i + 1}`,
+        title: fitTitle([`${count} words you will hear in ${t28}${part}`, `${count} words you will hear in this topic${part}`]),
+        eyebrow: "KEY TERMS",
+        body: { items: chunk.map((id) => ({ term: library.terms[id].term, plain: library.terms[id].plain })) },
+        words: [],
+        texts: [],
+      };
+    });
     slides.splice(termsPlaceholderIndex, 0, ...termSlides);
   }
 
-  // ── Minutes and speaker notes ────────────────────────────────────────────
+  // ── Minutes, the plan table, and speaker notes ───────────────────────────
   const minutes = allocateMinutes(slides.map((s) => s.kind), total);
   slides.forEach((slide, i) => {
     slide.minutes = minutes[i];
   });
+  const planned = planRows(slides);
+  const whySlide = slides.find((s) => s.kind === "why");
+  if (whySlide) whySlide.body = { ...whySlide.body, plan: planned, total: planned.reduce((sum, r) => sum + r.minutes, 0) };
+  stampEyebrows(slides);
   const ctx = { plan, topic, brief, scenario, sample, short, name, total, library, links, outcomes, needItems, know, complete, priorConcept, featureLine, goal, labTime, glossaryIds };
-  slides.forEach((slide, i) => {
+  slides.forEach((slide) => {
     // The glossary slides read definitions aloud; their notes are not scanned for more words to explain.
-    const noGloss = slide.kind === "terms";
-    const lines = notesFor(slide, ctx, i, slides.length);
-    slide.notes = noGloss ? lines : glossary.glossNotes(lines, listed);
+    const lines = topicNotes(slide, ctx);
+    slide.notes = slide.kind === "terms" ? lines : glossary.glossNotes(lines, listed);
   });
-  if (topic.presenterNotes.length) {
+  if (topic.presenterNotes.length && slides.length) {
     slides[0].notes = [`REVIEW FIRST: ${topic.presenterNotes[0]}`, ...topic.presenterNotes.slice(1).map((n) => `PRESENTER NOTE: ${n}`), ...slides[0].notes];
   }
 
@@ -556,124 +747,16 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
     conceptId: topic.conceptId,
     slides,
     termsDefined: [...glossary.order],
+    paletteId: pickDeckPalette(topic.conceptId || topic.id || topic.title),
+    footerContext: `Deck ${deckNo} of ${deckCount} \u00b7 ${t28} \u00b7 Examples are fictional`,
+    takeaway: takeaways[0] || "",
+    checkedOn: topic.checkedOn || "",
+    links,
     alt: `Training deck for ${name}`,
   };
 }
 
-function notesFor(slide, c, index, count) {
-  const { topic, brief, scenario, short, name, links } = c;
-  const t = `TIME: about ${minutesWord(slide.minutes)}.`;
-  const lines = [t];
-  const say = (text) => lines.push(`SAY: ${text}`);
-  const ask = (text) => lines.push(`ASK THE ROOM: ${text}`);
-  switch (slide.kind) {
-    case "compare": {
-      const [first, second] = slide.body.columns;
-      say(`${slide.body.intro} We covered ${slide.body.concept} in the ${first.name} part. Now look at the ${second.name} side by side.`);
-      for (const col of slide.body.columns) say(`${col.name}: it is called "${col.term}". ${col.summary}${col.where ? ` Where to find it: ${col.where}` : ""} Availability: ${col.availability}.`);
-      for (const source of slide.sources || []) lines.push(`SOURCE: ${source.title}, ${source.url}`);
-      if (slide.checkedOn) lines.push(`SOURCE CHECKED: ${slide.checkedOn}, against Microsoft Learn.`);
-      if (slide.uncertainNote) lines.push(`PRESENTER CHECK: ${slide.uncertainNote} If someone asks, say Microsoft Learn does not confirm it, and do not guess.`);
-      ask(`What stays the same between the two? What would you have to relearn?`);
-      break;
-    }
-    case "title":
-      say(`Welcome, everyone. In this short session we look at ${name}. You do not need any background. We start at the beginning and use everyday words.`);
-      say(`By the end you will be able to do three things. ${c.outcomes.map((o, i) => `${["First", "Second", "Third"][i]}, ${lowerFirst(o)}.`).join(" ")}`);
-      say("This is a talk before the hands-on lab, so there is nothing to click today. You will do the steps later, with the lab guide in front of you.");
-      ask("Has anyone used something like this before? A show of hands is fine.");
-      lines.push(`TOTAL: this deck takes about ${minutesWord(c.total)}. Each slide shows its own time in these notes.`);
-      break;
-    case "scenario":
-      say(`Let me start with a real situation from this lab. ${slide.body.situation}`);
-      say(`Here is why ${short} matters. ${slide.body.helps}`);
-      say(slide.body.context);
-      if (brief?.sayOutLoud) lines.push(`EXAMPLE TO SAY OUT LOUD: ${brief.sayOutLoud}`);
-      ask(brief?.askTheRoom || `Where do people in your own team lose time on something like this?`);
-      break;
-    case "definition":
-      say(slide.body.sentence || c.featureLine);
-      if (slide.body.analogy) say(slide.body.analogy);
-      if (slide.body.thisTopic) say(`In this topic, that means: ${slide.body.thisTopic}`);
-      say(`Look at the picture. A request comes in on the left. ${short} does its work in the middle. A result goes out on the right.`);
-      lines.push("TIP: Say the one-sentence definition twice, slowly. Everything later builds on it.");
-      ask(`In your own words, what does ${short} do? Take one or two answers.`);
-      if (topic.thin) lines.push("SOURCE: This slide follows Microsoft Learn. Read the Learn page before you present, because nobody has reviewed this topic by hand.");
-      break;
-    case "adds":
-      say(slide.body.recall);
-      say(`Here is what is new in this topic. ${slide.body.items.join(" ")}`);
-      ask("What would you reuse from the earlier section, and what is new here?");
-      break;
-    case "needToKnow":
-      say("Some people skip the earlier levels, so here are the ideas this topic builds on. Keep it short: one or two sentences each.");
-      for (const item of slide.body.items) say(`${item.head}: ${item.text}`);
-      ask("Which of these is new to you? It is fine if all of them are.");
-      break;
-    case "blocks":
-      say(`There are ${slide.body.nodes.length} parts. Walk the diagram from left to right.`);
-      for (const n of slide.body.nodes) say(`${n.label}: ${plainText(n.plain)}`);
-      ask("Which of these parts do you already know from another tool you use?");
-      break;
-    case "flow":
-      say("This is what happens when it runs. Tell it like a short story, one step at a time.");
-      slide.body.steps.forEach((s, i) => say(`Step ${i + 1}, ${s.label}: ${plainText(s.plain)}`));
-      ask("At which step could something go wrong? There is no wrong answer.");
-      break;
-    case "example": {
-      const input = plainText(slide.body.input).replace(/^["“]|["”]$/g, "");
-      const lead = slide.body.inputIsQuestion ? `Someone asks, "${input}"` : `Picture this. ${endWithPeriod(input)}`;
-      lines.push(`EXAMPLE TO SAY OUT LOUD: ${lead} Here is what happens. ${endWithPeriod(plainText(slide.body.output))}`);
-      if (brief?.demo) lines.push(`DEMO IF THERE IS TIME: ${brief.demo}`);
-      else lines.push("DEMO IF THERE IS TIME: Show a finished example on screen, without changing any settings.");
-      if (slide.body.expect) say(`When you do the lab, you will check this yourself. ${slide.body.expect}`);
-      ask("What would you ask it first if you were in this scenario?");
-      break;
-    }
-    case "fit":
-      say("Be honest about limits. Knowing when not to use something saves a lot of time.");
-      say(`A good fit: ${slide.body.use.map(plainText).join(" ")}`);
-      say(`Not a good fit: ${slide.body.not.map(plainText).join(" ")}`);
-      ask("Think of one task in your work. Is it a good fit or not? Why?");
-      break;
-    case "know":
-      say("These are the facts to check before you start. I will say plainly where Microsoft Learn does not tell us.");
-      for (const item of slide.body.items) {
-        if (item.confirmed) say(`${item.label}: ${item.text}`);
-        else lines.push(`PRESENTER CHECK: ${item.label}: ${item.text} If someone asks, say you will confirm it on Microsoft Learn and tell them after the session. Do not guess.`);
-      }
-      for (const l of links.slice(0, 2)) lines.push(`SOURCE: ${l.title}, ${l.url}`);
-      ask("Is there anything here your organization would need to check before you start?");
-      break;
-    case "terms":
-      say("Here are the words from this session in one place. Read each one aloud and ask whether it makes sense.");
-      for (const item of slide.body.items) say(`${item.term}: ${item.plain}.`);
-      ask("Which word was new to you today?");
-      break;
-    case "quiz":
-      say("These questions are for the room. Read each one aloud, give people a moment, and then share the answer below. There are no grades.");
-      (brief?.quiz || []).slice(0, 4).forEach((q, i) => {
-        lines.push(`ANSWER ${i + 1}: ${["A", "B", "C", "D"][q.answer]}, ${endWithPeriod(plainText(q.options[q.answer]).replace(/[.]+$/, ""))} ${plainText(q.why)}`);
-      });
-      ask("Which question was the hardest? Why?");
-      break;
-    case "labPreview":
-      say(`After this session you will do ${short} yourself in the hands-on lab. ${slide.body.time}.`);
-      say(slide.body.outcome);
-      say("The lab guide has every step, so you do not need to remember anything from today. The ideas are what matter.");
-      ask("What would make the hands-on lab easier for you? Write down any questions to bring with you.");
-      break;
-    case "learn":
-      say("These pages are the official source. If something changes, Microsoft Learn is right and this deck is not.");
-      for (const l of links) lines.push(`SOURCE: ${l.title}, ${l.url}`);
-      say("Thank you. Questions before we move on?");
-      break;
-    default:
-      break;
-  }
-  if (index === count - 1 && !["learn"].includes(slide.kind)) lines.push("CLOSE: Thank the group and move to the next part.");
-  return lines;
-}
+const upperFirstLocal = (text) => (text ? text[0].toUpperCase() + text.slice(1) : text);
 
 // ───────────────────────────────────────────────────────────────────────────
 // Foundations decks
@@ -695,25 +778,38 @@ export function buildFoundationsDeck(plan, foundation, { library = loadTrainingL
   const thin = !brief || brief.thin;
   const vocabIds = (brief?.vocabulary || []).filter((id) => library.terms[id]);
   const listed = new Set(vocabIds);
+  const checkedOn = latestDate(topics.map((t) => t.checkedOn));
+  const productPalette = pickDeckPalette(foundation.productId);
 
   const outcomes = [`Say what ${name} is and who uses it`, thin ? "Know the few words you will hear in this lab" : "Name its main building blocks and how they fit together", "Know where you will work and how the day runs"];
-  slides.push({
-    kind: "title",
-    id: "title",
-    title: `Foundations: ${short}`,
-    eyebrow: "TRAINING · START HERE",
-    body: { subtitle: plan.labTitle, tags: ["Foundations", `about ${total} minutes`], outcomesHeading: "In this session you will learn", outcomes },
-    texts: [short, plan.labTitle, ...outcomes],
-  });
-
   const whatItIs = brief?.whatItIs ? endWithPeriod(brief.whatItIs) : endWithPeriod(plainText(product?.summary || ""));
   const whoUses = brief?.whoUses ? endWithPeriod(brief.whoUses) : "";
+  if (!complete) {
+    slides.push({
+      kind: "title",
+      id: "title",
+      title: `Foundations: ${short}`,
+      eyebrow: `FOUNDATIONS \u00b7 ${total} MINUTES`,
+      body: { subtitle: oneLiner([whatItIs, product?.summary || ""], `A plain-words introduction to ${name}`), tags: ["Start here", `${topics.length} topic${topics.length === 1 ? "" : "s"}`], outcomes: [], series: footerName(plan.labTitle, 64) },
+      texts: [short, whatItIs],
+    });
+  }
+  const why = whoUses || whatItIs || `${name} is the product this lab is about.`;
   slides.push({
-    kind: "what",
+    kind: "why",
+    id: "why",
+    title: fitTitle([`Why ${shortName(short, 28)} matters, and what you will learn`, `Why ${shortName(short, 28)} matters`]),
+    eyebrow: "WHY IT MATTERS",
+    body: { why, outcomesHeading: "By the end you can", outcomes: outcomes.map((o) => o.replace(/\.$/, "")), plan: [], total },
+    texts: [why, ...outcomes],
+  });
+
+  slides.push({
+    kind: "definition",
     id: "what",
-    title: `What is ${short}?`,
-    eyebrow: "WHAT IS IT?",
-    body: { sentence: whatItIs, whoHeading: "Who uses it", who: whoUses },
+    title: fitTitle([claimTitle(whatItIs), `What ${shortName(short, 28)} is, in plain words`]),
+    eyebrow: "WHAT IS IT",
+    body: { sentence: whatItIs, analogy: "", thisTopic: "", inLab: whoUses, inLabHeading: "Who uses it" },
     texts: [whatItIs, whoUses],
   });
 
@@ -723,7 +819,7 @@ export function buildFoundationsDeck(plan, foundation, { library = loadTrainingL
     slides.push({
       kind: "vocab",
       id: "vocab1",
-      title: `Words you will hear today: ${short}`,
+      title: fitTitle([`${NUMBER_WORDS[chunk.length]?.replace(/^./, (c) => c.toUpperCase()) || chunk.length} words you will hear today: ${shortName(short, 26, { tidy: true })}`, `${NUMBER_WORDS[chunk.length]?.replace(/^./, (c) => c.toUpperCase()) || chunk.length} words you will hear today`]),
       eyebrow: "SHARED VOCABULARY",
       body: { items: chunk.map((id) => ({ term: library.terms[id].term, plain: library.terms[id].plain })) },
       words: [],
@@ -733,12 +829,13 @@ export function buildFoundationsDeck(plan, foundation, { library = loadTrainingL
   }
 
   if (brief && !thin) {
+    const n = brief.blocks.length;
     slides.push({
       kind: "blocks",
       id: "blocks",
-      title: `The main building blocks of ${short}`,
+      title: fitTitle([n <= 10 ? `${NUMBER_WORDS[n].replace(/^./, (c) => c.toUpperCase())} building blocks make up ${shortName(short, 26)}` : "", `The main building blocks of ${shortName(short, 26)}`]),
       eyebrow: "THE BUILDING BLOCKS",
-      body: { nodes: brief.blocks },
+      body: { nodes: brief.blocks, callout: null },
       alt: `Diagram of ${brief.blocks.length} building blocks of ${short}: ${brief.blocks.map((b) => `${b.label}, ${plainText(b.plain)}`).join("; ")}`,
       texts: brief.blocks.flatMap((b) => [b.label, b.plain]),
     });
@@ -746,7 +843,7 @@ export function buildFoundationsDeck(plan, foundation, { library = loadTrainingL
       slides.push({
         kind: "fitHub",
         id: "fit",
-        title: `How the pieces fit together: ${short}`,
+        title: `How the pieces fit around ${brief.fit.center.label}`,
         eyebrow: "HOW IT FITS TOGETHER",
         body: { center: brief.fit.center, around: brief.fit.around },
         alt: `Hub diagram: ${brief.fit.center.label} in the middle, connected to ${brief.fit.around.map((a) => a.label).join(", ")}.`,
@@ -766,7 +863,7 @@ export function buildFoundationsDeck(plan, foundation, { library = loadTrainingL
     slides.push({
       kind: "where",
       id: "where",
-      title: `Where you will work: ${short}`,
+      title: where ? fitTitle([claimTitle(where), `Where you will work in ${shortName(short, 26)}`]) : `Where you will work in ${shortName(short, 26)}`,
       eyebrow: "WHERE YOU WILL WORK",
       body: { sentence: where, harness: harnessLine, harnessIds: plan.combined && foundation.productId === "copilot-studio" ? plan.combined.order : plan.harness && harnessLine ? [plan.harness] : [], note: "You will not need to remember where things are. The lab guide shows you." },
       texts: [where, harnessLine],
@@ -778,7 +875,7 @@ export function buildFoundationsDeck(plan, foundation, { library = loadTrainingL
     slides.push({
       kind: "day",
       id: "day",
-      title: `How the day is organized: ${short}`,
+      title: `How the day runs: ${rows.length} ${rows.length === 1 ? "topic" : "topics"}, training first`,
       eyebrow: "HOW THE DAY RUNS",
       body: {
         intro: "First the training, with no clicking. Then the hands-on lab.",
@@ -790,8 +887,31 @@ export function buildFoundationsDeck(plan, foundation, { library = loadTrainingL
     });
   }
 
-  const links = (brief?.learn || []).slice(0, 4);
-  slides.push({ kind: "learn", id: "learn", title: `Learn more: ${short}`, eyebrow: "LEARN MORE", body: { links, intro: "These Microsoft Learn pages are the source for this session." }, texts: [] });
+  const links = (brief?.learn || []).slice(0, 6);
+  if (!complete) {
+    const first = topics[0];
+    slides.push({
+      kind: "next",
+      id: "next",
+      title: "Key takeaways, and your first topic",
+      eyebrow: "KEY TAKEAWAYS AND NEXT STEPS",
+      body: {
+        takeawaysHeading: "Key takeaways",
+        takeaways: [whatItIs, ...(brief && !thin ? [`Its main parts: ${listFromLabels(brief.blocks.slice(0, 5).map((b) => b.label))}.`] : []), ...(whoUses ? [whoUses] : []), ...(where ? [where] : [])].filter(Boolean).slice(0, 4),
+        nextHeading: "Next steps",
+        next: first ? [{ label: "Next training deck", title: `${first.stepLabel}: ${first.title}`, time: `about ${minutesWord(first.minutes)}`, text: "" }] : [{ label: "Next", title: "The first topic", time: "", text: "" }],
+      },
+      texts: [whatItIs, whoUses, where],
+    });
+    slides.push({
+      kind: "sources",
+      id: "sources",
+      title: `Sources and accuracy notes: ${shortName(short, 26)}`,
+      eyebrow: "SOURCES",
+      body: { links, checkedOn: longDate(checkedOn), callout: accuracyCallout(checkedOn) },
+      texts: [],
+    });
+  }
 
   for (const slide of slides) {
     if (slide.kind === "vocab") {
@@ -805,78 +925,195 @@ export function buildFoundationsDeck(plan, foundation, { library = loadTrainingL
   slides.forEach((slide, i) => {
     slide.minutes = minutes[i];
   });
+  const planned = planRows(slides);
+  const whySlide = slides.find((s) => s.kind === "why");
+  if (whySlide) whySlide.body = { ...whySlide.body, plan: planned, total: planned.reduce((sum, r) => sum + r.minutes, 0) };
+  stampEyebrows(slides);
   const ctx = { plan, foundation, brief, short, name, total, links, topics, thin };
   slides.forEach((slide, i) => {
-    slide.notes = glossary.glossNotes(foundationNotes(slide, ctx, i, slides.length), listed);
+    slide.notes = glossary.glossNotes(foundationNotes(slide, ctx), listed);
   });
   if (thin) {
-    slides[0].notes = [
-      `REVIEW FIRST: ${brief?.thinNote || "Microsoft Learn does not give enough to build a full foundations deck for this product, so this one is short on purpose. Read the Learn pages before you present, and do not add details Learn does not state."}`,
-      ...slides[0].notes,
-    ];
+    const note = `REVIEW FIRST: ${brief?.thinNote || "Microsoft Learn does not give enough to build a full foundations deck for this product, so this one is short on purpose. Read the Learn pages before you present, and do not add details Learn does not state."}`;
+    if (slides.length) slides[0].notes = [note, ...slides[0].notes];
   }
 
-  return { kind: "foundations", productId: foundation.productId, title: `Foundations: ${short}`, short, minutes: total, thin, unreviewed: thin, slides, termsDefined: [...glossary.order] };
+  return {
+    kind: "foundations",
+    productId: foundation.productId,
+    title: `Foundations: ${short}`,
+    short,
+    minutes: total,
+    thin,
+    unreviewed: thin,
+    slides,
+    termsDefined: [...glossary.order],
+    paletteId: productPalette,
+    footerContext: `Foundations \u00b7 ${shortName(short, 30)} \u00b7 Examples are fictional`,
+    checkedOn,
+    links,
+  };
 }
 
-function foundationNotes(slide, c, index, count) {
-  const { brief, short, name, links, plan } = c;
-  const lines = [`TIME: about ${minutesWord(slide.minutes)}.`];
-  const say = (text) => lines.push(`SAY: ${text}`);
-  const ask = (text) => lines.push(`ASK THE ROOM: ${text}`);
-  switch (slide.kind) {
-    case "title":
-      say(`Welcome. Before we look at any single topic, this short session sets the scene for ${name}. You do not need any background.`);
-      say(`By the end you will know what ${short} is, the main parts and words, and how today is organized.`);
-      if (brief?.sayOutLoud) lines.push(`EXAMPLE TO SAY OUT LOUD: ${brief.sayOutLoud}`);
-      ask(brief?.askTheRoom || `Who has seen ${short} before, even once?`);
-      break;
-    case "what":
-      say(slide.body.sentence);
-      if (slide.body.who) say(`Who uses it: ${slide.body.who}`);
-      ask("Where could something like this help in your own work?");
-      break;
-    case "blocks":
-      say(`${short} is made of ${slide.body.nodes.length} main parts. Walk through them from left to right.`);
-      for (const n of slide.body.nodes) say(`${n.label}: ${plainText(n.plain)}`);
-      ask("Which of these parts sounds most useful to you?");
-      break;
-    case "fitHub":
-      say(`${slide.body.center.label} is in the middle: ${plainText(slide.body.center.plain)} Everything else connects to it.`);
-      for (const a of slide.body.around) say(`${a.label}: ${plainText(a.plain)}`);
-      ask("If one of these parts were missing, what could not happen?");
-      break;
-    case "vocab":
-      say("These are the words you will hear all day. You do not need to memorize them. Come back to this slide whenever a word is new.");
-      for (const item of slide.body.items) say(`${item.term}: ${item.plain}.`);
-      ask("Which of these words have you heard before? Which are new?");
-      break;
-    case "where":
-      say(slide.body.sentence || "Your lab guide shows you exactly where to work.");
-      if (slide.body.harness) say(slide.body.harness);
-      lines.push("TIP: Do not describe screens or menus from memory. Products change often, and the lab guide is always current.");
-      break;
-    case "day":
-      say("Here is how the day runs. First we go through the ideas with no clicking. Then you do the hands-on lab.");
-      for (const r of slide.body.rows) say(`${r.label}: about ${r.training} minutes of training, then about ${r.handsOn ?? "?"} minutes hands-on.`);
-      say(`In total: about ${slide.body.totals.training} minutes of training and about ${slide.body.totals.handsOn} minutes hands-on.`);
-      ask("Does the schedule work for everyone? Do we need a break after the training?");
-      break;
-    case "learn":
-      say("These pages are the official source. If something here is out of date, trust Microsoft Learn.");
-      for (const l of links) lines.push(`SOURCE: ${l.title}, ${l.url}`);
-      break;
-    default:
-      break;
+function foundationNotes(slide, c) {
+  const { short, name } = c;
+  const minutes = slide.minutes || 0;
+  const sayOut = c.brief?.sayOutLoud ? endWithPeriod(plainText(c.brief.sayOutLoud)) : "";
+  if (slide.kind === "title") {
+    return composeNotes({
+      point: `Before any single topic, this short session sets the scene for ${name}`,
+      minutes,
+      say: [`Welcome. You do not need any background. We start with what ${short} is and who uses it.`, `By the end you will know what ${short} is, the main parts and words, and how today is organized.`, "After this, each topic gets its own short training, and then you do the hands-on lab."],
+      example: sayOut || `Think of ${short} as the place where the team in this lab does its work.`,
+      question: ["Do I need to have used it before?", "No. This session is for people who have never opened it."],
+      demo: "Nothing to demo. Show the cover and ask who has seen it before, even once.",
+    });
   }
-  if (index === count - 1 && slide.kind !== "learn") lines.push("CLOSE: Move on to the first topic.");
-  void plan;
-  return lines;
+  return foundationBodyNotes(slide, c);
+}
+
+function foundationBodyNotes(slide, c) {
+  const { brief, short, name, links } = c;
+  const minutes = slide.minutes || 0;
+  const b = slide.body || {};
+  const sayOut = brief?.sayOutLoud ? endWithPeriod(plainText(brief.sayOutLoud)) : "";
+  const ask = brief?.askTheRoom ? plainText(brief.askTheRoom) : "";
+  switch (slide.kind) {
+    case "why":
+      return composeNotes({
+        point: `Start with the reason: ${b.why ? endWithPeriod(plainText(b.why)).replace(/\.$/, "") : `${name} is where this lab happens`}`,
+        minutes,
+        say: [`Say why this matters before anything else. ${b.why || ""}`, `On the left are the three things you should be able to do: ${(b.outcomes || []).map((o) => lowerFirst(o)).join("; ")}.`, `On the right is the plan with the minutes for each block. The total is ${b.total} minutes.`],
+        example: sayOut,
+        question: ["Do I need to memorize all of this?", "No. The lab guide has every step, and this session is about ideas and words."],
+        demo: "Nothing to demo. Point at the table so people know how the time is used.",
+      });
+    case "definition":
+      return composeNotes({
+        point: b.sentence ? endWithPeriod(plainText(b.sentence)).replace(/\.$/, "") : `Say what ${short} is`,
+        minutes,
+        say: [`Say it slowly. ${b.sentence || ""}`, b.inLab ? `${b.inLabHeading || "In this lab"}: ${b.inLab}` : "", "Pause and let people read before you move on."].filter(Boolean),
+        example: sayOut,
+        question: ["Where could this help in my own work?", ask || "Think of one task that repeats every week, and ask whether it could be done here."],
+        demo: "Nothing to demo yet. Keep the definition on screen.",
+      });
+    case "blocks":
+      return composeNotes({
+        point: `${short} has ${(b.nodes || []).length} main parts: ${(b.nodes || []).map((n) => n.label).join(", ")}`,
+        minutes,
+        say: [`Walk the cards from left to right. There are ${(b.nodes || []).length} parts.`, ...(b.nodes || []).map((n) => `${n.label}: ${plainText(n.plain)}`)],
+        example: sayOut,
+        question: ["Which part is most useful to start with?", "Ask the room. Any answer is fine, and the topics that follow take the parts one at a time."],
+        demo: "Nothing to demo. Keep the cards on screen.",
+      });
+    case "fitHub":
+      return composeNotes({
+        point: `${b.center?.label} is in the middle, and everything else connects to it`,
+        minutes,
+        say: [`${b.center?.label} is in the middle: ${plainText(b.center?.plain || "")}`, ...(b.around || []).map((a) => `${a.label}: ${plainText(a.plain)}`)],
+        example: sayOut,
+        question: ["What if one of these parts is missing?", "Ask the room what could not happen without it. That is the best way to see why each part is there."],
+        demo: "Nothing to demo. Trace one connection with your finger on the screen.",
+      });
+    case "vocab":
+      return composeNotes({
+        point: "These are the words you will hear all day, and nobody needs to memorize them",
+        minutes,
+        say: ["Read each word aloud and ask whether it makes sense.", ...(b.items || []).map((i) => `${i.term}: ${i.plain}.`)],
+        example: sayOut,
+        question: ["Do I need to remember these?", "No. Come back to this slide whenever a word is new."],
+        demo: "Nothing to demo. Leave the slide up while people read.",
+      });
+    case "where":
+      return composeNotes({
+        point: "Do not describe screens from memory: the lab guide shows where to work",
+        minutes,
+        say: [b.sentence || "Your lab guide shows you exactly where to work.", b.harness || "", "Products change often, so the lab guide is always more current than any slide."].filter(Boolean),
+        example: sayOut,
+        question: ["Where do I find things?", "The lab guide shows you, step by step, with the current screens."],
+        demo: "Nothing to demo. If people ask about a screen, point them to the lab guide.",
+      });
+    case "day":
+      return composeNotes({
+        point: "First the training with no clicking, then the hands-on lab",
+        minutes,
+        say: ["Here is how the day runs. First we go through the ideas, then you do the lab.", ...(b.rows || []).map((r) => `${r.label}: about ${r.training} minutes of training, then about ${r.handsOn ?? "?"} minutes hands-on.`), `In total: about ${b.totals?.training} minutes of training and about ${b.totals?.handsOn} minutes hands-on.`],
+        example: "",
+        question: ["Do we need a break after the training?", "Decide now, so the schedule works for everyone."],
+        demo: "Nothing to demo. Check the schedule with the room.",
+      });
+    case "next":
+      return composeNotes({
+        point: "Wrap up the foundations, then move to the first topic",
+        minutes,
+        say: [`Here is what to remember. ${(b.takeaways || []).join(" ")}`, ...(b.next || []).map((n) => `${n.label}: ${n.title}${n.time ? `, ${n.time}` : ""}.`), "Questions before we move on?"],
+        example: sayOut,
+        question: ["What comes next?", "The first topic deck. It goes deeper on one idea at a time."],
+        demo: "Nothing to demo. Take questions and write down anything people want to come back to.",
+      });
+    case "sources":
+      return composeNotes({
+        point: "These are the Microsoft Learn pages used, and Learn always wins if anything changes",
+        minutes,
+        say: [`Everything in this deck was checked against Microsoft Learn${b.checkedOn ? ` on ${b.checkedOn}` : ""}. If a page changes after today, the Learn page is right and this deck is not.`, "Re-check anything marked Preview before you teach it."],
+        example: "",
+        question: ["What if Learn changes after today?", "Learn wins. Check the page and update your own copy."],
+        demo: "Nothing to demo. Use the time for questions.",
+        extra: (links || []).map((l) => `SOURCE: ${l.title}, ${l.url}`),
+      });
+    default:
+      return [`MOST IMPORTANT POINT: ${slide.title} (about ${minutesWord(minutes)}).`];
+  }
 }
 
 // ───────────────────────────────────────────────────────────────────────────
 // The complete deck
 // ───────────────────────────────────────────────────────────────────────────
+
+/** The pooled "key takeaways" slide of a complete deck: one line per part, and the hands-on lab as the next step. */
+function pooledNext(plan, sections, minutes, hands) {
+  const takeaways = sections
+    .map((s) => s.deck?.takeaway && `${shortName(s.deck.short || s.name, 26, { tidy: true })}: ${s.deck.takeaway}`)
+    .filter(Boolean)
+    .slice(0, 6);
+  const body = {
+    takeawaysHeading: "Key takeaways",
+    takeaways: takeaways.length ? takeaways : ["Learn the ideas and the words first, then do the hands-on lab."],
+    nextHeading: "Next steps",
+    next: [{ label: "Your hands-on lab", title: plan.labTitle, time: `about ${minutesWord(hands)}`, text: `${plan.topics.length} topic${plan.topics.length === 1 ? "" : "s"}, in the same order as this training.` }],
+  };
+  return {
+    kind: "next",
+    id: "next",
+    title: "Key takeaways, and the hands-on lab",
+    eyebrow: "KEY TAKEAWAYS AND NEXT STEPS",
+    body,
+    minutes,
+    texts: body.takeaways,
+    words: [],
+  };
+}
+
+/** The pooled sources slides of a complete deck: every part's Learn pages, six to a slide, with one accuracy note. */
+function pooledSources(links, checkedOn, perSlide = 6) {
+  const chunks = [];
+  for (let i = 0; i < links.length; i += perSlide) chunks.push(links.slice(i, i + perSlide));
+  if (!chunks.length) chunks.push([]);
+  return chunks.slice(0, 3).map((chunk, i, all) => ({
+    kind: "sources",
+    id: `sources${i + 1}`,
+    title: all.length > 1 ? `Sources and accuracy notes (${i + 1} of ${all.length})` : "Sources and accuracy notes",
+    eyebrow: "SOURCES",
+    body: { links: chunk, checkedOn: longDate(checkedOn), callout: accuracyCallout(checkedOn) },
+    texts: [],
+    words: [],
+    minutes: i === 0 ? 1 : 0,
+  }));
+}
+
+function sourcesNotes(slide, checkedOn) {
+  return topicNotes({ ...slide, minutes: slide.minutes || 0 }, { topic: { thin: false }, brief: null, scenario: { agentName: "", audience: "", problem: "" }, short: "", name: "", links: slide.body.links, checkedOn });
+}
 
 /**
  * One deck for the whole lab: a title, the running agenda, then for each product its foundations and for each topic
@@ -900,26 +1137,24 @@ export function buildCompleteDeck(plan, { library = loadTrainingLibrary() } = {}
   const totalMinutes = sections.reduce((s, x) => s + x.minutes, 0);
   const slides = [];
   const hands = plan.handsOnMinutes;
+  const checkedOn = latestDate(sections.map((s) => s.deck.checkedOn));
 
   slides.push({
     kind: "title",
     id: "title",
-    title: `Training deck: ${plan.labTitle}`,
-    eyebrow: "TRAINING · DELIVER FIRST",
-    body: {
-      subtitle: "For people who are new to this. No lab steps.",
-      tags: [`${sections.length} parts`, `about ${totalMinutes} minutes`],
-      outcomesHeading: "Today",
-      outcomes: ["Learn the ideas and the words you will use", "See how each topic works, in plain language", "Then do the hands-on lab with confidence"],
-    },
-    texts: ["Learn the ideas and the words you will use", "See how each topic works, in plain language", "Then do the hands-on lab with confidence"],
+    title: `Training deck: ${coverName(plan.labTitle)}`,
+    eyebrow: `COMPLETE TRAINING \u00b7 ${totalMinutes} MINUTES`,
+    body: { subtitle: "For people who are new to this. No lab steps.", tags: [`${sections.length} parts`, ...sections.slice(0, 4).map((s) => shortName(s.deck.short || s.name, 20))].slice(0, 5), outcomes: [], series: footerName(plan.labTitle, 64) },
+    texts: ["For people who are new to this. No lab steps."],
     minutes: 1,
-    notes: [
-      "TIME: about 1 minute.",
-      `SAY: Welcome. This is the training session that comes before the hands-on lab for ${plan.labTitle}. Nobody needs any background. We will go through the ideas in plain words, and then you will do the lab.`,
-      `TOTAL: about ${minutesWord(totalMinutes)} for the whole session, with ${plan.topics.length} topic${plan.topics.length === 1 ? "" : "s"} and ${plan.foundations.length} foundations part${plan.foundations.length === 1 ? "" : "s"}. The hands-on lab is about ${minutesWord(hands)} after that.`,
-      "ASK THE ROOM: What do you hope to be able to do after the lab? Write two or three answers on a board.",
-    ],
+    notes: composeNotes({
+      point: `This is the training session that comes before the hands-on lab for ${plan.labTitle}`,
+      minutes: 1,
+      say: [`Welcome. Nobody needs any background. We go through the ideas in plain words, and then you do the lab.`, `The session has ${sections.length} parts and takes about ${minutesWord(totalMinutes)}. The hands-on lab is about ${minutesWord(hands)} after that.`, "There is nothing to click today."],
+      example: `Picture the team in this lab. ${plan.scenario.problem}`,
+      question: ["Do I need any background?", "No. Every idea is explained the first time it comes up."],
+      demo: "Nothing to demo. Show the cover and agree on breaks.",
+    }),
     words: [],
   });
 
@@ -930,16 +1165,18 @@ export function buildCompleteDeck(plan, { library = loadTrainingLibrary() } = {}
     slides.push({
       kind: "agenda",
       id: `agenda${i + 1}`,
-      title: `Agenda${agendaChunks.length > 1 ? ` (${i + 1} of ${agendaChunks.length})` : ""}: ${plan.labTitle}`,
+      title: `Agenda: ${totalMinutes} minutes in ${sections.length} parts${agendaChunks.length > 1 ? ` (${i + 1} of ${agendaChunks.length})` : ""}`,
       eyebrow: "AGENDA",
       body: { rows: chunk, totalMinutes, handsOnMinutes: hands, showTotal: i === 0 },
-      minutes: i === 0 ? 1 : 0,
-      notes: [
-        `TIME: about ${i === 0 ? "1 minute" : "no extra time"}.`,
-        `SAY: Here is the plan. ${sections.length} parts, about ${minutesWord(totalMinutes)} in total. We start with the foundations, then take the topics in the same order as the lab.`,
-        "ASK THE ROOM: Is there a topic you most want to hear about? We will make sure to cover it.",
-        "TIP: Take a short break about halfway through if the total is longer than an hour.",
-      ],
+      minutes: 0,
+      notes: composeNotes({
+        point: `Here is the plan: ${sections.length} parts, about ${minutesWord(totalMinutes)} in total`,
+        minutes: 1,
+        say: [`We start with the foundations, then take the topics in the same order as the lab. ${agendaRows.map((r) => `${r.label}: ${minutesWord(r.minutes)}`).join(". ")}.`, "Take a short break about halfway through if the total is longer than an hour."],
+        example: "",
+        question: ["Is there a topic I should hear most about?", "Say so now, and we will make sure to cover it."],
+        demo: "Nothing to demo. Point at the minutes so people know when each part ends.",
+      }),
       words: [],
       texts: [],
     });
@@ -949,40 +1186,35 @@ export function buildCompleteDeck(plan, { library = loadTrainingLibrary() } = {}
     slides.push({
       kind: "divider",
       id: `divider${i + 1}`,
-      title: `Part ${i + 1} of ${sections.length}: ${section.name}`,
+      title: dividerTitle(i + 1, sections.length, section),
       eyebrow: "WHERE WE ARE",
       body: { rows: agendaRows, current: i, minutes: section.minutes, totalMinutes },
       minutes: 0,
-      notes: [
-        "TIME: under 1 minute.",
-        `SAY: We are at part ${i + 1} of ${sections.length}: ${section.name}. This part takes about ${minutesWord(section.minutes)}.`,
-        ...(section.deck.thin ? ["REVIEW FIRST: This part is short because Microsoft Learn does not give much to teach from. Read the Learn page before you present it."] : []),
-      ],
+      notes: composeNotes({
+        point: `We are at part ${i + 1} of ${sections.length}: ${section.name}`,
+        minutes: 0,
+        say: [`This part takes about ${minutesWord(section.minutes)}.`, "The highlighted row is where we are. The rows above are done, and the rows below are still to come."],
+        example: "",
+        question: ["How much longer is this?", `About ${minutesWord(section.minutes)} for this part, and ${minutesWord(Math.max(0, totalMinutes - agendaRows.slice(0, i + 1).reduce((s, r) => s + r.minutes, 0)))} after it.`],
+        demo: "Nothing to demo. Keep it under a minute.",
+        extra: section.deck.thin ? ["REVIEW FIRST: This part is short because Microsoft Learn does not give much to teach from. Read the Learn page before you present it."] : [],
+      }),
       words: [],
       texts: [],
     });
     for (const slide of section.deck.slides) slides.push({ ...slide, section: i + 1 });
   });
 
-  slides.push({
-    kind: "closing",
-    id: "closing",
-    title: "Next: the hands-on lab",
-    eyebrow: "WHAT HAPPENS NEXT",
-    body: {
-      intro: `Now you do the lab. It takes about ${minutesWord(hands)}.`,
-      rows: plan.topics.map((t) => ({ label: `${t.stepLabel}: ${t.title}`, handsOn: t.handsOnMinutes })).slice(0, 10),
-      more: plan.topics.length > 10 ? `${plan.topics.length - 10} more topics` : "",
-    },
-    minutes: 1,
-    notes: [
-      "TIME: about 1 minute.",
-      `SAY: That is the end of the training. Next you do the hands-on lab, which takes about ${minutesWord(hands)}. The lab guide has every step, so use it.`,
-      "ASK THE ROOM: Any questions before we start? Write down anything you want to come back to.",
-    ],
-    words: [],
-    texts: [],
-  });
+  const linkList = [];
+  for (const section of sections) for (const link of section.deck.links || []) if (!linkList.some((l) => urlKey(l.url) === urlKey(link.url))) linkList.push(link);
+  slides.push(pooledNext(plan, sections, 1, hands));
+  slides.push(...pooledSources(linkList.slice(0, POOLED_LINKS), checkedOn));
+  for (const slide of slides) {
+    if (slide.kind === "next") slide.notes = topicNotes(slide, { topic: { thin: false }, brief: null, scenario: plan.scenario, short: plan.labTitle, name: plan.labTitle, labTime: `about ${minutesWord(hands)}`, links: [] });
+    if (slide.kind === "sources") slide.notes = sourcesNotes(slide, checkedOn);
+  }
+  stampEyebrows(slides.filter((s) => s.kind === "next" || s.kind === "sources"));
+  uniqueTitles(slides, plan);
 
   return {
     kind: "complete",
@@ -991,6 +1223,8 @@ export function buildCompleteDeck(plan, { library = loadTrainingLibrary() } = {}
     sections: sections.map((s, i) => ({ n: i + 1, name: s.name, minutes: s.minutes, type: s.type, thin: Boolean(s.thin), unreviewed: Boolean(s.unreviewed) })),
     slides,
     termsDefined: [...defined],
+    paletteId: pickDeckPalette(plan.labId || plan.labTitle),
+    footerContext: `Complete training \u00b7 ${footerName(plan.labTitle)} \u00b7 Examples are fictional`,
   };
 }
 
@@ -999,12 +1233,12 @@ export function buildCompleteDeck(plan, { library = loadTrainingLibrary() } = {}
 // ───────────────────────────────────────────────────────────────────────────
 
 /** Slides every topic deck carries that a combined deck says once, at the end, for all of them. */
-const POOLED_KINDS = new Set(["quiz", "terms", "labPreview", "learn", "vocab"]);
+const POOLED_KINDS = new Set(["quiz", "terms", "next", "sources", "vocab"]);
 const POOLED_QUESTIONS = 8;
 const POOLED_TERM_SLIDES = 4;
 const POOLED_LINKS = 12;
 const WRAP_UP_NAME = "Check, key terms, and next steps";
-const FRAME_KINDS = new Set(["title", "agenda", "divider", "closing"]);
+const FRAME_KINDS = new Set(["title", "agenda", "divider"]);
 
 /** Take items from each list in turn, so every list is represented before any gets a second item. */
 function roundRobin(lists, limit) {
@@ -1016,7 +1250,7 @@ function roundRobin(lists, limit) {
 }
 
 /** Slides a combined deck says once for every topic; their minutes are fixed, and the rest of the time goes to the topic slides. */
-const POOLED_SLIDE_KINDS = new Set(["quiz", "terms", "learn"]);
+const POOLED_SLIDE_KINDS = new Set(["quiz", "terms", "sources", "next"]);
 
 /**
  * Make the minutes of `slides` add up to `target` exactly. The topic slides take the difference one minute at a time:
@@ -1057,18 +1291,42 @@ function partTagFor(section) {
 const seriesTitle = (base, index, count) => (count > 1 ? `${base} (${index + 1} of ${count})` : base);
 
 /**
+ * A complete deck holds many topics, and two topics can share a name (the same idea in two products). The later slide's
+ * title then carries its step label, so no two slides in the deck share a title.
+ */
+function uniqueTitles(slides, plan) {
+  const seen = new Set();
+  for (const slide of slides) {
+    let key = normalizeKey(slide.title);
+    if (seen.has(key)) {
+      const topic = plan.topics.find((t) => t.order === slide.topicOrder);
+      slide.title = `${slide.title} (${topic?.stepLabel || `slide ${seen.size + 1}`})`;
+      key = normalizeKey(slide.title);
+    }
+    seen.add(key);
+  }
+}
+
+/** The title of a section divider: the part number and the part's name, with a shorter name when the full one would not fit. */
+function dividerTitle(n, count, section) {
+  const head = `Part ${n} of ${count}: `;
+  const short = section.deck?.short || section.name;
+  return fitTitle([`${head}${section.name}`, `${head}${short}`, `${head}${shortName(short, 40, { tidy: true })}`], 60);
+}
+
+/**
  * One deck for a lab that covers two harnesses. Sections, in order: the shared foundations (the product foundations and
  * every topic that is the same in both harnesses), the first harness, the second harness, and, only when a shared topic
  * builds on a harness-specific one, a shared wrap-up. Each idea is taught once: where both harnesses have their own
  * version, the second one opens with a "Same idea, different place" slide and says only what differs. The knowledge
- * check, the key terms, the Learn links, and the preview of the lab are each one set at the end, built from every topic.
- * The minutes equal the plan's training minutes and the sum of the slides; the opening, agenda, dividers, and closing
- * slides take no time of their own.
+ * check, the key terms, the Learn links, and the next steps are each one set at the end, built from every topic.
+ * The minutes equal the plan's training minutes and the sum of the slides; the opening, agenda, and dividers
+ * take no time of their own.
  */
 export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary() } = {}) {
   const defined = new Set();
   const introduced = new Map();
-  const pooled = { questions: [], links: [] };
+  const pooled = { questions: [], links: [], takeaways: [] };
   const seenQuestions = new Set();
 
   // Take a topic or foundations deck apart: its own slides stay, the slides every deck repeats go into the pool.
@@ -1084,8 +1342,9 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
         fresh.forEach((q) => seenQuestions.add(normalizeKey(q.q)));
         if (fresh.length) pooled.questions.push(fresh);
       }
-      if (slide.kind === "learn") pooled.links.push(slide.body.links || []);
     }
+    for (const link of deck.links || []) if (!pooled.links.some((l) => urlKey(l.url) === urlKey(link.url))) pooled.links.push(link);
+    if (deck.takeaway) pooled.takeaways.push({ short: deck.short || deck.title, takeaway: deck.takeaway });
     return kept;
   };
 
@@ -1116,6 +1375,7 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
   if (!hasSharedPart && foundationSlides.length) {
     sections.push({ type: "shared", partId: SHARED_PART, name: partLabel(SHARED_PART), harness: null, topicOrders: [], slides: foundationSlides, thin: foundationsThin, unreviewed: false });
   }
+  const checkedDates = [];
   for (const part of plan.combined.parts) {
     const slides = part.id === SHARED_PART ? [...foundationSlides] : [];
     let unreviewed = false;
@@ -1124,6 +1384,7 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
       const topic = topicByOrder.get(order);
       const deck = buildTopicDeck(plan, topic, { library, defined, introduced, complete: true, combined: true, shownNeeds, compared });
       slides.push(...absorb(deck));
+      checkedDates.push(deck.checkedOn);
       if (deck.thin) thin = true;
       if (deck.unreviewed) unreviewed = true;
     }
@@ -1131,7 +1392,7 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
     sections.push({ type, partId: part.id, name: part.label, harness: part.harness, topicOrders: part.topicOrders, slides, thin, unreviewed });
   }
 
-  // The licensing line is about the product, not the topic: it is said once, on the first "before you start" slide.
+  // The licensing line is about the product, not the topic: it is said once, on the first "what to check" slide.
   let licensingShown = false;
   for (const section of sections) {
     for (const slide of section.slides) {
@@ -1147,7 +1408,7 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
     }
   }
 
-  // Topics that share every fact on their "before you start" slide (for example, topics that only Microsoft Learn describes)
+  // Topics that share every fact on their "what to check" slide (for example, topics that only Microsoft Learn describes)
   // share one slide: the first keeps it and its notes name the others.
   const knowSeen = new Map();
   for (const section of sections) {
@@ -1159,12 +1420,12 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
         knowSeen.set(key, slide);
         return true;
       }
-      first.notes = [...first.notes, `THE SAME FACTS APPLY TO: ${slide.title.split(": ").slice(1).join(": ")}.`];
+      first.notes = [...first.notes, `THE SAME FACTS APPLY TO: ${slide.title.replace(/^What to check before you try /, "")}.`];
       return false;
     });
   }
 
-  // ── One knowledge check, one set of key terms, one set of Learn links, all from every topic ──
+  // ── One knowledge check, one set of key terms, one set of Learn links, and the next steps, all from every topic ──
   const picked = roundRobin(pooled.questions, POOLED_QUESTIONS);
   const quizChunks = chunk(picked, 4);
   const quizSlides = quizChunks.map((questions, i) => ({
@@ -1177,9 +1438,11 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
     words: [],
     texts: questions.flatMap((q) => [q.q, ...q.options]),
     notes: [
-      "SAY: These questions are for the room, and they cover both harnesses. Read each one aloud, give people a moment, and then share the answer below. There are no grades.",
+      "MOST IMPORTANT POINT: These questions are for the room, and they cover both harnesses (about 3 minutes).",
+      "SAY: Read each question aloud, give people a moment, and then share the answer below. There are no grades.",
       ...questions.map((q, n) => `ANSWER ${n + 1}: ${["A", "B", "C", "D"][q.answer]}, ${endWithPeriod(plainText(q.options[q.answer]).replace(/[.]+$/, ""))} ${plainText(q.why)}`),
-      "ASK THE ROOM: Which question was the hardest? Was it about one harness, or about the difference between them?",
+      "LIKELY QUESTION: Which question was the hardest?",
+      "ANSWER: Ask the room. Was it about one harness, or about the difference between them? Say the idea again in simpler words, and note it for the lab.",
     ],
   }));
 
@@ -1188,40 +1451,38 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
   const termSlides = termChunks.map((ids, i) => ({
     kind: "terms",
     id: `terms${i + 1}`,
-    title: seriesTitle("Key terms", i, termChunks.length),
+    title: seriesTitle("Key terms from the whole session", i, termChunks.length),
     eyebrow: "KEY TERMS",
     body: { items: ids.map((id) => ({ term: library.terms[id].term, plain: library.terms[id].plain })) },
     words: [],
     texts: [],
-    notes: [
-      "SAY: Here are the words from the whole session in one place. Read each one aloud and ask whether it makes sense.",
-      ...ids.map((id) => `SAY: ${library.terms[id].term}: ${library.terms[id].plain}.`),
-      "ASK THE ROOM: Which word was new to you today?",
-    ],
+    notes: composeNotes({
+      point: "These are the words from the whole session in one place, and nobody needs to memorize them",
+      minutes: 2,
+      say: ["Read each word aloud and ask whether it makes sense.", ...ids.map((id) => `${library.terms[id].term}: ${library.terms[id].plain}.`)],
+      example: "",
+      question: ["Which word was new to people today?", "Ask the room. The words people name are the ones to say again in the lab."],
+      demo: "Nothing to demo. Leave the slide up while people read.",
+    }),
   }));
 
-  const linkList = [];
-  for (const link of roundRobin(pooled.links, 400)) if (!linkList.some((l) => l.url === link.url)) linkList.push(link);
-  const linkChunks = chunk(linkList.slice(0, POOLED_LINKS), 4);
-  const learnSlides = linkChunks.map((links, i) => ({
-    kind: "learn",
-    id: `learn${i + 1}`,
-    title: seriesTitle("Learn more", i, linkChunks.length),
-    eyebrow: "LEARN MORE",
-    body: { links, intro: "These Microsoft Learn pages are the source for this session." },
-    words: [],
-    texts: [],
-    notes: [
-      "SAY: These pages are the official source. If something changes, Microsoft Learn is right and this deck is not.",
-      ...links.map((l) => `SOURCE: ${l.title}, ${l.url}`),
-    ],
-  }));
+  const checkedOn = latestDate(checkedDates);
+  const linkChunks = pooledSources(pooled.links.slice(0, POOLED_LINKS), checkedOn);
+  for (const slide of linkChunks) slide.notes = sourcesNotes(slide, checkedOn);
 
-  // Each pooled slide takes a fixed, short time (3 minutes for questions, 2 for terms, 1 for links); the time every deck
+  const hands = plan.handsOnMinutes;
+  const nextSlide = pooledNext(plan, [], 1, hands);
+  nextSlide.body.takeaways = roundRobin([pooled.takeaways.map((t) => `${shortName(t.short, 26, { tidy: true })}: ${t.takeaway}`)], 6);
+  if (!nextSlide.body.takeaways.length) nextSlide.body.takeaways = ["Learn the ideas and the words first, then do the hands-on lab."];
+  nextSlide.texts = nextSlide.body.takeaways;
+  nextSlide.body.next = [{ label: "Your hands-on lab", title: plan.labTitle, time: `about ${minutesWord(hands)}`, text: `It follows the same parts, in the same order: ${plan.combined.parts.map((p) => p.label).join("; ")}.` }];
+  nextSlide.notes = topicNotes(nextSlide, { topic: { thin: false }, brief: null, scenario: plan.scenario, short: plan.labTitle, name: plan.labTitle, labTime: `about ${minutesWord(hands)}`, links: [] });
+
+  // Each pooled slide takes a fixed, short time (3 minutes for questions, 2 for terms, 1 for the rest); the time every deck
   // would have spent on them goes back to the topic slides when the minutes are fitted below.
-  const pooledSlides = [...quizSlides, ...termSlides, ...learnSlides];
+  const pooledSlides = [...quizSlides, ...termSlides, nextSlide, ...linkChunks];
   pooledSlides.forEach((slide) => {
-    slide.minutes = slide.kind === "quiz" ? 3 : slide.kind === "terms" ? 2 : 1;
+    slide.minutes = slide.kind === "quiz" ? 3 : slide.kind === "terms" ? 2 : slide.id === "sources1" || slide.kind === "next" ? 1 : 0;
   });
   if (pooledSlides.length) {
     sections.push({ type: "wrap", partId: "wrap-up", name: WRAP_UP_NAME, harness: null, topicOrders: [], slides: pooledSlides, thin: false, unreviewed: false });
@@ -1231,31 +1492,26 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
   fitMinutes(content, plan.totalMinutes);
   for (const section of sections) section.minutes = section.slides.reduce((sum, s) => sum + (s.minutes || 0), 0);
   const totalMinutes = sections.reduce((sum, s) => sum + s.minutes, 0);
-  const hands = plan.handsOnMinutes;
+  stampEyebrows(content);
 
-  // ── The frame: title, agenda, a divider for each section, and the closing slide ──
+  // ── The frame: title, agenda, a divider for each section ──
   const harnessNames = plan.combined.order.map((id) => harnessShortName(id));
-  const noTime = ["TIME: under 1 minute."];
   const titleSlide = {
     kind: "title",
     id: "title",
-    title: `Training deck: ${plan.labTitle}`,
-    eyebrow: "TRAINING · DELIVER FIRST",
-    body: {
-      subtitle: `${harnessNames.join(" and ")} in one session. No lab steps.`,
-      tags: [`${sections.length} parts`, `about ${totalMinutes} minutes`],
-      harnessIds: plan.combined.order,
-      outcomesHeading: "Today",
-      outcomes: ["Learn the ideas and the words you will use", "See what is the same in both harnesses, and what is different", "Then do the hands-on lab with confidence"],
-    },
-    texts: ["Learn the ideas and the words you will use", "See what is the same in both harnesses, and what is different", "Then do the hands-on lab with confidence"],
+    title: `Training deck: ${coverName(plan.labTitle)}`,
+    eyebrow: `COMPLETE TRAINING \u00b7 ${totalMinutes} MINUTES`,
+    body: { subtitle: `${harnessNames.join(" and ")} in one session. No lab steps.`, tags: [`${sections.length} parts`], harnessIds: plan.combined.order, outcomes: [], series: footerName(plan.labTitle, 64) },
+    texts: [`${harnessNames.join(" and ")} in one session. No lab steps.`],
     minutes: 0,
-    notes: [
-      ...noTime,
-      `SAY: Welcome. This is the training session that comes before the hands-on lab for ${plan.labTitle}. Nobody needs any background. It covers two harnesses, ${harnessNames.join(" and ")}, one after the other. What is the same in both is taught once, up front. Then each harness has its own part, and only what differs is covered there.`,
-      `TOTAL: about ${minutesWord(totalMinutes)} for the whole session, with ${plan.topics.length} topic${plan.topics.length === 1 ? "" : "s"} in ${sections.length} parts. The hands-on lab is about ${minutesWord(hands)} after that.`,
-      "ASK THE ROOM: What do you hope to be able to do after the lab? Write two or three answers on a board.",
-    ],
+    notes: composeNotes({
+      point: `This is the training session that comes before the hands-on lab for ${plan.labTitle}, and it covers two harnesses`,
+      minutes: 1,
+      say: [`Welcome. Nobody needs any background. It covers two harnesses, ${harnessNames.join(" and ")}, one after the other.`, "What is the same in both is taught once, up front. Then each harness has its own part, and only what differs is covered there.", `The session takes about ${minutesWord(totalMinutes)}, and the hands-on lab is about ${minutesWord(hands)} after that.`],
+      example: `Picture the team in this lab. ${plan.scenario.problem}`,
+      question: ["Do I need to know both harnesses already?", "No. Each idea is explained the first time it comes up."],
+      demo: "Nothing to demo. Show the cover and agree on breaks.",
+    }),
     words: [],
   };
 
@@ -1263,16 +1519,18 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
   const agendaSlide = {
     kind: "agenda",
     id: "agenda1",
-    title: "Agenda: both harnesses",
+    title: `Agenda: ${totalMinutes} minutes across both harnesses`,
     eyebrow: "AGENDA",
     body: { rows: agendaRows, totalMinutes, handsOnMinutes: hands, showTotal: true },
     minutes: 0,
-    notes: [
-      ...noTime,
-      `SAY: Here is the plan. ${sections.length} parts, about ${minutesWord(totalMinutes)} in total. ${agendaRows.map((r) => `${r.label}: ${minutesWord(r.minutes)}`).join(". ")}.`,
-      "ASK THE ROOM: Is there a topic you most want to hear about? We will make sure to cover it.",
-      "TIP: Take a short break between the two harness parts if the total is longer than an hour.",
-    ],
+    notes: composeNotes({
+      point: `Here is the plan: ${sections.length} parts, about ${minutesWord(totalMinutes)} in total`,
+      minutes: 1,
+      say: [`${agendaRows.map((r) => `${r.label}: ${minutesWord(r.minutes)}`).join(". ")}.`, "Take a short break between the two harness parts if the total is longer than an hour."],
+      example: "",
+      question: ["Is there a topic I should hear most about?", "Say so now, and we will make sure to cover it."],
+      demo: "Nothing to demo. Point at the minutes so people know when each part ends.",
+    }),
     words: [],
     texts: [],
   };
@@ -1283,16 +1541,19 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
       section.type === "shared"
         ? "These topics work the same in either harness, so we teach them once, here."
         : section.type === "wrap"
-          ? "These topics are the same in either harness, but they build on something from a harness part above, so they come after both."
-          : section.type === "harness"
-            ? `This part covers only what applies to the ${harnessTitle(section.harness)}. Ideas that are the same in both harnesses are already covered, so you will not hear them again. Where both have their own version, a Same idea, different place slide shows them side by side.`
-            : "Now we check what we learned, collect the words, and look at where to read more.";
-    return [
-      "TIME: under 1 minute.",
-      `SAY: We are at part ${i + 1} of ${sections.length}: ${section.name}. This part takes about ${minutesWord(section.minutes)}. ${what}`,
-      ...(titles.length ? [`IN THIS PART: ${titles.join("; ")}.`] : []),
-      ...(section.thin ? ["REVIEW FIRST: Some of this part is short because Microsoft Learn does not give much to teach from. Read the Learn page before you present it."] : []),
-    ];
+          ? section.partId === "wrap-up"
+            ? "Now we check what we learned, collect the words, and look at where to read more."
+            : "These topics are the same in either harness, but they build on something from a harness part above, so they come after both."
+          : `This part covers only what applies to the ${harnessTitle(section.harness)}. Ideas that are the same in both harnesses are already covered, so you will not hear them again. Where both have their own version, a Same idea, different place slide shows them side by side.`;
+    return composeNotes({
+      point: `We are at part ${i + 1} of ${sections.length}: ${section.name}`,
+      minutes: 0,
+      say: [`This part takes about ${minutesWord(section.minutes)}.`, what, ...(titles.length ? [`In this part: ${titles.join("; ")}.`] : [])],
+      example: "",
+      question: ["How much longer is this part?", `About ${minutesWord(section.minutes)}.`],
+      demo: "Nothing to demo. Keep it under a minute.",
+      extra: section.thin ? ["REVIEW FIRST: Some of this part is short because Microsoft Learn does not give much to teach from. Read the Learn page before you present it."] : [],
+    });
   };
 
   const slides = [titleSlide, agendaSlide];
@@ -1300,7 +1561,7 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
     slides.push({
       kind: "divider",
       id: `divider${i + 1}`,
-      title: `Part ${i + 1} of ${sections.length}: ${section.name}`,
+      title: dividerTitle(i + 1, sections.length, section),
       eyebrow: "WHERE WE ARE",
       body: { rows: agendaRows, current: i, minutes: section.minutes, totalMinutes },
       minutes: 0,
@@ -1308,25 +1569,9 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
       words: [],
       texts: [],
     });
-    for (const slide of section.slides) slides.push({ ...slide, section: i + 1, partTag: partTagFor(section) });
+    for (const slide of section.slides) slides.push({ ...slide, section: i + 1, partTag: slide.partTag || partTagFor(section) });
   });
-
-  const labParts = plan.combined.parts.map((part) => ({ label: `${part.label}: ${part.topicOrders.length} topic${part.topicOrders.length === 1 ? "" : "s"}`, handsOn: part.handsOnMinutes, harness: part.harness || null }));
-  slides.push({
-    kind: "closing",
-    id: "closing",
-    title: "Next: the hands-on lab",
-    eyebrow: "WHAT HAPPENS NEXT",
-    body: { intro: `Now you do the lab. It takes about ${minutesWord(hands)}.`, rows: labParts, more: "" },
-    minutes: 0,
-    notes: [
-      ...noTime,
-      `SAY: That is the end of the training. Next you do the hands-on lab, which takes about ${minutesWord(hands)}. It follows the same parts, in the same order: ${labParts.map((r) => r.label).join("; ")}. You build one practice agent in each harness. The lab guide has every step, so use it.`,
-      "ASK THE ROOM: Any questions before we start? Write down anything you want to come back to.",
-    ],
-    words: [],
-    texts: [],
-  });
+  uniqueTitles(slides, plan);
 
   return {
     kind: "complete",
@@ -1336,6 +1581,8 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
     sections: sections.map((s, i) => ({ n: i + 1, name: s.name, minutes: s.minutes, type: s.type, part: s.partId, harness: s.harness, thin: Boolean(s.thin), unreviewed: Boolean(s.unreviewed), topicOrders: s.topicOrders })),
     slides,
     termsDefined: [...defined],
+    paletteId: pickDeckPalette(plan.labId || plan.labTitle),
+    footerContext: `Complete training \u00b7 ${footerName(plan.labTitle)} \u00b7 Examples are fictional`,
   };
 }
 

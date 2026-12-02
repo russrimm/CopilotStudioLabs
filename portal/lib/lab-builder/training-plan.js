@@ -46,8 +46,11 @@ const SCENARIOS = JSON.parse(fs.readFileSync(path.join(__dirname, "scenario-prof
  * 3: every slide is redrawn in the owner's sample look (training-design.js): dark navy title, divider, and closing slides
  *    with a coral bar and circles, light content slides with an eyebrow, title, footer, and slide number in fixed places,
  *    cards, numbered circles, chevron flows, tinted callouts, and one table; harness colors in combined decks.
+ * 4: the decks follow the owner's four reference decks (docs/deck-design-guide.md): action titles, the fixed slide sequence
+ *    (why it matters with minutes, takeaways and next steps, sources with an accuracy note), a palette per deck, layouts
+ *    chosen by content, and speaker notes in the owner's format.
  */
-export const TRAINING_SCHEMA_VERSION = 3;
+export const TRAINING_SCHEMA_VERSION = 4;
 
 /**
  * Version of the combined-harness deck layout. It is part of the fingerprint of a lab that covers two harnesses only,
@@ -160,7 +163,7 @@ export function shortName(name, max = 38, { tidy = false } = {}) {
   const space = cut.lastIndexOf(" ");
   const trimmed = cut.slice(0, space > 16 ? space : max);
   // A name cut off after "or" or "and" reads as a broken sentence. Single-harness labs keep their existing titles.
-  return (tidy ? trimmed.replace(/\s+(?:or|and|of|to|the|a|an|for|in|on|with)$/i, "") : trimmed).replace(/[,:;&-]+$/, "").trim();
+  return (tidy ? trimmed.replace(/(?:\s+(?:or|and|of|to|the|a|an|for|in|on|with))+$/i, "") : trimmed).replace(/[,:;&-]+$/, "").trim();
 }
 
 /** Resolve the concept id a module teaches: the catalog's own mapping first, then the saved digest, then the category. */
@@ -378,6 +381,8 @@ function gatherTopic(mod, meta, ctx) {
   else if (!brief) notes.push("The teaching brief for this idea is written for another product, so this deck is short and built only from the catalog and Microsoft Learn. Review it before you present.");
 
   const minutes = trainingMinutesFor({ isRecap, unreviewed: unreviewed || !brief });
+  // The date the facts were last checked against Microsoft Learn, as the record holds it (an ISO date, or "").
+  const checkedOn = String(feature?.lastVerified || meta.catalog?.lastVerified || stored?.learnCheckedAt || meta.steps?.fetchedAt || "").match(/^\d{4}-\d{2}-\d{2}/)?.[0] || "";
 
   return {
     order: mod.order,
@@ -402,6 +407,7 @@ function gatherTopic(mod, meta, ctx) {
     cautions,
     learnTakeaways: learnTakeaways.slice(0, 3).map((t) => ({ title: plainText(t.title), url: t.url, summary: plainText(t.summary) })),
     docUrls,
+    checkedOn,
     unreviewed,
     thin: unreviewed || !brief,
     presenterNotes: notes,
@@ -535,7 +541,7 @@ export function planFingerprint(plan, manifestModules = []) {
     title: plan.labTitle,
     harness: plan.harness,
     scenario: [plan.scenario.industryId, plan.scenario.agentName],
-    topics: plan.topics.map((t) => [t.order, t.id, t.title, t.stepLabel, t.level, t.handsOnMinutes, t.conceptId, t.summary, t.whyItMatters, t.concepts, t.validation, t.facts, t.limits, t.cautions, t.learnTakeaways, t.docUrls, t.unreviewed, t.availability.text, t.prereqNames, t.prereqConceptIds, learnRecord(t)]),
+    topics: plan.topics.map((t) => [t.order, t.id, t.title, t.stepLabel, t.level, t.handsOnMinutes, t.conceptId, t.summary, t.whyItMatters, t.concepts, t.validation, t.facts, t.limits, t.cautions, t.learnTakeaways, t.docUrls, t.checkedOn, t.unreviewed, t.availability.text, t.prereqNames, t.prereqConceptIds, learnRecord(t)]),
     foundations: plan.foundations.map((f) => [f.productId, f.minutes, f.thin]),
   };
   // A lab that covers two harnesses adds its own record, so only those decks rebuild when the combined layout changes.

@@ -86,6 +86,11 @@
       "slideSequence": ["cover", "why-it-matters-outcomes-minutes", "agenda", "concept slides (a different layout each)", "customer scenario", "demo", "best practices and pitfalls", "check your understanding", "key takeaways and next steps", "sources and accuracy note"],
       "noPictures": true
     },
+    "training-short": {
+      "requiredRoles": ["cover", "why", "minutes", "takeaways", "nextSteps", "sources", "accuracy"],
+      "orderedRoles": ["cover", "why", "takeaways", "sources"],
+      "noPictures": true
+    },
     "lab": {
       "requiredRoles": ["cover", "why", "verify", "sources"],
       "orderedRoles": ["cover", "why", "sources"],
