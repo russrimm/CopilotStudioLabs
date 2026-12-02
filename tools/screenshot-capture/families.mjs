@@ -33,7 +33,7 @@ function pageSteps(newer, tab, navName, navAlt = [], standard = false) {
 function conversation({ automation, newer, standard }) {
   const panel = automation.panel ? PANELS[automation.panel] : null;
   const asked = newer ? [...R.tabSteps("Preview"), ...R.askSteps({ question: automation.question })] : R.askSteps({ question: automation.question, openTest: true, classic: standard });
-  return { steps: [...asked, ...(panel ? R.panelSteps(panel.names, panel.label, { section: panel.section || "" }) : [])], landmarks: automation.landmarks, note: panel ? `Asked a question and showed the ${panel.label}` : "Asked a sample question" };
+  return { steps: [...asked, ...(panel ? R.panelSteps(panel.names, panel.label, { section: panel.section || "", exact: Boolean(panel.exact) }) : [])], landmarks: automation.landmarks, note: panel ? `Asked a question and showed the ${panel.label}` : "Asked a sample question" };
 }
 
 function dialog({ automation, newer, shot, standard }) {
@@ -41,7 +41,8 @@ function dialog({ automation, newer, shot, standard }) {
   const choices = automation.choices || [];
   const inner = choices.length ? R.innerTabSteps(choices, { required: false }) : [];
   // The Add knowledge dialog has an upload area with buttons named like some of its tiles (SharePoint, OneDrive): a tile is chosen by its own "Add ..." name, never by the plain one (see KNOWLEDGE_TILES).
-  const tile = automation.opener === "knowledge" ? R.knowledgeTileFor(feature, shot?.caption, shot?.alt, choices[0]) : null;
+  // Only on a Standard agent, where the tiles and their steps were proved on the real tenant (2026-12-02); the Microsoft Copilot dialog (same tile names) is only opened, as before.
+  const tile = automation.opener === "knowledge" && standard ? R.knowledgeTileFor(feature, shot?.caption, shot?.alt, choices[0]) : null;
   const tileLandmark = { SharePoint: "Browse items", Dataverse: "Dataverse knowledge source", Salesforce: "Select Salesforce connection" }[tile] || tile;
   let landmarks = automation.landmarks;
   let steps = null;

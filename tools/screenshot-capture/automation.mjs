@@ -169,7 +169,8 @@ export const PANELS = Object.freeze({
   citation: { id: "citation", label: "Citations", names: [], landmark: null, review: "always", note: "The computer asked the question and took the picture, but it cannot tell whether the answer shows a citation. Check the picture." },
   refusal: { id: "refusal", label: "Refusal", names: [], landmark: null, review: "always", note: "The computer asked the question and took the picture, but it cannot tell whether the agent refused. Check the picture." },
   // The More menu of the Standard Test panel (OBSERVED 2026-12-02): opened and shown with its items; nothing in it is chosen. The menu item is the landmark, so a menu that did not open is a picture for review.
-  "topic-trace": { id: "topic-trace", label: "Test panel menu", names: ["More"], section: "Test your agent", landmark: "Track between topics", review: "landmark" },
+  // The button is found by its exact name and only when one button has it: on the real page its nearest heading is "Details" (not "Test your agent"), so a section cannot tell it from the others, and a second button named More is never guessed.
+  "topic-trace": { id: "topic-trace", label: "Test panel menu", names: ["More"], exact: true, landmark: "Track between topics", review: "landmark" },
 });
 
 /** The dialogs the computer opens and cancels, by the button that opens them. `proven`: seen working on a real tenant. */

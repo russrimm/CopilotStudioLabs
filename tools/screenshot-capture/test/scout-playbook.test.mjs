@@ -58,8 +58,10 @@ test("the Preview trace has the landmark the real page shows, and no recipe asks
   const trace = familyShowSteps({ automation: { family: "conversation", panel: "trace", landmarks: ["Thought process"] }, shot: shot("x"), harness: "microsoft-copilot", stage: "preview" });
   const open = trace.steps.find((s) => s.id === "panel-open");
   assert.deepEqual([open.optional, open.onlyIfOff, open.target.name], [true, true, "1 item complete"]);
+  assert.equal(open.findMs, 15_000, "the trace button was not on the real page 3 seconds after the answer finished, so it is waited for");
   const more = familyShowSteps({ automation: { family: "conversation", panel: "topic-trace", landmarks: ["Track between topics"] }, shot: shot("x"), harness: "standard", stage: "preview" });
-  assert.equal(more.steps.find((s) => s.id === "panel-open").target.section, "Test your agent", "the More button is the Test panel's, never another More on the page");
+  const moreStep = more.steps.find((s) => s.id === "panel-open");
+  assert.deepEqual([moreStep.exact, moreStep.unique], [true, true], "the Test panel More is found by its exact name, and a second button with that name is never guessed (on the real page its nearest heading is Details, so a section cannot tell it apart)");
   steps(trace.steps);
   steps(more.steps);
 });
@@ -130,7 +132,7 @@ function render() {
   if (p.endsWith("/manage/advancedSettings")) html = '<main><h1>Settings</h1><button>Close</button><nav>' + links + '</nav><section><h2>Orchestration</h2><div role="radiogroup"><label><input type="radio" name="o" checked> Yes - Responses will be dynamic</label><label><input type="radio" name="o"> No - Use classic orchestration</label></div></section><div class="spacer"></div><section><h2>Moderation</h2><input type="range" aria-label="Content moderation level" min="0" max="4" value="1"></section></main>';
   else if (p.endsWith("/manage/security")) html = '<main><h1>Settings</h1><nav>' + links + '</nav><section><h2>Security</h2><button data-go="' + B + '/manage/security/authentication"><span>Authentication</span> <span>Verify a user\\'s identity during a chat.</span></button><button>Web channel security</button></section></main>';
   else if (p.endsWith("/manage/security/authentication")) html = '<main><h1>Settings</h1><section><h2>Authentication</h2><div role="radiogroup"><label><input type="radio" name="a"> No authentication</label><label><input type="radio" name="a" checked> Authenticate with Microsoft</label><label><input type="radio" name="a"> Authenticate manually</label></div><button disabled>Save</button></section></main>';
-  else if (p.endsWith("/evaluation")) html = '<main><h2>Evaluate your agent\\'s performance</h2><button data-go="' + B + '/evaluation/configsDetails">Create a test set</button></main>';
+  else if (p.endsWith("/evaluation")) { html = '<main><div role="tablist"><button role="tab" aria-selected="false">Overview</button><button role="tab" aria-selected="true">Evaluation</button></div><h2>Evaluate your agent\\'s performance</h2>' + (window.__evalReady ? '<button data-go="' + B + '/evaluation/configsDetails">Create a test set</button>' : "") + '</main>'; if (!window.__evalTimer) window.__evalTimer = setTimeout(() => { window.__evalReady = true; render(); }, 1800); }
   else if (p.endsWith("/evaluation/configsDetails")) html = '<main><h1>Evaluate Agent</h1><button disabled>Save</button><button disabled>Run</button>' + (state.manual ? '<h2>Review data set (0)</h2><button>Add</button>' : '<h2>Create or select a data set</h2><button>Generate data set</button><button data-act="manual">Or, write some questions yourself</button>') + '<h2>Select test methods</h2><button>Add test method</button><h2>Additional configuration</h2></main>';
   else if (p.endsWith("/knowledge")) {
     html = '<main><h1>Agent</h1><button data-act="open-knowledge">Add knowledge</button></main>';
@@ -139,7 +141,7 @@ function render() {
     html = '<main><h1>Agent</h1><button data-act="open-tool">Add a tool</button></main>';
     if (state.dialog === "tool") html += '<div role="dialog" aria-label="Add tool"><h1>Add tool</h1><div role="toolbar"><button data-act="popular">Popular</button><button data-act="connector">Connector</button><button>Prompt</button></div>' + (state.view === "connector" ? '<button aria-label="ServiceNow Connector">ServiceNow</button><button>See all</button>' : '<button>Work IQ</button><button>See more</button>') + '<button data-act="close">Cancel</button></div>';
   } else if (p.endsWith("/overview")) {
-    html = '<main><section><h2>Topics</h2><button data-act="decoy-more">More</button></section><section><h2>Test your agent</h2><button data-act="test-more">More</button><textarea aria-label="Ask a question or describe what you need, Agent"></textarea></section></main>';
+    html = '<main><section><h2>Topics</h2><button data-act="decoy-more">More options</button>' + (location.search.includes("dup") ? '<button data-act="decoy-more">More</button>' : "") + '</section><section><h2>Test your agent</h2><button data-act="test-more">More</button><textarea aria-label="Ask a question or describe what you need, Agent"></textarea></section></main>';
     if (state.menu) html += '<div role="menu" aria-label="More"><div role="menuitem">Show activity map when testing</div><div role="menuitem">Track between topics</div><div role="menuitem">Save snapshot</div></div>';
   } else if (p.endsWith("/preview")) {
     html = '<main><h1>Agent</h1><div role="tablist" aria-label="Designer sections"><button role="tab" aria-selected="false">Build</button><button role="tab" aria-selected="true">Preview</button></div><div role="region" aria-label="Preview chat"><p>Hello</p><button data-act="trace" aria-expanded="' + state.trace + '">1 item complete</button>' + (state.trace ? '<button>Thought process</button><span>Used tool: web_search</span>' : '') + '</div></main>';
@@ -236,9 +238,30 @@ test("the Connector view of Add a tool is chosen as a button and proved by the l
 test("the Test panel's More menu is opened from the panel (not from the other More button on the page) and shows Track between topics", { skip, timeout: 90_000 }, async () => {
   await withPretend(`${BASE}/overview`, async ({ page, executor }) => {
     const panel = PANELS["topic-trace"];
-    await run(executor, R.panelSteps(panel.names, panel.label, { section: panel.section }));
+    await run(executor, R.panelSteps(panel.names, panel.label, { section: panel.section || "", exact: panel.exact }));
     assert.equal(await page.getByRole("menuitem", { name: panel.landmark }).isVisible(), true);
-    assert.equal((await stats(page)).decoyMore, 0, "the More button of another card was not clicked");
+    assert.equal((await stats(page)).decoyMore, 0, "the button named More options was not clicked");
+  });
+});
+
+test("a second button named More is never guessed: the optional step is skipped, nothing is opened, and the picture is judged by its landmark", { skip, timeout: 90_000 }, async () => {
+  await withPretend(`${BASE}/overview?dup`, async ({ page, executor }) => {
+    const panel = PANELS["topic-trace"];
+    const result = await executor.run(steps(R.panelSteps(panel.names, panel.label, { section: panel.section || "", exact: panel.exact })));
+    assert.equal(result.ok, true, "an optional step that cannot be done safely does not fail the picture");
+    assert.equal(result.steps[0].status, "skipped");
+    assert.equal(await page.getByRole("menuitem", { name: panel.landmark }).count(), 0, "so the landmark is missing and the picture goes to review");
+    assert.equal((await stats(page)).decoyMore, 0);
+  });
+});
+
+test("a control that is not drawn yet is waited for by its exact name; the looser match of 1.8.10 took the selected Evaluation tab for it (the real tenant, 2026-12-02)", { skip, timeout: 90_000 }, async () => {
+  await withPretend(`${BASE}/evaluation`, async ({ page, executor }) => {
+    const loose = R.CLASSIC_EVALUATION_FORM.map(({ exact: _exact, ...rest }) => rest);
+    const old = await executor.run(steps(loose));
+    assert.equal(old.ok, false, "without the exact name the step settled for the tab that was already open");
+    assert.equal(old.steps.find((s) => s.id === "eval-new").effect, "already open");
+    assert.match(page.url(), /\/evaluation$/, "and the form never opened");
   });
 });
 

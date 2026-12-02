@@ -371,8 +371,9 @@ export const PUBLISH_AGENT = Object.freeze([
 // ── Show: the steps that put a screen into the state a picture needs ────────
 
 export const OPEN_PUBLISH_DIALOG = Object.freeze([{ id: "publish-open", action: "open", intent: "open", say: "Opening the Publish dialog", target: T("button", "Publish", ["Publish agent"], "header"), expect: { dialog: true } }]);
-export const OPEN_ADD_KNOWLEDGE = Object.freeze([{ id: "knowledge-open", action: "open", intent: "open", say: "Opening Add knowledge", target: T("button", "Add knowledge", ["Add knowledge source", "Add a knowledge source", "+ Add knowledge"], "main"), expect: { dialog: true } }]);
-export const OPEN_ADD_TOOL = Object.freeze([{ id: "tool-open", action: "open", intent: "open", say: "Opening Add a tool", target: T("button", "Add tool", ["Add a tool", "Add tools", "Add an action", "Add action"], "main"), expect: { dialog: true } }]);
+// The Standard Knowledge tab draws its button several seconds after its tab (a live read on 2026-12-02 missed it after 8 seconds), so it is waited for.
+export const OPEN_ADD_KNOWLEDGE = Object.freeze([{ id: "knowledge-open", action: "open", intent: "open", say: "Opening Add knowledge", target: T("button", "Add knowledge", ["Add knowledge source", "Add a knowledge source", "+ Add knowledge"], "main"), expect: { dialog: true }, findMs: 20_000 }]);
+export const OPEN_ADD_TOOL = Object.freeze([{ id: "tool-open", action: "open", intent: "open", say: "Opening Add a tool", target: T("button", "Add tool", ["Add a tool", "Add tools", "Add an action", "Add action"], "main"), expect: { dialog: true }, findMs: 20_000 }]);
 export const OPEN_ADD_SKILL = Object.freeze([{ id: "skill-open", action: "open", intent: "open", say: "Opening Add a skill", target: T("button", "Add skill", ["Add a skill", "Add skills"], "main"), expect: { dialog: true } }]);
 /** The Standard Overview tab's model list is a combobox ("Select your agent's model", read as "Select a model" in an older read): opened to show the list, and left as it is. */
 export const CLASSIC_OPEN_MODEL_LIST = Object.freeze([{ id: "classic-model-open", action: "open", intent: "open", say: "Opening the model list", note: "Opened the model list", target: T("combobox", "Select your agent's model", ["Select a model"], "main"), findMs: 20_000 }]);
@@ -401,12 +402,13 @@ export function askSteps({ outOfScope = false, openTest = false, question = null
 /**
  * Bring up a panel of the test pane beside the answer (the activity map). Only a view is opened: nothing is changed and nothing is saved.
  * A panel that is already showing is left as it is, and a control that is not there is not an error (the picture is then judged by its landmarks).
+ * The control is waited for up to 15 seconds: on the real Preview tab the numbered trace button (OBSERVED 2026-12-02) was not on the page 3 seconds after the answer had finished, and is there a little later.
  */
-export function panelSteps(names, label, { section = "" } = {}) {
+export function panelSteps(names, label, { section = "", exact = false } = {}) {
   const list = (Array.isArray(names) ? names : []).filter(Boolean);
   if (!list.length) return [];
   const [name, ...alt] = list;
-  return [{ id: "panel-open", action: "open", intent: "open", say: `Opening the ${label || name}`, note: `Opened the ${label || name}`, optional: true, onlyIfOff: true, target: T(undefined, name, alt, "any", section) }];
+  return [{ id: "panel-open", action: "open", intent: "open", say: `Opening the ${label || name}`, note: `Opened the ${label || name}`, optional: true, onlyIfOff: true, target: T(undefined, name, alt, "any", section), findMs: 15_000, ...(exact ? { exact: true, unique: true } : {}) }];
 }
 
 
@@ -457,9 +459,9 @@ export const CREATE_TEST_SET = Object.freeze([
  * leaving through the page's own Evaluation button asked nothing. The first click is a navigation (the page changes), so it is an open-nav step, not a write.
  */
 export const CLASSIC_EVALUATION_FORM = Object.freeze([
-  { id: "eval-new", action: "open-nav", say: "Opening the new evaluation form", note: "Opened the new evaluation form (nothing is saved or run)", target: T("button", "Create a test set", ["Create your first evaluation", "New evaluation"], "main"), expect: { urlPath: "configsDetails" }, findMs: 20_000, timeoutMs: 10_000 },
+  { id: "eval-new", action: "open-nav", say: "Opening the new evaluation form", note: "Opened the new evaluation form (nothing is saved or run)", target: T("button", "Create a test set", ["Create your first evaluation", "New evaluation"], "main"), exact: true, expect: { urlPath: "configsDetails" }, findMs: 25_000, timeoutMs: 10_000 },
   { id: "eval-form", action: "verify", say: "Checking that the evaluation form is showing", target: T("heading", "Create or select a data set", [], "any"), timeoutMs: 15_000 },
-  { id: "eval-manual", action: "choose", intent: "choose", say: "Choosing to write the questions by hand (nothing is typed)", note: "Opened the write-your-own-questions view", target: T("button", "Or, write some questions yourself", [], "any"), timeoutMs: 8000 },
+  { id: "eval-manual", action: "choose", intent: "choose", say: "Choosing to write the questions by hand (nothing is typed)", note: "Opened the write-your-own-questions view", target: T("button", "Or, write some questions yourself", [], "any"), exact: true, findMs: 15_000, timeoutMs: 8000 },
   { id: "eval-grid", action: "verify", say: "Checking that the data set and the test methods are showing", target: T("heading", "Select test methods", [], "any"), alsoPresent: [T("button", "Add test method", [], "any")], timeoutMs: 15_000 },
 ]);
 
@@ -492,13 +494,13 @@ export function knowledgeTileFor(...parts) {
 export function knowledgeTileSteps(tile) {
   if (!tile) return [];
   return [
-    { id: "knowledge-tile", action: "choose", intent: "choose", say: `Choosing ${tile} in the dialog (nothing is added)`, note: `Opened the ${tile} step of Add knowledge`, target: T("button", `Add ${tile}`, [], "dialog"), dialogTitle: "Add knowledge", timeoutMs: 8000 },
+    { id: "knowledge-tile", action: "choose", intent: "choose", say: `Choosing ${tile} in the dialog (nothing is added)`, note: `Opened the ${tile} step of Add knowledge`, target: T("button", `Add ${tile}`, [], "dialog"), exact: true, dialogTitle: "Add knowledge", findMs: 10_000, timeoutMs: 8000 },
     { id: "knowledge-tile-shown", action: "wait-for", say: `Checking that the ${tile} step is showing`, expect: { text: [tile === "Salesforce" ? "Select Salesforce connection" : tile === "Dataverse" ? "Dataverse knowledge source" : tile === "SharePoint" ? "Browse items" : tile], absent: [] }, timeoutMs: 15_000, retries: 0 },
   ];
 }
 /** The Connector view of the Standard Add a tool dialog: a toolbar button (not a tab, and with no selected state) whose cards end with "Connector" and whose list has See all links (OBSERVED 2026-12-02). */
 export const CLASSIC_TOOL_CONNECTOR_VIEW = Object.freeze([
-  { id: "tool-connector", action: "choose", intent: "choose", say: "Choosing Connector in the dialog (nothing is added)", note: "Showed the Connector tools of Add a tool", target: T("button", "Connector", [], "dialog"), expect: { text: ["See all"] }, timeoutMs: 8000 },
+  { id: "tool-connector", action: "choose", intent: "choose", say: "Choosing Connector in the dialog (nothing is added)", note: "Showed the Connector tools of Add a tool", target: T("button", "Connector", [], "dialog"), exact: true, expect: { text: ["See all"] }, findMs: 10_000, timeoutMs: 8000 },
 ]);
 
 /** The first item of the page open now (a knowledge source, a tool, a topic): opened to show its details and left without changing it. */

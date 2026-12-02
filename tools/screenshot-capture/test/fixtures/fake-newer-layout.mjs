@@ -37,7 +37,6 @@ export function newerContent({ agent, envId, state, config }) {
     `<section role="tabpanel" id="panel-preview" aria-label="Preview" hidden>` +
     `<div role="region" aria-label="Chat"><div id="n-chat" aria-live="polite"></div><input id="n-chat-input" aria-label="Chat message input" placeholder="Message"><button type="button" id="n-chat-send" data-act="n-chat-send">Send</button>${config.noActivityMap ? "" : ` <button type="button" id="n-activity-btn" data-act="n-activity" aria-pressed="false">Activity map</button>`}</div>` +
     `<aside id="n-activity" hidden role="complementary" aria-label="Activity map" style="min-width:260px;min-height:160px"><h3>Plan</h3><p>Search knowledge, then answer.</p></aside>` +
-    `${config.noTrace ? "" : `<aside id="n-trace" role="complementary" aria-label="Activity trace" style="min-width:260px;min-height:120px"><h3>Activity trace</h3><p>Reasoning steps appear here.</p></aside>`}` +
     `</section>` +
     `<section role="tabpanel" id="panel-evaluate" aria-label="Evaluate" hidden>` +
     `<h2>Evaluations</h2><p id="n-eval-summary">${evalCount ? `Test set: ${evalCount} question${evalCount === 1 ? "" : "s"}` : "No evaluations yet."}</p>` +
@@ -89,7 +88,7 @@ function ask(text){
       var words=('Here is an answer based on your question. '+(d.cited?'It comes from your knowledge source. [1] Learn page':'')).split(' ');
       var p=document.createElement('p'); p.setAttribute('aria-label','Agent answer'); p.textContent='Agent: '; chat.insertBefore(p,typing);
       var i=0; var step=Math.max(60,Math.round((CFG.chatStreamMs||700)/Math.max(1,Math.ceil(words.length/3))));
-      var timer=setInterval(function(){ p.textContent+=words.slice(i,i+3).join(' ')+' '; i+=3; if(i>=words.length){clearInterval(timer);typing.remove();} },step);
+      var timer=setInterval(function(){ p.textContent+=words.slice(i,i+3).join(' ')+' '; i+=3; if(i>=words.length){clearInterval(timer);typing.remove();if(!CFG.noTrace){var tr=document.createElement('div'); tr.innerHTML='<button type="button" data-act="n-trace" aria-expanded="false">1 item complete</button><div id="n-trace-body" hidden><button type="button">Thought process</button> <span>Used tool: web_search</span></div>'; chat.appendChild(tr);}} },step);
     },CFG.chatDelayMs||900);
   });
 }
@@ -158,6 +157,7 @@ document.addEventListener('click',function(e){
   else if(act==='n-settings-open'){var mn2=$('n-menu'); if(mn2) mn2.hidden=true; open('n-settings-dialog')}
   else if(act==='n-settings-close'){close('n-settings-dialog')}
   else if(act==='n-stab'){var tabs=t.parentElement.querySelectorAll('[role=tab]'); for(var ti=0;ti<tabs.length;ti++) tabs[ti].setAttribute('aria-selected', String(tabs[ti]===t))}
+  else if(act==='n-trace'){var tbody=$('n-trace-body'); var tOn=t.getAttribute('aria-expanded')!=='true'; t.setAttribute('aria-expanded',String(tOn)); if(tbody) tbody.hidden=!tOn}
   else if(act==='n-chat-send'){var inp=$('n-chat-input'); if(inp&&inp.value){ask(inp.value.replace(/</g,''));inp.value=''}}
   else if(act==='n-eval-new'){open('n-eval-dialog')}
   else if(act==='n-eval-manual'){var row=$('n-eval-manual-row'); if(row) row.hidden=false}
