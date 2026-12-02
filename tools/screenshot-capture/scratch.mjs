@@ -452,7 +452,8 @@ const STAGE_STEPS = {
   },
   publish: (layout) => (layout === "newer" ? [...R.tabSteps("Build"), ...R.PUBLISH_AGENT] : R.PUBLISH_AGENT),
   // One sample test set, saved and never run. The Evaluate tab is opened first and looked at: a test set that is already there is not added again.
-  testset: (layout) => (layout === "newer" ? [...R.tabSteps("Evaluate"), ...R.CREATE_TEST_SET] : [{ id: "evaluation-nav", action: "open-nav", target: { name: "Evaluation", alt: ["Evaluations"], within: "nav" } }, ...R.CREATE_TEST_SET]),
+  // A Standard agent has nothing to prepare: its evaluation form is only shown (CLASSIC_EVALUATION_FORM), and nothing is written.
+  testset: (layout, scratch) => (scratch.agent?.harness === STANDARD ? null : layout === "newer" ? [...R.tabSteps("Evaluate"), ...R.CREATE_TEST_SET] : [{ id: "evaluation-nav", action: "open-nav", target: { name: "Evaluation", alt: ["Evaluations"], within: "nav" } }, ...R.CREATE_TEST_SET]),
 };
 
 /** Why a stage has nothing to do (no website in the lab, or nothing changes the agent). */
@@ -589,8 +590,10 @@ export function showStepsFor({ stage, shot, layout, harness = null, website = ""
     case "topics":
       // The Standard Topics tab: opened and shown as it is (the filter tabs and the table are read, nothing is changed).
       return standard ? nav("Topics") : null;
-    case "evaluate":
-      return [...(newer ? R.tabSteps("Evaluate") : nav("Evaluation", ["Evaluations"])), ...(newer && /\b(?:new evaluation|create (?:an? |your first )?evaluation|data set|dataset|test set|evaluation name)\b/.test(words) ? R.OPEN_NEW_EVALUATION : [])];
+    case "evaluate": {
+      const form = /\b(?:new evaluation|create (?:an? |your first )?evaluation|data set|dataset|test set|evaluation name)\b/.test(words);
+      return [...(newer ? R.tabSteps("Evaluate") : nav("Evaluation", ["Evaluations"])), ...(newer && form ? R.OPEN_NEW_EVALUATION : standard && form ? R.CLASSIC_EVALUATION_FORM : [])];
+    }
     case "publish":
       if (dialog || /\bdialog\b|\bpublish agent\b/.test(words) && !/\b(?:confirmation|success|published)\b/.test(words)) return [...(newer ? R.tabSteps("Build") : []), ...R.OPEN_PUBLISH_DIALOG];
       // Just before the one publish click, the agent must still look built: a knowledge source is listed and the instructions are not the empty placeholder.
@@ -600,7 +603,7 @@ export function showStepsFor({ stage, shot, layout, harness = null, website = ""
     case "settings":
       if (/\bmemory\b/.test(words)) return standard ? null : [...(newer ? R.tabSteps("Build") : []), ...R.MEMORY_ON];
       // The Standard Settings page is a full page reached from the top bar; its left links are opened by name, and nothing on it is changed.
-      if (standard) return [...R.CLASSIC_OPEN_SETTINGS, ...R.classicSettingsLinkSteps(R.classicSettingsLinkFor(words))];
+      if (standard) return [...R.CLASSIC_OPEN_SETTINGS, ...R.classicSettingsLinkSteps(R.classicSettingsLinkFor(words), words)];
       if (!newer) return [...nav("Settings"), ...(/\b(?:generative|orchestration)\b/.test(words) ? R.CLASSIC_ORCHESTRATION : [])];
       // The dialog opens on Agent details; a picture of any other setting must name its tab, or it is not guessed.
       if (!R.settingsTabFor(words) && !/\b(?:agent details|identity|schema name|agent settings|settings dialog)\b/.test(words)) return null;

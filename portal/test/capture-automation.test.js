@@ -56,7 +56,7 @@ test("before and after: the planner still says how a shot is captured by address
   const expected = {
     // A Standard (Classic) slot the practice-agent run stops on (a control or dialog never seen on a real tenant) is a person's, with its exact reason, in the plan: the dry plan and the job agree.
     // Its recipe family stays in the descriptor (a guided retake still takes the screen with it).
-    standard: [{ auto: 9, guided: 15 }, 9, 15, { admin: 2, "build-first": 2, connection: 2, credits: 1, unseen: 8 }, { conversation: 5, dialog: 2, testset: 1 }],
+    standard: [{ auto: 9, guided: 15 }, 14, 10, { admin: 2, "build-first": 2, connection: 2, credits: 1, unseen: 3 }, { conversation: 5, dialog: 2, testset: 1 }],
     "microsoft-copilot": [{ auto: 4, guided: 7 }, 6, 5, { "build-first": 1, credits: 1, "real-users": 2, unseen: 1 }, { conversation: 2, dialog: 2 }],
     // Agent Builder: only the New agent start screen has a recipe (the Agents menu, then New agent), so it is automatic by the navigate family; the other seven were never read on a real tenant.
     "agent-builder": [{ guided: 8 }, 1, 7, { "other-product": 7 }, { navigate: 1 }],
@@ -75,7 +75,7 @@ test("before and after: the planner still says how a shot is captured by address
   // (One Foundry shot names navigation labels but no step reaches its screen, so it is left to a person instead of being photographed from the start page. Seven Standard (Classic) shots
   // that were once counted as automatic stop in the practice-agent run on a screen never seen on a real tenant, so the plan now says so up front.)
   const all = Object.keys(expected).flatMap((name) => plans[name].plan.shots);
-  assert.deepEqual([all.length, all.filter((s) => s.capture.mode === "guided").length, all.filter((s) => s.capture.automation.state === "automatic").length], [58, 45, 18]);
+  assert.deepEqual([all.length, all.filter((s) => s.capture.mode === "guided").length, all.filter((s) => s.capture.automation.state === "automatic").length], [58, 45, 23]);
 });
 
 test("the shots that were conservative are now taken by a family, and each one says how it is judged", () => {
@@ -88,8 +88,8 @@ test("the shots that were conservative are now taken by a family, and each one s
   assert.deepEqual(pick(standard["activity-map-plan.png"]), ["person", "conversation", "activity-map", false, "landmark"], "the activity map is checked by its own label");
   assert.deepEqual(pick(standard["knowledge-answer-citation.png"]), ["person", "conversation", "citation", false, "always"], "a citation cannot be checked by the computer, so every picture is saved for a person");
   assert.equal(standard["activity-map-plan.png"].landmarks[0], "Activity map");
-  assert.deepEqual(pick(standard["knowledge-sharepoint-add.png"]).slice(0, 3), ["person", "dialog", "knowledge"]);
-  for (const name of ["activity-map-plan.png", "knowledge-answer-citation.png", "knowledge-sharepoint-add.png", "eval-test-set.png", "publish-confirmation.png"].filter((n) => standard[n])) {
+  assert.deepEqual(pick(standard["knowledge-sharepoint-add.png"]).slice(0, 3), ["automatic", "dialog", "knowledge"], "the SharePoint tile of Add knowledge was read live on 2026-12-02");
+  for (const name of ["activity-map-plan.png", "knowledge-answer-citation.png", "publish-confirmation.png"].filter((n) => standard[n])) {
     assert.deepEqual([standard[name].state, standard[name].reason], ["person", "unseen"], name);
     assert.ok(standard[name].why.length > 60 && standard[name].why !== REASONS.unseen.why, `${name} names its own reason`);
     assert.equal(`${standard[name].why} Use “Retake guided”, or upload the picture.`, classicGapFor({ stage: "other", shot: { filename: name } }), `${name}: the plan and the run say the same`);
@@ -139,16 +139,16 @@ test("every slot of the shared library is either taken by the computer or left t
 
 test("the dry plan lists the order, the recipes, what is added to the practice agent, and what stays manual, and changes nothing", () => {
   const dry = buildDryPlan(plans.standard.plan);
-  assert.deepEqual([dry.totals.total, dry.totals.automatic, dry.totals.needYou], [24, 9, 15]);
+  assert.deepEqual([dry.totals.total, dry.totals.automatic, dry.totals.needYou], [24, 14, 10]);
   assert.ok(dry.automatic.every((s, i) => s.order === i + 1), "in the order the lab builds the agent");
-  assert.deepEqual(dry.objects, [], "the evaluation test set screen was never seen on a Standard agent, so nothing is added to the practice agent for it");
+  assert.deepEqual(dry.objects, [], "a Standard agent only shows its evaluation form (read live on 2026-12-02), so nothing is added to the practice agent for it");
   assert.equal(dry.totals.unverified, dry.automatic.filter((s) => s.family && !s.verified).length);
-  assert.match(dry.summary, /^15 need you: 2 admin screens, 2 connections, 1 Copilot Credits run, 2 screens that need something built first, 8 screens not seen in the product yet$/);
+  assert.match(dry.summary, /^10 need you: 2 admin screens, 2 connections, 1 Copilot Credits run, 2 screens that need something built first, 3 screens not seen in the product yet$/);
   assert.ok(dry.manual.every((m) => m.reasonLabel && m.steps.length));
   const text = formatDryPlan(dry);
   assert.match(text, /Runs automatically, in this order:/);
   assert.match(text, /Stays with a person:/);
-  assert.match(text, /The Add knowledge dialog of a Standard agent has not been seen yet/, "a screen the run stops on says why in the plan");
+  assert.match(text, /On a Standard agent the Test panel.s More menu has a switch named Show activity map when testing/, "a screen the run stops on says why in the plan");
   assert.doesNotMatch(JSON.stringify(dry) + text, /https?:\/\/|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}/i, "nothing that identifies a tenant");
 });
 
@@ -157,9 +157,9 @@ test("the dry plan command prints the same plan for a generated lab without a br
   const script = resolve(fileURLToPath(new URL("../../tools/lab-builder/dry-plan.mjs", import.meta.url)));
   const text = execFileSync(process.execPath, [script, root, labId, "--all"], { encoding: "utf8", env: { ...process.env, LAB_BUILDER_LLM: "off" } });
   assert.match(text, /^Dry plan: /);
-  assert.match(text, /9 of 24 screenshots run automatically/);
+  assert.match(text, /14 of 24 screenshots run automatically/);
   const json = JSON.parse(execFileSync(process.execPath, [script, root, labId, "--all", "--json"], { encoding: "utf8", env: { ...process.env, LAB_BUILDER_LLM: "off" } }));
-  assert.deepEqual([json.totals.automatic, json.totals.needYou], [9, 15]);
+  assert.deepEqual([json.totals.automatic, json.totals.needYou], [14, 10]);
 });
 
 test("the Screenshot Center's lab status carries the same reading as the plan, so each card shows its reason", () => {

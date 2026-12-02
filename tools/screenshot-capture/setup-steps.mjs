@@ -16,7 +16,7 @@ export const MAX_NAME = 80;
 /** Actions only the companion's own code may use: a plan, a shared recipe, and a recorded recipe cannot carry them. */
 export const INTERNAL_ACTIONS = Object.freeze(["switch-experience"]);
 export const SETUP_ACTIONS = Object.freeze(Object.keys(ACTION_TIERS).filter((action) => !INTERNAL_ACTIONS.includes(action)));
-export const TARGET_ROLES = Object.freeze(["button", "link", "tab", "menuitem", "treeitem", "option", "radio", "checkbox", "switch", "textbox", "searchbox", "combobox", "listitem", "row", "heading", "dialog", "region", "log"]);
+export const TARGET_ROLES = Object.freeze(["button", "link", "tab", "menuitem", "treeitem", "option", "radio", "checkbox", "switch", "slider", "textbox", "searchbox", "combobox", "listitem", "row", "heading", "dialog", "region", "log"]);
 export const TARGET_AREAS = Object.freeze(["any", "nav", "main", "header", "dialog", "tablist", "chat", "menu"]);
 /** Where on the page a control must be (the executor keeps only controls there, nearest the corner first). */
 export const TARGET_CORNERS = Object.freeze(["lower-left"]);
@@ -212,7 +212,7 @@ export function plannedTier(step, product = "") {
   for (const name of names) {
     const seen = classifyControl(
       // A step that leaves without saving is the answer to the unsaved-changes prompt: the executor checks the real dialog (its title or its buttons) again at the click.
-      { name, role: step.target.role || "", inDialog: area === "dialog", dialogTitle: step.action === "discard" ? "Unsaved changes" : "", inTestPane: area === "chat" || /\btest\b/i.test(step.target.section || ""), inNav: area === "nav", inHeader: area === "header", landmarks: [] },
+      { name, role: step.target.role || "", inDialog: area === "dialog", dialogTitle: step.action === "discard" ? "Unsaved changes" : step.dialogTitle || "", inTestPane: area === "chat" || /\btest\b/i.test(step.target.section || ""), inNav: area === "nav", inHeader: area === "header", landmarks: [] },
       { action: step.action, intent: step.intent, product, expectsOverlay: Boolean(step.expect?.dialog || step.expect?.panel) },
     );
     tier = Math.max(tier, seen.tier);
@@ -234,6 +234,9 @@ export function sanitizeStep(raw, index = 0, product = "", { internal = false } 
     ...(target ? { target } : {}),
   };
   if (INTENTS.includes(raw.intent)) step.intent = raw.intent;
+  // The title of the dialog the control is expected to be in (the plan's guess for the safety check; the executor reads the real dialog's title at the click and decides on that).
+  const dialogTitle = safeName(raw.dialogTitle).slice(0, 40);
+  if (dialogTitle) step.dialogTitle = dialogTitle;
   const text = sanitizeText(raw.text);
   if (action === "type") {
     if (!text) return null;

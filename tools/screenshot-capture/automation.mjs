@@ -154,16 +154,22 @@ export const OBJECTS = Object.freeze({
   "evaluation-test-set": { id: "evaluation-test-set", label: "One evaluation test set with one sample question (it is never run, so it spends no Copilot Credits)", stage: "testset" },
 });
 
-// Panels of the test pane that a picture can show. None of these has been proven on a real tenant yet; the names come from Microsoft Learn
-// ("Review agent activity", "Test your agent", "Use the activity trace"). `review` says how the finished screen is judged:
+// Panels of the test pane that a picture can show. `review` says how the finished screen is judged:
 // "landmark" (the panel's own label must be showing, or the picture is saved as Needs review) or "always" (the computer cannot tell
 // whether the screen shows what the picture is about, so a person checks every picture).
+// OBSERVED live on 2026-12-02 (control names only): on the Microsoft Copilot harness's Preview tab (Debug mode on, the default) an answer carries a button named by its step count
+// ("1 item complete", aria-expanded) that opens the trace: buttons "Thought process" and the text "Used tool: ...". There is NO heading or label "Activity trace" (the old landmark was a
+// guess and never matched). Only the singular was seen; the plural names are INFERRED. On the Standard harness the Test panel's More menu holds "Show activity map when testing" (a switch,
+// on by default), "Track between topics" (a switch), "Save snapshot", "Test trigger", "Manage connections" and "Flag an issue"; the activity map itself shows only for an answer that used
+// a plan (knowledge or a tool), and an answer without one leaves the map area blank, so the activity map slot stays with a person.
+const TRACE_NAMES = Object.freeze(Array.from({ length: 6 }, (_, i) => `${i + 1} ${i === 0 ? "item" : "items"} complete`));
 export const PANELS = Object.freeze({
   "activity-map": { id: "activity-map", label: "Activity map", names: ["Activity map", "Show activity map", "Open activity map"], landmark: "Activity map", review: "landmark" },
-  trace: { id: "trace", label: "Activity trace", names: [], landmark: "Activity trace", review: "landmark" },
+  trace: { id: "trace", label: "Activity trace", names: TRACE_NAMES, landmark: "Thought process", review: "landmark" },
   citation: { id: "citation", label: "Citations", names: [], landmark: null, review: "always", note: "The computer asked the question and took the picture, but it cannot tell whether the answer shows a citation. Check the picture." },
   refusal: { id: "refusal", label: "Refusal", names: [], landmark: null, review: "always", note: "The computer asked the question and took the picture, but it cannot tell whether the agent refused. Check the picture." },
-  "topic-trace": { id: "topic-trace", label: "Track between topics", names: [], landmark: null, review: "always", note: "The computer asked the question and took the picture, but it cannot tell whether Track between topics is on. Check the picture." },
+  // The More menu of the Standard Test panel (OBSERVED 2026-12-02): opened and shown with its items; nothing in it is chosen. The menu item is the landmark, so a menu that did not open is a picture for review.
+  "topic-trace": { id: "topic-trace", label: "Test panel menu", names: ["More"], section: "Test your agent", landmark: "Track between topics", review: "landmark" },
 });
 
 /** The dialogs the computer opens and cancels, by the button that opens them. `proven`: seen working on a real tenant. */
@@ -270,6 +276,8 @@ export function detectFamily(shot, { stage = null, labels = [] } = {}) {
     }
   }
   if (stage === "evaluate" && TESTSET_RE.test(facts.picture) && !RESULT_RE.test(facts.picture) && ["settings", "after", "ui-location", "before"].includes(facts.kind)) {
+    // A Standard agent only shows its evaluation form (read live on 2026-12-02): nothing is added to the practice agent, so no object is listed and the ceiling is a look or a try.
+    if (String(shot?.harness || "").toLowerCase() === "standard") return { family: "testset", verified: false, review: "landmark", landmarks: ["Select test methods"], objects: [], maxTier: 1 };
     return { family: "testset", verified: false, review: "landmark", landmarks: ["Evaluation"], objects: ["evaluation-test-set"], maxTier: 2 };
   }
   if (["knowledge", "tools"].includes(stage) && ["settings", "after"].includes(facts.kind) && ITEM_RE.test(facts.picture)) {
@@ -296,6 +304,7 @@ export function describeFamily(found) {
     const name = found.label || OPENERS[found.opener]?.label || "the dialog";
     return [`Open the page that has ${name}.`, `Open ${name} by its label.`, ...(found.choices?.length ? [`Choose “${found.choices[0]}” in the dialog (nothing is confirmed).`] : []), "Take the picture.", "Close the dialog with Cancel and check that it closed and nothing changed."];
   }
+  if (found.family === "testset" && !(found.objects || []).length) return ["Open the Evaluation tab.", "Open the new evaluation form (Create a test set) and choose to write the questions yourself. Nothing is typed, saved, or run.", "Take the picture."];
   if (found.family === "testset") return ["Open the Evaluate tab.", "If there is no test set yet, add one with one sample question (it is not run, so it spends no Copilot Credits).", "Take the picture."];
   if (found.family === "item") return ["Open the page that lists the items.", "Open the first item the practice agent already has.", "Take the picture.", "Leave without saving."];
   if (found.family === "locate") return ["Open the closest page.", "Check it by the labels the lab names. If they are not showing, the picture is saved for your review."];

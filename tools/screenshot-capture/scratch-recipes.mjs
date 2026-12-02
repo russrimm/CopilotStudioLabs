@@ -56,7 +56,7 @@ export const CREATE_MENU_WAIT_MS = 60_000;
  * How the new-agent flow is started for a harness. The Agents list has a "More create options" button whose menu offers "Agent, uses Copilot Credits" (the
  * Microsoft Copilot harness), "Customer conversation agent, uses Copilot Credits", and "Agent, Standard" (observed on a real tenant, 2026-11-24; nothing was
  * created). A Standard practice agent starts from "Agent, Standard" and a Microsoft Copilot one from "Agent, uses Copilot Credits"; the computer never builds
- * a Customer Conversation agent. NOT VERIFIED on a real tenant: what the flow shows after an option is chosen, so the steps after it are the existing ones
+ * a Customer Conversation agent. OBSERVED 2026-12-02 for what follows the option: "Agent, Standard" opens /bots/new, a dialog "Name your agent" (text box "Name is required to create a new agent", buttons Create and Cancel); "Agent, uses Copilot Credits" opens /agents/new at once (a text box "Name your agent" and a Save button, no form in between). So the steps after it are the existing ones
  * (a Name field, then Save or Create), each of which stops with the exact step when its control is not there.
  * The menu step finds "More create options" by its exact name only (waiting for the list to draw) and is OK only when the menu that opened lists the harness's option:
  * a different control or dialog (the lower left "More options", the Account flyout) can never count as the create menu.
@@ -132,7 +132,7 @@ export async function openCreateFlow({ executor, harness = null, trace = null, l
 }
 
 export const CREATE_AGENT_FILL = Object.freeze([
-  { id: "create-name", action: "type", intent: "type", say: "Naming the agent", note: "Named the practice agent", target: T("textbox", "Name", ["Agent name", "Name your agent", "Enter a name", "Give your agent a name"], "any"), text: { sample: "agentName" }, timeoutMs: 20_000 },
+  { id: "create-name", action: "type", intent: "type", say: "Naming the agent", note: "Named the practice agent", target: T("textbox", "Name is required to create a new agent", ["Name", "Agent name", "Name your agent", "Enter a name", "Give your agent a name"], "any"), text: { sample: "agentName" }, timeoutMs: 20_000 },
 ]);
 
 export const CREATE_AGENT_COMMIT = Object.freeze([
@@ -279,31 +279,41 @@ export function classicSettingsLinkFor(words) {
   return null;
 }
 
-/** Open one link of the Standard Settings page (the page is already open). */
-export function classicSettingsLinkSteps(link) {
+/**
+ * Open one link of the Standard Settings page (the page is already open). OBSERVED 2026-12-02 (control names only): the page opens on Generative AI (heading Orchestration, a radio group whose
+ * first radio, "Yes ...", is selected by default; a slider named Content moderation level further down; switches Allow ungrounded responses and Use information from the Web). The Security link
+ * lists the buttons Authentication, Web channel security and Allowlist; the button named "Authentication Verify a user's identity during a chat." opens a page (…/manage/security/authentication)
+ * with a radio group of three options (No authentication; Authenticate with Microsoft, selected by default; Authenticate manually) and a Save button that stays disabled. Nothing is changed:
+ * the section is opened and, for the moderation slider, pointed at so it scrolls into view.
+ */
+export function classicSettingsLinkSteps(link, words = "") {
   if (!link) return [];
-  return [{ id: "classic-settings-link", action: "open-nav", say: `Opening ${link} in Settings`, note: `Opened ${link} in Settings`, target: T(undefined, link, [], "any"), findMs: 10_000, timeoutMs: 6000 }];
+  const text = String(words || "").toLowerCase();
+  const steps = [{ id: "classic-settings-link", action: "open-nav", say: `Opening ${link} in Settings`, note: `Opened ${link} in Settings`, target: T(undefined, link, [], "any"), ...(link === "Generative AI" ? { skipIfPresent: T("heading", "Orchestration", [], "any") } : {}), findMs: 10_000, timeoutMs: 6000 }];
+  if (link === "Generative AI") {
+    steps.push({ id: "genai-shown", action: "verify", say: "Checking that the Generative AI settings are showing", target: T("heading", "Orchestration", [], "any"), timeoutMs: 15_000 });
+    if (/\bmoderation\b/.test(text)) steps.push({ id: "genai-moderation", action: "hover", say: "Scrolling to the content moderation level", target: T("slider", "Content moderation level", [], "any"), timeoutMs: 8000 });
+  }
+  if (link === "Security" && /\bauthenticat\w*\b/.test(text)) {
+    steps.push({ id: "security-auth-open", action: "open-nav", say: "Opening Authentication", note: "Opened the Authentication settings", target: T("button", CLASSIC_AUTH_BUTTON, ["Authentication"], "any"), expect: { urlPath: "authentication" }, findMs: 10_000, timeoutMs: 8000 });
+    steps.push({ id: "security-auth-shown", action: "verify", say: "Checking that the Authentication options are showing", target: T("heading", "Authentication", [], "any"), timeoutMs: 15_000 });
+  }
+  return steps;
 }
+/** The accessible name of the Authentication button on the Security page is its heading and its description together (OBSERVED 2026-12-02). */
+const CLASSIC_AUTH_BUTTON = "Authentication Verify a user's identity during a chat.";
 
 /**
  * The slots of a Standard (Classic) lab that the walkthrough would take by itself (it has a stage and a recipe family) but whose recipe cannot be written from what was seen on a real
  * tenant. Each one ends as Needs you with its exact reason, and is listed in docs/standard-capture-slots.md with the read-only checks that would settle it. By file name.
  */
 export const CLASSIC_UNSEEN_SLOTS = Object.freeze({
-  "publish-confirmation.png": "The top bar's Publish button of a Standard agent was never clicked, so whether it opens a dialog or publishes at once, and what its confirmation says, are unknown. A publish is not read-only, so the computer does not guess.",
-  "test-agent-panel.png": "This picture needs the Test panel's More menu showing Track between topics. The More button was seen, but its menu items were never read on a Standard agent.",
-  "activity-map-plan.png": "This picture needs the activity map. No control for it was seen among the Test panel's buttons (Chat mode, More, Expand test pane, Upload file, Send), so the computer does not guess one.",
-  "generative-orchestration-setting.png": "Settings has a Generative AI link on a Standard agent, but the orchestration choice (its control and its current value) was never read, and this picture shows it selected, which is a change. The computer does not guess it.",
-  "content-moderation-level.png": "Settings has a Generative AI link on a Standard agent, but the content moderation control inside it was never read, so the computer does not guess it.",
-  "grounding-general-knowledge-off.png": "Settings has a Generative AI link on a Standard agent, but its knowledge controls (allow ungrounded responses, use information from the web) were never read, and this picture turns them off and saves, which is a change.",
-  "security-authentication-page.png": "Settings has a Security link on a Standard agent, but its Authentication entry and its options were never read, so the computer does not guess them.",
-  "entra-auth-config.png": "This picture needs Authenticate manually selected (a change) and an app registration that a person prepares. The fields of that form were never read on a Standard agent.",
-  "knowledge-sharepoint-add.png": "The Add knowledge dialog of a Standard agent has not been seen yet (its tiles, fields, and buttons), so a recipe cannot pick a source or type an address. It also needs a SharePoint site that the practice agent may read.",
-  "knowledge-answer-citation.png": "This picture needs a SharePoint knowledge source on the practice agent, and the Add knowledge dialog that adds one has not been seen on a Standard agent yet. Without that source the answer has no citation.",
-  "knowledge-sources-list.png": "This picture needs documents and a public website already listed on the Knowledge tab. The computer never uploads files, and the Add knowledge dialog that adds a website has not been seen on a Standard agent yet.",
-  "tool-add-connector.png": "The Add a tool dialog of a Standard agent has not been seen yet (its categories, connector list, and buttons), so a recipe cannot pick a category or a tool.",
-  "analytics-dashboard.png": "Monitor is in the more options menu of a Standard agent's tab strip, but the Monitor page itself (its reporting period and its sections) was never read, and a practice agent that was only tested shows empty metrics.",
-  "eval-test-set.png": "The Evaluation tab of a Standard agent was seen, but its new-evaluation form, test methods, and test set list were not, and a test set has to be saved to appear, which is a write.",
+  "publish-confirmation.png": "The top bar's Publish button of a Standard agent opens a dialog named Publish this agent (a Force newest version checkbox, and the buttons Publish and Cancel; read on 2026-12-02 and cancelled). The confirmation this picture shows exists only after the dialog's own Publish is selected, which publishes the agent. The computer opens the dialog and never publishes, so it does not take this picture.",
+  "activity-map-plan.png": "On a Standard agent the Test panel's More menu has a switch named Show activity map when testing (on by default, read on 2026-12-02). The map shows only for an answer that used a plan (knowledge or a tool); a plan-less answer leaves its area blank. The practice agent has no knowledge or tools to plan with, so the computer cannot make a map to show.",
+  "grounding-general-knowledge-off.png": "Settings, Generative AI of a Standard agent has the switches Allow ungrounded responses and Use information from the Web (both on, read on 2026-12-02). This picture turns them off and saves, which is a change to the agent's settings that no recipe makes yet.",
+  "entra-auth-config.png": "Settings, Security, Authentication of a Standard agent has the options No authentication, Authenticate with Microsoft (selected), and Authenticate manually (read on 2026-12-02). This picture needs Authenticate manually selected, which is a change, and an app registration that a person prepares.",
+  "knowledge-answer-citation.png": "This picture needs a SharePoint knowledge source on the practice agent. The dialog that adds one was read on 2026-12-02 (the SharePoint tile asks for a site address), but the computer has no site it may read and never adds a source it was not given. Without a source the answer has no citation.",
+  "knowledge-sources-list.png": "This picture needs documents and a public website already listed on the Knowledge tab. The computer never uploads files, and adding a website to a Standard agent was never run end to end (the Public websites step was read on 2026-12-02: a box named Enter a link, then Add and Add to agent).",
 });
 
 /** The plain reason a Standard slot ends as Needs you, by its file name (null when it has a recipe or another reason). A harness-tagged library name (x.classic.png) counts as the plain one. */
@@ -325,10 +335,8 @@ export function classicGapFor({ stage, shot = {}, family = null }) {
   const unseen = classicUnseenReason(shot?.filename);
   if (unseen) return `${unseen} Use “Retake guided”, or upload the picture.`;
   if (/\b(?:build tab|preview tab|evaluate tab|monitor tab)\b/.test(words)) return "This screenshot is written for the Build, Preview, Evaluate, and Monitor tabs of the Microsoft Copilot harness, which a Standard (Classic) agent does not have. It is a catalog harness-tag error, so it is not taken in a Standard lab.";
-  if (family?.family === "testset" || stage === "testset" || (stage === "evaluate" && /\b(?:new evaluation|create (?:an? |your first )?evaluation|data set|dataset|test set|evaluation name)\b/.test(words)) || (family?.family === "dialog" && family.opener === "evaluation")) {
-    return "The new evaluation form of a Standard (Classic) agent has not been seen yet, so the computer does not guess its buttons. Use “Retake guided”, or upload the picture.";
-  }
-  if (stage === "knowledge" && !dialog) return "The Add knowledge dialog of a Standard (Classic) agent has not been seen yet, so the computer does not guess which controls add a knowledge source. Use “Retake guided”, or upload the picture.";
+  // The new evaluation form of a Standard agent was read live on 2026-12-02 (see CLASSIC_EVALUATION_FORM): it is shown, never filled in, saved, or run, so the test set stage has nothing to write and no gap.
+  if (stage === "knowledge" && !dialog) return "The Add knowledge dialog of a Standard (Classic) agent was read on 2026-12-02 (its tiles and the first step of each), but adding a source to a Standard agent was never run end to end (its Knowledge tab has no Save button to prove a save), so the computer does not guess it. Use “Retake guided”, or upload the picture.";
   if (stage === "monitor" && /\b(?:session|transcript|conversation)\b/.test(words)) return "The sessions list of a Standard (Classic) agent's Monitor page has not been seen yet, so the computer does not guess its controls. Use “Retake guided”, or upload the picture.";
   if (stage === "settings" && /\bmemory\b/.test(words)) return "Memory is a feature of the Microsoft Copilot harness, which a Standard (Classic) agent does not have. It is a catalog harness-tag error, so it is not taken in a Standard lab.";
   if (family?.family === "dialog" && family.opener === "skill") return "The Add skill dialog belongs to the Microsoft Copilot harness. A Standard (Classic) agent's skills are on its Settings page (Skills), which has not been seen yet, so the computer does not guess.";
@@ -341,7 +349,7 @@ export const ADD_WEBSITE_KNOWLEDGE = Object.freeze([
   { id: "knowledge-source", action: "choose", intent: "choose", say: "Choosing a public website", target: T("button", "Add Public websites", ["Public websites", "Public website", "Website", "Websites"], "dialog") },
   // The address field stays off while "Search all websites" is on: turn it off so a particular website can be added.
   { id: "knowledge-all-off", action: "choose", intent: "choose", say: "Choosing one website instead of all websites", target: T("switch", "Search all websites", ["All websites"], "dialog"), onlyIfOn: true, optional: true },
-  { id: "knowledge-url", action: "type", intent: "type", say: "Typing the website address", note: "Added a public website as knowledge", target: T("textbox", "Add public websites", ["Website URL", "URL", "Enter a website URL", "Website address", "Public website URL", "Add a website URL"], "dialog"), text: { sample: "website" } },
+  { id: "knowledge-url", action: "type", intent: "type", say: "Typing the website address", note: "Added a public website as knowledge", target: T("textbox", "Add public websites", ["Enter a link", "Website URL", "URL", "Enter a website URL", "Website address", "Public website URL", "Add a website URL"], "dialog"), text: { sample: "website" } },
   { id: "knowledge-add-url", action: "confirm", intent: "confirm", say: "Adding the website to the list", target: T("button", "Add", [], "dialog"), soft: true },
   { id: "knowledge-add", action: "confirm", intent: "confirm", say: "Adding the knowledge source", note: "Added a public website as knowledge", target: T("button", "Add to agent", ["Add knowledge source"], "dialog") },
   { id: "knowledge-closed", action: "wait-for", say: "Waiting for the knowledge source to be added", timeoutMs: 15_000, expect: { noDialog: true } },
@@ -394,11 +402,11 @@ export function askSteps({ outOfScope = false, openTest = false, question = null
  * Bring up a panel of the test pane beside the answer (the activity map). Only a view is opened: nothing is changed and nothing is saved.
  * A panel that is already showing is left as it is, and a control that is not there is not an error (the picture is then judged by its landmarks).
  */
-export function panelSteps(names, label) {
+export function panelSteps(names, label, { section = "" } = {}) {
   const list = (Array.isArray(names) ? names : []).filter(Boolean);
   if (!list.length) return [];
   const [name, ...alt] = list;
-  return [{ id: "panel-open", action: "open", intent: "open", say: `Opening the ${label || name}`, note: `Opened the ${label || name}`, optional: true, onlyIfOff: true, target: T(undefined, name, alt, "any") }];
+  return [{ id: "panel-open", action: "open", intent: "open", say: `Opening the ${label || name}`, note: `Opened the ${label || name}`, optional: true, onlyIfOff: true, target: T(undefined, name, alt, "any", section) }];
 }
 
 
@@ -438,6 +446,59 @@ export const CREATE_TEST_SET = Object.freeze([
   { id: "testset-name", action: "type", intent: "type", say: "Naming the test set", optional: true, target: T("textbox", "Name", ["Test set name", "Evaluation name", "Enter a name"], "any"), text: { literal: "Lab sample test set" } },
   { id: "testset-save", action: "confirm", intent: "confirm", say: "Saving the test set (without running it)", note: "Saved the evaluation test set without running it", target: T("button", "Save", ["Save test set", "Save evaluation", "Save icon"], "any"), soft: true },
   { id: "testset-saved", action: "wait-for", say: "Checking that the test set was saved", expect: { absent: ["Create your first evaluation"] }, timeoutMs: 15_000, retries: 0 },
+]);
+
+/**
+ * The Standard (Classic) Evaluation tab, as OBSERVED live on 2026-12-02 (control names only). A new agent's Evaluation tab (…/evaluation) says "Evaluate your agent's performance" and has a button
+ * "Create a test set". That button only opens the evaluation form (…/evaluation/configsDetails; nothing is created until Save, which stays disabled): a heading "Create or select a data set", the tabs
+ * Generate and Import, a button "Or, write some questions yourself", the radio group "Select data type" (Single responses, Conversations), and the headings "Select test methods" and
+ * "Additional configuration". "Or, write some questions yourself" swaps the data set area for a heading "Review data set (0)", a grid with the columns Question and Expected response, and an Add menu
+ * (Generate 10 questions, More options, Write); the methods then list "Answer quality" and a button "Add test method". Nothing is typed, generated, saved, or run (Generate and Run spend Copilot Credits);
+ * leaving through the page's own Evaluation button asked nothing. The first click is a navigation (the page changes), so it is an open-nav step, not a write.
+ */
+export const CLASSIC_EVALUATION_FORM = Object.freeze([
+  { id: "eval-new", action: "open-nav", say: "Opening the new evaluation form", note: "Opened the new evaluation form (nothing is saved or run)", target: T("button", "Create a test set", ["Create your first evaluation", "New evaluation"], "main"), expect: { urlPath: "configsDetails" }, findMs: 20_000, timeoutMs: 10_000 },
+  { id: "eval-form", action: "verify", say: "Checking that the evaluation form is showing", target: T("heading", "Create or select a data set", [], "any"), timeoutMs: 15_000 },
+  { id: "eval-manual", action: "choose", intent: "choose", say: "Choosing to write the questions by hand (nothing is typed)", note: "Opened the write-your-own-questions view", target: T("button", "Or, write some questions yourself", [], "any"), timeoutMs: 8000 },
+  { id: "eval-grid", action: "verify", say: "Checking that the data set and the test methods are showing", target: T("heading", "Select test methods", [], "any"), alsoPresent: [T("button", "Add test method", [], "any")], timeoutMs: 15_000 },
+]);
+
+/**
+ * The tile of the Add knowledge dialog a picture is about. OBSERVED on both harnesses (2026-12-02): the dialog (role alertdialog) has an upload area whose "OneDrive" and "SharePoint" buttons
+ * start a FILE browse, and, under the Featured and Advanced tabs, tiles named "Add Public websites", "Add SharePoint", "Add Dataverse", "Add Salesforce", "Add ServiceNow", "Add Azure SQL" (and on
+ * Standard "Add Azure AI Search", "Add Dynamics 365"). A tile opens that source's own step inside the same dialog and adds nothing until Add to agent: SharePoint shows "Browse items" and a box
+ * "Enter URL of a SharePoint site"; Dataverse shows "Dataverse knowledge source" with a list of tables to check; Salesforce shows "Select Salesforce connection" with a button "Not connected".
+ * The plain button named "SharePoint" is the upload area's, so a tile is always chosen by its "Add ..." name.
+ */
+const KNOWLEDGE_TILES = Object.freeze([
+  [/\bsharepoint\b/, "SharePoint"],
+  [/\bdataverse\b/, "Dataverse"],
+  [/\bsalesforce\b/, "Salesforce"],
+  [/\bservice ?now\b/, "ServiceNow"],
+  [/\bazure sql\b/, "Azure SQL"],
+  [/\bazure ai search\b/, "Azure AI Search"],
+  [/\bdynamics 365\b/, "Dynamics 365"],
+  [/\bpublic websites?\b/, "Public websites"],
+]);
+/** The tile named by the words of a picture (its feature id and caption first), or null. */
+export function knowledgeTileFor(...parts) {
+  for (const part of parts) {
+    const text = String(part || "").toLowerCase().replace(/[-_]+/g, " ");
+    for (const [re, tile] of KNOWLEDGE_TILES) if (re.test(text)) return tile;
+  }
+  return null;
+}
+/** Choose a tile of the open Add knowledge dialog (by its "Add ..." name) and prove that its own step is showing; nothing is added. */
+export function knowledgeTileSteps(tile) {
+  if (!tile) return [];
+  return [
+    { id: "knowledge-tile", action: "choose", intent: "choose", say: `Choosing ${tile} in the dialog (nothing is added)`, note: `Opened the ${tile} step of Add knowledge`, target: T("button", `Add ${tile}`, [], "dialog"), dialogTitle: "Add knowledge", timeoutMs: 8000 },
+    { id: "knowledge-tile-shown", action: "wait-for", say: `Checking that the ${tile} step is showing`, expect: { text: [tile === "Salesforce" ? "Select Salesforce connection" : tile === "Dataverse" ? "Dataverse knowledge source" : tile === "SharePoint" ? "Browse items" : tile], absent: [] }, timeoutMs: 15_000, retries: 0 },
+  ];
+}
+/** The Connector view of the Standard Add a tool dialog: a toolbar button (not a tab, and with no selected state) whose cards end with "Connector" and whose list has See all links (OBSERVED 2026-12-02). */
+export const CLASSIC_TOOL_CONNECTOR_VIEW = Object.freeze([
+  { id: "tool-connector", action: "choose", intent: "choose", say: "Choosing Connector in the dialog (nothing is added)", note: "Showed the Connector tools of Add a tool", target: T("button", "Connector", [], "dialog"), expect: { text: ["See all"] }, timeoutMs: 8000 },
 ]);
 
 /** The first item of the page open now (a knowledge source, a tool, a topic): opened to show its details and left without changing it. */
