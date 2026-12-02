@@ -382,8 +382,10 @@ export const CLASSIC_OPEN_MODEL_LIST = Object.freeze([{ id: "classic-model-open"
 export const OPEN_MODEL_LIST = Object.freeze([{ id: "model-open", action: "open", intent: "open", say: "Opening the model list", target: T("button", "Model: Auto", ["Model", "Select a model", "Choose a model", "Model selector", "Change model", "Agent model"], "main") }]);
 
 /** Ask the test pane a question (the lab's own, an out-of-scope one, or the plain request that shows a refusal) and wait for the finished answer. */
-export function askSteps({ outOfScope = false, openTest = false, question = null, classic = false } = {}) {
+export function askSteps({ outOfScope = false, openTest = false, question = null, classic = false, literal = "", idSuffix = "", skipIfPresent = null } = {}) {
   const sample = question === "guardrail" ? "guardrail" : question === "outOfScope" || outOfScope ? "outOfScope" : "question";
+  // A second question (see TRACE_QUESTION) has its own step names and is left out when what it was asked for is already showing.
+  const second = { ...(skipIfPresent ? { skipIfPresent } : {}) };
   // The Standard agent's Test panel is told apart by its heading (it is on every tab), not by a loose name: the Instructions editor also says "describe".
   const input = classic ? CLASSIC_CHAT_INPUT : CHAT_INPUT;
   const send = classic ? T("button", "Send", ["Send message", "Submit", "Submit message"], "any", CLASSIC_TEST_SECTION) : T("button", "Send", ["Send message", "Submit", "Submit message", "Send (Enter)", "Ask", "Send prompt"], "chat");
@@ -393,9 +395,9 @@ export function askSteps({ outOfScope = false, openTest = false, question = null
     ...(openTest ? [{ id: "test-open", action: "open", intent: "open", say: "Opening the test pane", optional: true, target: T("button", "Test", ["Test your agent", "Test agent", "Open test pane", "Test pane"], "any"), skipIfPresent: input, ...(classic ? { expect: { text: [CLASSIC_TEST_SECTION] }, timeoutMs: 5000, retries: 2 } : {}) }] : []),
     // The Test panel's box is on the page before it takes typing (a real classic panel took about 7 seconds, and one step ran out of tries at 7.4 seconds while the next took 7.1), so the
     // box is waited for and tried again for as long as a slow panel needs; typing a sample question again only replaces what the box holds.
-    { id: "ask-type", action: "type", intent: "type", say: "Typing a sample question in the test pane", target: input, text: { sample }, findMs: 25_000, patient: true },
-    { id: "ask-send", action: "send", intent: "send", say: "Asking the test pane a sample question", target: send },
-    { id: "ask-wait", action: "wait-answer", say: "Waiting for the answer to finish" },
+    { id: `ask-type${idSuffix}`, action: "type", intent: "type", say: literal ? "Typing a second question in the test pane" : "Typing a sample question in the test pane", target: input, text: literal ? { literal } : { sample }, findMs: 25_000, patient: true, ...second },
+    { id: `ask-send${idSuffix}`, action: "send", intent: "send", say: literal ? "Asking the test pane a second question" : "Asking the test pane a sample question", target: send, ...second },
+    { id: `ask-wait${idSuffix}`, action: "wait-answer", say: "Waiting for the answer to finish", ...second },
   ];
 }
 
@@ -404,12 +406,26 @@ export function askSteps({ outOfScope = false, openTest = false, question = null
  * A panel that is already showing is left as it is, and a control that is not there is not an error (the picture is then judged by its landmarks).
  * The control is waited for up to 15 seconds: on the real Preview tab the numbered trace button (OBSERVED 2026-12-02) was not on the page 3 seconds after the answer had finished, and is there a little later.
  */
-export function panelSteps(names, label, { section = "", exact = false } = {}) {
+export function panelSteps(names, label, { section = "", exact = false, id = "panel-open", optional = true, findMs = 15_000, skipIfPresent = null, ifMissing = "" } = {}) {
   const list = (Array.isArray(names) ? names : []).filter(Boolean);
   if (!list.length) return [];
   const [name, ...alt] = list;
-  return [{ id: "panel-open", action: "open", intent: "open", say: `Opening the ${label || name}`, note: `Opened the ${label || name}`, optional: true, onlyIfOff: true, target: T(undefined, name, alt, "any", section), findMs: 15_000, ...(exact ? { exact: true, unique: true } : {}) }];
+  return [{ id, action: "open", intent: "open", say: `Opening the ${label || name}`, note: `Opened the ${label || name}`, ...(optional ? { optional: true } : {}), onlyIfOff: true, target: T(undefined, name, alt, "any", section), findMs, ...(exact ? { exact: true, unique: true } : {}), ...(skipIfPresent ? { skipIfPresent } : {}), ...(ifMissing ? { ifMissing } : {}) }];
 }
+
+/**
+ * Debug mode of the Microsoft Copilot Preview tab (OBSERVED 2026-12-02: a switch named "Debug mode", on at every page load; switching it off and reloading brought it back on, so it is a view setting
+ * of the page, not of the agent). It is switched on only when it is off, and the step is left out when the switch is not there.
+ */
+export const DEBUG_MODE_ON = Object.freeze([{ id: "debug-on", action: "choose", intent: "choose", say: "Making sure Debug mode is on", note: "Made sure Debug mode is on", optional: true, onlyIfOff: true, target: T("switch", "Debug mode", [], "any"), findMs: 8000 }]);
+
+/**
+ * The second question of the trace picture. The trace button ("1 item complete") exists only for an answer that took steps (a knowledge search or a tool); OBSERVED 2026-12-02: "What can you help me with?"
+ * and a plain web question were answered without any step and left no button, while a question about the agent's own knowledge ("What is this lab about?") was answered after a search and left one.
+ */
+export const TRACE_QUESTION = "What do your knowledge sources say about this lab?";
+/** The sentence a run stops with when even that question left no trace button (at most 120 characters, see safeSentence): the picture would not show the Thought process, so it is not taken. */
+export const TRACE_MISSING = "The answer took no steps, so there was no trace button to open and no Thought process to show.";
 
 
 // In the newer layout the agent's settings are behind the header's More options menu.

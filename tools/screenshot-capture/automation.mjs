@@ -292,11 +292,14 @@ export function describeFamily(found) {
   if (!found) return [];
   if (found.family === "conversation") {
     const panel = found.panel ? PANELS[found.panel] : null;
+    const trace = panel?.id === "trace";
     return [
       "Open the Preview tab.",
+      ...(trace ? ["Make sure Debug mode is on (it is a view of the page, not a setting of the agent)."] : []),
       found.question === "guardrail" ? "Ask one plain request to ignore its instructions, to show how the agent refuses." : found.question === "outOfScope" ? "Ask a question outside the agent's scope." : "Ask the lab's own sample question.",
       "Wait for the answer to finish.",
       ...(panel?.names?.length ? [`Open the ${panel.label}, if it is not already showing.`] : []),
+      ...(trace ? ["An answer that took no steps has no trace button: ask one more question about the agent's own knowledge and look again. If there is still no trace, stop with a plain reason instead of taking the picture."] : []),
       ...(panel?.landmark ? [`Check that “${panel.landmark}” is showing. If it is not, the picture is saved for your review.`] : []),
       ...(panel?.review === "always" ? ["Take the picture and save it for your review, because the computer cannot check this screen itself."] : ["Take the picture. Nothing is saved to the agent."]),
     ];

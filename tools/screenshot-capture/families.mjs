@@ -30,8 +30,27 @@ function pageSteps(newer, tab, navName, navAlt = [], standard = false) {
   return standard ? R.classicTabSteps(navName, { alt: navAlt }) : classicNav(navName, navAlt);
 }
 
+/**
+ * The trace picture of the Microsoft Copilot Preview tab. The numbered trace button exists only for an answer that took steps (OBSERVED 2026-12-02), and the lab's own question does not always
+ * make one (a greeting-like question never does), so: Debug mode is made sure to be on, the lab's question is asked and the button is looked for; when it is not there, a question about the agent's
+ * own knowledge is asked once and the button is looked for again. When it is still not there the recipe stops with a plain reason instead of taking a picture without the Thought process.
+ */
+function traceConversation({ automation, panel }) {
+  const open = (extra) => R.panelSteps(panel.names, panel.label, { section: panel.section || "", exact: Boolean(panel.exact), ...extra });
+  const shown = { role: "button", name: panel.landmark, within: "any" };
+  return [
+    ...R.tabSteps("Preview"),
+    ...R.DEBUG_MODE_ON,
+    ...R.askSteps({ question: automation.question }),
+    ...open({ findMs: 8_000 }),
+    ...R.askSteps({ literal: R.TRACE_QUESTION, idSuffix: "-again", skipIfPresent: shown }),
+    ...open({ id: "panel-open-again", optional: false, skipIfPresent: shown, ifMissing: R.TRACE_MISSING }),
+  ];
+}
+
 function conversation({ automation, newer, standard }) {
   const panel = automation.panel ? PANELS[automation.panel] : null;
+  if (newer && panel?.id === "trace") return { steps: traceConversation({ automation, panel }), landmarks: automation.landmarks, note: "Asked a question and showed the Thought process of the answer" };
   const asked = newer ? [...R.tabSteps("Preview"), ...R.askSteps({ question: automation.question })] : R.askSteps({ question: automation.question, openTest: true, classic: standard });
   return { steps: [...asked, ...(panel ? R.panelSteps(panel.names, panel.label, { section: panel.section || "", exact: Boolean(panel.exact) }) : [])], landmarks: automation.landmarks, note: panel ? `Asked a question and showed the ${panel.label}` : "Asked a sample question" };
 }

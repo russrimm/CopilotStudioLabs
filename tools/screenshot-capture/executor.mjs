@@ -268,6 +268,33 @@ export function dialogsInPage() {
   return out;
 }
 
+/**
+ * Runs in the page (it must stay self-contained): puts the keyboard focus back inside the top open menu, list, or dialog, without clicking or choosing anything.
+ * A menu closes on Escape only when the key reaches it, and the capture takes the focus off the page before the picture (a real Test panel menu stayed open
+ * for the next screen after that), so a close that has no button to press starts here.
+ */
+export function focusOpenOverlayInPage() {
+  const deepAll = (selector, root, found) => {
+    for (const el of root.querySelectorAll(selector)) found.push(el);
+    for (const el of root.querySelectorAll("*")) if (el.shadowRoot) deepAll(selector, el.shadowRoot, found);
+    return found;
+  };
+  const visible = (el) => {
+    if (el.closest("[data-capture-ui]") || el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true") return false;
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width >= 20 && rect.height >= 20 && style.visibility !== "hidden" && style.display !== "none";
+  };
+  const open = deepAll("dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true], [role=menu], [role=listbox]", document, []).filter(visible);
+  const top = open[open.length - 1];
+  if (!top) return false;
+  const inner = top.querySelector("[role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], button, a[href], input, [tabindex]");
+  const target = inner || top;
+  if (!inner && !top.hasAttribute("tabindex")) top.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
+  return top.contains(document.activeElement) || document.activeElement === top;
+}
+
 /** The controls of the open dialog of one frame, by their names, and whether any of them is a choice or an alert. Names only, never page text. */
 export function dialogControlsInPage() {
   const deepAll = (selector, root, found) => {
@@ -322,9 +349,13 @@ export function chatRootInPage(el) {
   return best;
 }
 
-/** How much text a conversation holds and whether something in it is still working. */
+/**
+ * How much text a conversation holds and whether something in it is still working: a busy attribute or indicator, or a line of its own that says so (OBSERVED 2026-12-02 in the
+ * Microsoft Copilot Preview chat: a line "Thinking" between the sent message and the answer, with no busy attribute). Runs in the page, so it must stay self-contained.
+ */
 export function conversationInPage(root) {
   const el = root || document.body;
+  const workingLine = /^(?:thinking|working on it|just a moment|searching|generating(?: a response)?|typing|processing)(?:\s*(?:\.{2,}|\u2026))?$/i;
   const busy = el.querySelectorAll('[aria-busy="true"], [role="progressbar"], progress, [class*="typing" i], [class*="dots" i], [class*="loading" i], [class*="streaming" i], [data-typing="true"], [data-loading="true"]');
   let working = 0;
   for (const item of busy) {
@@ -333,7 +364,9 @@ export function conversationInPage(root) {
     const style = getComputedStyle(item);
     if (rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none") working += 1;
   }
-  return { length: String(el.innerText || "").length, working };
+  const text = String(el.innerText || "");
+  if (text.split("\n").some((line) => workingLine.test(line.trim()))) working += 1;
+  return { length: text.length, working };
 }
 
 /** Banners, pop-ups, toasts, and prompts that stand between a step and the page. */
@@ -583,6 +616,9 @@ export function createExecutor(ctx) {
   const effectMs = ctx.effectMs ?? 4000;
   const answerMs = ctx.answerMs ?? 45_000;
   const answerStableMs = ctx.answerStableMs ?? 900;
+  // The message that was sent is on the page before the answer starts (OBSERVED 2026-12-02: the answer began 1 to 5 seconds later). An answer that was never seen working
+  // must stay unchanged for this long before it counts as finished, so the sent message alone is never taken for it.
+  const answerQuietMs = ctx.answerQuietMs ?? 4000;
   // Writes are paced and counted across every executor of a job (`ctx.writeBudget` is shared), so a runaway loop cannot make changes quickly.
   const budget = ctx.writeBudget || { count: 0, max: Infinity, gapMs: 0, last: 0 };
   const state = { chatRoot: null, lastInput: null, lenAtSend: 0, halted: null, haltKind: null, blocked: [], opened: [], observed: new Set(), flags: new Set(), lastTypeUnchanged: false };
@@ -1254,6 +1290,7 @@ export function createExecutor(ctx) {
     let last = -1;
     let stable = 0;
     let grew = false;
+    let sawWork = false;
     for (;;) {
       let read = { length: 0, working: 0 };
       try {
@@ -1262,9 +1299,10 @@ export function createExecutor(ctx) {
         if (isBrowserClosedError(err)) throw err;
       }
       grew = grew || read.length > state.lenAtSend + 8;
+      sawWork = sawWork || read.working > 0;
       if (grew && read.working === 0 && read.length === last) {
         stable += 150;
-        if (stable >= answerStableMs) {
+        if (stable >= (sawWork ? answerStableMs : answerQuietMs)) {
           record.effect = "the answer finished";
           return true;
         }
@@ -1290,12 +1328,32 @@ export function createExecutor(ctx) {
     return effect.ok || step.key === "Escape";
   }
 
+  /** Escape, with the focus first put back inside the open menu or dialog (see focusOpenOverlayInPage): true when fewer overlays are open afterwards. */
+  async function closeWithEscape(before, record) {
+    for (const frame of framesOf(page)) {
+      let focused = false;
+      try {
+        focused = await frame.evaluate(focusOpenOverlayInPage);
+      } catch (err) {
+        if (isBrowserClosedError(err)) throw err;
+      }
+      if (focused) break;
+    }
+    await page.keyboard.press("Escape").catch(() => {});
+    await sleep(300);
+    const after = await readState(page);
+    record.effect = after.dialogs.length < before.dialogs.length ? "closed with Escape" : "";
+    return after.dialogs.length < before.dialogs.length;
+  }
+
   async function runClose(step, record) {
     const before = await readState(page);
     if (!before.dialogs.some((d) => d.kind === "dialog" || d.kind === "menu" || d.kind === "panel")) {
       record.effect = "nothing was open";
       return true;
     }
+    // A menu or a list has no Cancel button: it is closed with Escape at once, instead of looking for a button that is not there for as long as a missing control is waited for.
+    if (!targetNames(step.target).length && !before.dialogs.some((d) => d.kind === "dialog") && (await closeWithEscape(before, record))) return true;
     const names = targetNames(step.target).length ? targetNames(step.target) : ["Cancel", "Close", "Dismiss", "Not now", "No thanks", "Close dialog"];
     const closer = { ...step, action: "close", target: { role: step.target?.role, name: names[0], alt: names.slice(1), within: "dialog" }, expect: { absent: [] } };
     if (await runTargetedStep({ ...closer, expect: undefined }, record)) {
@@ -1303,11 +1361,7 @@ export function createExecutor(ctx) {
       if (after.dialogs.length < before.dialogs.length || !after.dialogs.some((d) => d.kind === "dialog")) return true;
     }
     // No button worked: Escape closes most dialogs and menus.
-    await page.keyboard.press("Escape").catch(() => {});
-    await sleep(300);
-    const after = await readState(page);
-    record.effect = after.dialogs.length < before.dialogs.length ? "closed with Escape" : "";
-    return after.dialogs.length < before.dialogs.length;
+    return closeWithEscape(before, record);
   }
 
   /** Whether a control like this is already on the page (so a step that would open it can be skipped). */
