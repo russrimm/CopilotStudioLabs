@@ -20,6 +20,7 @@ import { shortenDownloadFileName } from "../export-names.js";
 import { CONNECTOR_NAMES_VERSION, needsConnectorRepair, repairConnectorNames, rewriteConnectorValue } from "./connector-names.js";
 import { containsEmoji, plainText, plainTextDeep } from "./plain-text.js";
 import { moduleReadingHarness } from "./harness-parts.js";
+import { applyDeckThemeToBranding, deckThemeOf } from "./deck-theme.js";
 
 export const ALLOWED_TOPIC_DOC_FORMATS = Object.freeze(["docx", "pptx"]);
 // Bump whenever the per-topic .docx/.pptx output changes so cached `topics/` files regenerate on demand.
@@ -216,6 +217,8 @@ function* topicDocumentSteps(labDir, options = {}) {
     typeof options.resolveImageBuffer === "function"
       ? options.resolveImageBuffer
       : createLabImageResolver(resolvedLabDir);
+  // The files kept on disk are the lab's plain build: its palette when the person chose one, otherwise the default look.
+  const themeBranding = applyDeckThemeToBranding(null, deckThemeOf(plainManifest));
 
   const expectedFileNames = new Set();
   for (let idx = 0; idx < split.modules.length; idx += 1) {
@@ -224,7 +227,7 @@ function* topicDocumentSteps(labDir, options = {}) {
     const { docxBuffer, pptxBuffer } = renderSingleTopicBuffers(mod, {
       labTitle: split.labTitle,
       manifest: plainManifest,
-      branding: options.branding,
+      branding: options.branding || themeBranding || undefined,
       resolveImageBuffer,
     });
     writeFileAtomic(path.join(topicsDir, docMeta.docxFileName), docxBuffer);

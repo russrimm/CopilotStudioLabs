@@ -137,7 +137,7 @@ async function openReview({ width, theme, status, models = MODELS }) {
   await page.evaluate(async (selections) => {
     await lbLoadSelections({ title: "AI control check", selections });
   }, SELECTIONS);
-  await page.locator("#lb-pane-4").waitFor({ state: "visible", timeout: 20000 });
+  await page.locator("#lb-pane-5").waitFor({ state: "visible", timeout: 20000 });
   await page.waitForFunction(() => typeof labBuilderAi !== "undefined" && labBuilderAi.status !== undefined);
   await page.waitForTimeout(300);
   return { context, page, errors, sent };

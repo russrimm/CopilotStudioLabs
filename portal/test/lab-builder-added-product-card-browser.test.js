@@ -134,7 +134,7 @@ async function openWizard(base, viewport, theme) {
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(`${base}/#labbuilder`);
   await page.waitForSelector("#lb-product-options input");
-  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 4);
+  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   return { context, page, errors };
 }
 

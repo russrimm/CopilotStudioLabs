@@ -8,7 +8,7 @@
  * gave the product, Tailor it said "No topics yet" at every level, and Topics listed nothing.
  *
  * What these tests keep, for the reviewed Agent Builder product and for the same product added from Learn:
- *  - Step 1 to Step 2 to Step 3 to Step 4 works with no failed request and no script error;
+ *  - Step 1 through Step 5 works with no failed request and no script error;
  *  - the count on the product card and the counts on Tailor it and Topics agree (or the page says why they differ);
  *  - Tailor it is never blank: it names a failed check in plain words with Try again, and the page never scrolls sideways at 390 wide;
  *  - the administrator routes stay closed to this person.
@@ -86,7 +86,7 @@ async function openWizard({ viewport = { width: 1440, height: 900 } } = {}) {
   });
   await page.goto(`${ctx.base}/#labbuilder`);
   await page.waitForSelector("#lb-product-options input");
-  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 4);
+  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   // The topic list the cards count from arrives a moment after the cards themselves.
   await page.waitForFunction(() => labBuilder.learn && labBuilder.learn.products);
   await page.waitForSelector("#rh-banner:not([hidden])", { timeout: 2500 }).catch(() => {});
@@ -151,8 +151,10 @@ for (const [label, id] of [["the reviewed Agent Builder product", REVIEWED], ["A
       await page.waitForFunction(() => labBuilder.rec.selectedIds.length >= 1);
       await page.click("#lb-pane-3 .lb-nav-next");
       await page.waitForSelector("#lb-pane-4", { state: "visible" });
+      await page.click("#lb-pane-4 .lb-nav-next");
+      await page.waitForSelector("#lb-pane-5", { state: "visible" });
       await page.waitForFunction(() => document.querySelector("#lb-preview input[data-outline-module]"), null, { timeout: 15000 });
-      assert.deepEqual(problems, [], "no failed request and no script error from Step 1 to Step 4");
+      assert.deepEqual(problems, [], "no failed request and no script error from Step 1 to Step 5");
     } finally {
       await context.close();
     }

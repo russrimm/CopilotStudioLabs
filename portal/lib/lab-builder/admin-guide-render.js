@@ -12,6 +12,7 @@ import { renderAdministratorSetupGuideDocxBuffer } from "./admin-guide-docx.js";
 import { renderAdministratorSetupGuideHtml } from "./admin-guide-html.js";
 import { renderAdministratorSetupGuidePdfBuffer } from "./admin-guide-pdf.js";
 import { prerequisitesBranding } from "./prereq-checklist-render.js";
+import { deckThemeOf } from "./deck-theme.js";
 
 /** The formats the Administrator setup guide is offered in. */
 export const ADMIN_GUIDE_FORMATS = Object.freeze(["docx", "pdf", "html", "md"]);
@@ -68,7 +69,7 @@ export function renderAdministratorSetupGuideFile({ manifest, markdown, format =
   const meta = FORMAT_META[kind];
   const base = { status: 200, title: model.title, model, format: kind, ext: meta.ext, contentType: meta.contentType, baseName: adminGuideBaseName(model.title) };
   const logoPath = custom ? logoSourcePath || getBrandingLogoAbsolutePath(brand.logo, env) : null;
-  const styled = prerequisitesBranding(brand, logoPath);
+  const styled = prerequisitesBranding(brand, logoPath, deckThemeOf(manifest));
 
   if (kind === "md") return { ...base, text: renderAdministratorSetupGuideMarkdown(model) };
   if (kind === "html") return { ...base, text: renderAdministratorSetupGuideHtml(model, { branding: styled.html || { primaryColor: styled.doc.primaryColor } }) };

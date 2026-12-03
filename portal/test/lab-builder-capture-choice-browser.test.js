@@ -141,7 +141,7 @@ async function openPage(viewport, theme = "light") {
   });
   await page.goto(`${ctx.base}/#labbuilder`);
   await page.waitForSelector("#lb-product-options input");
-  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 4);
+  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   return { context, page, errors, answer };
 }
 
@@ -156,6 +156,8 @@ async function toReview(page) {
   await page.waitForFunction(() => /^Suggested lab: \d+ topics?/.test(document.getElementById("lb-topic-summary").textContent));
   await page.click("#lb-pane-3 .lb-nav-next");
   await page.waitForSelector("#lb-pane-4", { state: "visible" });
+  await page.click("#lb-pane-4 .lb-nav-next");
+  await page.waitForSelector("#lb-pane-5", { state: "visible" });
   await page.waitForSelector("#lb-preview .lb-outline-group");
 }
 

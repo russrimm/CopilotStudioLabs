@@ -19,6 +19,7 @@
  *   --out <dir|file>    where to write (default: a "<Lab title> - Training decks" folder in the current folder;
  *                       with --topic, a .pptx file name or a folder)
  *   --topic <which>     one deck instead of all: a topic number, complete, foundations, or foundations-<product id>
+ *   --theme <theme>     the PowerPoint theme for this export: auto, purple-pink, teal-amber, blue-orange, or brand
  *   --help
  */
 
@@ -29,7 +30,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const lib = (name) => import(pathToFileURL(path.join(REPO_ROOT, "portal", "lib", name)).href);
 
-const FLAGS = new Set(["lab", "root", "out", "topic", "ai-model", "help"]);
+const FLAGS = new Set(["lab", "root", "out", "topic", "theme", "ai-model", "help"]);
 const SAFE_LAB_ID = /^[a-z0-9][a-z0-9-]{0,99}$/i;
 
 function parse(argv) {
@@ -63,6 +64,8 @@ Flags:
   --out <dir|file>    where to write (default: a "<Lab title> - Training decks" folder in the current folder;
                       with --topic, a .pptx file name or a folder)
   --topic <which>     one deck instead of all: a topic number, complete, foundations, or foundations-<product id>
+  --theme <theme>     the PowerPoint theme for this export: auto, purple-pink, teal-amber, blue-orange, or brand (match the
+                      lab's brand profile). Without it the lab's own saved theme is used; the lab itself is not changed.
   --ai-model <id>     reword the deck text with the GitHub Copilot SDK, using this PC's own Copilot sign-in. The lab is not
                       changed; an AI-NOTE.txt in the output folder says which model wrote what. (A lab built with AI
                       already carries its deck wording, and exports it without this flag.)
@@ -104,6 +107,11 @@ try {
   const root = flags.root ? path.resolve(flags.root) : path.join(REPO_ROOT, "generated-labs");
   const labDir = findLabFolder(flags.lab, root);
   const manifest = JSON.parse(fs.readFileSync(path.join(labDir, "manifest.json"), "utf8"));
+  // --theme overrides the lab's saved theme for this export only (the manifest here is a copy in memory).
+  if (flags.theme !== undefined) {
+    const { normalizeDeckTheme } = await lib("lab-builder/deck-theme.js");
+    manifest.request = { ...(manifest.request || {}), deckTheme: normalizeDeckTheme(flags.theme, "--theme") };
+  }
   const markdown = fs.readFileSync(path.join(labDir, "index.md"), "utf8");
   const library = loadTrainingLibrary();
   const plan = buildTrainingPlan({ markdown, manifest, labId: path.basename(labDir), outputDir: labDir, library });

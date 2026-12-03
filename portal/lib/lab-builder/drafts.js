@@ -20,13 +20,14 @@ import path from "node:path";
 import { writeFileAtomic } from "../concurrency/atomic-file.js";
 import { clientOwnerKey, signedInIdentity } from "../concurrency/visitor.js";
 import { AI_SCOPES, isModelId } from "../ai/config.js";
+import { DECK_THEME_AUTO, normalizeDeckTheme } from "./deck-theme.js";
 
 /** The shared space the portal used before each browser had its own. Its drafts go to the first browser that asks. */
 export const LOCAL_OWNER = "local";
 const CLAIM_FILE = ".claimed.json";
 
 /** The version written into every file. Bump it, and add a step to MIGRATIONS, when the saved shape changes. */
-export const DRAFT_SCHEMA_VERSION = 4;
+export const DRAFT_SCHEMA_VERSION = 5;
 export const MAX_DRAFTS = 50;
 export const MAX_DRAFT_BYTES = 256 * 1024;
 export const MAX_NAME_LENGTH = 80;
@@ -40,10 +41,10 @@ const ID_TEXT = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
 const DRAFT_ID = /^draft-[0-9a-f]{24}$/;
 const LAB_ID = /^[a-z0-9-]{1,100}$/i;
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
-// Version 2 has four wizard steps: 1 Product, 2 Tailor it, 3 Topics, 4 Review and build.
-const CHOSEN_STEPS = ["product", "tailor", "topics"];
+// Versions 2 to 4 have four wizard steps: 1 Product, 2 Tailor it, 3 Topics, 4 Review and build. Version 5 adds 4 PowerPoint theme before Review and build (now 5).
+const CHOSEN_STEPS = ["product", "tailor", "topics", "theme"];
 const OVERRIDE_KEYS = ["companyName", "tagline", "moreInfoUrl", "moreInfoLabel", "supportName", "supportEmail", "footerText"];
-const STEP_COUNT = 4;
+const STEP_COUNT = 5;
 
 /** A failure with a message that is safe and clear enough to show a person as it is. */
 export class DraftError extends Error {
@@ -92,7 +93,7 @@ function migrateV2ToV3(record) {
 }
 
 /** Steps that upgrade a file saved by an older version, keyed by the version they upgrade from. */
-const MIGRATIONS = Object.freeze({ 1: migrateV1ToV2, 2: migrateV2ToV3, 3: migrateV3ToV4 });
+const MIGRATIONS = Object.freeze({ 1: migrateV1ToV2, 2: migrateV2ToV3, 3: migrateV3ToV4, 4: migrateV4ToV5 });
 
 /**
  * Version 4 adds the optional AI writing choice: `selections.ai` = { enabled, model, scope }. A draft saved before it never
@@ -102,6 +103,28 @@ function migrateV3ToV4(record) {
   const selections = record?.content?.selections;
   if (!selections || typeof selections !== "object" || Array.isArray(selections)) return record;
   return { ...record, content: { ...record.content, selections: { ai: { enabled: false, model: null, scope: [...AI_SCOPES] }, ...selections } } };
+}
+
+/**
+ * Version 5 adds the PowerPoint theme step (4) between Topics and Review and build, which moves from step 4 to step 5, and
+ * the choice itself: `selections.deckTheme`. A draft saved before it never chose a theme, so it gets "auto" (the palette per
+ * topic, as before); a draft that was on Review and build (or had been) stays there under its new number. The steps before
+ * it keep their numbers. Everything else is untouched.
+ */
+function migrateV4ToV5(record) {
+  const content = record?.content;
+  if (!content || typeof content !== "object" || Array.isArray(content)) return record;
+  const next = { ...content };
+  const wizard = content.wizard;
+  if (wizard && typeof wizard === "object" && !Array.isArray(wizard)) {
+    const moved = { ...wizard };
+    if (wizard.step === 4) moved.step = 5;
+    if (wizard.furthest === 4) moved.furthest = 5;
+    next.wizard = moved;
+  }
+  const selections = content.selections;
+  if (selections && typeof selections === "object" && !Array.isArray(selections)) next.selections = { deckTheme: DECK_THEME_AUTO, ...selections };
+  return { ...record, content: next };
 }
 
 export function isDraftId(value) {
@@ -190,6 +213,15 @@ function aiChoice(value) {
   return { enabled: flag(value.enabled, false), model: value.model ?? null, scope: AI_SCOPES.filter((item) => scope.includes(item)) };
 }
 
+/** The PowerPoint theme of a draft: automatic unless the draft says otherwise; an unknown theme is refused with a plain message. */
+function deckThemeChoice(value) {
+  try {
+    return normalizeDeckTheme(value);
+  } catch {
+    throw new DraftError("The PowerPoint theme in this draft is not one of the themes on offer, so it was not saved.");
+  }
+}
+
 /** "Both, one after another": the mode, and the two harnesses in teaching order. A draft that says nothing is a single-harness draft. */
 function harnessChoice(sel) {
   const mode = sel.harnessMode === undefined || sel.harnessMode === null ? "single" : sel.harnessMode;
@@ -242,6 +274,7 @@ export function normalizeDraftContent(raw) {
     useLlm: flag(sel.useLlm, true),
     includeKnowledgeCheck: flag(sel.includeKnowledgeCheck, false),
     ai: aiChoice(sel.ai),
+    deckTheme: deckThemeChoice(sel.deckTheme),
     brandProfileId: optionalId(sel.brandProfileId, "brand profile"),
     brandOverrides: overrides,
   };

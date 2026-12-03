@@ -345,8 +345,8 @@ test("resuming moves focus to the step heading, announces it, and goes back and 
   await page.click(page.rowButton(id, "resume"));
   await page.until(() => page.state("labBuilder.step") === 3);
   assert.equal(page.focusedId(), "lb-heading-3", "focus lands on the heading of the step the person left off");
-  assert.match(page.text("lb-heading-3"), /^Step 3 of 4: /);
-  assert.match(page.text("lb-draft-announce"), /^Resumed "Focus check"\. You are on Step 3 of 4: Topics\.$/);
+  assert.match(page.text("lb-heading-3"), /^Step 3 of 5: /);
+  assert.match(page.text("lb-draft-announce"), /^Resumed "Focus check"\. You are on Step 3 of 5: Topics\.$/);
   assert.equal(page.byId("lb-draft-announce").getAttribute("aria-live"), "polite");
   assert.ok(page.byId("lb-draft-announce").classList.contains("sr-only"), "the words are on screen once, in the notice");
   const notice = page.byId("lb-draft-notice");
@@ -358,7 +358,7 @@ test("resuming moves focus to the step heading, announces it, and goes back and 
   assert.equal(page.state("labBuilder.step"), 2);
   await page.run("lbNextStep()");
   assert.equal(page.state("labBuilder.step"), 3);
-  assert.equal(page.state("labBuilder.furthest"), 4, "how far the person had got is kept");
+  assert.equal(page.state("labBuilder.furthest"), 5, "how far the person had got is kept");
   await page.click(notice.querySelector("[data-draft-dismiss]"));
   assert.equal(notice.hidden, true);
   assert.equal(page.focusedId(), "lb-heading-3");
@@ -367,12 +367,12 @@ test("resuming moves focus to the step heading, announces it, and goes back and 
 test("a draft saved on Review reopens Review with the removed modules listed", async (t) => {
   const drafts = await startDrafts();
   const h = await makePage(t, drafts);
-  await richState(h, { step: 4 });
+  await richState(h, { step: 5 });
   await saveVia(h, "On review");
   const page = await makePage(t, drafts);
   await page.click(page.rowButton(drafts.store.list("local").drafts[0].id, "resume"));
-  await page.until(() => page.state("labBuilder.step") === 4 && page.state("labBuilder.previewModules.length") > 0, "Review to open");
-  assert.equal(page.focusedId(), "lb-heading-4");
+  await page.until(() => page.state("labBuilder.step") === 5 && page.state("labBuilder.previewModules.length") > 0, "Review to open");
+  assert.equal(page.focusedId(), "lb-heading-5");
   assert.match(page.text("lb-preview"), /Removed from curriculum \(1\)/);
   assert.match(page.text("lb-preview"), new RegExp(REMOVED_NAME.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.deepEqual(page.state("labBuilder.moduleOrder"), [PLAIN.id, CATALOG[0]], "the module order is kept");
@@ -408,8 +408,8 @@ test("on resume, what no longer exists is dropped and said in plain words, and n
       brandOverrides: {},
     },
     wizard: {
-      step: 4,
-      furthest: 4,
+      step: 5,
+      furthest: 5,
       chosenSteps: ["product", "tailor", "topics"],
       picked: [CATALOG[0], ALPHA.id, gone, LEVEL_300.id],
       removed: [{ id: goneRemoved, wasPicked: true }],
@@ -442,7 +442,7 @@ test("on resume, what no longer exists is dropped and said in plain words, and n
   assert.equal(h.byId("lb-title").value, "Keep this title");
   assert.equal(h.byId("lb-time").value, 120);
   assert.deepEqual(h.state("[...labBuilder.rec.selectedIds].sort()"), [ALPHA.id, CATALOG[0]].sort(), "the level-300 topic is not built at Level 200");
-  assert.equal(h.state("labBuilder.step"), 4);
+  assert.equal(h.state("labBuilder.step"), 5);
 
   const notice = h.byId("lb-draft-notice");
   assert.match(notice.textContent, /Not everything could be restored:/);
@@ -466,13 +466,13 @@ test("a draft left on a late step with no topics left opens on Topics and says w
   const h = await makePage(t, drafts);
   const content = {
     selections: { products: ["copilot-studio"], industry: null, roles: [], level: 200, harness: "standard", differencesFor: null, features: ["learn-vanished-topic"], excluded: [], excludedSubtopics: [], moduleOrder: [] },
-    wizard: { step: 4, furthest: 4, chosenSteps: ["product", "tailor", "topics"], picked: ["learn-vanished-topic"], removed: [] },
+    wizard: { step: 5, furthest: 5, chosenSteps: ["product", "tailor", "topics"], picked: ["learn-vanished-topic"], removed: [] },
     labels: { "learn-vanished-topic": "Vanished topic" },
   };
   const { lines } = await h.run(`lbDraftApply(${JSON.stringify(content)}, { name: "Late", headline: 'Resumed "Late".' })`);
   await h.settle();
   assert.equal(h.state("labBuilder.step"), 3);
-  assert.match(lines.join("\n"), /This draft was on Step 4 of 4: Review and build, but none of its topics are left, so it opened on the Topics step\./);
+  assert.match(lines.join("\n"), /This draft was on Step 5 of 5: Review and build, but none of its topics are left, so it opened on the Topics step\./);
   assert.equal(h.text("lb-topic-error"), "", "no red error greets a person who did nothing wrong");
   assert.equal(h.focusedId(), "lb-heading-3");
 });
@@ -536,10 +536,10 @@ test("each draft shows its name, products, level, how far it got, and when it wa
   assert.equal(h.text("lb-drafts-count"), "3 saved drafts. You can keep up to 50.");
   const rowA = h.rowText(a.id);
   assert.match(rowA, /Contoso support pilot/);
-  assert.match(rowA, /Copilot Studio · Level 200 \(Intermediate\) · Step 3 of 4: Topics · 3 topics/);
+  assert.match(rowA, /Copilot Studio · Level 200 \(Intermediate\) · Step 3 of 5: Topics · 3 topics/);
   assert.match(rowA, /Saved today at /);
-  assert.match(h.rowText(b.id), /SharePoint AI · Level 100 \(Beginner\) · Step 3 of 4: Topics · No topics yet/, "the step count is the same whether or not a product has harnesses");
-  assert.match(h.rowText(c.id), /Step 2 of 4: Tailor it/);
+  assert.match(h.rowText(b.id), /SharePoint AI · Level 100 \(Beginner\) · Step 3 of 5: Topics · No topics yet/, "the step count is the same whether or not a product has harnesses");
+  assert.match(h.rowText(c.id), /Step 2 of 5: Tailor it/);
   const lost = drafts.store.create("local", { name: "Mixed", content: { selections: { products: ["copilot-studio", "custom-fabrikam-gone"] } } });
   await h.run("lbDraftReload()");
   assert.match(h.rowText(lost.id), /Copilot Studio and 1 product that is no longer available · /, "a removed product is named in plain words, never by id");
@@ -1047,7 +1047,7 @@ test("after a reload one calm banner offers the unsaved work; Resume restores it
   const after = page.state("lbDraftContent()");
   assert.deepEqual(after.selections, before.selections);
   assert.deepEqual(after.wizard, before.wizard);
-  assert.match(page.text("lb-draft-announce"), /^Resumed your unsaved work from today at .+\. You are on Step 3 of 4: Topics\.$/);
+  assert.match(page.text("lb-draft-announce"), /^Resumed your unsaved work from today at .+\. You are on Step 3 of 5: Topics\.$/);
   assert.equal(page.focusedId(), "lb-heading-3");
   assert.equal(page.state("lbDraftDirty()"), true, "it is still not a saved draft, so replacing it would ask");
 });
@@ -1313,7 +1313,7 @@ test("a draft keeps 'Both, one after another' and its order through Save and fin
   assert.equal(saved[0].harnessMode, "both", "the Saved drafts list knows");
   assert.deepEqual(saved[0].harnesses, ["microsoft-copilot", "standard"]);
   const onDisk = JSON.parse(readFileSync(join(drafts.folder, `${saved[0].id}.json`), "utf8"));
-  assert.equal(onDisk.schemaVersion, 4);
+  assert.equal(onDisk.schemaVersion, 5);
   assert.equal(onDisk.content.selections.harnessMode, "both");
 
   const page = await makePage(t, drafts);

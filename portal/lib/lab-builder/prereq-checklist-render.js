@@ -9,6 +9,7 @@ import { extname } from "node:path";
 import { applyBrandingTokens, getBrandingLogoAbsolutePath } from "../branding.js";
 import { resolveLabBrand } from "../branding-profiles.js";
 import { hasBrandCustomization, normalizeBrand } from "./brand-theme.js";
+import { applyDeckThemeToBranding, deckThemeOf } from "./deck-theme.js";
 import { buildPrerequisitesChecklist, checklistBaseName, renderPrerequisitesChecklistMarkdown } from "./prereq-checklist.js";
 import { renderPrerequisitesChecklistDocxBuffer } from "./prereq-checklist-docx.js";
 import { renderPrerequisitesChecklistHtml } from "./prereq-checklist-html.js";
@@ -33,11 +34,11 @@ export function normalizePrerequisitesFormat(raw) {
   return PREREQUISITES_FORMATS.includes(format) ? format : null;
 }
 
-/** Branding handed to the Word and PDF writers, and to the web page writer (same fields as the lab exports). */
-export function prerequisitesBranding(brand, logoPath) {
+/** Branding handed to the Word and PDF writers, and to the web page writer (same fields as the lab exports). A palette theme sets the palette they draw in. */
+export function prerequisitesBranding(brand, logoPath, theme = "auto") {
   const normalized = normalizeBrand(brand);
   const custom = hasBrandCustomization(normalized);
-  if (!custom) return { custom, doc: { primaryColor: normalized.primaryColor }, html: null };
+  if (!custom) return { custom, doc: applyDeckThemeToBranding({ primaryColor: normalized.primaryColor }, theme), html: applyDeckThemeToBranding(null, theme) || null };
   const fields = {
     companyName: normalized.companyName,
     tagline: normalized.tagline,
@@ -58,7 +59,7 @@ export function prerequisitesBranding(brand, logoPath) {
       logoBuffer = null;
     }
   }
-  return { custom, doc: { ...fields, logoBuffer }, html: { ...fields, logoUrl } };
+  return { custom, doc: applyDeckThemeToBranding({ ...fields, logoBuffer }, theme), html: applyDeckThemeToBranding({ ...fields, logoUrl }, theme) };
 }
 
 /**
@@ -99,7 +100,7 @@ export function renderPrerequisitesChecklistFile({ manifest, markdown, format = 
   const meta = FORMAT_META[kind];
   const base = { status: 200, title: model.title, model, format: kind, ext: meta.ext, contentType: meta.contentType, baseName: checklistBaseName(model.title) };
   const logoPath = custom ? logoSourcePath || getBrandingLogoAbsolutePath(brand.logo, env) : null;
-  const styled = prerequisitesBranding(brand, logoPath);
+  const styled = prerequisitesBranding(brand, logoPath, deckThemeOf(manifest));
 
   if (kind === "md") return { ...base, text: renderPrerequisitesChecklistMarkdown(model) };
   if (kind === "html") return { ...base, text: renderPrerequisitesChecklistHtml(model, { branding: styled.html || { primaryColor: styled.doc.primaryColor } }) };

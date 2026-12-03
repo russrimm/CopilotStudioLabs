@@ -292,9 +292,13 @@ async function walkScreens(env, visit) {
   await visit("wizard step 3");
   await page.evaluate(() => lbNextStep());
   await page.waitForSelector("#lb-pane-4", { state: "visible" });
+  await page.waitForSelector("#lb-theme-options input[name='lb-deck-theme']");
+  await visit("wizard step 4, PowerPoint theme");
+  await page.evaluate(() => lbNextStep());
+  await page.waitForSelector("#lb-pane-5", { state: "visible" });
   await page.waitForSelector("#lb-preview .lb-outline-group");
-  await page.evaluate(() => document.querySelectorAll("#lb-pane-4 details").forEach((d) => (d.open = true)));
-  await visit("wizard step 4");
+  await page.evaluate(() => document.querySelectorAll("#lb-pane-5 details").forEach((d) => (d.open = true)));
+  await visit("wizard step 5");
   await page.evaluate(() => document.getElementById("lb-save-draft").click());
   await page.waitForSelector("#lb-draft-name", { state: "visible" });
   await visit("save draft dialog");

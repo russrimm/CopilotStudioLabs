@@ -400,14 +400,14 @@ test("SharePoint URL validation normalizes bare hostnames, derives labels, escap
 });
 
 test("Review and build SharePoint site card is optional: visibility, no prompt, a typed bad URL still blocks, and the site is passed through and persisted end to end", async () => {
-  // 1. Static HTML structure: the card is inside #lb-pane-4 directly BEFORE the closed "More options" (not hidden inside <details>).
-  const pane4Start = INDEX_HTML.indexOf('id="lb-pane-4"');
+  // 1. Static HTML structure: the card is inside #lb-pane-5 directly BEFORE the closed "More options" (not hidden inside <details>).
+  const pane4Start = INDEX_HTML.indexOf('id="lb-pane-5"');
   const resultStart = INDEX_HTML.indexOf('id="lb-result-panel"');
   assert.ok(pane4Start > 0 && resultStart > pane4Start);
   const pane4Html = INDEX_HTML.slice(pane4Start, resultStart);
   const spCardIdx = pane4Html.indexOf('id="lb-sharepoint-site-card"');
   const advancedIdx = pane4Html.indexOf('<details class="lb-advanced lb-more-options" id="lb-more-options">');
-  assert.ok(spCardIdx > 0, "Expected #lb-sharepoint-site-card inside #lb-pane-4");
+  assert.ok(spCardIdx > 0, "Expected #lb-sharepoint-site-card inside #lb-pane-5");
   assert.ok(spCardIdx < advancedIdx, "Expected #lb-sharepoint-site-card above the More options details");
   assert.match(pane4Html, /SharePoint site \(optional\)/);
   assert.match(pane4Html, /id="lb-sharepoint-site-hint"/);
@@ -433,11 +433,11 @@ test("Review and build SharePoint site card is optional: visibility, no prompt, 
   run("lbToggleProduct('copilot-studio', true)");
   await run("lbRefresh()");
   run("labBuilder.picked = new Set(['create-agent']); labBuilder.rec.selectedIds = ['create-agent'];");
-  run("lbGoToStep(4)");
-  assert.equal(run("labBuilder.step"), 4);
+  run("lbGoToStep(5)");
+  assert.equal(run("labBuilder.step"), 5);
   assert.equal(element("lb-sharepoint-site-card").hidden, true);
   assert.equal(run("lbValidateSharepointSiteForBuild()"), true, "Non-SharePoint labs build without a word about a site");
-  assert.equal(run("lbNextActionLabel(4)"), "Build my lab");
+  assert.equal(run("lbNextActionLabel(5)"), "Build my lab");
 
   // 3. Selecting a SharePoint topic reveals #lb-sharepoint-site-card. The site is optional: a blank site never blocks and nothing prompts.
   run("labBuilder.level = 100; labBuilder.picked = new Set(['create-agent', 'knowledge-sharepoint']);");
@@ -452,7 +452,7 @@ test("Review and build SharePoint site card is optional: visibility, no prompt, 
 
   resetFocusTracking();
   assert.equal(run("lbValidateSharepointSiteForBuild()"), true, "Blank SharePoint fields never block a build");
-  assert.equal(run("labBuilder.step"), 4);
+  assert.equal(run("labBuilder.step"), 5);
   assert.equal(getFocusedId(), null, "Nothing steals focus to ask about the site");
   assert.equal(element("lb-sharepoint-site-error").textContent, "");
 
@@ -470,8 +470,10 @@ test("Review and build SharePoint site card is optional: visibility, no prompt, 
   run("lbGoToStep(3)");
   resetFocusTracking();
   run("lbNextStep()");
-  assert.equal(run("labBuilder.step"), 4, "Next from Topics opens Review and build while the site is blank");
-  assert.equal(getFocusedId(), "lb-heading-4");
+  assert.equal(run("labBuilder.step"), 4, "Next from Topics opens the PowerPoint theme step");
+  run("lbNextStep()");
+  assert.equal(run("labBuilder.step"), 5, "and Next from there opens Review and build while the site is blank");
+  assert.equal(getFocusedId(), "lb-heading-5");
 
   // A name with no URL is still fine, and the hint goes away once something is entered.
   element("lb-sharepoint-site-name").value = "Contoso Operations Hub";
@@ -488,7 +490,7 @@ test("Review and build SharePoint site card is optional: visibility, no prompt, 
   const callsBeforeBlocked = generateCalls.length;
   await context.lbGenerate();
   assert.equal(generateCalls.length, callsBeforeBlocked, "An address that cannot be used never reaches the build");
-  assert.equal(run("labBuilder.step"), 4);
+  assert.equal(run("labBuilder.step"), 5);
   assert.ok(element("lb-sharepoint-site-error").textContent.length > 0);
   assert.equal(element("lb-sharepoint-site-url").getAttribute("aria-invalid"), "true");
   assert.equal(getFocusedId(), "lb-sharepoint-site-url");
@@ -516,8 +518,8 @@ test("Review and build SharePoint site card is optional: visibility, no prompt, 
   assert.equal(run("'sharepointPromptSkipped' in labBuilder"), false);
 
   // 6. Entering bare hostname auto-normalizes on blur, renders a live clickable preview, is sent with the preview and the build, and persists.
-  run("lbGoToStep(4)");
-  assert.equal(run("labBuilder.step"), 4);
+  run("lbGoToStep(5)");
+  assert.equal(run("labBuilder.step"), 5);
   element("lb-sharepoint-site-url").value = "contoso.sharepoint.com/sites/OperationsHub";
   element("lb-sharepoint-site-url").dispatch("blur");
   assert.equal(element("lb-sharepoint-site-url").value, "https://contoso.sharepoint.com/sites/OperationsHub");

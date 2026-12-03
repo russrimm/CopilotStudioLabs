@@ -28,6 +28,7 @@ import { renderTrainingDeck } from "./training-pptx.js";
 import { buildCompleteDeck, buildFoundationsDeck, buildTopicDeck } from "./training-slides.js";
 import { dropDuplicateSlides, findDuplicateSlides } from "./training-duplicates.js";
 import { SHARED_PART, harnessTitle, partLabel } from "./harness-parts.js";
+import { DECK_THEME_AUTO, deckThemeName, isPaletteTheme, withoutBrandColors } from "./deck-theme.js";
 
 export const TRAINING_STATE_FILE = "training.json";
 export const TRAINING_DECK_FORMATS = Object.freeze(["pptx", "outline"]);
@@ -401,13 +402,16 @@ export function trainingZipEntries(labDir, { labId, markdown, manifest, branding
   const entries = [];
   const files = [];
   let rendered = null;
+  // The exporter hands over the lab's brand options with the theme applied (see applyDeckThemeToBranding). A training deck takes
+  // its colors from the palette the plan names, so the palette colors are taken out of what the brand passes in.
+  const deckBranding = isPaletteTheme(plan.deckTheme) ? withoutBrandColors(branding) : branding;
   const exportNameOf = (deck) => trainingExportFileName(plan, deck);
   for (const deck of summary.decks) {
     let data = !uncached ? readCachedTrainingDeck(resolved, deck.fileName) : null;
     if (!data) {
       rendered ||= planDecks(plan, library);
       const found = rendered.find((d) => d.descriptor.key === deck.key);
-      data = renderTrainingDeck(found.spec, { branding: live ? branding : undefined, library }).buffer;
+      data = renderTrainingDeck(found.spec, { branding: live ? deckBranding : undefined, library }).buffer;
     }
     // The ZIP names the deck from its short title (see export-names.js); the cached file on disk keeps its own name.
     const name = `${TRAINING_ZIP_FOLDER}/${exportNameOf(deck)}`;
@@ -421,6 +425,8 @@ export function trainingZipEntries(labDir, { labId, markdown, manifest, branding
 /** The short README at the top of the training folder: what to deliver first and how long it takes. */
 export function renderTrainingFolderReadme(plan, summary, nameOf = (d) => d.fileName) {
   const lines = [`# Training decks: deliver these first`, "", `For people who are new to this. No lab steps. About ${summary.totalMinutes} minutes in total, then the hands-on lab (about ${summary.handsOnMinutes} minutes).`, ""];
+  // Said only when the person chose a theme, so the README of a lab on the automatic palette reads as it always did.
+  if (plan.deckTheme && plan.deckTheme !== DECK_THEME_AUTO) lines.push(`PowerPoint theme: ${deckThemeName(plan.deckTheme)}.`, "");
   const complete = summary.decks.find((d) => d.kind === "complete");
   if (complete) lines.push(`- **${nameOf(complete)}**: everything in one file, in teaching order, with a running agenda (${complete.slideCount} slides, about ${complete.minutes} minutes).`);
   for (const d of summary.decks.filter((x) => x.kind === "foundations")) lines.push(`- **${nameOf(d)}**: the shared ideas and words for one product (about ${d.minutes} minutes).`);

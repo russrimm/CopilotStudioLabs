@@ -23,6 +23,7 @@ import { SHARED_LATE_PART, SHARED_NOTE, SHARED_PART, harnessShortName, harnessTi
 import { getProduct } from "./products.js";
 import { endWithPeriod, firstSentence, fleschKincaid, lowerFirst, plainText, splitSentences, wholeSentences } from "./training-text.js";
 import { pickDeckPalette } from "./deck-palettes.js";
+import { themePaletteId } from "./deck-theme.js";
 import { minutesWord, topicNotes, composeNotes } from "./training-notes.js";
 
 /** Relative weight of each slide kind when a deck's minutes are shared out among its slides. */
@@ -764,7 +765,7 @@ export function buildTopicDeck(plan, topic, { library = loadTrainingLibrary(), d
     conceptId: topic.conceptId,
     slides,
     termsDefined: [...glossary.order],
-    paletteId: pickDeckPalette(topic.conceptId || topic.id || topic.title),
+    paletteId: themePaletteId(plan.deckTheme, pickDeckPalette(topic.conceptId || topic.id || topic.title)),
     footerContext: `Deck ${deckNo} of ${deckCount} \u00b7 ${t28} \u00b7 Examples are fictional`,
     takeaway: takeaways[0] || "",
     checkedOn: topic.checkedOn || "",
@@ -796,7 +797,7 @@ export function buildFoundationsDeck(plan, foundation, { library = loadTrainingL
   const vocabIds = (brief?.vocabulary || []).filter((id) => library.terms[id]);
   const listed = new Set(vocabIds);
   const checkedOn = latestDate(topics.map((t) => t.checkedOn));
-  const productPalette = pickDeckPalette(foundation.productId);
+  const productPalette = themePaletteId(plan.deckTheme, pickDeckPalette(foundation.productId));
 
   const outcomes = [`Say what ${name} is and who uses it`, thin ? "Know the few words you will hear in this lab" : "Name its main building blocks and how they fit together", "Know where you will work and how the day runs"];
   const whatItIs = brief?.whatItIs ? endWithPeriod(brief.whatItIs) : endWithPeriod(plainText(product?.summary || ""));
@@ -1240,7 +1241,7 @@ export function buildCompleteDeck(plan, { library = loadTrainingLibrary() } = {}
     sections: sections.map((s, i) => ({ n: i + 1, name: s.name, minutes: s.minutes, type: s.type, thin: Boolean(s.thin), unreviewed: Boolean(s.unreviewed) })),
     slides,
     termsDefined: [...defined],
-    paletteId: pickDeckPalette(plan.labId || plan.labTitle),
+    paletteId: themePaletteId(plan.deckTheme, pickDeckPalette(plan.labId || plan.labTitle)),
     footerContext: `Complete training \u00b7 ${footerName(plan.labTitle)} \u00b7 Examples are fictional`,
   };
 }
@@ -1598,7 +1599,7 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
     sections: sections.map((s, i) => ({ n: i + 1, name: s.name, minutes: s.minutes, type: s.type, part: s.partId, harness: s.harness, thin: Boolean(s.thin), unreviewed: Boolean(s.unreviewed), topicOrders: s.topicOrders })),
     slides,
     termsDefined: [...defined],
-    paletteId: pickDeckPalette(plan.labId || plan.labTitle),
+    paletteId: themePaletteId(plan.deckTheme, pickDeckPalette(plan.labId || plan.labTitle)),
     footerContext: `Complete training \u00b7 ${footerName(plan.labTitle)} \u00b7 Examples are fictional`,
   };
 }

@@ -112,7 +112,7 @@ function createWizardHarness({ extraTopics = [], now = "2026-04-16T12:00:00Z" } 
     const node = {
       id,
       innerHTML: "",
-      textContent: id.startsWith("lb-heading-") ? `Step ${id.slice(-1)} of 4: Heading` : "",
+      textContent: id.startsWith("lb-heading-") ? `Step ${id.slice(-1)} of 5: Heading` : "",
       value: "",
       type: id === "lb-use-learn" || id === "lb-use-llm" ? "checkbox" : "text",
       checked: id === "lb-use-learn" || id === "lb-use-llm",

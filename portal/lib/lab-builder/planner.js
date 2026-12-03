@@ -29,6 +29,7 @@ import { countNewTopics, getNewTopics, getSubtopicIndex } from "./topic-store.js
 import { UnknownTopicsError, describeUnknownTopics } from "./missing-topics.js";
 import { normalizeExcludedSubtopics } from "./subtopics.js";
 import { normalizeAiChoice } from "../ai/choice.js";
+import { DECK_THEME_AUTO, normalizeDeckTheme } from "./deck-theme.js";
 import { atLevel, isLevel, levelName, PREREQ_RECAP_MINUTES } from "./levels.js";
 import {
   adaptProfileForDeliverable,
@@ -319,6 +320,8 @@ export function normalizeLabRequest(request = {}) {
     includeKnowledgeCheck: request.includeKnowledgeCheck,
     // Optional AI writing (portal/lib/ai). Absent, or enabled: false, builds exactly as before.
     ai: normalizeAiChoice(request.ai),
+    // The PowerPoint theme (deck-theme.js): omitted or "auto" builds exactly as before; an unknown value is refused here.
+    deckTheme: normalizeDeckTheme(request.deckTheme) === DECK_THEME_AUTO ? undefined : normalizeDeckTheme(request.deckTheme),
   };
 }
 
@@ -902,6 +905,8 @@ export function planLab(request = {}) {
       includeKnowledgeCheck,
       sharepointSiteName: sharepointSite.name,
       sharepointSiteUrl: sharepointSite.url,
+      // Recorded only when the person chose a theme, so a lab on the automatic palette keeps the request it always had.
+      ...(request.deckTheme ? { deckTheme: request.deckTheme } : {}),
     },
     includeKnowledgeCheck,
     requiresSharepointSite,

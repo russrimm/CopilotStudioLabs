@@ -1,5 +1,5 @@
 /**
- * Review and build (Step 4) is a short, linear review: the topics by product, the few options that matter as plain rows, and
+ * Review and build (Step 5) is a short, linear review: the topics by product, the few options that matter as plain rows, and
  * everything else behind one "More options". This file checks it in a real headless Chromium against a throwaway portal
  * (throwaway storage, throwaway user-products file, Microsoft Learn, AI and capture answers stubbed or off, no real build).
  *
@@ -94,7 +94,7 @@ async function openReview({ products = ["copilot-studio"], viewport = { width: 1
   });
   await page.goto(`${ctx.base}/#labbuilder`);
   await page.waitForSelector("#lb-product-options input");
-  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 4);
+  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   if (longName) {
     await page.evaluate((name) => {
       const product = labBuilder.products.find((p) => p.id === "ai-foundry");
@@ -114,6 +114,8 @@ async function openReview({ products = ["copilot-studio"], viewport = { width: 1
   if (topics) await pickTopics(page, topics);
   await page.click("#lb-pane-3 .lb-nav-next");
   await page.waitForSelector("#lb-pane-4", { state: "visible" });
+  await page.click("#lb-pane-4 .lb-nav-next");
+  await page.waitForSelector("#lb-pane-5", { state: "visible" });
   await page.waitForFunction(() => {
     const el = document.getElementById("lb-preview");
     return el && !/Planning your lab/.test(el.textContent) && el.textContent.trim().length > 20 && document.querySelector("#lb-preview input[data-outline-module]");
@@ -148,7 +150,7 @@ async function pickTopics(page, count) {
 
 /** Opens every closed group and More options in the step, and the brand fields, the way a person who wants to see everything would. */
 async function openEverything(page) {
-  await page.evaluate(() => document.querySelectorAll("#lb-pane-4 details").forEach((d) => (d.open = true)));
+  await page.evaluate(() => document.querySelectorAll("#lb-pane-5 details").forEach((d) => (d.open = true)));
   if (await page.locator("#lb-customize-card").isHidden()) await page.click("#lb-brand-change");
 }
 
@@ -300,7 +302,7 @@ const LAYOUT_STATES = [
   { id: "three-products", title: "three products, about 12 topics, every group closed", open: { products: THREE, topics: 12 }, limits: [1.1, 1.8], blocks: 7, groups: 3 },
   { id: "ai", title: "AI writing available", open: { ai: true }, limits: [1.0, 1.7], blocks: 5 },
   { id: "sharepoint", title: "a product that needs a SharePoint site", open: { products: ["sharepoint-ai"] }, limits: [1.15, 1.9], blocks: 5 },
-  { id: "capture", title: "a connected computer", open: { capture: true }, limits: [1.1, 1.7], blocks: 6 },
+  { id: "capture", title: "a connected computer", open: { capture: true }, limits: [1.15, 1.7], blocks: 6 },
   { id: "editing", title: "editing an existing lab", open: {}, editing: true, limits: [1.15, 1.9], blocks: 6 },
   { id: "stress", title: "a long product name and many topics", open: { products: THREE, topics: "all", longName: true }, limits: [1.3, 2.1], blocks: 8, groups: 3 },
 ];
@@ -311,7 +313,7 @@ const VIEWPORTS = [
 
 /** Runs in the page: the step's height, what is boxed, whether Build is in reach, and anything cut off or too faint to read. It reads the page where a person finds it on arriving at the step (the step's heading has just taken focus), not at the top of the page. */
 function inspectStep() {
-  const pane = document.getElementById("lb-pane-4");
+  const pane = document.getElementById("lb-pane-5");
   const vh = innerHeight;
   const shown = (node) => {
     for (let n = node; n && n !== document.documentElement; n = n.parentElement) {
@@ -446,7 +448,7 @@ for (const state of LAYOUT_STATES) {
           // A lab opened for editing arrives the same way: the banner first, then the step's heading takes focus.
           await page.evaluate(() => {
             lbSetEditing({ labId: "demo-lab", title: "Demo lab" });
-            document.getElementById("lb-heading-4").focus();
+            document.getElementById("lb-heading-5").focus();
           });
         }
         await page.waitForTimeout(500);
@@ -611,8 +613,8 @@ test("the step reads in order from the keyboard: topics, the options that matter
   if (ctx.skipReason) return t.skip(ctx.skipReason);
   const { context, page, errors } = await openReview();
   try {
-    assert.equal(await page.evaluate(() => document.activeElement?.id), "lb-heading-4", "arriving puts focus on the step's heading");
-    assert.equal(await page.getAttribute("#lb-heading-4", "tabindex"), "-1");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "lb-heading-5", "arriving puts focus on the step's heading");
+    assert.equal(await page.getAttribute("#lb-heading-5", "tabindex"), "-1");
     const tokenOf = () =>
       page.evaluate(() => {
         const el = document.activeElement;
@@ -626,7 +628,7 @@ test("the step reads in order from the keyboard: topics, the options that matter
       seen.push(await tokenOf());
       if (seen.at(-1) === "lb-generate-btn") break;
     }
-    const expected = ["button:Edit order", /^summary:.+ \d+ of \d+ topics? · about /, "lb-include-knowledge-check", "lb-sharepoint-site-name", "lb-sharepoint-site-url", "lb-capture-on-build-setup", /^summary:More options /, "button:← Back", "lb-generate-btn"];
+    const expected = ["button:Edit order", /^summary:.+ \d+ of \d+ topics? · about /, "lb-theme-review-change", "lb-include-knowledge-check", "lb-sharepoint-site-name", "lb-sharepoint-site-url", "lb-capture-on-build-setup", /^summary:More options /, "button:← Back", "lb-generate-btn"];
     assert.equal(seen.length, expected.length, `the tab stops are ${seen.join(" | ")}`);
     expected.forEach((want, index) => {
       if (want instanceof RegExp) assert.match(seen[index], want, `tab stop ${index + 1}`);

@@ -95,7 +95,7 @@ async function openTopics({ viewport = { width: 1440, height: 900 }, theme = "li
   });
   await page.goto(`${ctx.base}/#labbuilder`);
   await page.waitForSelector("#lb-product-options input");
-  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 4);
+  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   // The first-run banner belongs to a fresh install only; the page is the same without it.
   await page.waitForSelector("#rh-banner:not([hidden])", { timeout: 3000 }).catch(() => {});
   if (await page.$("#rh-banner:not([hidden])")) {
@@ -215,7 +215,7 @@ test("the step takes focus at its heading, and the heading names the step", asyn
   try {
     assert.equal(await page.evaluate(() => document.activeElement?.id), "lb-heading-3", "the heading holds focus on arrival");
     assert.equal(await page.getAttribute("#lb-heading-3", "tabindex"), "-1");
-    assert.match(await page.textContent("#lb-heading-3"), /^Step 3 of 4:/);
+    assert.match(await page.textContent("#lb-heading-3"), /^Step 3 of 5:/);
   } finally {
     await context.close();
   }
@@ -829,6 +829,8 @@ test("Build sends exactly the topics that are selected, and the same request as 
     // Next, then Build: the same list goes out.
     await page.click("#lb-pane-3 .lb-nav-next");
     await page.waitForSelector("#lb-pane-4", { state: "visible" });
+    await page.click("#lb-pane-4 .lb-nav-next");
+    await page.waitForSelector("#lb-pane-5", { state: "visible" });
     await page.waitForSelector("#lb-preview .lb-outline-group");
     await page.evaluate(() => {
       document.getElementById("lb-use-learn").checked = false;

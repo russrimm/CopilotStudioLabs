@@ -1,5 +1,5 @@
 /**
- * The four-step wizard in the real wizard script: Product, Tailor it, Topics, and Review and build.
+ * The five-step wizard in the real wizard script: Product, Tailor it, Topics, PowerPoint theme, and Review and build.
  *
  * The browser script runs inside node:vm against the fake DOM, the real markup of the Lab Builder stage from
  * index.html, and a fetch that answers from the real recommend and planner code. Nothing touches a network or a
@@ -150,12 +150,12 @@ const checkedValue = (h, name) => {
   return found ? valueOf(found) : null;
 };
 
-test("the wizard has four steps and every heading says Step N of 4", async () => {
+test("the wizard has five steps and every heading says Step N of 5", async () => {
   const h = makeWizard();
   await h.chooseProducts("copilot-studio");
   const labels = h.all("#lb-steps button").map((b) => b.textContent.replace(/^\d+\s*/, "").trim());
-  assert.deepEqual(labels, ["Product", "Tailor it", "Topics", "Review and build"]);
-  assert.deepEqual([1, 2, 3, 4].map((n) => h.text(`lb-heading-${n}`).match(/^Step \d of \d+/)[0]), ["Step 1 of 4", "Step 2 of 4", "Step 3 of 4", "Step 4 of 4"]);
+  assert.deepEqual(labels, ["Product", "Tailor it", "Topics", "PowerPoint theme", "Review and build"]);
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => h.text(`lb-heading-${n}`).match(/^Step \d of \d+/)[0]), ["Step 1 of 5", "Step 2 of 5", "Step 3 of 5", "Step 4 of 5", "Step 5 of 5"]);
   assert.equal(h.text("lb-sticky-next"), "Next: Tailor it →");
   await h.run("lbNextStep()");
   assert.equal(await h.step(), 2);
@@ -333,7 +333,7 @@ test("Review and build is one screen with one primary button, and the harness-er
   for (const id of ["lb-next-from-review", "lb-next-from-level", "lb-sharepoint-site-prompt", "lb-sharepoint-site-skip", "lb-step8-sharepoint-summary", "lb-step8-customize-summary", "lb-next-heading"]) {
     assert.equal(h.byId(id), null, `${id} no longer exists`);
   }
-  const pane = h.byId("lb-pane-4");
+  const pane = h.byId("lb-pane-5");
   const primary = pane.querySelectorAll(".btn-primary");
   assert.equal(primary.length, 1, "exactly one primary button on Review and build");
   assert.equal(primary[0].id, "lb-generate-btn");
@@ -351,9 +351,12 @@ test("Review and build is one screen with one primary button, and the harness-er
   await h.settle();
   await h.run("lbNextStep()");
   await h.settle();
-  assert.equal(await h.step(), 4);
+  assert.equal(await h.step(), 4, "Next from Topics is the PowerPoint theme step");
+  await h.run("lbNextStep()");
+  await h.settle();
+  assert.equal(await h.step(), 5);
   assert.equal(h.text("lb-sticky-next"), "Build my lab");
-  assert.equal(h.byId("lb-pane-4").style.display, "");
+  assert.equal(h.byId("lb-pane-5").style.display, "");
 });
 
 test("the SharePoint site is optional: a blank site never blocks a build, a typed bad address does", async () => {
@@ -361,16 +364,16 @@ test("the SharePoint site is optional: a blank site never blocks a build, a type
   await h.chooseProducts("sharepoint-ai");
   await h.run("lbGoToStep(3); lbSelectRecommended()");
   await h.settle();
-  await h.run("lbNextStep()");
+  await h.run("lbGoToStep(5)");
   await h.settle();
-  assert.equal(await h.step(), 4);
+  assert.equal(await h.step(), 5);
   assert.equal(h.byId("lb-sharepoint-site-card").hidden, false);
   assert.match(h.text("lb-sharepoint-site-hint"), /Leave both blank\. Learners then see placeholder instructions/);
   assert.equal(h.byId("lb-sharepoint-site-hint").hidden, false);
 
   assert.equal(h.run("lbValidateSharepointSiteForBuild()"), true, "blank is fine");
   assert.equal(h.text("lb-sharepoint-site-error"), "");
-  assert.equal(await h.step(), 4, "nothing moved the person to another step");
+  assert.equal(await h.step(), 5, "nothing moved the person to another step");
   assert.equal(h.state("lbRequest().sharepointSiteUrl"), undefined);
 
   const url = h.byId("lb-sharepoint-site-url");
@@ -450,7 +453,7 @@ test("row reasons, harness notes, and every warning on Topics and Review and bui
   h.run(`labBuilder.picked = new Set(["create-agent"]); labBuilder.chosenSteps = new Set(["product", "tailor", "topics"]);`);
   await h.run("lbRefresh()");
   await h.settle();
-  await h.run("lbGoToStep(4)");
+  await h.run("lbGoToStep(5)");
   await h.settle();
   const review = h.text("lb-preview");
   assert.match(review, /Added 1 refresher; see ".+" for those steps\./);
@@ -478,7 +481,7 @@ test("the Review outline's Edit order column is headed Part and says Part N and 
   h.byId("lb-time").value = "30";
   await h.run("lbRefresh()");
   await h.settle();
-  await h.run("lbGoToStep(4)");
+  await h.run("lbGoToStep(5)");
   await h.settle();
 
   const headers = () => h.all("#lb-preview thead th").map((th) => th.textContent);
@@ -502,7 +505,7 @@ test("a refresher removed from the outline is listed as a Refresher, with the re
   h.run(`labBuilder.level = 200; labBuilder.picked = new Set(["connector-tools"]); labBuilder.chosenSteps = new Set(["product", "tailor", "topics"]);`);
   await h.run("lbRefresh()");
   await h.settle();
-  await h.run("lbGoToStep(4)");
+  await h.run("lbGoToStep(5)");
   await h.settle();
   await h.run(`lbSetOutlineModule("create-agent", false)`);
   await h.run(`lbSetOutlineModule("connector-tools", false)`);
@@ -592,9 +595,9 @@ test("Edit selections on a built lab still opens Review and build with every cho
   await h.run(`lbLoadSelections(${JSON.stringify(lab)})`);
   await h.settle();
 
-  assert.equal(await h.step(), 4, "it lands on Review and build");
-  assert.equal(h.byId("lb-pane-4").style.display, "");
-  assert.equal(h.text("lb-heading-4"), "Step 4 of 4: Review and build your lab");
+  assert.equal(await h.step(), 5, "it lands on Review and build");
+  assert.equal(h.byId("lb-pane-5").style.display, "");
+  assert.equal(h.text("lb-heading-5"), "Step 5 of 5: Review and build your lab");
   assert.equal(h.byId("lb-edit-banner").hidden, false);
 
   assert.equal(h.byId("lb-industry-select").value, "healthcare");

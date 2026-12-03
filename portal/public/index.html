@@ -1998,7 +1998,7 @@
     @media (max-width: 720px), (max-height: 759px) {
       .lb-wizard-sticky { position: static; }
     }
-    /* Four steps fit on one row on a phone: every step keeps its number, and only the current one keeps its words. */
+    /* Five steps fit on one row on a phone: every step keeps its number, and only the current one keeps its words. */
     @media (max-width: 560px) {
       .lb-build-lead { display: none; }
       #lb-build-heading { margin-bottom: 0; }
@@ -2090,6 +2090,48 @@
     .lb-radio-option input { grid-row: 1 / span 2; margin: 3px 0 0; accent-color: var(--accent); }
     .lb-radio-name { font-size: 14px; font-weight: 600; }
     .lb-radio-desc { font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+    /* ── Lab builder: the PowerPoint theme step ──
+       The sample pictures are the content. Each theme is a row told apart by a hairline: its name beside a radio, one line about its
+       colors, then its pictures. The chosen theme is tinted and says Selected; it is not boxed in another box. */
+    .lb-themes { display: flex; flex-direction: column; }
+    .lb-theme { margin: 0 -16px; padding: 20px 16px; border-top: 1px solid var(--border); border-radius: 12px; }
+    .lb-theme:first-child { border-top-color: transparent; }
+    .lb-theme:has(> .lb-theme-head input:checked) { background: var(--lb-card-checked-bg); border-top-color: transparent; }
+    .lb-theme:has(> .lb-theme-head input:checked) + .lb-theme { border-top-color: transparent; }
+    .lb-theme-head { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+    .lb-theme-head input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+    .lb-theme-head input:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 3px; }
+    .lb-theme-name { display: flex; flex: 1 1 auto; align-items: baseline; gap: 14px; min-width: 0; padding: 10px 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--text); cursor: pointer; }
+    .lb-theme-state { display: none; flex: 0 0 auto; font-family: var(--font-body, inherit); font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    .lb-theme:has(> .lb-theme-head input:checked) .lb-theme-state { display: inline; }
+    .lb-theme-desc { margin: 0 0 14px 32px; max-width: 70ch; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+    .lb-theme-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin: 0 0 14px 32px; padding: 0; list-style: none; font-size: 13px; color: var(--text); }
+    .lb-theme-facts li { display: inline-flex; align-items: center; gap: 8px; }
+    .lb-swatch { display: inline-block; flex: 0 0 auto; width: 18px; height: 18px; border: 1px solid var(--border-strong); border-radius: 4px; }
+    .lb-theme-logo { display: block; max-width: 120px; max-height: 28px; object-fit: contain; }
+    .lb-theme-drawn { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text); }
+    .lb-theme-drawn-note { margin: 10px 0 0; max-width: 70ch; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+    .lb-theme-shots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+    .lb-theme-shots[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .lb-theme-shots li { min-width: 0; }
+    .lb-theme-shot { display: block; position: relative; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); cursor: zoom-in; }
+    .lb-theme-shot:hover { border-color: var(--accent); }
+    .lb-theme-shot:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 3px; }
+    .lb-theme-shot img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+    .lb-theme-cap { display: block; margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
+    .lb-theme-status { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--text); }
+    .lb-theme-status:empty, .lb-theme-hint[hidden] { display: none; }
+    .lb-theme-hint { margin: 16px 0 0; max-width: 70ch; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+    .lb-theme-review { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+    .lb-theme-review-line { margin: 0; font-size: 14px; }
+    @media (max-width: 760px) {
+      .lb-theme-shots, .lb-theme-shots[data-count="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    }
+    @media (max-width: 560px) {
+      .lb-theme { margin: 0 -8px; padding: 16px 8px; }
+      .lb-theme-desc, .lb-theme-facts { margin-left: 0; }
+      .lb-theme-review .btn { min-height: 44px; }
+    }
     /* ── Both harnesses, one after another: the order line and its Swap button ── */
     .lb-harness-order { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
     .lb-harness-order[hidden] { display: none; }
@@ -6434,7 +6476,8 @@
                     <li><button type="button" class="lb-step active" data-lb-step="1" aria-current="step" onclick="lbGoToStep(1)"><span aria-hidden="true">1</span> Product</button></li>
                     <li><button type="button" class="lb-step" data-lb-step="2" onclick="lbGoToStep(2)" disabled><span aria-hidden="true">2</span> Tailor it</button></li>
                     <li><button type="button" class="lb-step" data-lb-step="3" onclick="lbGoToStep(3)" disabled><span aria-hidden="true">3</span> Topics</button></li>
-                    <li><button type="button" class="lb-step" data-lb-step="4" onclick="lbGoToStep(4)" disabled><span aria-hidden="true">4</span> Review and build</button></li>
+                    <li><button type="button" class="lb-step" data-lb-step="4" onclick="lbGoToStep(4)" disabled><span aria-hidden="true">4</span> PowerPoint theme</button></li>
+                    <li><button type="button" class="lb-step" data-lb-step="5" onclick="lbGoToStep(5)" disabled><span aria-hidden="true">5</span> Review and build</button></li>
                   </ol>
                 </nav>
                 <div class="lb-sticky-actions" id="lb-sticky-nav" role="group" aria-label="Wizard step navigation" hidden>
@@ -6474,7 +6517,7 @@
 
             <!-- Step 1: product -->
             <div class="panel lb-pane" id="lb-pane-1">
-              <h3 id="lb-heading-1" tabindex="-1">Step 1 of 4: Which products is this lab about?</h3>
+              <h3 id="lb-heading-1" tabindex="-1">Step 1 of 5: Which products is this lab about?</h3>
               <p class="lb-step-lead">
                 Search for the lab you want to build, or choose one or more products below, for example SharePoint AI on its own or combined with Copilot Studio.
               </p>
@@ -6524,7 +6567,7 @@
 
             <!-- Step 2: tailor it (industry, departments, level, and the harness when a product has one) -->
             <div class="panel lb-pane" id="lb-pane-2" style="display: none;">
-              <h3 id="lb-heading-2" tabindex="-1">Step 2 of 4: Tailor it</h3>
+              <h3 id="lb-heading-2" tabindex="-1">Step 2 of 5: Tailor it</h3>
               <p class="lb-step-lead">Every choice here already has a default selected. Change only what matters for this customer.</p>
               <div id="lb-tailor-status" class="lb-tailor-status" role="status" aria-live="polite" hidden></div>
               <div class="lb-tailor">
@@ -6578,7 +6621,7 @@
 
             <!-- Step 3: topics -->
             <div class="panel lb-pane" id="lb-pane-3" style="display: none;">
-              <h3 id="lb-heading-3" tabindex="-1">Step 3 of 4: Which topics should the lab cover?</h3>
+              <h3 id="lb-heading-3" tabindex="-1">Step 3 of 5: Which topics should the lab cover?</h3>
               <p id="lb-topic-intro" class="lb-topic-intro"></p>
               <div id="lb-topic-tools" class="lb-topic-tools" role="region" aria-label="Search, filter, and choose topics">
                 <div class="lb-toolbar-find">
@@ -6670,14 +6713,34 @@
                 </div>
                 <div class="lb-dock-nav">
                   <button class="btn lb-nav-back" type="button" onclick="lbPrevStep()">← Back</button>
-                  <button class="btn btn-primary lb-nav-next" type="button" onclick="lbNextStep()">Next: Review and build →</button>
+                  <button class="btn btn-primary lb-nav-next" type="button" onclick="lbNextStep()">Next: PowerPoint theme →</button>
                 </div>
               </div>
             </div>
 
-            <!-- Step 4: review and build -->
+            <!-- Step 4: PowerPoint theme. The choices and their sample pictures are drawn by lab-builder-theme.js. -->
             <div class="panel lb-pane" id="lb-pane-4" style="display: none;">
-              <h3 id="lb-heading-4" tabindex="-1">Step 4 of 4: Review and build your lab</h3>
+              <h3 id="lb-heading-4" tabindex="-1">Step 4 of 5: Choose a PowerPoint theme</h3>
+              <p class="lb-step-lead">
+                The theme sets the colors of your training decks and lab documents. The slide layouts stay the same.
+              </p>
+              <p id="lb-theme-status" class="lb-theme-status" role="status" aria-live="polite"></p>
+              <fieldset class="lb-fieldset lb-theme-fieldset" id="lb-theme-fieldset" aria-describedby="lb-theme-status">
+                <legend class="lb-legend sr-only">PowerPoint theme</legend>
+                <div id="lb-theme-options" class="lb-themes">
+                  <div class="scenario-empty">Loading the themes...</div>
+                </div>
+              </fieldset>
+              <p id="lb-theme-hint" class="lb-theme-hint" hidden></p>
+              <div class="lb-step-footer" data-lb-step-footer>
+                <button class="btn lb-nav-back" type="button" onclick="lbPrevStep()">← Back</button>
+                <button class="btn btn-primary lb-nav-next" type="button" onclick="lbNextStep()">Next: Review and build →</button>
+              </div>
+            </div>
+
+            <!-- Step 5: review and build -->
+            <div class="panel lb-pane" id="lb-pane-5" style="display: none;">
+              <h3 id="lb-heading-5" tabindex="-1">Step 5 of 5: Review and build your lab</h3>
               <p class="lb-review-intro lb-step-lead">
                 Everything is set. Uncheck any module you do not want. Then build.
               </p>
@@ -6687,6 +6750,10 @@
               <div id="lb-review-body" class="lb-review-body">
               <div id="lb-preview" class="scenario-empty">Choose topics to see the outline.</div>
               <div class="lb-review-options">
+              <div class="lb-theme-review" id="lb-theme-review">
+                <p id="lb-theme-review-line" class="lb-theme-review-line" role="status" aria-live="polite">PowerPoint theme: <strong>Automatic</strong></p>
+                <button type="button" class="btn btn-sm" id="lb-theme-review-change" onclick="lbGoToStep(4)">Change</button>
+              </div>
               <div class="lb-quiz-optin-card">
                 <label class="lb-quiz-optin-label" for="lb-include-knowledge-check">
                   <input type="checkbox" id="lb-include-knowledge-check" autocomplete="off">
@@ -7915,7 +7982,8 @@
   <script src="brand-ui.js" defer></script>
   <script src="lab-pdf-download.js" defer></script>
   <script src="app.js" defer></script>
-<script src="lab-builder-wizard.js" defer></script>
+  <script src="lab-builder-wizard.js" defer></script>
+  <script src="lab-builder-theme.js" defer></script>
   <script src="lab-builder-drafts.js" defer></script>
   <script src="lab-builder-missing-topics.js" defer></script>
   <script src="ai-writing.js" defer></script>

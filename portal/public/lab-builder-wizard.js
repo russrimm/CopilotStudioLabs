@@ -1,20 +1,23 @@
 // ── Guided lab builder wizard ───────────────────────────────────────────────
-// Four steps: product, tailor it (industry, departments, level, and the harness only when a
-// selected product has harnesses, every default visibly selected), topics, then review and build.
+// Five steps: product, tailor it (industry, departments, level, and the harness only when a
+// selected product has harnesses, every default visibly selected), topics, the PowerPoint theme,
+// then review and build.
 // Each answer feeds the topic recommendations through /api/lab-builder/recommend, so the
 // server owns every rule and this file only renders. Time is guidance
 // everywhere: nothing here limits a lab.
-// The generate, decision, and result functions live in app.js.
+// The generate, decision, and result functions live in app.js. The theme step's pictures and
+// choices are drawn by lab-builder-theme.js; this file only keeps the choice (labBuilder.deckTheme).
 
 const LB_STEPS = [
   { id: 1, label: "Product" },
   { id: 2, label: "Tailor it" },
   { id: 3, label: "Topics" },
-  { id: 4, label: "Review and build" },
+  { id: 4, label: "PowerPoint theme" },
+  { id: 5, label: "Review and build" },
 ];
 
 // Named step ids, so no rule below depends on a bare number.
-const LB_STEP = { product: 1, tailor: 2, topics: 3, review: 4 };
+const LB_STEP = { product: 1, tailor: 2, topics: 3, theme: 4, review: 5 };
 const LB_DEFAULT_PRODUCT = "copilot-studio";
 
 const labBuilder = {
@@ -113,6 +116,9 @@ const labBuilder = {
   // Brand profile and per-lab overrides chosen in "Review and build" (Brand: ... Change).
   // profileId null follows the active profile; prefilled remembers the SharePoint default last copied into the field.
   brand: { profileId: null, overrides: {}, prefilled: { name: "", url: "" }, bound: false },
+  // The PowerPoint theme: "auto", a palette id, or "brand". null means not chosen yet, which reads as the step's default
+  // (Match my brand profile when the profile sets a look, otherwise Automatic): see lbDeckTheme.
+  deckTheme: null,
 };
 
 const LB_SHAREPOINT_STORAGE_KEY = "cslabs.labBuilder.sharepointSite";
@@ -421,6 +427,7 @@ function lbSaveSelections() {
     includeKnowledgeCheck: Boolean(labBuilder.includeKnowledgeCheck),
     sharepointSiteName: name,
     sharepointSiteUrl: storedUrl,
+    deckTheme: lbDeckTheme(),
   };
   try {
     if (typeof localStorage !== "undefined" && typeof localStorage?.setItem === "function") {
@@ -3816,9 +3823,32 @@ function lbBindExportEvents() {
   });
 }
 
+// ── PowerPoint theme: the choice (the step itself is drawn by lab-builder-theme.js) ──
+const LB_DECK_THEMES = ["auto", "purple-pink", "teal-amber", "blue-orange", "brand"];
+
+/**
+ * The theme this lab will use: the person's choice, else the step's default. The default is "Match my brand profile" when the
+ * brand profile sets a look, otherwise Automatic (see lbThemeDefault in lab-builder-theme.js).
+ */
+function lbDeckTheme() {
+  if (labBuilder.deckTheme) return labBuilder.deckTheme;
+  return typeof lbThemeDefault === "function" ? lbThemeDefault() : "auto";
+}
+
+/** "Automatic", "Purple and pink", "Match my brand profile (Contoso)". The names come from the server's list once it is loaded. */
+function lbDeckThemeName(theme = lbDeckTheme()) {
+  if (typeof lbThemeName === "function") return lbThemeName(theme);
+  if (theme === "auto") return "Automatic";
+  if (theme === "brand") return "Match my brand profile";
+  return String(theme).replace(/-/g, " and ").replace(/^./, (c) => c.toUpperCase());
+}
+
 // ── Summary and stepper ─────────────────────────────────────────────────────
 function lbIsStepChosen(stepKey) {
   switch (stepKey) {
+    case "theme":
+      // Once the theme step has been seen the summary can name the theme, whether it was changed or left as it was suggested.
+      return labBuilder.chosenSteps.has("theme") || labBuilder.step >= LB_STEP.theme || labBuilder.furthest >= LB_STEP.theme || labBuilder.deckTheme !== null;
     case "product":
       return lbSelectedProductList().length > 0;
     case "tailor":
@@ -3857,6 +3887,7 @@ function lbHasProgress() {
     labBuilder.picked !== null ||
     labBuilder.excluded.size > 0 ||
     labBuilder.excludedSubtopics.size > 0 ||
+    labBuilder.deckTheme !== null ||
     Boolean(labBuilder.sharepointSiteName) ||
     Boolean(labBuilder.sharepointSiteUrl) ||
     labBuilder.furthest > 1 ||
@@ -3914,6 +3945,8 @@ function lbSummaryContent() {
     items.push(lbSummaryItem("Topics", time));
   }
   if (lbIncludeKnowledgeCheck() && labBuilder.step !== LB_STEP.review) items.push(lbSummaryItem("Knowledge checks", "Mini-quizzes on"));
+  // Review and build says the theme on the screen itself, so the list names it only on the steps before it and after the theme step.
+  if (lbIsStepChosen("theme") && labBuilder.step !== LB_STEP.review) items.push(lbSummaryItem("PowerPoint theme", lbDeckThemeName()));
   const spState = lbResolveSharepointSiteState();
   if (spState.requiresSharepointSite && spState.configured && labBuilder.step !== LB_STEP.review) {
     items.push(lbSummaryItem("SharePoint site", spState.label || spState.name || spState.url));
@@ -4013,7 +4046,7 @@ function lbSyncNavControls() {
     stickyNext.disabled = Boolean(labBuilder.busy) || (step === LB_STEP.review && empty);
   }
   // While a build runs, the build progress takes the place of the review and its options.
-  document.getElementById("lb-pane-4")?.classList?.toggle?.("lb-building", Boolean(labBuilder.busy));
+  document.getElementById(`lb-pane-${LB_STEP.review}`)?.classList?.toggle?.("lb-building", Boolean(labBuilder.busy));
   lbObserveStepFooter();
 }
 
@@ -4094,6 +4127,10 @@ function lbNextStep() {
     labBuilder.chosenSteps.add("tailor");
   } else if (labBuilder.step === LB_STEP.topics && lbSelectedCount() > 0) {
     labBuilder.chosenSteps.add("topics");
+  } else if (labBuilder.step === LB_STEP.theme) {
+    // Next on the theme step confirms the theme, including one that was only suggested.
+    labBuilder.deckTheme = lbDeckTheme();
+    labBuilder.chosenSteps.add("theme");
   }
   lbRenderSummary();
   lbGoToStep(lbAdjacentStep(labBuilder.step, 1));
@@ -4152,10 +4189,12 @@ function lbGoToStep(step) {
       lbRefresh();
     }
   }
+  if (step === LB_STEP.theme && typeof lbThemeRender === "function") lbThemeRender();
   if (step === LB_STEP.review) {
     lbSyncSharepointSiteUi();
     lbSyncCustomizeCard();
     lbSyncCustomizeSummary();
+    if (typeof lbThemeSyncReview === "function") lbThemeSyncReview();
     lbPreview();
     if (typeof scSyncCaptureOnBuild === "function") void scSyncCaptureOnBuild();
     if (typeof lbAiRefresh === "function") void lbAiRefresh();
@@ -4273,6 +4312,8 @@ function lbResetAnswers() {
   labBuilder.brand.profileId = null;
   labBuilder.brand.overrides = {};
   labBuilder.brand.prefilled = { name: "", url: "" };
+  labBuilder.deckTheme = null;
+  if (typeof lbThemeReset === "function") lbThemeReset();
   labBuilder.step = LB_STEP.product;
   labBuilder.furthest = LB_STEP.product;
   labBuilder.levelNotice = null;
@@ -4444,6 +4485,8 @@ function lbApplySavedSelections(saved, draft = null) {
   labBuilder.brand.profileId = typeof saved.brandProfileId === "string" ? saved.brandProfileId : null;
   labBuilder.brand.overrides = saved.brandOverrides && typeof saved.brandOverrides === "object" ? { ...saved.brandOverrides } : {};
   labBuilder.brand.prefilled = { name: "", url: "" };
+  // A saved lab or draft always carries its theme (a lab or draft from before the step is Automatic); an unknown one is Automatic too.
+  labBuilder.deckTheme = LB_DECK_THEMES.includes(saved.deckTheme) ? saved.deckTheme : "auto";
   labBuilder.previewRequiresSharepointSite = null;
   lbSaveSelections();
   labBuilder.furthest = draft ? draft.furthest : LB_STEP.review;
@@ -4559,6 +4602,8 @@ function lbRequest() {
     includeKnowledgeCheck: lbIncludeKnowledgeCheck(),
     // Optional AI writing (ai-writing.js): present only when the person turned it on and the server can do it.
     ...(typeof lbAiRequestField === "function" ? lbAiRequestField() : {}),
+    // The PowerPoint theme, only when it is not Automatic (a lab that never chose builds exactly as before).
+    ...(lbDeckTheme() !== "auto" ? { deckTheme: lbDeckTheme() } : {}),
     // A harness, and the notes comparing harnesses, only exist for a product that has harnesses. A lab that covers both
     // harnesses names them in order and carries no comparison notes: it teaches the other harness itself.
     ...(lbHasHarnessProduct()

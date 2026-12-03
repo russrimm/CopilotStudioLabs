@@ -8,7 +8,7 @@
 
 const LB_DRAFT_API = "/api/lab-builder/drafts";
 const LB_DRAFT_AUTOSAVE_MS = 2000;
-const LB_DRAFT_CHOSEN_ORDER = ["product", "tailor", "topics"];
+const LB_DRAFT_CHOSEN_ORDER = ["product", "tailor", "topics", "theme"];
 
 const lbDraft = {
   drafts: [],
@@ -78,6 +78,7 @@ function lbDraftContent() {
       useLearnMcp: document.getElementById("lb-use-learn")?.checked !== false,
       useLlm: document.getElementById("lb-use-llm")?.checked !== false,
       includeKnowledgeCheck: lbIncludeKnowledgeCheck(),
+      deckTheme: lbDeckTheme(),
       brandProfileId: labBuilder.brand.profileId || null,
       ...(typeof lbAiDraftChoice === "function" ? { ai: lbAiDraftChoice() } : {}),
       brandOverrides: lbBrandOverrides(),
@@ -132,7 +133,7 @@ function lbDraftTimeText(iso) {
   return `${when.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} at ${time}`;
 }
 
-/** "Step 3 of 4: Topics" for a draft's step, numbered the way the wizard numbers its steps. */
+/** "Step 3 of 5: Topics" for a draft's step, numbered the way the wizard numbers its steps. */
 function lbDraftProgress(step) {
   const entry = LB_STEPS.find((s) => s.id >= step) || LB_STEPS[LB_STEPS.length - 1];
   return `Step ${LB_STEPS.indexOf(entry) + 1} of ${LB_STEPS.length}: ${entry.label}`;

@@ -64,6 +64,7 @@ import { repairRunOnSteps } from "./lab-builder/sub-steps.js";
 import { plainTextDeep } from "./lab-builder/plain-text.js";
 import { repairConnectorNames, rewriteConnectorValue } from "./lab-builder/connector-names.js";
 import { TRAINING_ZIP_FOLDER, trainingZipEntries } from "./lab-builder/training-decks.js";
+import { applyDeckThemeToBranding, deckThemeOf } from "./lab-builder/deck-theme.js";
 import { buildPrerequisitesChecklist, renderPrerequisitesChecklistMarkdown } from "./lab-builder/prereq-checklist.js";
 import { renderPrerequisitesChecklistHtml } from "./lab-builder/prereq-checklist-html.js";
 import { renderPrerequisitesChecklistDocxBuffer } from "./lab-builder/prereq-checklist-docx.js";
@@ -212,15 +213,16 @@ function labDocumentRecord({ labDir, manifest }) {
   return { manifest, shots, hasPicture: (filename) => Boolean(filename && resolveLabScreenshot(labDir, filename)) };
 }
 
-function buildDocBranding(brand, custom, logoBuffer = null) {
-  return custom
-    ? { ...brandRenderOptions(brand), logoBuffer }
-    : { primaryColor: normalizeBrand(brand).primaryColor };
+function buildDocBranding(brand, custom, logoBuffer = null, theme = "auto") {
+  return applyDeckThemeToBranding(
+    custom ? { ...brandRenderOptions(brand), logoBuffer } : { primaryColor: normalizeBrand(brand).primaryColor },
+    theme,
+  );
 }
 
-/** Branding handed to the standalone HTML renderers. */
-function buildHtmlBranding(brand, custom, logoUrl = null) {
-  return custom ? { ...brandRenderOptions(brand), logoUrl } : null;
+/** Branding handed to the standalone HTML renderers. A palette theme gives a lab with no brand just the palette, with no header. */
+function buildHtmlBranding(brand, custom, logoUrl = null, theme = "auto") {
+  return applyDeckThemeToBranding(custom ? { ...brandRenderOptions(brand), logoUrl } : null, theme);
 }
 
 /** Brand details recorded in export manifests (no contact details). */
@@ -508,7 +510,7 @@ export function renderGeneratedLabHtml(
   const logoPath = customizedBranding
     ? explicitLogoPath || getBrandingLogoAbsolutePath(brand.logo)
     : null;
-  const brandingInfo = buildHtmlBranding(brand, customizedBranding, fileToDataUri(logoPath));
+  const brandingInfo = buildHtmlBranding(brand, customizedBranding, fileToDataUri(logoPath), deckThemeOf(found.manifest));
   const shotSlots = loadShotSlots(found.labDir);
 
   const html = renderStandaloneLabHtml(content, {
@@ -569,7 +571,7 @@ export function renderGeneratedLabDocx(
 
   const buffer = renderMarkdownToDocxBuffer(content, {
     title: found.manifest?.title || found.labId,
-    branding: buildDocBranding(brand, customizedBranding, logoBuffer),
+    branding: buildDocBranding(brand, customizedBranding, logoBuffer, deckThemeOf(found.manifest)),
     resolveImageBuffer: (src) => resolveLabAssetBuffer(generatedRoot, found.labId, found.labDir, src, resolveAsset),
   });
 
@@ -608,7 +610,7 @@ export function renderGeneratedLabPptx(
   const buffer = renderMarkdownToPptxBuffer(content, {
     title: brandedTitle,
     manifest: { ...(found.manifest || {}), title: brandedTitle },
-    branding: buildDocBranding(brand, customizedBranding, logoBuffer),
+    branding: buildDocBranding(brand, customizedBranding, logoBuffer, deckThemeOf(found.manifest)),
     resolveImageBuffer: (src) => resolveLabAssetBuffer(generatedRoot, found.labId, found.labDir, src, resolveAsset),
   });
 
@@ -638,7 +640,7 @@ export function renderGeneratedLabPdf(
   const customizedBranding = isCustomBranding(brand);
   const buffer = renderMarkdownToPdfBuffer(content, {
     title: found.manifest?.title || found.labId,
-    branding: buildDocBranding(brand, customizedBranding),
+    branding: buildDocBranding(brand, customizedBranding, null, deckThemeOf(found.manifest)),
     resolveImageBuffer: (src) => resolveLabAssetBuffer(generatedRoot, found.labId, found.labDir, src, resolveAsset),
   });
 
@@ -688,8 +690,8 @@ function buildGeneratedLabFacilitatorContext(
     model,
     customizedBranding,
     branding: brand,
-    docBranding: buildDocBranding(brand, customizedBranding, logoBuffer),
-    htmlBranding: buildHtmlBranding(brand, customizedBranding, logoUrl),
+    docBranding: buildDocBranding(brand, customizedBranding, logoBuffer, deckThemeOf(found.manifest)),
+    htmlBranding: buildHtmlBranding(brand, customizedBranding, logoUrl, deckThemeOf(found.manifest)),
   };
 }
 
@@ -1034,7 +1036,7 @@ export function exportGeneratedLab(
         title: found.manifest?.title || labId,
         labId,
         renderMarkdown: renderLabMarkdown,
-        branding: buildHtmlBranding(branding, customizedBranding, htmlLogoRel),
+        branding: buildHtmlBranding(branding, customizedBranding, htmlLogoRel, deckThemeOf(found.manifest)),
       });
       zip.add(htmlArchiveName, standaloneHtml, labFileMeta("index.html", brandedLabTitle));
 
@@ -1058,8 +1060,8 @@ export function exportGeneratedLab(
         return null;
       };
 
-      const docBranding = buildDocBranding(branding, customizedBranding, logoBuffer);
-      const htmlBranding = buildHtmlBranding(branding, customizedBranding, inlineLogoUri);
+      const docBranding = buildDocBranding(branding, customizedBranding, logoBuffer, deckThemeOf(found.manifest));
+      const htmlBranding = buildHtmlBranding(branding, customizedBranding, inlineLogoUri, deckThemeOf(found.manifest));
 
       /** Writes the document in every requested format and returns the paths written, in format order. */
       const appendFormattedDocs = (folderRelPath, nameFor, docTitle, docMarkdown, topicContext = null, meta = {}) => {

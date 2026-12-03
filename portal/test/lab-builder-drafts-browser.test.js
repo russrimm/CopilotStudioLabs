@@ -283,9 +283,16 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   await page.waitForSelector(`input[data-topic="${picks.parent}"][data-subtopic-state="some"]`);
   await page.fill("#lb-topic-search", "");
 
-  // Step 4: take a module out, move one, and set the lab's name, agent, and time.
+  // Step 4: the PowerPoint theme. One palette is chosen, and the draft keeps it.
   await next(page, 3);
   await stepIs(page, 4);
+  await page.waitForSelector("#lb-theme-options input[name='lb-deck-theme']");
+  assert.equal(await page.isChecked("#lb-theme-auto"), true, "Automatic is selected until the person chooses");
+  await page.check("#lb-theme-teal-amber");
+  await next(page, 4);
+
+  // Step 5: take a module out, move one, and set the lab's name, agent, and time.
+  await stepIs(page, 5);
   await page.waitForSelector("#lb-preview .lb-outline-head");
   assert.equal(await page.locator("#lb-preview button[data-outline-move]").count(), 0, "the move buttons wait for Edit order");
   await page.click('#lb-preview button[data-outline-action="toggle-edit"]');
@@ -293,7 +300,7 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   await page.waitForSelector(".lb-removed-section");
   await page.click(`#lb-preview button[data-outline-move="down"][data-outline-module="${picks.catalog[0]}"]`);
   await page.waitForSelector(".lb-outline-order-bar");
-  await page.evaluate(() => document.querySelectorAll("#lb-pane-4 details").forEach((d) => (d.open = true)));
+  await page.evaluate(() => document.querySelectorAll("#lb-pane-5 details").forEach((d) => (d.open = true)));
   await page.fill("#lb-title", "Contoso e2e lab");
   await page.fill("#lb-agent-name", "Contoso Assistant");
   await page.fill("#lb-time", "150");
@@ -312,7 +319,8 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   await page.waitForFunction(() => /^Saved\. You can pick this up later under Saved drafts\./.test(document.getElementById("lb-draft-status").textContent));
   await shot(page, "03-after-saving");
   const before = await page.evaluate(() => JSON.parse(JSON.stringify(lbDraftContent())));
-  assert.equal(before.wizard.step, 4);
+  assert.equal(before.wizard.step, 5);
+  assert.equal(before.selections.deckTheme, "teal-amber", "the draft holds the PowerPoint theme");
   assert.deepEqual(before.wizard.removed.map((r) => r.id), [picks.catalog[1]]);
   assert.deepEqual(before.selections.excludedSubtopics, [picks.sub]);
   assert.equal(before.selections.sharepointSiteName, "Contoso Team");
@@ -330,25 +338,28 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   await page.click("#lb-drafts-details > summary");
   await page.waitForSelector("#lb-drafts-list .lb-gen-item");
   await shot(page, "04-saved-drafts-panel");
-  assert.match(await page.textContent("#lb-drafts-list .lb-gen-item"), /Contoso e2e draft.*Copilot Studio · Level 200 \(Intermediate\) · Step 4 of 4: Review and build · \d+ topics?/s);
+  assert.match(await page.textContent("#lb-drafts-list .lb-gen-item"), /Contoso e2e draft.*Copilot Studio · Level 200 \(Intermediate\) · Step 5 of 5: Review and build · \d+ topics?/s);
 
   // Resume.
   await page.click('#lb-drafts-list button[aria-label="Resume Contoso e2e draft"]');
-  await stepIs(page, 4);
+  await stepIs(page, 5);
   await page.waitForSelector("#lb-preview .lb-outline-head");
   await shot(page, "05-after-resume");
   const after = await page.evaluate(() => JSON.parse(JSON.stringify(lbDraftContent())));
   assert.deepEqual(after.selections, before.selections, "every choice is the same");
   assert.deepEqual(after.wizard, before.wizard, "and so are the step, the picks, and the removed modules");
-  assert.match(await page.textContent("#lb-draft-announce"), /^Resumed "Contoso e2e draft"\. You are on Step 4 of 4: Review and build\.$/);
-  assert.match(await page.textContent("#lb-draft-notice"), /Resumed "Contoso e2e draft"\. You are on Step 4 of 4: Review and build\./);
+  assert.match(await page.textContent("#lb-draft-announce"), /^Resumed "Contoso e2e draft"\. You are on Step 5 of 5: Review and build\.$/);
+  assert.match(await page.textContent("#lb-draft-notice"), /Resumed "Contoso e2e draft"\. You are on Step 5 of 5: Review and build\./);
   assert.equal(await page.inputValue("#lb-title"), "Contoso e2e lab");
   assert.equal(await page.inputValue("#lb-agent-name"), "Contoso Assistant");
   assert.equal(await page.inputValue("#lb-time"), "150");
   assert.match(await page.textContent(".lb-removed-section"), /Removed from curriculum \(1\)/);
   assert.equal(await page.isVisible(".lb-outline-order-bar"), true, "the custom module order is still active");
 
-  // Back and forth still works, and Topics shows the same ticks.
+  // Back and forth still works: the theme step keeps the choice, and Topics shows the same ticks.
+  await back(page, 5);
+  await stepIs(page, 4);
+  assert.equal(await page.isChecked("#lb-theme-teal-amber"), true, "the theme chosen before the draft was saved is still chosen");
   await back(page, 4);
   await stepIs(page, 3);
   assert.equal(await page.isChecked(`input[data-topic="${picks.catalog[0]}"]`), true);
@@ -357,9 +368,11 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   assert.equal(await page.getAttribute(`input[data-topic="${picks.parent}"]`, "data-subtopic-state"), "some");
   await next(page, 3);
   await stepIs(page, 4);
+  await next(page, 4);
+  await stepIs(page, 5);
 
   // Carry on to the end and build: Review and build has one primary button.
-  await page.evaluate(() => document.querySelectorAll("#lb-pane-4 details").forEach((d) => (d.open = true)));
+  await page.evaluate(() => document.querySelectorAll("#lb-pane-5 details").forEach((d) => (d.open = true)));
   await page.uncheck("#lb-use-learn");
   await page.uncheck("#lb-use-llm");
   assert.equal(await page.textContent("#lb-generate-btn"), "Build my lab");
@@ -370,6 +383,7 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   assert.equal(labs[0].title, "Contoso e2e lab");
   assert.deepEqual(labs[0].selections.excludedSubtopics, [picks.sub], "the built lab saved the same choices the draft held");
   assert.equal(labs[0].selections.targetMinutes, 150);
+  assert.equal(labs[0].selections.deckTheme, "teal-amber", "and the PowerPoint theme");
 
   // The draft is marked Built and kept, with a link to the lab.
   await page.waitForFunction(() => /Built/.test(document.getElementById("lb-drafts-list").textContent));

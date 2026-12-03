@@ -73,7 +73,7 @@ test("the Review and build Customize card and brand line are labeled, and the ca
   assert.match(card, /id="lb-customize-site"[^>]*aria-live="polite"/);
   assert.match(card, /id="lb-customize-preview" aria-labelledby="lb-customize-preview-heading"/);
   assert.match(card, /id="lb-manage-profiles"/, "links to the profile manager");
-  const reviewPane = sectionBetween('id="lb-pane-4"', 'id="lb-result-panel"');
+  const reviewPane = sectionBetween('id="lb-pane-5"', 'id="lb-result-panel"');
   assert.match(reviewPane, /<p id="lb-brand-summary"[^>]*role="status" aria-live="polite">Brand: Default<\/p>/);
   assert.match(reviewPane, /<button[^>]*id="lb-brand-change"[^>]*aria-expanded="false" aria-controls="lb-customize-card">Change<\/button>/);
   assert.match(reviewPane, /<section id="lb-customize-card"[^>]*aria-labelledby="lb-customize-heading" hidden>/, "the card is collapsed until Change is pressed");

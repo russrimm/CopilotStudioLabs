@@ -76,7 +76,7 @@ async function openPage({ viewport = { width: 1440, height: 900 }, theme = "ligh
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(`${ctx.base}/#labbuilder`);
   await page.waitForSelector("#lb-product-options input");
-  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 4);
+  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   return { context, page, errors, sent };
 }
 
@@ -92,6 +92,8 @@ async function toReview(page) {
   await page.waitForFunction(() => /^Suggested lab: \d+ topics?/.test(document.getElementById("lb-topic-summary").textContent));
   await page.click("#lb-pane-3 .lb-nav-next");
   await page.waitForSelector("#lb-pane-4", { state: "visible" });
+  await page.click("#lb-pane-4 .lb-nav-next");
+  await page.waitForSelector("#lb-pane-5", { state: "visible" });
   await page.waitForFunction(() => document.querySelector("#lb-preview input[data-outline-module]"));
 }
 
@@ -118,7 +120,7 @@ async function resumeDraft(page, id) {
   });
   await page.waitForSelector(`#lb-drafts-list [data-draft-id="${id}"] [data-draft-action="resume"]`);
   await page.click(`#lb-drafts-list [data-draft-id="${id}"] [data-draft-action="resume"]`);
-  await page.waitForFunction(() => labBuilder.step === 4 && document.querySelector("#lb-preview input[data-outline-module]"));
+  await page.waitForFunction(() => labBuilder.step === 5 && document.querySelector("#lb-preview input[data-outline-module]"));
 }
 
 const calm = (page) =>

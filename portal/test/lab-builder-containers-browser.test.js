@@ -26,8 +26,13 @@ const TOP_LEVEL_LIMIT = 3;
  * Review and build is plain rows told apart by hairlines. Besides its frame it may show, in the default state, one group of topics,
  * the AI writing line, the SharePoint site row, and More options; editing a lab adds the save choice. Nothing in it is boxed.
  */
-const STEP4_BLOCK_LIMIT = 4;
-const STEP4_BLOCK_LIMIT_EDITING = 5;
+const STEP5_BLOCK_LIMIT = 4;
+const STEP5_BLOCK_LIMIT_EDITING = 5;
+/**
+ * The PowerPoint theme step is one radio group (a fieldset) of open choices; the sample pictures are not boxes. Besides its frame it
+ * may show that one group.
+ */
+const STEP4_BLOCK_LIMIT = 2;
 /**
  * Topics is one flat list per priority group and a docked summary. In the default state it may show, besides its frame, the
  * Suggested group, Also relevant, Refreshers, Optional connectors, one note for the groups with nothing, More ways to add topics,
@@ -124,7 +129,7 @@ function inspectContainers() {
   const choiceOrWarning = [
     ".lb-segmented", ".lb-seg-option", ".lb-radio-option", ".scenario-role", ".lb-chip", ".lb-feature", ".lb-subtopic",
     ".lb-module", ".lb-harness-order", ".lb-mine-result", ".lb-warning", ".lb-error", '[role="alert"]', ".lb-decisions",
-    ".bp-pv", ".lb-removed-section",
+    ".bp-pv", ".lb-removed-section", ".lb-theme",
   ].join(",");
   const transparent = (value) => value === "rgba(0, 0, 0, 0)" || value === "transparent";
   const effectiveBackground = (node) => {
@@ -180,6 +185,7 @@ function inspectContainers() {
     panels: visible(".panel").map(label),
     step3Blocks: visible("#lb-pane-3 fieldset, #lb-pane-3 details, #lb-pane-3 section").map(label),
     step4Blocks: visible("#lb-pane-4 fieldset, #lb-pane-4 details, #lb-pane-4 section").map(label),
+    step5Blocks: visible("#lb-pane-5 fieldset, #lb-pane-5 details, #lb-pane-5 section").map(label),
     status: visible("#lb-status-slot > .lb-status").map((node) => node.id),
     banner: visible("#rh-banner").length,
     frame: visible("#lb-wizard-sticky").length,
@@ -220,7 +226,7 @@ async function openPage(viewport, theme = "light") {
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(`${ctx.base}/#labbuilder`);
   await page.waitForSelector("#lb-product-options input");
-  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 4);
+  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   return { context, page, errors };
 }
 
@@ -241,6 +247,11 @@ async function toStep(page, step) {
   if (step >= 4 && current < 4) {
     await page.click("#lb-pane-3 .lb-nav-next");
     await page.waitForSelector("#lb-pane-4", { state: "visible" });
+    await page.waitForSelector('#lb-theme-options input[name="lb-deck-theme"]');
+  }
+  if (step >= 5 && current < 5) {
+    await page.click("#lb-pane-4 .lb-nav-next");
+    await page.waitForSelector("#lb-pane-5", { state: "visible" });
     await page.waitForSelector("#lb-preview .lb-outline-group");
   }
 }
@@ -255,21 +266,22 @@ for (const [name, viewport, theme] of [
     if (ctx.skipReason) return t.skip(ctx.skipReason);
     const { context, page, errors } = await openPage(viewport, theme);
     try {
-      for (let step = 1; step <= 4; step += 1) {
+      for (let step = 1; step <= 5; step += 1) {
         await toStep(page, step);
         await page.waitForTimeout(150);
         const report = await page.evaluate(inspectContainers);
         assertCalm(report, `step ${step}, ${name}`);
         if (step === 3) assert.ok(report.step3Blocks.length <= STEP3_BLOCK_LIMIT, `step 3, ${name}: ${report.step3Blocks.length} blocks (${report.step3Blocks.join(", ")}); the limit is ${STEP3_BLOCK_LIMIT}`);
         if (step === 4) assert.ok(report.step4Blocks.length <= STEP4_BLOCK_LIMIT, `step 4, ${name}: ${report.step4Blocks.length} blocks (${report.step4Blocks.join(", ")}); the limit is ${STEP4_BLOCK_LIMIT}`);
+        if (step === 5) assert.ok(report.step5Blocks.length <= STEP5_BLOCK_LIMIT, `step 5, ${name}: ${report.step5Blocks.length} blocks (${report.step5Blocks.join(", ")}); the limit is ${STEP5_BLOCK_LIMIT}`);
         if (step === 1) assert.equal(report.banner, 1, "the first-run banner is a slim line on a fresh install and is not boxed");
       }
       // The optional choices on Review and build open in place; none of them adds a box.
       await page.click("#lb-more-options > summary");
       await page.click("#lb-brand-change");
       await page.waitForSelector("#lb-customize-card", { state: "visible" });
-      await page.evaluate(() => document.querySelectorAll("#lb-pane-4 details").forEach((d) => (d.open = true)));
-      assertCalm(await page.evaluate(inspectContainers), `step 4 with every option open, ${name}`);
+      await page.evaluate(() => document.querySelectorAll("#lb-pane-5 details").forEach((d) => (d.open = true)));
+      assertCalm(await page.evaluate(inspectContainers), `step 5 with every option open, ${name}`);
       assert.deepEqual(errors, [], "no script errors on the page");
     } finally {
       await context.close();
@@ -305,7 +317,7 @@ test("the status slot shows one message at a time, the most important first", as
     // Everything that can speak does, all at once.
     await page.evaluate(() => {
       lbDraftAnnounce("Saved. You can pick this up later under Saved drafts.");
-      lbDraftShowNotice('Resumed "Demo". You are on Step 2 of 4: Tailor it.', ["One topic is no longer listed."]);
+      lbDraftShowNotice('Resumed "Demo". You are on Step 2 of 5: Tailor it.', ["One topic is no longer listed."]);
       lbSetEditing({ labId: "demo", title: "Demo lab" });
       document.getElementById("lb-unsaved-banner-text").textContent = "You have unsaved work from today at 3:00 PM. Resume or discard.";
       document.getElementById("lb-unsaved-banner").hidden = false;
@@ -353,14 +365,14 @@ test("start over, editing a lab, and a build in progress or finished each stay w
     assertCalm(await page.evaluate(inspectContainers), "editing an existing lab");
     assert.deepEqual((await page.evaluate(inspectContainers)).status, ["lb-edit-banner"]);
 
-    await toStep(page, 4);
+    await toStep(page, 5);
     await page.evaluate(() => {
       document.getElementById("lb-use-learn").checked = false;
       document.getElementById("lb-use-llm").checked = false;
     });
     const editing = await page.evaluate(inspectContainers);
     assertCalm(editing, "editing, on Review and build");
-    assert.ok(editing.step4Blocks.length <= STEP4_BLOCK_LIMIT_EDITING, `editing, step 4: ${editing.step4Blocks.length} blocks (${editing.step4Blocks.join(", ")}); the limit is ${STEP4_BLOCK_LIMIT_EDITING}`);
+    assert.ok(editing.step5Blocks.length <= STEP5_BLOCK_LIMIT_EDITING, `editing, step 5: ${editing.step5Blocks.length} blocks (${editing.step5Blocks.join(", ")}); the limit is ${STEP5_BLOCK_LIMIT_EDITING}`);
     assert.equal(await page.isVisible("#lb-save-mode"), true, "the save choice is still there while editing");
     await page.evaluate(() => lbStopEditing(true));
 

@@ -3191,7 +3191,7 @@ function scInitBuildCapture() {
     void scHandleAction("", control.dataset.scAction, control, "", null);
   });
   const stepVisible = () => {
-    const pane = document.getElementById("lb-pane-4");
+    const pane = document.getElementById("lb-pane-5");
     return Boolean(pane) && pane.style.display !== "none";
   };
   window.addEventListener("focus", () => {

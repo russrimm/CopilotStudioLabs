@@ -13,7 +13,7 @@ The reference decks are 16:9, 14 to 25 slides, 20 to 45 minutes. They share one 
 - **Full slides.** Content fills most of the content area and every card; long lists are split across slides or moved to the notes, never shrunk and never cut.
 - **Speaker notes on every slide**, 150 to 220 words: the point, a casual word-for-word talk track, an example, a likely audience question with an answer, and what to demo. Answer keys live in the notes only.
 - **Native shapes only.** No pictures: every visual is an editable shape, table, flow, or code panel.
-- **One palette per deck**: one ink, one structure color, one emphasis color, a tinted page, white cards, and a few fixed role colors. The palette changes per deck; layouts, type scale, spacing, footer, and card style do not.
+- **One palette per deck**: one ink, one structure color, one emphasis color, a tinted page, white cards, and a few fixed role colors. The palette changes per deck by default and can be chosen for a whole lab; layouts, type scale, spacing, footer, and card style do not change.
 - **Everything fictional is labeled** in the footer; official product names; no emojis.
 
 ## Which decks are under the standard
@@ -25,7 +25,7 @@ Every code path that produces a `.pptx` or a deck-like output, and where it stan
 | Pre-lab training deck for one topic, the foundations deck, the complete deck, the combined complete deck (also the AI-reworded variants) | `training-slides.js` builds the slide model, `training-layouts.js` and `training-pptx.js` draw it (`renderTrainingDeck`), `training-notes.js` writes the speaker notes, `deck-palettes.js` picks the palette, `training-decks.js` plans and caches, `training-plan.js` supplies the facts, `training-design.js` the tokens, `portal/lib/ai/deck-*.js` reword prose on the model | **Pre-lab training deck** (no screenshots) | **Under the standard**: the full sequence, layouts, palette, notes, and both gates (`family training`; `training-short` for a foundations deck or a topic that Microsoft Learn alone describes, which has no quiz) |
 | Whole-lab deck and per-module deck (`renderMarkdownToPptxBuffer`) | `pptx-builder.js`, called from `exporter.js` (the package export) and `generated-labs.js` | **Lab deck with screenshots** | **Under the standard** where it applies: action titles, unique titles, fill, notes, no cut text or raw markdown, footer and number, palette; the lab-day layouts (steps beside a screenshot) replace the concept layouts (`family lab`) |
 | Per-topic lab deck (`renderTopicToPptxBuffer`, the `topics/*.pptx` files) | `pptx-builder.js` through `topic-documents.js` | **Lab deck with screenshots** | Same as the line above |
-| Serving, zipping, listing, and regenerating decks | `training-routes.js`, `training-decks.js` (ZIP entries and README), `portal/lib/exports/*`, `server.js` routes, `tools/lab-builder/export-training-decks.mjs`, `regenerate-decks.mjs`, `export-topics.mjs`, `refresh-topics.mjs`, `build.mjs`, `lab-runner.mjs` | none (they call the builders above) | Exempt: they draw nothing |
+| Serving, zipping, listing, and regenerating decks | `training-routes.js`, `training-decks.js` (ZIP entries and README), `portal/lib/exports/*`, `server.js` routes, `tools/lab-builder/export-training-decks.mjs`, `regenerate-decks.mjs` (both take `--theme`), `export-topics.mjs`, `refresh-topics.mjs`, `build.mjs`, `lab-runner.mjs`, and the theme step's sample pictures (`theme-previews.js`, `theme-preview-svg.js`, `build-theme-previews.mjs`) | none (they call the builders above) | Exempt: they draw nothing |
 | Facilitator guide | `facilitator-guide.js` | Document (Word, PDF, HTML, Markdown). It describes the deck; it is not one | Exempt: it follows `docs/lab-document-style.md` |
 | Architecture overview | `architecture-overview.js` | An HTML and Markdown block in the lab, not a deck | Exempt: it is not PowerPoint |
 | Learn drift dashboard, module samples, prerequisite checklist | `learn-drift-dashboard.js`, `module-samples.js`, `prereq-checklist*.js` | HTML or document outputs | Exempt: not decks |
@@ -98,9 +98,11 @@ Pick the layout by the content, never by habit. The data column is what the port
 | Takeaway cards and next-lab cards | the wrap-up | the takeaways and the plan |
 | Sources in two columns with an accuracy note | the end | the Learn citations and their validation date |
 
-## Color: one palette per deck
+## Color: one palette per deck, and the person's choice
 
-Three curated palettes, picked from the deck's topic or product so the same input gives the same palette (`pickDeckPalette(seed)` in `portal/lib/lab-builder/deck-palettes.js`, which also exports the table; the seed is hashed, so a cached deck and a rebuilt one never differ in color). A brand profile still overrides the colors (and the fonts), never the layouts.
+Three curated palettes. By default a deck's palette is picked from its topic or product so the same input gives the same palette (`pickDeckPalette(seed)` in `portal/lib/lab-builder/deck-palettes.js`, which also exports the table; the seed is hashed, so a cached deck and a rebuilt one never differ in color). That is the wizard's **Automatic** choice, and it is what every lab did before the choice existed. A person can now choose, on the wizard's **PowerPoint theme** step, one palette for the whole lab (`deckTheme`: `purple-pink`, `teal-amber`, or `blue-orange`), or **Match my brand profile** (`brand`); see [PowerPoint theme](./lab-builder.md#powerpoint-theme) for the value, the precedence between a palette and a brand profile, and where the choice is stored. A brand profile still overrides the colors (and the fonts), never the layouts, under Automatic and Match my brand profile; an explicit palette replaces the profile's two colors and keeps its font, logo, and words.
+
+The step shows a real sample of every palette: four slides drawn by this renderer from a fictional sample deck (`portal/lib/lab-builder/theme-previews.js`), rendered with PowerPoint by `tools/lab-builder/build-theme-previews.mjs` into `portal/public/theme-previews/<id>/`. A palette added to `deck-palettes.js` without its pictures fails `deck-theme-previews.test.js`.
 
 | Id | Ink | Structure | Emphasis | Page tint |
 | --- | --- | --- | --- | --- |

@@ -202,8 +202,8 @@ arrow, Home, and End keys move among the tabs of the current area.
 
 1. Start the portal: `cd portal && npm install && npm start`.
 2. Open the portal; it lands on **Build a Lab**.
-3. Work through four steps, in this order. The page is one frame: a single title row, a wizard
-   header that stays at the top (the four-item step list and the navigation), the **Your lab so far**
+3. Work through five steps, in this order. The page is one frame: a single title row, a wizard
+   header that stays at the top (the five-item step list and the navigation), the **Your lab so far**
    list under it, and one card for the current step, so you always see where you are and
    where to look. See [How the page is laid out](#how-the-page-is-laid-out).
    1. **Product** (one or more). Nothing is pre-selected on load. The step opens with a search
@@ -391,7 +391,31 @@ arrow, Home, and End keys move among the tabs of the current area.
       chose in Step 1 at every level, whatever the search, filter, level, or selection. See
       [Export All Topics](#export-all-topics). A product that is not listed is added in Step 1,
       under **Add another Microsoft product**, because it joins the product list.
-   4. **Review and build**: a short, linear review. It opens with one line (*Everything is set. Uncheck
+   4. **PowerPoint theme**: the colors of the lab's PowerPoint decks and documents, chosen by looking.
+      It sits after Topics and before Review and build because it is a choice about how the finished lab looks, not
+      about what it teaches: the topics, level, and harness are settled first, and the last step is the check before
+      you build. The step is a radio group (legend *PowerPoint theme*) and every choice carries sample slides, so
+      nobody has to guess what a name means:
+      - **Match my brand profile** appears first, and is the one selected, when the brand profile this lab uses sets a
+        look (a color, a font, or a logo; a profile that sets only words does not count). It names the profile, shows
+        its real colors as swatches with their hex values, its font, and its logo, and shows four mock slides drawn from
+        the profile's own colors and font under the heading **Preview of your brand colors**, with a note that the
+        drawing is not a PowerPoint picture. With no brand look the choice is not offered, and one line says how to get
+        it (add the colors, font, or logo to a brand profile in Configuration).
+      - **Automatic** is the default when no brand look applies: each training deck gets one of the three palettes,
+        picked from its topic, as labs have always been built. It shows the cover of each palette.
+      - **Purple and pink**, **Teal and amber**, and **Blue and orange**: one palette for every deck and document of
+        the lab. Each shows four real sample slides (cover, cards, table, prompt) drawn by the deck renderer, with one
+        plain line about its colors.
+
+      A picture opens in the app's own enlarged viewer (the one the lab screenshots use) by click, **Enter**, or
+      **Space**; **Esc** closes it and puts focus back on the picture. Opening a picture does not choose its theme. The
+      pictures load lazily and every one has alt text that says what the slide is and what its colors are. The choice
+      shows in **Your lab so far** (*PowerPoint theme*), and again as one line on Review and build with a **Change**
+      button. The page says the same thing once: nothing here is repeated in a hint. See
+      [PowerPoint theme](#powerpoint-theme) for how the choice reaches the decks, the precedence rules, and how to add
+      a palette.
+   5. **Review and build**: a short, linear review. It opens with one line (*Everything is set. Uncheck
       any module you do not want. Then build.*), and everything after it is a plain row or a thin rule,
       never a box. The outline names the lab and says, in one line, how many modules and refreshers it
       has and about how long it takes (the level is already in **Your lab so far**, and the page says
@@ -533,7 +557,7 @@ The **Build a Lab** tab keeps to one frame, so there is always one obvious place
 1. **One title row.** **Build a Custom Lab** and one line about it. On a first visit, one slim
    **Set up your portal for your company** line sits above it (see [First-time setup](#first-time-setup)); it is
    a single line with two links, not a card, and it shows only while it applies.
-2. **One wizard header.** The four steps and the navigation (**Save and finish later**,
+2. **One wizard header.** The five steps and the navigation (**Save and finish later**,
    **Start over**, **Back**, **Next**) are one compact area on the page itself, with a thin rule under it. It is not a card.
    **Your lab so far** is a plain list right under it, in the page flow, not a box.
 3. **One status area.** Above the step, one message at a time, the most important first: the **Start over** question,
@@ -598,7 +622,7 @@ topics and products you added from Microsoft Learn (by their ids), the step you 
 not kept. A draft stores choices, not a lab: it does not keep the link to a lab you opened with **Edit selections**, so resuming
 it builds a new lab.
 
-**Resuming.** Each draft in **Saved drafts** shows its name, products, level, how far it got (for example *Step 3 of 4: Topics*),
+**Resuming.** Each draft in **Saved drafts** shows its name, products, level, how far it got (for example *Step 3 of 5: Topics*),
 the number of topics, and when it was saved, with **Resume**, **Rename**, **Duplicate**, and **Delete** (which asks first). Empty
 state: *No saved drafts yet.* **Resume** opens the wizard on the step you left, with every choice restored, including each sub-topic
 check, the order, and the removed modules, and moves keyboard focus to that step's heading. A notice in the status area above the step says
@@ -640,7 +664,7 @@ people on one portal never see or overwrite each other's drafts, autosave, or ba
 boundary** (see [Many people at once](#many-people-at-once)). Drafts saved before browsers had ids sat in one shared `local` space;
 the first browser to open the portal after the upgrade adopts them, and every other browser starts empty. Each person can keep up to 50 drafts, and a draft can be up to 256 KB. Two tabs
 saving at once resolve by last write wins, and the response and the list show the saved time. Each file records a schema version.
-A newer file is refused with a message, an older one is migrated step by step when it is read, and neither is rewritten by reading. Version 2 (the four-step wizard) moves a version 1 draft or autosave copy onto the new steps when it is read: old Product stays Product; Vertical, Departments, Level, and Harness become **Tailor it**; Topics becomes Topics; and Review and Generate become **Review and build**. The answered-step list and the furthest step move the same way, and every choice is untouched. Version 3 adds **Both, one after another**: `harnessMode` (`single` or `both`) and the two `harnesses` in teaching order. A version 2 draft was always single-harness, so it opens with a single harness and every other choice untouched; a mode that is not `single` or `both`, or a pair that is not two harnesses, is refused with a message.
+A newer file is refused with a message, an older one is migrated step by step when it is read, and neither is rewritten by reading. Version 2 (the four-step wizard) moves a version 1 draft or autosave copy onto the new steps when it is read: old Product stays Product; Vertical, Departments, Level, and Harness become **Tailor it**; Topics becomes Topics; and Review and Generate become **Review and build**. The answered-step list and the furthest step move the same way, and every choice is untouched. Version 3 adds **Both, one after another**: `harnessMode` (`single` or `both`) and the two `harnesses` in teaching order. A version 2 draft was always single-harness, so it opens with a single harness and every other choice untouched; a mode that is not `single` or `both`, or a pair that is not two harnesses, is refused with a message. Version 5 adds the **PowerPoint theme** step: `selections.deckTheme` (`auto`, a palette id, or `brand`) and `theme` in the answered-step list. Steps 1 to 3 keep their numbers, and Review and build moves from step 4 to step 5 (a step number of 4 in a version 4 draft, and the furthest step when it is 4, become 5). A draft saved before the step opens as **Automatic**, with every other choice untouched; a theme that is not one of the themes on offer is refused with a message.
 The draft routes are listed in the [API](#api) table.
 
 ### First-time setup
@@ -4064,6 +4088,89 @@ many labs (for example cut-off steps) is a generator bug.
 
 ---
 
+## PowerPoint theme
+
+One choice, `deckTheme`, sets the colors of a lab's PowerPoint decks and its documents. The person makes it on the wizard's
+**PowerPoint theme** step (see [Quick start (portal)](#quick-start-portal)), the build request carries it,
+the lab's manifest keeps it, and every builder reads it. The slide layouts never change: a theme changes colors, and a brand
+profile also changes the font and the logo.
+
+### The choices
+
+| `deckTheme` | Wizard name | What it does |
+|---|---|---|
+| `auto` (the default; also what an omitted value means) | **Automatic** | Each training deck gets one of the curated palettes, picked from its topic (`pickDeckPalette`), so a topic always looks the same. A brand profile's colors still replace the palette's structure and emphasis colors, as they always did. Nothing changes for a person who does not choose. |
+| `purple-pink`, `teal-amber`, `blue-orange` | **Purple and pink**, **Teal and amber**, **Blue and orange** | That palette for every training deck, every lab deck (per-topic and whole-lab), and every lab document of the lab. |
+| `brand` | **Match my brand profile** | The brand profile's colors, font, and logo, as under Automatic. Offered only when the profile sets a look (a color other than the portal's own default blue, a font, or a logo; words alone do not count), and preselected when it does. With nothing to match, the lab falls back to `auto` and the build's warnings say so: *The brand profile for this lab sets no colors, font, or logo, so there was nothing to match. The decks use the automatic palette.* |
+
+An unknown value is refused with a plain message (`400` from the generate route, an error from the CLIs).
+
+### Precedence
+
+1. **Nothing chosen, or `auto`.** Training decks: each deck's own palette pick, and the brand profile's colors when it sets
+   any. Lab decks: the brand profile's colors, else the default blue. Lab documents: the brand profile's colors, else Purple
+   and pink. This is exactly what a lab built before the choice existed gets: the same bytes, and the same training-deck
+   fingerprint, so saved decks stay valid. A test pins it.
+2. **A palette.** The palette wins everywhere it is used, **over a brand profile's two colors**. The profile's font, logo, company
+   name, and footer words still apply, because the person asked for a palette's colors, not for a different identity.
+3. **`brand`.** The same output as `auto` when the profile sets a look. When it sets none, `auto` (rule 1) with the message above.
+4. **Brand and an explicit palette.** The palette wins, but only because the person chose it: when a brand profile sets a look,
+   **Match my brand profile** is the one preselected, so an unchanged step keeps the brand.
+
+The brand a lab uses is the profile chosen in **More options** on Review and build (the active profile otherwise), copied into the
+lab when it is built. If it is changed there after the theme step, `brand` follows it.
+
+### Where it is stored and what it reaches
+
+- **Request and manifest.** `deckTheme` is validated by `normalizeLabRequest` and recorded in `manifest.request.deckTheme` only
+  when it is not `auto`, so a lab on Automatic keeps the manifest it always had. `selectionsFromManifest` gives it back to
+  **Edit selections** (`auto` for a lab that never chose), and the saved-lab list carries it for a lab that did.
+- **Drafts.** `selections.deckTheme`, schema version 5 (see [Save your progress and resume later](#save-your-progress-and-resume-later)).
+- **Training decks.** `buildTrainingPlan` reads the theme; the slide builders take the palette from it (`themePaletteId`); the plan's
+  fingerprint includes a palette theme, so a stored deck built in another theme is rebuilt, and back on Automatic the
+  fingerprint is the original one. `TRAINING_SCHEMA_VERSION` is not bumped for that reason. The deck routes, the ZIP, and the
+  offline tools all go through the same plan. The training README names the theme only when one was chosen.
+- **Lab decks and lab documents.** `exporter.js` hands every builder the lab's branding through `applyDeckThemeToBranding`: a
+  palette sets the structure and emphasis colors the lab decks read and names the palette (`deckPalette`) the documents read
+  (`resolveLabDocStyle`). That covers the Word, PDF, and web lab, the facilitator guide, the administrator guide and
+  prerequisites checklist, the full-lab and per-topic decks, and the per-topic files saved in `topics/` (built with the theme when the lab is built).
+- **The lab's own text.** A chosen theme adds a **POWERPOINT THEME** row to the metadata table at the top of `index.md`. The
+  lab's steps and prose are not touched, and Automatic adds nothing.
+- **Offline tools.** `node tools/lab-builder/export-training-decks.mjs --lab <id> --theme teal-amber` and
+  `node tools/lab-builder/regenerate-decks.mjs --lab <id> --root <folder> --out <folder> --theme blue-orange` draw the training
+  decks in a theme for that run only; the lab is never changed (`--theme` cannot be combined with `--in-place`).
+
+### The sample pictures, and how they are kept from drifting
+
+`GET /api/lab-builder/deck-themes[?brandProfileId=<id>]` lists the themes with their pictures.
+
+- **Palettes: real pictures.** `portal/lib/lab-builder/theme-previews.js` holds a small sample deck (fictional content: a help
+  desk agent for Contoso Coffee) as a slide spec in the shape the real builders produce. `tools/lab-builder/build-theme-previews.mjs`
+  draws it for every palette with the real renderer (`renderTrainingDeck`), renders it with desktop PowerPoint through
+  `tools/lab-builder/render-deck-png.ps1`, and writes `portal/public/theme-previews/<palette id>/{cover,cards,table,prompt}.png`
+  (1280 wide, each under 120 KB, the set under 3 MB). The pictures are committed and served as static files; the portal never needs
+  PowerPoint. The script needs Windows and desktop PowerPoint, takes the machine-wide render lock, and refuses to run when PowerPoint is
+  open (it never closes it). `--check` reports a palette with no pictures without PowerPoint.
+- **A brand: a labeled drawing.** The colors are the customer's, so they cannot be pre-rendered. `theme-preview-svg.js` draws the same
+  four slides as small SVG pictures from the design tokens the real renderer resolves for that profile (`resolveDesign`), with the
+  profile's font, and the page labels them **Preview of your brand colors** and says they are not a PowerPoint picture.
+- **Drift is a test failure.** `portal/test/deck-theme-previews.test.js` fails when a palette in `deck-palettes.js` has no pictures, when a
+  picture is over its size limit, when the mock slides use any color that is not a token of the real renderer (for every palette and for
+  brand colors), when the real sample deck does not use those tokens, and when the sample deck does not fit.
+
+### Add a palette
+
+1. Add its entry to `portal/lib/lab-builder/deck-palettes.js` (`id`, a plain-words `name`, a one-sentence `look` for the page, and every role:
+   `ink`, `structure`, `emphasis`, `muted`, `tint`, `page`, `dark`) and to `tools/lab-builder/reference/deck-profile.json` if the gates
+   list palettes there. Every text and background pair must pass 4.5:1 (`training-design.test.js` checks each palette).
+2. Run `node tools/lab-builder/build-theme-previews.mjs --only <id>` and look at the four pictures.
+3. Add the id to `lab-document-style.js` (`LAB_DOC_PALETTES`) with its navy.
+4. Know that **Automatic** picks by hash modulo the number of palettes, so a new palette changes which palette some topics get.
+   Add it only on purpose, and rebuild stored decks with `regenerate-decks.mjs`.
+5. Run `deck-theme.test.js`, `deck-theme-previews.test.js`, `training-design.test.js`, and `deck-qa.test.js` from `portal/`.
+
+---
+
 ## Brand profiles and lab customization
 
 Branding used to be one global record. It is now a set of **reusable brand profiles**
@@ -4140,6 +4247,12 @@ profile default for `{{SHAREPOINT_SITE_*}}` and the capture environment.
 - **Reset to profile** takes a fresh snapshot and clears the overrides.
 - Changing only the overrides never refreshes the snapshot. Changing the profile
   takes a new snapshot of the new profile.
+
+**The PowerPoint theme can override the brand's colors.** A lab's `deckTheme` (see
+[PowerPoint theme](#powerpoint-theme)) is applied after the brand is resolved. Under **Automatic** and
+**Match my brand profile** the brand's colors apply as above. When the person chose one of the curated
+palettes, that palette's colors replace the profile's primary and secondary colors in every deck and
+document; the profile's font, logo, and words still apply.
 
 ### Where it shows up
 

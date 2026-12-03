@@ -502,7 +502,7 @@ test("the harness choice on Tailor it counts only the chosen level's Learn topic
 
 test("the topics step has no level selector of its own, and its counts and notices are announced", () => {
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-  const topicsPane = html.match(/id="lb-pane-3"[\s\S]*?<!-- Step 4: review and build -->/)?.[0] || "";
+  const topicsPane = html.match(/id="lb-pane-3"[\s\S]*?<!-- Step 4: PowerPoint theme/)?.[0] || "";
   assert.ok(topicsPane);
   assert.doesNotMatch(topicsPane, /name="lb-level"|id="lb-topic-level"|lb-level-filter/i);
   assert.match(topicsPane, /id="lb-topic-count"[^>]*aria-live="polite"/);

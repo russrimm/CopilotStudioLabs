@@ -23,6 +23,7 @@ import { DEFAULT_PRODUCT, getProduct, joinNames, productName, productOf, product
 import { getConcepts } from "./concepts.js";
 import { buildDifferenceBlocks, buildHarnessPairPointers } from "./differences.js";
 import { SHARED_NOTE, harnessTitle } from "./harness-parts.js";
+import { deckThemeName } from "./deck-theme.js";
 import { levelName } from "./levels.js";
 import {
   buildArchitectureBlock,
@@ -191,6 +192,8 @@ function metadataTable(plan, generation = {}) {
     `| **PRODUCTS** | ${productsRow(plan)} |`,
     plan.harness ? `| **HARNESS** | ${getHarnesses().find((h) => h.id === plan.harness)?.name || plan.harness} |` : null,
     plan.harnessParts ? `| **HARNESS** | Both, one after another: ${plan.harnessParts.order.map((id) => harnessTitle(id)).join(", then ")} |` : null,
+    // Said only when the person chose a PowerPoint theme, so a lab on the automatic palette keeps the table it always had.
+    plan.request?.deckTheme ? `| **POWERPOINT THEME** | ${deckThemeName(plan.request.deckTheme)} |` : null,
     `| **TAGS** | ${tags} |`,
     `| **INDUSTRIES** | ${industries} |`,
     freshnessRow(generation),
