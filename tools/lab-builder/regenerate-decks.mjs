@@ -40,8 +40,15 @@ const valueOf = (name, fallback = null) => {
 const flag = (name) => args.includes(name);
 
 if (flag("--help") || !valueOf("--lab")) {
-  console.log("Usage: node tools/lab-builder/regenerate-decks.mjs --lab <id|id,id|all> [--root <generated-labs>] [--out <folder> | --in-place] [--strict] [--visual] [--json]");
+  console.log("Usage: node tools/lab-builder/regenerate-decks.mjs --lab <id|id,id|all> [--root <generated-labs>] [--out <folder> | --in-place] [--theme <auto|purple-pink|teal-amber|blue-orange|brand>] [--strict] [--visual] [--json]");
   process.exit(valueOf("--lab") ? 0 : 1);
+}
+
+// --theme builds the decks in another PowerPoint theme than the lab's own, into a new folder: the lab is never changed, so it cannot be combined with --in-place.
+const themeFlag = valueOf("--theme");
+if (themeFlag && flag("--in-place")) {
+  console.error("--theme writes new decks to --out and never changes a lab, so it cannot be used with --in-place.");
+  process.exit(1);
 }
 
 const root = path.resolve(valueOf("--root") || process.env.GENERATED_LABS_DIR || path.join(repo, "generated-labs"));
@@ -63,6 +70,16 @@ if (!inPlace && inside(out, root)) {
 
 const portal = (name) => import(pathToFileURL(path.join(repo, "portal", "lib", "lab-builder", name)).href);
 const { buildLabTrainingDecks, writeGeneratedLabTrainingDecks, TRAINING_STATE_FILE } = await portal("training-decks.js");
+const { normalizeDeckTheme } = await portal("deck-theme.js");
+let theme = null;
+if (themeFlag) {
+  try {
+    theme = normalizeDeckTheme(themeFlag, "--theme");
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+}
 
 const wanted = valueOf("--lab");
 const labDirs = fs
@@ -90,7 +107,9 @@ for (const labId of labDirs) {
       const { summary } = writeGeneratedLabTrainingDecks(labDir, { force: true });
       files = summary.decks.map((d) => path.join(folder, d.fileName));
     } else {
-      const { decks } = buildLabTrainingDecks(labDir);
+      const manifest = theme ? { ...JSON.parse(fs.readFileSync(path.join(labDir, "manifest.json"), "utf8")) } : null;
+      if (manifest) manifest.request = { ...(manifest.request || {}), deckTheme: theme };
+      const { decks } = buildLabTrainingDecks(labDir, manifest ? { manifest } : {});
       fs.mkdirSync(folder, { recursive: true });
       files = decks.map((d) => {
         const file = path.join(folder, d.descriptor.fileName);

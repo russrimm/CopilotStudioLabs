@@ -151,7 +151,7 @@ test("names and text are cleaned, and what is not valid is refused with a plain 
   bad({ features: "alpha" }, /not a list/);
   bad({ features: ["fine", "../escape"] }, /not valid/);
   bad({ features: Array.from({ length: 1001 }, (_, i) => `topic-${i}`) }, /more topics than can be saved/);
-  assert.throws(() => normalizeDraftContent({ selections: { products: ["copilot-studio"] }, wizard: { step: 5 } }), /not a wizard step/);
+  assert.throws(() => normalizeDraftContent({ selections: { products: ["copilot-studio"] }, wizard: { step: 6 } }), /not a wizard step/);
   assert.throws(() => normalizeDraftContent({ selections: { products: ["copilot-studio"] }, wizard: { chosenSteps: ["vertical"] } }), /answered steps/);
   const clean = normalizeDraftContent({ selections: { products: ["copilot-studio"], customTitle: "A\u0000 title\nwith   breaks", unknownField: "ignored", brandOverrides: { companyName: " Contoso ", sneaky: "x" } } });
   assert.equal(clean.selections.customTitle, "A title with breaks");
@@ -324,20 +324,21 @@ function asVersionOne(dir, id, wizard, { unsaved = false } = {}) {
   return file;
 }
 
-test("a version 1 draft is moved onto the four version 2 steps when it is read, with every choice intact", () => {
+test("a version 1 draft is moved onto the current wizard steps when it is read, with every choice intact", () => {
   const dir = tmp();
   const store = createDraftStore({ dir });
   const everything = ["product", "vertical", "departments", "level", "harness", "topics"];
   const expectations = [
     // [old step, old furthest, old answered steps, new step, new furthest, new answered steps]
+    // Review and build is step 4 in version 2 and moves to step 5 in version 5, which adds the PowerPoint theme step before it.
     [1, 1, ["product"], 1, 1, ["product"]],
     [2, 2, ["product"], 2, 2, ["product"]],
     [3, 4, ["product", "vertical"], 2, 2, ["product", "tailor"]],
     [4, 4, ["product", "vertical", "departments"], 2, 2, ["product", "tailor"]],
     [5, 5, ["product", "vertical", "departments", "level", "harness"], 2, 2, ["product", "tailor"]],
-    [6, 7, everything, 3, 4, ["product", "tailor", "topics"]],
-    [7, 7, everything, 4, 4, ["product", "tailor", "topics"]],
-    [8, 8, everything, 4, 4, ["product", "tailor", "topics"]],
+    [6, 7, everything, 3, 5, ["product", "tailor", "topics"]],
+    [7, 7, everything, 5, 5, ["product", "tailor", "topics"]],
+    [8, 8, everything, 5, 5, ["product", "tailor", "topics"]],
     // The Harness step could be hidden: such a draft went from Level (4) straight to Topics (6).
     [6, 6, ["product", "vertical", "departments", "level", "topics"], 3, 3, ["product", "tailor", "topics"]],
   ];
@@ -377,7 +378,7 @@ test("the autosave slot of version 1 resumes on the right new step", () => {
   store.saveUnsaved("local", { content: rich() });
   asVersionOne(dir, null, { step: 8, furthest: 8, chosenSteps: ["product", "vertical", "departments", "level", "harness", "topics"] }, { unsaved: true });
   const slot = store.getUnsaved("local");
-  assert.deepEqual([slot.content.wizard.step, slot.content.wizard.furthest], [4, 4]);
+  assert.deepEqual([slot.content.wizard.step, slot.content.wizard.furthest], [5, 5]);
   assert.deepEqual(slot.content.wizard.chosenSteps, ["product", "tailor", "topics"]);
 });
 

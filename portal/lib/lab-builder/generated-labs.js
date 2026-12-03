@@ -39,6 +39,7 @@ import {
 } from "./topic-documents.js";
 import { labRequiresSharepointSite, resolveSharepointSite } from "./sharepoint-site.js";
 import { guardLabPictures } from "./picture-guard.js";
+import { deckThemeOf } from "./deck-theme.js";
 
 const LAB_ID = /^[a-z0-9-]{1,100}$/i;
 export const MAX_TITLE_LENGTH = 160;
@@ -179,6 +180,8 @@ export function selectionsFromManifest(manifest) {
     useLearnMcp: options.useLearnMcp !== false,
     useLlm: options.useLlm !== false,
     includeKnowledgeCheck: Boolean(options.includeKnowledgeCheck ?? request.includeKnowledgeCheck ?? false),
+    // The PowerPoint theme the lab was built with, so "Edit selections" opens it with the same choice (a lab that never chose is automatic).
+    deckTheme: deckThemeOf(manifest),
     // A lab built with AI writing re-opens with the same choice (only the choice: no prompt, token or name).
     ...(options.ai && typeof options.ai === "object" && options.ai.enabled === true && typeof options.ai.model === "string"
       ? { ai: { enabled: true, model: options.ai.model.slice(0, 120), scope: textList(options.ai.scope) } }
@@ -232,6 +235,8 @@ function summarizeManifest(rootDir, labId, manifest) {
     products: selections?.products ?? textList(manifest.products),
     product: shortText(manifest.product) || selections?.products?.[0] || "copilot-studio",
     harness: selections?.harness ?? null,
+    // The PowerPoint theme of a lab whose person chose one (absent for a lab on the automatic palette).
+    ...(selections?.deckTheme && selections.deckTheme !== "auto" ? { deckTheme: selections.deckTheme } : {}),
     // A lab that covers two harnesses: both, in the order they are taught (absent for every other lab).
     ...(selections?.harnessMode === "both" ? { harnesses: selections.harnesses } : {}),
     // A lab AI helped write says so in the list too (the note itself is in the lab).

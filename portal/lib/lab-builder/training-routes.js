@@ -29,27 +29,30 @@ import {
   trainingZipEntries,
 } from "./training-decks.js";
 import { TRAINING_SCHEMA_VERSION } from "./training-plan.js";
+import { deckThemeName, deckThemeOf, isPaletteTheme, withoutBrandColors } from "./deck-theme.js";
 
-/** Branding options the way the topic document route builds them: only a customized brand is applied. */
+/**
+ * Branding options the way the topic document route builds them: only a customized brand is applied. A lab whose person chose
+ * a palette takes every color from it (the training deck plan names the palette), so the brand's two colors are left out and
+ * its font, logo, and words stay.
+ */
 export function brandingFor(manifest) {
   const branding = resolveLabBrand(manifest);
   const custom = isCustomBranding(branding);
   if (!custom) return { custom: false, branding: null };
   const logoPath = getBrandingLogoAbsolutePath(branding.logo);
   const logoBuffer = logoPath && existsSync(logoPath) ? readFileSync(logoPath) : null;
-  return {
-    custom: true,
-    branding: {
-      companyName: branding.companyName,
-      tagline: branding.tagline,
-      primaryColor: branding.primaryColor,
-      secondaryColor: branding.secondaryColor,
-      font: branding.font,
-      coverSubtitle: branding.coverSubtitle,
-      footerText: branding.footerText,
-      logoBuffer,
-    },
+  const options = {
+    companyName: branding.companyName,
+    tagline: branding.tagline,
+    primaryColor: branding.primaryColor,
+    secondaryColor: branding.secondaryColor,
+    font: branding.font,
+    coverSubtitle: branding.coverSubtitle,
+    footerText: branding.footerText,
+    logoBuffer,
   };
+  return { custom: true, branding: isPaletteTheme(deckThemeOf(manifest)) ? withoutBrandColors(options) : options };
 }
 
 /** The list for one lab: what the lab panel and the wizard's last step show. */
@@ -69,6 +72,7 @@ export function listLabTrainingDecks(generatedLabsDir, rawLabId) {
         handsOnMinutes: described.handsOnMinutes,
         foundationsCount: described.foundationsCount,
         topicCount: described.topicCount,
+        ...(plan.deckTheme && plan.deckTheme !== "auto" ? { deckTheme: plan.deckTheme, deckThemeName: deckThemeName(plan.deckTheme) } : {}),
         decks: described.decks.map((d) => ({
           key: d.key,
           kind: d.kind,

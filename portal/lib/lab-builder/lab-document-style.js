@@ -147,9 +147,12 @@ export function wordHex(hex) {
  * @param {{ branding?: object, palette?: string }} [options] a brand profile's colors and, optionally, a palette id
  */
 export function resolveLabDocStyle({ branding = null, palette = null } = {}) {
-  const base = LAB_DOC_PALETTES[palette] || LAB_DOC_PALETTES[DEFAULT_LAB_DOC_PALETTE];
-  const brandPrimary = normalizeHexColor6(branding?.primaryColor);
-  const brandSecondary = normalizeHexColor6(branding?.secondaryColor);
+  // A palette named in the branding options is the person's explicit PowerPoint theme (deck-theme.js): it wins over the brand's two colors.
+  const explicitId = LAB_DOC_PALETTES[branding?.deckPalette] ? branding.deckPalette : null;
+  const chosen = explicitId || palette;
+  const base = LAB_DOC_PALETTES[chosen] || LAB_DOC_PALETTES[DEFAULT_LAB_DOC_PALETTE];
+  const brandPrimary = explicitId ? null : normalizeHexColor6(branding?.primaryColor);
+  const brandSecondary = explicitId ? null : normalizeHexColor6(branding?.secondaryColor);
   // The portal default blue is the "no brand chosen" value: it must not replace the palette.
   const customPrimary = brandPrimary && brandPrimary !== normalizeHexColor6(DEFAULT_BRAND.primaryColor) ? brandPrimary : null;
 
@@ -160,7 +163,7 @@ export function resolveLabDocStyle({ branding = null, palette = null } = {}) {
   const text = (hex, target = DARK) => ensureReadableColor(hex, surfaces, target, 4.5);
 
   return Object.freeze({
-    paletteId: customPrimary ? "brand" : LAB_DOC_PALETTES[palette] ? palette : DEFAULT_LAB_DOC_PALETTE,
+    paletteId: customPrimary ? "brand" : LAB_DOC_PALETTES[chosen] ? chosen : DEFAULT_LAB_DOC_PALETTE,
     ink: base.ink,
     navy: customPrimary ? blendHex(structure, DARK, 0.72) : base.navy,
     structure,

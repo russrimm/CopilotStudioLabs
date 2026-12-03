@@ -112,6 +112,8 @@ import { getTopicService } from "./lib/lab-builder/topic-service.js";
 import { learnContext, newTopicCounts, newTopicCountsByLevel, registerTopicRoutes } from "./lib/lab-builder/topic-api.js";
 import { addedProductDetails, groupForProduct, readPicklist, registerProductRoutes } from "./lib/lab-builder/product-api.js";
 import { registerDraftRoutes } from "./lib/lab-builder/drafts-api.js";
+import { applyDeckThemeToBranding, deckThemeOf, effectiveDeckTheme } from "./lib/lab-builder/deck-theme.js";
+import { registerDeckThemeRoutes } from "./lib/lab-builder/deck-theme-routes.js";
 import { TRAINING_EXPORT_FORMAT, registerTrainingDeckRoutes, sendTrainingExport } from "./lib/lab-builder/training-routes.js";
 import { labDiagramExtension, renderLabMarkdown } from "./lib/markdown.js";
 import { marked } from "marked";
@@ -740,6 +742,9 @@ registerProductRoutes(app, { getService: getTopicService, createRateLimiter, pos
 // Saved drafts of a partly configured lab: /api/lab-builder/drafts (private per signed-in person, one local space with sign-in off)
 registerDraftRoutes(app, { dataDir: dataRoot, authEnabled: authConfigSummary().enabled, createRateLimiter, positiveIntFromEnv });
 
+// The PowerPoint theme step: the themes on offer, their sample pictures, and the live preview of a brand profile's colors.
+registerDeckThemeRoutes(app);
+
 /**
  * POST /api/lab-builder/recommend — Topics for the chosen vertical, departments,
  * level, and harness, grouped by concept, each with the reasons it was chosen.
@@ -874,6 +879,19 @@ app.post("/api/lab-builder/generate", async (req, res) => {
     }
   }
 
+  // The PowerPoint theme: an unknown value is refused now, and "Match my brand profile" with nothing to match falls back to the
+  // automatic palette, with the reason in the build's warnings (see deck-theme.js).
+  let deckThemeNote = "";
+  if (generateRequest.deckTheme !== undefined && generateRequest.deckTheme !== null) {
+    try {
+      const check = effectiveDeckTheme(generateRequest.deckTheme, resolveLabBrand(customization ? { customization } : null));
+      generateRequest.deckTheme = check.theme;
+      deckThemeNote = check.message;
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+  }
+
   const controller = new AbortController();
   const cancel = () => {
     if (!res.writableEnded) controller.abort("Client disconnected");
@@ -927,6 +945,7 @@ app.post("/api/lab-builder/generate", async (req, res) => {
 
     if (timedOut) return res.status(504).json({ error: buildTimeoutMessage });
 
+    if (deckThemeNote && result.plan?.warnings && !result.plan.warnings.includes(deckThemeNote)) result.plan.warnings.push(deckThemeNote);
     // Who decided what belongs in the server log, never in the lab artifact —
     // the manifest travels with the lab and can be exported and emailed.
     for (const record of result.decisionLog || []) {
@@ -1429,6 +1448,7 @@ async function handleGeneratedLabTopicDocument(req, res) {
   const customBranding = isCustomBranding(branding);
   const logoPath = customBranding ? getBrandingLogoAbsolutePath(branding.logo) : null;
   const logoBuffer = logoPath && existsSync(logoPath) ? readFileSync(logoPath) : null;
+  const deckTheme = deckThemeOf(found.status === 200 ? found.manifest : null);
 
   let result;
   try {
@@ -1439,18 +1459,21 @@ async function handleGeneratedLabTopicDocument(req, res) {
       req.params.format,
       {
         customBranding,
-        branding: customBranding
-          ? {
-              companyName: branding.companyName,
-              tagline: branding.tagline,
-              primaryColor: branding.primaryColor,
-              secondaryColor: branding.secondaryColor,
-              font: branding.font,
-              coverSubtitle: branding.coverSubtitle,
-              footerText: branding.footerText,
-              logoBuffer,
-            }
-          : null,
+        branding: applyDeckThemeToBranding(
+          customBranding
+            ? {
+                companyName: branding.companyName,
+                tagline: branding.tagline,
+                primaryColor: branding.primaryColor,
+                secondaryColor: branding.secondaryColor,
+                font: branding.font,
+                coverSubtitle: branding.coverSubtitle,
+                footerText: branding.footerText,
+                logoBuffer,
+              }
+            : null,
+          deckTheme,
+        ),
       },
     ]);
   } catch (err) {

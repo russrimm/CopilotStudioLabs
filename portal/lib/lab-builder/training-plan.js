@@ -28,6 +28,7 @@ import {
 } from "./harness-parts.js";
 import { isAdminAudienceTopic } from "./learner-guide.js";
 import { DEFAULT_PRODUCT, getProduct, productName, productOf } from "./products.js";
+import { deckThemeOf, isPaletteTheme } from "./deck-theme.js";
 import { capFilesystemSegment, formatModuleBaseName, sanitizeFilesystemTitle, splitGeneratedLabModules } from "./module-samples.js";
 import { loadTrainingLibrary, TRAINING_LIBRARY_DIR } from "./training-library.js";
 import { isConceptSentence } from "./training-guard.js";
@@ -516,6 +517,8 @@ export function buildTrainingPlan({ markdown, manifest = {}, labId = "", outputD
     productIds,
     foundations,
     topics,
+    // The theme the person chose for the lab's decks (deck-theme.js); a palette here replaces the deck's own pick in every deck.
+    deckTheme: deckThemeOf(manifest),
     totalMinutes: trainingMinutes,
     handsOnMinutes,
     completeFileBase: `${TRAINING_DECK_PREFIX} - Complete`,
@@ -550,6 +553,9 @@ export function planFingerprint(plan, manifestModules = []) {
   }
   // A lab built with AI writing keeps its own decks: its record enters the fingerprint (like the combined one above), so an AI deck and a plain one never share a cache entry.
   if (plan.aiWriting) body.ai = [AI_WRITING_VERSION, plan.aiWriting.fingerprint];
+  // A lab whose person chose a palette keeps its own decks: the palette enters the fingerprint (like the two records above), so a deck
+  // built in another theme is rebuilt, and a lab on the automatic palette keeps the fingerprint, and the saved decks, it always had.
+  if (isPaletteTheme(plan.deckTheme)) body.theme = plan.deckTheme;
   return crypto.createHash("sha1").update(JSON.stringify(body)).digest("hex").slice(0, 16);
 }
 
