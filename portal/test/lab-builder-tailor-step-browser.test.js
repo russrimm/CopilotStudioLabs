@@ -137,8 +137,8 @@ for (const [label, id] of [["the reviewed Agent Builder product", REVIEWED], ["A
       if (id === ADDED.id) {
         assert.match(card, new RegExp(`${total} topics read from Microsoft Learn`), "the card and the levels count the same topics");
       } else {
-        const extra = Number(/Plus (\d+) topics read from Microsoft Learn/.exec(card)?.[1]);
-        const reviewed = Number(/(\d+) total topics/.exec(card)?.[1]);
+        const extra = Number(/plus (\d+) from Microsoft Learn/.exec(card)?.[1]);
+        const reviewed = Number(/Curated and reviewed here\. (\d+) topics/.exec(card)?.[1]);
         assert.equal(reviewed + extra, total, "the card's reviewed topics plus the ones read from Learn are the levels' topics");
       }
 

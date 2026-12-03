@@ -23,6 +23,14 @@ const labBuilder = {
   roles: [],
   categories: [],
   products: [],
+  // The headings the product cards sit under (from the server), the reviewed picklist of other Microsoft products with its load state, and the words typed in the product filter.
+  productGroups: [],
+  picklist: [],
+  picklistState: "idle",
+  productFilter: "",
+  // Picklist products being added right now (by address), and products whose topics are being read from Microsoft Learn.
+  pickBusy: new Set(),
+  topicsReading: new Set(),
   harnesses: [],
   levels: [],
   industry: null,
@@ -815,6 +823,7 @@ function lbAnswersChanged() {
     labBuilder.excluded.size > 0 ||
     labBuilder.excludedSubtopics.size > 0 ||
     labBuilder.step7Removed.size > 0;
+  if (typeof lbSearchReset === "function") lbSearchReset();
   lbInvalidateSharepointPreview();
   labBuilder.picked = null;
   labBuilder.pickedAuto = false;
@@ -852,6 +861,7 @@ function lbLevelChanged(previous) {
     labBuilder.excludedSubtopics.size > 0 ||
     labBuilder.step7Removed.size > 0;
   const removed = hadOwnPicks ? lbSelectedNames(labBuilder.rec) : [];
+  if (typeof lbSearchReset === "function") lbSearchReset();
   labBuilder.levelNotice = hadOwnPicks
     ? {
         from: previous,
@@ -936,13 +946,17 @@ async function lbLoadCatalog() {
     labBuilder.roles = data.roles || [];
     labBuilder.categories = data.categories || [];
     labBuilder.products = data.products || [];
+    labBuilder.productGroups = data.productGroups || [];
     labBuilder.harnesses = data.harnesses || [];
     labBuilder.levels = data.levels || [];
     labBuilder.differenceDefaults = data.differenceDefaults || {};
     labBuilder.learnNew = data.learnNewByHarnessLevel || {};
     labBuilder.loaded = true;
     lbBindTopicEvents();
+    lbBindProductFilter();
     lbRenderProducts();
+    // Every other Microsoft product is a card too, so the picklist loads with the page (the cards say so while it loads).
+    if (typeof lbProdLoadPicklist === "function") lbProdLoadPicklist();
     lbRenderIndustries();
     lbRenderRoles();
     lbRenderLevels();
@@ -981,47 +995,173 @@ function lbProductLevelCounts(product) {
   return entries.length ? entries.map((e) => `Level ${e.level}: ${e.count}`).join(", ") : "No topics yet";
 }
 
-/** A reviewed product also has topics read from Microsoft Learn, which the total above does not count: say how many, so the card and the later steps agree. */
-function lbLearnExtraRow(product) {
-  const count = Number(labBuilder.learn?.products?.[product?.id]?.newTopics);
-  if (!Number.isFinite(count) || count <= 0) return "";
-  return `<div class="lb-stat-total-row"><span class="lb-stat-chip">Plus <strong>${escapeHtml(count)}</strong> ${count === 1 ? "topic" : "topics"} read from Microsoft Learn, not reviewed by this tool.</span></div>`;
+/** "62 topics" or "1 topic". */
+function lbTopicCount(count) {
+  return `${count} ${count === 1 ? "topic" : "topics"}`;
 }
 
-/** Scannable two-tier stat layout for a product card: headline total row + per-level breakdown grid. */
-function lbRenderProductStats(product) {
-  const entries = lbProductLevelEntries(product);
-  const derivedTotal = entries.reduce((sum, e) => sum + e.count, 0);
+/**
+ * The one line under a reviewed product's summary that says what it is: curated and reviewed here, how many topics it has, and
+ * how many more Microsoft Learn gave it (those are not reviewed here), so the card and the later steps agree.
+ */
+function lbCuratedStateText(product) {
   const rawTotal = Number(product?.featureCount);
-  const total = Number.isFinite(rawTotal) ? rawTotal : derivedTotal;
-  const learnRow = lbLearnExtraRow(product);
-  if (total <= 0 && !entries.length) {
-    return `<div class="lb-product-stats"><div class="lb-stat-total-row"><span class="lb-stat-chip lb-stat-chip-empty">No topics yet<span class="sr-only">.</span></span></div>${learnRow}</div>`;
-  }
-  const totalRow = `<div class="lb-stat-total-row"><span class="lb-stat-chip lb-stat-chip-total"><strong>${escapeHtml(total)}</strong> total ${total === 1 ? "topic" : "topics"}<span class="sr-only">.</span></span></div>`;
-  if (!entries.length) {
-    return `<div class="lb-product-stats">${totalRow}${learnRow}</div>`;
-  }
-  const cols = Math.min(entries.length, 3);
-  const levelTiles = entries.map((entry, idx) => {
-    const punct = idx === entries.length - 1 ? "." : ",";
-    return `<span class="lb-stat-chip lb-stat-chip-level"><span class="lb-stat-level-label">Level ${escapeHtml(entry.level)}<span class="sr-only">:</span></span> <strong>${escapeHtml(entry.count)}</strong><span class="sr-only">${punct}</span></span>`;
-  });
-  return `<div class="lb-product-stats">${totalRow} <div class="lb-stat-level-grid lb-stat-level-grid-${cols}">${levelTiles.join(" ")}</div>${learnRow}</div>`;
+  const total = Number.isFinite(rawTotal) ? rawTotal : lbProductLevelEntries(product).reduce((sum, e) => sum + e.count, 0);
+  const extra = Number(labBuilder.learn?.products?.[product?.id]?.newTopics);
+  const own = total > 0 ? lbTopicCount(total) : "No topics yet";
+  const more = Number.isFinite(extra) && extra > 0 ? `, plus ${extra} from Microsoft Learn (not reviewed)` : "";
+  return `Curated and reviewed here. ${own}${more}.`;
 }
 
 /** A product added from Learn has no reviewed topics: say how many topics Microsoft Learn gave it and what that means for its labs, or how to get them. */
 function lbRenderCustomProductStats(product) {
   const info = labBuilder.learn?.products?.[product.id];
+  const reading = labBuilder.topicsReading.has(product.id);
   const text = info?.newTopics
-    ? `<strong>${escapeHtml(info.newTopics)}</strong> ${info.newTopics === 1 ? "topic" : "topics"} read from Microsoft Learn. Not reviewed by this tool, so labs built from ${info.newTopics === 1 ? "it" : "them"} say so.`
-    : "No Microsoft Learn topics read yet. Choose Refresh from Microsoft Learn in the Topics step.";
+    ? `<strong>${escapeHtml(info.newTopics)}</strong> ${info.newTopics === 1 ? "topic" : "topics"} read from Microsoft Learn.`
+    : reading
+      ? "Reading its topics from Microsoft Learn. This can take a minute."
+      : "No Microsoft Learn topics read yet. Choose Refresh from Microsoft Learn in the Topics step.";
   return `<div class="lb-product-stats"><div class="lb-stat-total-row"><span class="lb-stat-chip lb-stat-chip-total">${text}<span class="sr-only">.</span></span></div></div>`;
 }
 
 /** True when the Product step can describe and remove a product you added (the My products script is loaded after this one). */
 function lbCanManageAddedProducts() {
   return typeof lbProdCardNotesHtml === "function" && typeof lbProdCardActionsHtml === "function";
+}
+
+const LB_ADDED_GROUP = "added";
+
+/** The first sentence of a summary: the one factual line on a product card. */
+function lbCardLine(text) {
+  const flat = String(text || "").replace(/\s+/g, " ").trim();
+  const first = /^.+?[.!?](?=\s+[A-Z(]|$)/.exec(flat);
+  return first ? first[0] : flat;
+}
+
+function lbNameOrder(a, b) {
+  return String(a).localeCompare(String(b), "en-US", { numeric: true, sensitivity: "base" });
+}
+
+/** The address of a documentation hub, as quiet text: "learn.microsoft.com/power-automate". */
+function lbPickAddress(entry) {
+  return String(entry?.root || "").replace(/^https:\/\//, "");
+}
+
+/**
+ * Every card of the Product step: each product in the list (the curated ones, then the ones a person added) and each product of
+ * the reviewed picklist that is not added yet. A card knows its group; the group comes from the data, never from the name.
+ */
+function lbProductCards() {
+  const ownRoots = new Set(labBuilder.products.map((p) => p.learnHubUrl).filter(Boolean));
+  const cards = labBuilder.products.map((product, index) => ({
+    kind: "product",
+    key: product.id,
+    name: product.name,
+    group: product.group || LB_ADDED_GROUP,
+    rank: product.custom ? 1 : 0,
+    index,
+    product,
+  }));
+  for (const entry of labBuilder.picklist) {
+    if (entry.addedId || ownRoots.has(entry.root)) continue;
+    cards.push({ kind: "pick", key: `pick:${entry.root}`, name: entry.name, group: entry.group || LB_ADDED_GROUP, rank: 1, index: 0, entry });
+  }
+  return cards;
+}
+
+/** The cards under their headings, in the server's order: curated products first (in catalog order), then the others A to Z. Without any group data the cards are one list with no headings. */
+function lbProductGroupsOf(cards) {
+  const order = (a, b) => a.rank - b.rank || (a.rank === 0 ? a.index - b.index : lbNameOrder(a.name, b.name));
+  if (!labBuilder.productGroups.length) return [{ id: "all", name: "", cards: [...cards].sort(order) }];
+  const named = labBuilder.productGroups.map((group) => ({ ...group }));
+  const known = new Set(named.map((group) => group.id));
+  if (!known.has(LB_ADDED_GROUP)) named.push({ id: LB_ADDED_GROUP, name: "Other products you added" });
+  const groupOf = (card) => (known.has(card.group) || card.group === LB_ADDED_GROUP ? card.group : LB_ADDED_GROUP);
+  return named.map((group) => ({ ...group, cards: cards.filter((card) => groupOf(card) === group.id).sort(order) }));
+}
+
+function lbProductFilterTokens() {
+  return String(labBuilder.productFilter || "")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+/** A card matches when every word typed in the filter is in its name, its line, its group, or the words that say what kind of product it is. */
+function lbProductCardMatches(card, tokens, groupName) {
+  if (!tokens.length) return true;
+  const line = card.kind === "pick" ? lbPickAddress(card.entry) : card.product.summary || "";
+  const kind = card.kind === "pick" || card.product.custom ? "added not reviewed" : "curated reviewed";
+  const text = `${card.name} ${line} ${groupName} ${kind}`.toLowerCase();
+  return tokens.every((token) => text.includes(token));
+}
+
+/** One reviewed or added product: a checkbox card with its name, one factual line, and what kind of product it is. */
+function lbProductCardHtml(p, manage) {
+  const checked = labBuilder.selectedProducts.has(p.id);
+  const added = p.custom && manage;
+  const flagged = added && Boolean(p.notDocumentation);
+  const id = escapeHtml(p.id);
+  const line = !added && p.summary ? `<div class="scenario-card-desc" id="lb-prod-line-${id}">${escapeHtml(lbCardLine(p.summary))}</div>` : "";
+  const describedBy = added ? `${flagged ? `lb-prod-flag-${id} ` : ""}lb-prod-about-${id}` : `${line ? `lb-prod-line-${id} ` : ""}lb-prod-state-${id}`;
+  return `
+      <label class="scenario-role lb-pcard${checked ? " checked" : ""}">
+        <input type="checkbox" name="lb-product" value="${id}" autocomplete="off" ${checked ? "checked" : ""} aria-labelledby="lb-prod-title-${id}" aria-describedby="${describedBy}">
+        <span class="lb-card-body">
+          <span class="lb-card-head">
+            <span class="lb-card-title" id="lb-prod-title-${id}">${escapeHtml(p.name)}<span class="sr-only">.</span></span>
+            ${p.hasHarnesses ? '<span class="lb-badge lb-badge-harness" title="This product comes in more than one agent experience, called a harness. You choose one on the next step.">Choose an agent experience<span class="sr-only">.</span></span>' : ""}
+            ${p.custom ? '<span class="lb-badge lb-badge-new">Added by you<span class="sr-only">.</span></span>' : ""}
+          </span>
+          ${added ? lbProdCardNotesHtml(p) : line}
+          ${
+            p.custom
+              ? `<div class="lb-card-footer">${lbRenderCustomProductStats(p)}${added && !flagged ? lbProdCardActionsHtml(p) : ""}</div>`
+              : `<div class="lb-card-state" id="lb-prod-state-${id}">${escapeHtml(lbCuratedStateText(p))}</div>`
+          }
+        </span>
+      </label>`;
+}
+
+/**
+ * A product of the reviewed picklist that is not in the person's list yet. Choosing it adds it (saved for next time, marked Added
+ * by you, not reviewed here) and selects it in the same click. One whose documentation a curated product already covers says so
+ * and cannot be chosen.
+ */
+function lbPickCardHtml(entry) {
+  const index = labBuilder.picklist.indexOf(entry);
+  const busy = labBuilder.pickBusy.has(entry.root);
+  const covered = Boolean(entry.coveredBy);
+  const state = busy
+    ? "Adding it to your list..."
+    : covered
+      ? `Not available on its own: its documentation is already covered by ${entry.coveredBy}.`
+      : "Not reviewed here. Choosing it adds it to your list.";
+  return `
+      <label class="scenario-role lb-pcard lb-pcard-pick${busy ? " checked lb-pcard-busy" : ""}${covered ? " lb-unavailable" : ""}">
+        <input type="checkbox" name="lb-pick" value="${escapeHtml(entry.root)}" autocomplete="off"${busy ? " checked" : ""}${busy || covered ? " disabled" : ""} aria-labelledby="lb-pick-title-${index}" aria-describedby="lb-pick-line-${index} lb-pick-state-${index}">
+        <span class="lb-card-body">
+          <span class="lb-card-head"><span class="lb-card-title" id="lb-pick-title-${index}">${escapeHtml(entry.name)}<span class="sr-only">.</span></span></span>
+          <div class="scenario-card-desc" id="lb-pick-line-${index}">${escapeHtml(lbPickAddress(entry))}</div>
+          <div class="lb-card-state" id="lb-pick-state-${index}">${escapeHtml(state)}</div>
+        </span>
+      </label>`;
+}
+
+/** What the cards say about the picklist while it loads or when it could not load; nothing once it is there. */
+function lbPicklistNoteHtml() {
+  if (labBuilder.picklistState === "loading") return '<p class="lb-pgroups-note">Loading the other Microsoft products...</p>';
+  if (labBuilder.picklistState === "failed") {
+    return '<p class="lb-pgroups-note">The list of other Microsoft products could not be loaded, so only the curated products and the ones you added are shown. <button type="button" class="btn btn-sm" data-picklist-retry>Try again</button></p>';
+  }
+  return "";
+}
+
+/** "None selected yet." or "3 products selected.": the one line that says how many cards are chosen. */
+function lbProductCountText() {
+  const count = labBuilder.selectedProducts.size;
+  return count ? `${count} ${count === 1 ? "product" : "products"} selected.` : "None selected yet.";
 }
 
 function lbRenderProducts() {
@@ -1031,40 +1171,54 @@ function lbRenderProducts() {
   const focused = active ? active.value : null;
   const focusedAction = active?.getAttribute?.("data-prod-focus") || null;
   const manage = lbCanManageAddedProducts();
-  el.innerHTML = labBuilder.products
-    .map((p) => {
-      const checked = labBuilder.selectedProducts.has(p.id);
-      const hub = lbLearnUrl(p.learnHubUrl);
-      const added = p.custom && manage;
-      const flagged = added && Boolean(p.notDocumentation);
-      return `
-      <label class="scenario-role${checked ? " checked" : ""}">
-        <input type="checkbox" name="lb-product" value="${escapeHtml(p.id)}" autocomplete="off" ${checked ? "checked" : ""}${added ? ` aria-labelledby="lb-prod-title-${escapeHtml(p.id)}" aria-describedby="${flagged ? `lb-prod-flag-${escapeHtml(p.id)} ` : ""}lb-prod-about-${escapeHtml(p.id)}"` : ""}>
-        <span class="lb-card-body">
-          <span class="lb-card-head">
-            <span class="lb-card-title"${added ? ` id="lb-prod-title-${escapeHtml(p.id)}"` : ""}>${escapeHtml(p.name)}<span class="sr-only">.</span></span>
-            ${p.hasHarnesses ? '<span class="lb-badge lb-badge-harness" title="This product comes in more than one agent experience, called a harness. You choose one on the next step.">Choose an agent experience<span class="sr-only">.</span></span>' : ""}
-            ${p.custom ? '<span class="lb-badge lb-badge-new">Added by you<span class="sr-only">.</span></span>' : ""}
-          </span>
-          ${added ? lbProdCardNotesHtml(p) : p.summary ? `<div class="scenario-card-desc">${escapeHtml(p.summary)}</div>` : ""}
-          <div class="lb-card-footer">
-            ${p.custom ? lbRenderCustomProductStats(p) : lbRenderProductStats(p)}
-            ${
-              hub
-                ? `<div class="lb-card-learn"><a href="${escapeHtml(hub)}" target="_blank" rel="noopener noreferrer">Microsoft Learn for ${escapeHtml(lbProductName(p))} (opens in a new tab)</a></div>`
-                : ""
-            }
-            ${added && !flagged ? lbProdCardActionsHtml(p) : ""}
-          </div>
-        </span>
-      </label>`;
+  const cards = lbProductCards();
+  const tokens = lbProductFilterTokens();
+  let shown = 0;
+  const groups = lbProductGroupsOf(cards)
+    .map((group) => {
+      const visible = group.cards.filter((card) => lbProductCardMatches(card, tokens, group.name));
+      shown += visible.length;
+      if (!visible.length) return "";
+      const html = visible.map((card) => (card.kind === "pick" ? lbPickCardHtml(card.entry) : lbProductCardHtml(card.product, manage))).join("");
+      if (!group.name) return `<div class="lb-pcards">${html}</div>`;
+      const titleId = `lb-pg-title-${escapeHtml(group.id)}`;
+      return `<div class="lb-pgroup" role="group" aria-labelledby="${titleId}"><h4 class="lb-pgroup-title" id="${titleId}">${escapeHtml(group.name)}<span class="lb-pgroup-count"> (${visible.length})</span></h4><div class="lb-pcards">${html}</div></div>`;
     })
     .join("");
+  const nothing = tokens.length && !shown ? `<p class="lb-pgroups-note">No product matches "${escapeHtml(labBuilder.productFilter.trim())}". Clear the filter to see all ${cards.length} products.</p>` : "";
+  el.innerHTML = `${groups}${nothing}${lbPicklistNoteHtml()}`;
+  const filterStatus = document.getElementById("lb-product-filter-status");
+  if (filterStatus) filterStatus.textContent = tokens.length ? `${shown} of ${cards.length} products shown.` : "";
+  const count = document.getElementById("lb-product-count");
+  if (count) count.textContent = lbProductCountText();
   el.querySelectorAll("input[type=checkbox]").forEach((input) => {
-    input.addEventListener("change", () => lbToggleProduct(input.value, input.checked));
+    input.addEventListener("change", () => {
+      if (input.name === "lb-pick") {
+        if (typeof lbProdPick === "function") lbProdPick(input.value);
+      } else lbToggleProduct(input.value, input.checked);
+    });
   });
   if (focusedAction) el.querySelector(`[data-prod-focus="${focusedAction.replace(/["\\]/g, "")}"]`)?.focus();
   else if (focused) el.querySelector(`input[value="${CSS.escape(focused)}"]`)?.focus();
+}
+
+/** The filter above the cards narrows them as you type. */
+function lbBindProductFilter() {
+  const input = document.getElementById("lb-product-filter");
+  if (!input || input._lbFilterBound) return;
+  input._lbFilterBound = true;
+  input.addEventListener("input", () => {
+    labBuilder.productFilter = input.value || "";
+    lbRenderProducts();
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && input.value) {
+      event.preventDefault();
+      input.value = "";
+      labBuilder.productFilter = "";
+      lbRenderProducts();
+    }
+  });
 }
 
 function lbToggleProduct(id, checked) {
@@ -1080,18 +1234,27 @@ function lbToggleProduct(id, checked) {
       labBuilder.furthest = LB_STEP.product;
     }
   }
-  lbProductsChanged();
+  // Choosing one more product leaves the topics picked in the search as they are; taking a product away starts the topic choices over.
+  lbProductsChanged({ keepPicks: checked && typeof lbSearchHasChosen === "function" && lbSearchHasChosen() });
 }
 
-/** The product choice changed: the harness choice may appear or disappear, and every list below restarts from the new products. */
-function lbProductsChanged() {
+/**
+ * The product choice changed: the harness choice may appear or disappear, and every list below restarts from the new products.
+ * `keepPicks` is for adding a product without taking one away (a card of another product, a search result): the topics already
+ * chosen stay chosen, because nothing they depend on changed.
+ */
+function lbProductsChanged({ keepPicks = false } = {}) {
   lbInvalidateSharepointPreview();
   lbRenderProducts();
   lbRenderHarnesses();
   lbRenderLevels();
   lbRenderLearnBar();
   lbRenderStepper();
-  lbAnswersChanged();
+  if (keepPicks) {
+    labBuilder.rec = null;
+    lbRenderSummary();
+    lbRefresh();
+  } else lbAnswersChanged();
 }
 
 // ── Step 2: tailor it (industry) ────────────────────────────────────────────
@@ -2066,17 +2229,19 @@ async function lbLoadLearn() {
   }
 }
 
-async function lbRefreshLearn() {
-  if (labBuilder.learnBusy) return;
+async function lbRefreshLearn(productIds = null) {
+  if (labBuilder.learnBusy) return { ok: false, busy: true };
   const error = document.getElementById("lb-learn-error");
   if (error) error.textContent = "";
   labBuilder.learnBusy = true;
   lbRenderLearnBar();
+  let outcome = { ok: true };
   try {
+    const ids = Array.isArray(productIds) && productIds.length ? productIds : lbSelectedProductList().map((p) => p.id);
     const res = await fetch("/api/lab-builder/topics/refresh", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(lbSelectedProductList().length ? { products: lbSelectedProductList().map((p) => p.id) } : {}),
+      body: JSON.stringify(ids.length ? { products: ids } : {}),
     });
     let data = null;
     try {
@@ -2091,12 +2256,14 @@ async function lbRefreshLearn() {
     }
     toast(data.refresh?.changed ? "The topic list was refreshed from Microsoft Learn." : "Refreshed. Nothing changed on Microsoft Learn.", "success");
   } catch (err) {
-    if (error) error.textContent = `Could not refresh from Microsoft Learn: ${String(err.message).replace(/[.\s]*$/, ".")} Your last saved topic list is still in use.`;
+    outcome = { ok: false, error: String(err.message).replace(/[.\s]*$/, ".") };
+    if (error) error.textContent = `Could not refresh from Microsoft Learn: ${outcome.error} Your last saved topic list is still in use.`;
   } finally {
     labBuilder.learnBusy = false;
     lbRenderLearnBar();
     await lbRefresh();
   }
+  return outcome;
 }
 
 /** Text badges, so meaning never rests on color alone. */
@@ -4068,6 +4235,7 @@ function lbRenderAllSteps() {
 
 /** Back to the wizard's starting answers, without touching any saved lab. */
 function lbResetAnswers() {
+  if (typeof lbSearchReset === "function") lbSearchReset();
   labBuilder.selectedProducts = new Set();
   labBuilder.industry = null;
   labBuilder.selectedRoles = new Set();
@@ -4249,6 +4417,7 @@ function lbApplySavedSelections(saved, draft = null) {
   labBuilder.harnessMode = saved.harnessMode === LB_BOTH && orderKnown && lbBothAvailable() ? LB_BOTH : "single";
   if (saved.harnessMode === LB_BOTH && labBuilder.harnessMode !== LB_BOTH && lbHasHarnessProduct()) dropped.harness = "both harnesses";
   labBuilder.picked = draft ? (draft.picked ? new Set(draft.picked) : null) : new Set(saved.features);
+  if (typeof lbSearchReset === "function") lbSearchReset();
   labBuilder.pickedAuto = false;
   labBuilder.excluded = new Set(saved.excluded);
   // Restore the saved sub-topic choices. An id Microsoft Learn no longer lists as a sub-topic is dropped, so it cannot block the rebuild.

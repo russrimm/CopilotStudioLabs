@@ -14,7 +14,8 @@ import { writeJsonAtomic } from "../concurrency/atomic-file.js";
 import { withLockedFileSync } from "../concurrency/json-update.js";
 import { resolvePortalDataDir } from "../storage-config.js";
 
-export const MAX_USER_PRODUCTS = 10;
+// Room for every product on the reviewed picklist (19) and some found by searching Microsoft Learn.
+export const MAX_USER_PRODUCTS = 30;
 export const USER_PRODUCTS_SCHEMA_VERSION = 1;
 
 const LEARN_HOST = "learn.microsoft.com";

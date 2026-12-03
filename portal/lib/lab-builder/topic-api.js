@@ -8,8 +8,21 @@ import { visitorKey } from "../concurrency/visitor.js";
 import { getConcepts } from "./concepts.js";
 import { isThirdPartyConnectorTopic } from "./topic-feature.js";
 import { summarize } from "./topic-snapshot.js";
-import { DEFAULT_PRODUCT, getProducts, productName } from "./products.js";
+import { DEFAULT_PRODUCT, getBuiltInProducts, getProduct, getProducts, productName } from "./products.js";
 import { connect, fetchDocPage, searchDocs } from "./learn-mcp.js";
+import { overlappingProduct, readPicklist } from "./product-api.js";
+import {
+  MAX_LIVE_RESULTS,
+  MAX_QUERY_LENGTH,
+  MIN_LIVE_LENGTH,
+  MIN_QUERY_LENGTH,
+  buildTopicIndex,
+  createSearchCache,
+  indexUrls,
+  normalizeQuery,
+  searchIndex,
+  shapeLiveResults,
+} from "./topic-search.js";
 import { MAX_SUMMARY, MAX_TITLE, cleanText, normalizeLearnUrl } from "./topic-sanitize.js";
 import { buildUserTopic, productForUrl } from "./user-topic-build.js";
 import { tidySummary } from "./topic-sanitize.js";
@@ -19,6 +32,23 @@ import { describeSubtopics } from "./subtopics.js";
 import { EXPORT_MIME, buildTopicExport, exportFileName, normalizeExportRequest, serialize } from "./topic-export.js";
 
 const DAY_MS = 86400000;
+
+const LIVE_MESSAGES = {
+  off: "Live search of Microsoft Learn is turned off on this portal, so these are only the topics the portal already knows.",
+  short: "Type 3 or more characters to search Microsoft Learn as well.",
+  unavailable: "Microsoft Learn could not be searched just now, so these are only the topics the portal already knows. Try again in a moment.",
+  limited: (seconds) => `Live search of Microsoft Learn is paused for about ${Math.max(1, Math.ceil(seconds / 60))} minute${Math.ceil(seconds / 60) === 1 ? "" : "s"} because it was used a lot. These are the topics the portal already knows.`,
+};
+
+/** What the topic search reads: the reviewed catalog and every topic found on Microsoft Learn (any product, and the ones a person added). */
+function topicSearchSources(service) {
+  return {
+    features: getFeatures(),
+    discovered: snapshotsOf(service)
+      .flatMap((snapshot) => snapshot.topics || [])
+      .filter((topic) => topic.status === "new"),
+  };
+}
 
 /** The view of every product that has a list: Copilot Studio (service.view()), then the others. */
 function viewsOf(service) {
@@ -285,7 +315,7 @@ export function registerTopicRoutes(app, { getService, createRateLimiter, positi
     return session;
   };
   const learnClient = learn || {
-    search: async (query) => searchDocs(await learnSession(15000), query, { limit: 8 }),
+    search: async (query, { limit = 8 } = {}) => searchDocs(await learnSession(15000), query, { limit }),
     page: async (url) => fetchDocPage(await learnSession(20000), url),
   };
 
@@ -363,6 +393,84 @@ export function registerTopicRoutes(app, { getService, createRateLimiter, positi
     const removed = getService().removeUserTopic?.(id);
     if (!removed) return res.status(404).json({ error: "That topic is not in your list." });
     res.json({ removed: true, id });
+  });
+
+  // ── Searching every topic the portal knows, and Microsoft Learn on top of them ────────────────
+  // Two limits: every search is cheap and counted generously; a live Microsoft Learn call is counted on its own, and when
+  // it is used up the person still gets the portal's own results and a plain sentence, never an error.
+  const searchRate = createRateLimiter({
+    windowMs: positiveIntFromEnv(process.env.LAB_BUILDER_TOPIC_SEARCH_RATE_WINDOW_MS, 3600000),
+    max: positiveIntFromEnv(process.env.LAB_BUILDER_TOPIC_SEARCH_RATE_MAX, 600),
+  });
+  const liveRate = createRateLimiter({
+    windowMs: positiveIntFromEnv(process.env.LAB_BUILDER_TOPIC_SEARCH_LIVE_RATE_WINDOW_MS, 3600000),
+    max: positiveIntFromEnv(process.env.LAB_BUILDER_TOPIC_SEARCH_LIVE_RATE_MAX, 60),
+  });
+  const liveCache = createSearchCache({ ttlMs: positiveIntFromEnv(process.env.LAB_BUILDER_TOPIC_SEARCH_CACHE_MS, 10 * 60000) });
+  const SCOPES = ["all", "portal", "learn"];
+
+  /** Where a Learn address belongs: a product already in the list, or a reviewed picklist product that can be added with one click, or nowhere. */
+  const productFor = (url) => {
+    const id = productForUrl(url);
+    if (id) {
+      const product = getProduct(id);
+      return { product: id, productName: product.name, productKind: product.custom ? "added" : "curated" };
+    }
+    const builtIns = getBuiltInProducts();
+    const entry = readPicklist()
+      .filter((item) => (url === item.root || url.startsWith(`${item.root}/`)) && !overlappingProduct(item.root, builtIns))
+      .sort((a, b) => b.root.length - a.root.length)[0];
+    return entry ? { picklist: { name: entry.name, root: entry.root } } : null;
+  };
+
+  async function liveSearch(req, query, index) {
+    if (getService().config?.disabled) return { status: "off", message: LIVE_MESSAGES.off, results: [] };
+    if (query.length < MIN_LIVE_LENGTH) return { status: "short", message: LIVE_MESSAGES.short, results: [] };
+    const key = query.toLowerCase();
+    let found = liveCache.get(key);
+    if (found === undefined) {
+      const rate = liveRate(visitorKey(req));
+      if (!rate.allowed) return { status: "limited", retryAfterSec: rate.retryAfterSec, message: LIVE_MESSAGES.limited(rate.retryAfterSec), results: [] };
+      try {
+        found = await learnClient.search(query, { limit: MAX_LIVE_RESULTS * 2 });
+      } catch {
+        return { status: "unavailable", message: LIVE_MESSAGES.unavailable, results: [] };
+      }
+      liveCache.set(key, found);
+    }
+    return { status: "ok", message: "", ...shapeLiveResults(found, { localUrls: indexUrls(index), productFor }) };
+  }
+
+  /**
+   * POST /api/lab-builder/topics/search `{ query, scope? }`: the topics the portal knows that match (`local`: the reviewed
+   * catalog, every product's list read from Microsoft Learn, and the topics a person added) and pages a live Microsoft Learn
+   * search found under the documentation of the products in the product list (`live`). `scope` is "portal" (only the first,
+   * instant), "learn" (only the second), or "all" (both, the default), so the page can show the first at once and add the second
+   * when Learn answers. The live search goes through the Learn MCP server, never from the browser, and says in `live.status`
+   * ("ok", "unavailable", "limited", "off", or "short") and `live.message` when it could not run.
+   */
+  app.post("/api/lab-builder/topics/search", async (req, res) => {
+    const query = normalizeQuery(req.body?.query);
+    const scope = req.body?.scope === undefined ? "all" : req.body.scope;
+    if (query === null || query.length < MIN_QUERY_LENGTH || query.length > MAX_QUERY_LENGTH) {
+      return res.status(400).json({ error: `Type ${MIN_QUERY_LENGTH} to ${MAX_QUERY_LENGTH} characters to search topics.` });
+    }
+    if (!SCOPES.includes(scope)) return res.status(400).json({ error: `The scope must be one of: ${SCOPES.join(", ")}.` });
+    const rate = searchRate(visitorKey(req));
+    if (!rate.allowed) {
+      res.setHeader("Retry-After", String(rate.retryAfterSec));
+      return res.status(429).json({ error: `Too many topic searches. Try again in ${rate.retryAfterSec}s.` });
+    }
+    try {
+      const index = buildTopicIndex(topicSearchSources(getService()));
+      const body = { query, scope };
+      if (scope !== "learn") body.local = searchIndex(index, query);
+      if (scope !== "portal") body.live = await liveSearch(req, query, index);
+      res.setHeader("Cache-Control", "no-store");
+      res.json(body);
+    } catch (err) {
+      res.status(500).json({ error: `Topics could not be searched: ${String(err.message || err).slice(0, 160)}` });
+    }
   });
 
   /**

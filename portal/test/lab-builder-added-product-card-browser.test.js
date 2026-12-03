@@ -246,12 +246,12 @@ for (const theme of ["light", "dark"]) {
       try {
         for (const [product, expected] of [
           [QA, [/This points to Microsoft Q&A threads, which are not product documentation, so labs built from it will not be useful\. We suggest removing it\./, /learn\.microsoft\.com\/answers/]],
-          [HUB, [/You added this from Microsoft Learn\. Its topics are read from the address below\./, /learn\.microsoft\.com\/power-bi/]],
+          [HUB, [/Added from Microsoft Learn\. Not reviewed here\./, /learn\.microsoft\.com\/power-bi/]],
           [GENERIC, [/Also known as Microsoft Fabric/, /learn\.microsoft\.com\/fabric/]],
         ]) {
           const view = await page.evaluate(measureCard, product.id);
           assert.equal(view.theme, theme, "the theme is applied");
-          for (const pattern of [/Added by you/, /Added March 15, 2026/, /Not reviewed by this tool|No Microsoft Learn topics read yet/, ...expected]) assert.match(view.text, pattern, `${product.name}: ${pattern}`);
+          for (const pattern of [/Added by you/, /Added March 15, 2026/, /Not reviewed here|No Microsoft Learn topics read yet/, ...expected]) assert.match(view.text, pattern, `${product.name}: ${pattern}`);
           assert.deepEqual(view.problems, [], `${product.name}: nothing is cut off, boxed, or striped`);
           assert.ok(view.lowestContrast.ratio >= 4.5, `${product.name}: "${view.lowestContrast.where}" has contrast ${view.lowestContrast.ratio.toFixed(2)}`);
           assert.ok(view.cardOverflow <= 0 && view.pageOverflow <= 0, `${product.name}: nothing scrolls sideways`);

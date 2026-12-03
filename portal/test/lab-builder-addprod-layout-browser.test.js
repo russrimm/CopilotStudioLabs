@@ -1,13 +1,12 @@
 /**
- * Step 1 of the Build a Lab wizard ends with "Add another Microsoft product from Microsoft Learn". Its two rows (Choose a
- * product, Or search Microsoft Learn) used to sit directly on top of each other: no space between them, the controls
- * started at different left edges, and the focus ring of the list touched the search box. This test opens the panel in
- * headless Chromium, in both themes from 1440 down to 360 wide, and checks that the rows are apart, the controls line up
- * (side by side when wide, under their labels when narrow), nothing sticks out of the panel, and no focus ring touches
- * another control or label.
+ * Step 1 of the Build a Lab wizard in headless Chromium, in both themes from 1440 down to 360 wide: the search box, the filter, the
+ * grouped product cards, and the closed "Add another Microsoft product from Microsoft Learn" panel (which now holds only the
+ * search of Microsoft Learn for a product that is not on the list). It checks that nothing makes the page scroll sideways, every
+ * card and control stays inside the step, the panel's search row lines up (side by side when wide, under its label when narrow),
+ * and that the controls show a focus ring when reached with the keyboard.
  *
- * It runs against a real server with throwaway storage folders, Microsoft Learn and the language model off. It skips
- * itself when Playwright or a Chromium build is not installed (tools/screenshot-capture: npm install).
+ * It runs against a real server with throwaway storage folders, Microsoft Learn and the language model off. It skips itself when
+ * Playwright or a Chromium build is not installed (tools/screenshot-capture: npm install).
  */
 
 import { after, before, test } from "node:test";
@@ -22,11 +21,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
 const PLAYWRIGHT = resolve(PORTAL_ROOT, "..", "tools", "screenshot-capture", "node_modules", "playwright", "index.mjs");
-/** The panel shows its controls side by side above this width and stacks them under their labels at or below it. */
+/** The panel shows its search row side by side above this width and stacks it under its label at or below it. */
 const SIDE_BY_SIDE_FROM = 768;
 const WIDTHS = [1440, 1024, 768, 390, 360];
-const MIN_ROW_GAP = 16;
-const MIN_RING = 4;
+const EDGE = 0.5;
 const cleanups = [];
 const ctx = {};
 
@@ -42,7 +40,7 @@ function freePort() {
 }
 
 before(async () => {
-  const root = mkdtempSync(join(tmpdir(), "lb-addprod-layout-"));
+  const root = mkdtempSync(join(tmpdir(), "lb-step1-layout-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   ctx.port = await freePort();
   ctx.base = `http://127.0.0.1:${ctx.port}`;
@@ -59,6 +57,9 @@ before(async () => {
       PORTAL_DATA_DIR: join(root, "data"),
       LAB_BUILDER_OUTPUT_DIR: join(root, "generated"),
       FEATURE_TOUR_SCREENSHOTS_DIR: join(root, "shots"),
+      LAB_BUILDER_USER_PRODUCTS: join(root, "user-products.json"),
+      LAB_BUILDER_USER_TOPICS: join(root, "user-topics.json"),
+      LAB_BUILDER_TOPICS_CACHE: join(root, "topics-cache.json"),
       LAB_BUILDER_LINK_CHECK: "off",
       LAB_BUILDER_LLM: "off",
       LAB_BUILDER_VENDOR_DOCS: "off",
@@ -106,43 +107,39 @@ after(() => {
   }
 });
 
-/**
- * Runs in the page with the panel open and one control focused (or none). Returns the box of every part of the panel
- * and the size the focus ring of the focused control reaches beyond its box.
- */
-function measurePanel() {
+/** Runs in the page: the box of every part of Step 1, how many cards and headings there are, and how far the focus ring of the focused control reaches. */
+function measureStep() {
   const box = (el) => {
     const b = el.getBoundingClientRect();
     return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
   };
   const byId = (id) => document.getElementById(id);
-  const panel = byId("lb-addprod");
   const focused = document.activeElement;
   const outline = focused ? getComputedStyle(focused) : null;
+  const options = byId("lb-product-options");
   return {
     theme: document.documentElement.getAttribute("data-theme"),
-    parts: {
-      panel: box(panel),
-      pickLabel: box(document.querySelector('label[for="lb-addprod-pick"]')),
-      select: box(byId("lb-addprod-pick")),
-      add: box(byId("lb-addprod-add")),
-      searchLabel: box(document.querySelector('label[for="lb-addprod-input"]')),
-      input: box(byId("lb-addprod-input")),
-      go: box(byId("lb-addprod-go")),
-    },
-    scrollWidth: panel.scrollWidth,
-    clientWidth: panel.clientWidth,
+    pane: box(byId("lb-pane-1")),
+    search: box(byId("lb-tsearch-input")),
+    filter: box(byId("lb-product-filter")),
+    options: box(options),
+    cards: [...options.querySelectorAll(".lb-pcard")].map(box),
+    headings: [...options.querySelectorAll(".lb-pgroup-title")].map((h) => h.textContent.trim()),
+    panel: box(byId("lb-addprod")),
+    panelOpen: byId("lb-addprod").open,
+    panelRow: byId("lb-addprod").open
+      ? { label: box(document.querySelector('label[for="lb-addprod-input"]')), input: box(byId("lb-addprod-input")), go: box(byId("lb-addprod-go")) }
+      : null,
     pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     focusedId: focused?.id || "",
     ring: outline && outline.outlineStyle !== "none" ? parseFloat(outline.outlineWidth) + parseFloat(outline.outlineOffset) : 0,
   };
 }
 
-const grow = (b, by) => ({ left: b.left - by, top: b.top - by, right: b.right + by, bottom: b.bottom + by });
 const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-const EDGE = 0.5;
+const inside = (part, whole) => part.left >= whole.left - EDGE && part.right <= whole.right + EDGE;
 
-async function openPanel(viewport, theme) {
+async function openStep(viewport, theme) {
   const context = await ctx.browser.newContext({ viewport });
   await context.addInitScript((value) => {
     try {
@@ -155,77 +152,53 @@ async function openPanel(viewport, theme) {
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(`${ctx.base}/#labbuilder`);
-  await page.waitForSelector("#lb-product-options input");
+  await page.waitForFunction(() => document.querySelectorAll("#lb-product-options .lb-pcard").length >= 25, null, { timeout: 20000 });
   await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 4);
-  await page.click("#lb-addprod > summary");
-  await page.waitForSelector("#lb-addprod-pick", { state: "visible" });
   return { context, page, errors };
 }
 
 /** Moves focus with the keyboard first, so the browser draws the focus ring the way it does for a person tabbing. */
-async function focusByKeyboard(page, id) {
+async function focusByKeyboard(page, selector) {
   await page.keyboard.press("Tab");
-  await page.evaluate((target) => document.getElementById(target).focus(), id);
-  return page.evaluate(measurePanel);
+  await page.evaluate((target) => document.querySelector(target).focus(), selector);
+  return page.evaluate(measureStep);
 }
 
 for (const theme of ["light", "dark"]) {
-  test(`the two rows of Add another Microsoft product stay apart and line up from 1440 to 360 wide (${theme})`, async (t) => {
+  test(`Step 1 stays inside the page from 1440 to 360 wide, with a card for every product under six headings (${theme})`, async (t) => {
     if (ctx.skipReason) return t.skip(ctx.skipReason);
-    const { context, page, errors } = await openPanel({ width: WIDTHS[0], height: 900 }, theme);
+    const { context, page, errors } = await openStep({ width: WIDTHS[0], height: 900 }, theme);
     try {
+      await page.click("#lb-addprod > summary");
+      await page.waitForSelector("#lb-addprod-input", { state: "visible" });
       for (const width of WIDTHS) {
         const where = `${theme}, ${width}px`;
         await page.setViewportSize({ width, height: 900 });
-        await page.evaluate(() => document.getElementById("lb-addprod-pick").scrollIntoView({ block: "center" }));
-        const idle = await page.evaluate(measurePanel);
-        const { parts } = idle;
-        assert.equal(idle.theme, theme, `${where}: the ${theme} theme is applied`);
-
-        // (a) The rows are clearly apart, and no control sits on another.
-        const controls = ["select", "add", "input", "go"];
-        for (let i = 0; i < controls.length; i += 1) {
-          for (let j = i + 1; j < controls.length; j += 1) {
-            assert.ok(!intersects(parts[controls[i]], parts[controls[j]]), `${where}: ${controls[i]} and ${controls[j]} overlap`);
-          }
+        const step = await page.evaluate(measureStep);
+        assert.equal(step.theme, theme, `${where}: the ${theme} theme is applied`);
+        assert.equal(step.cards.length, 25, `${where}: a card for every product`);
+        assert.deepEqual(step.headings, ["Agents and Copilot (5)", "Power Platform (3)", "Microsoft 365 and SharePoint (2)", "Azure AI and Foundry (8)", "Dynamics 365 (3)", "Data and security (4)"], `${where}: the groups, in order`);
+        assert.ok(step.pageOverflow <= 0, `${where}: the page is ${step.pageOverflow}px wider than the window`);
+        for (const [name, part] of [["search box", step.search], ["filter", step.filter], ["cards", step.options], ["panel", step.panel]]) {
+          assert.ok(inside(part, step.pane), `${where}: the ${name} sticks out of the step`);
         }
-        const rowGap = parts.input.top - parts.select.bottom;
-        assert.ok(rowGap >= MIN_ROW_GAP, `${where}: the list and the search box are ${rowGap.toFixed(1)}px apart; they need at least ${MIN_ROW_GAP}px`);
-        assert.ok(parts.searchLabel.top - Math.max(parts.select.bottom, parts.add.bottom) >= MIN_ROW_GAP, `${where}: the second row starts at least ${MIN_ROW_GAP}px below the first`);
-
-        // (b) Side by side with the controls on one left edge when wide; each control under its own label when narrow.
-        if (width >= SIDE_BY_SIDE_FROM) {
-          assert.ok(Math.abs(parts.select.left - parts.input.left) <= EDGE, `${where}: the list starts at ${parts.select.left.toFixed(1)}px and the search box at ${parts.input.left.toFixed(1)}px`);
-          assert.ok(Math.abs(parts.add.left - parts.go.left) <= EDGE, `${where}: the two buttons start on different edges`);
-          assert.ok(Math.abs(parts.add.right - parts.go.right) <= EDGE, `${where}: the two buttons end on different edges`);
-          assert.ok(Math.abs(parts.select.right - parts.input.right) <= EDGE, `${where}: the list and the search box end on different edges`);
-          assert.ok(parts.pickLabel.right <= parts.select.left && parts.searchLabel.right <= parts.input.left, `${where}: each label sits before its control`);
-          assert.ok(Math.abs(parts.pickLabel.left - parts.searchLabel.left) <= EDGE, `${where}: the two labels start on one edge`);
-        } else {
-          assert.ok(parts.select.top >= parts.pickLabel.bottom, `${where}: the list is below its label`);
-          assert.ok(parts.input.top >= parts.searchLabel.bottom, `${where}: the search box is below its label`);
-          assert.ok(Math.abs(parts.select.left - parts.pickLabel.left) <= EDGE && Math.abs(parts.input.left - parts.searchLabel.left) <= EDGE, `${where}: each control starts under its label`);
-          assert.ok(parts.add.top >= parts.select.bottom && parts.go.top >= parts.input.bottom, `${where}: each button is below its control`);
+        step.cards.forEach((card, index) => assert.ok(inside(card, step.options), `${where}: card ${index} sticks out of the list`));
+        // No two cards sit on each other.
+        for (let i = 0; i < step.cards.length; i += 1) {
+          for (let j = i + 1; j < step.cards.length; j += 1) assert.ok(!intersects(step.cards[i], step.cards[j]), `${where}: cards ${i} and ${j} overlap`);
         }
+        assert.ok(step.search.right - step.search.left >= Math.min(300, step.pane.right - step.pane.left - 80), `${where}: the search box is wide enough to type in`);
 
-        // (c) Everything is inside the panel and nothing makes the panel or the page scroll sideways.
-        for (const name of ["pickLabel", "select", "add", "searchLabel", "input", "go"]) {
-          const part = parts[name];
-          assert.ok(part.left >= parts.panel.left - EDGE && part.right <= parts.panel.right + EDGE, `${where}: ${name} sticks out of the panel`);
-        }
-        assert.ok(idle.scrollWidth <= idle.clientWidth, `${where}: the panel scrolls sideways (${idle.scrollWidth} > ${idle.clientWidth})`);
-        assert.ok(idle.pageOverflow <= 0, `${where}: the page is ${idle.pageOverflow}px wider than the window`);
+        // The panel's one search row: side by side when wide, the input and button under the label when narrow.
+        const { label, input, go } = step.panelRow;
+        assert.ok(!intersects(input, go), `${where}: the search box and its button overlap`);
+        if (width >= SIDE_BY_SIDE_FROM) assert.ok(label.right <= input.left + EDGE && go.left >= input.right - EDGE, `${where}: the label, box, and button sit in one row`);
+        else assert.ok(input.top >= label.bottom - EDGE && go.top >= input.bottom - EDGE, `${where}: the box and button are under the label`);
 
-        // (d) The focus ring of each control stays clear of everything else in the panel.
-        for (const [id, name] of [["lb-addprod-pick", "select"], ["lb-addprod-add", "add"], ["lb-addprod-input", "input"], ["lb-addprod-go", "go"]]) {
-          const focused = await focusByKeyboard(page, id);
-          assert.equal(focused.focusedId, id);
-          assert.ok(focused.ring > 0, `${where}: ${id} shows a focus ring`);
-          const ring = grow(focused.parts[name], Math.max(MIN_RING, focused.ring));
-          for (const other of ["pickLabel", "select", "add", "searchLabel", "input", "go"]) {
-            if (other === name) continue;
-            assert.ok(!intersects(ring, focused.parts[other]), `${where}: the focus ring of ${id} touches ${other}`);
-          }
+        // Every control shows a focus ring when reached with the keyboard.
+        for (const selector of ["#lb-tsearch-input", "#lb-product-filter", '#lb-product-options input[type="checkbox"]', "#lb-addprod-input", "#lb-addprod-go"]) {
+          const focused = await focusByKeyboard(page, selector);
+          assert.ok(focused.ring > 0, `${where}: ${selector} shows a focus ring`);
         }
       }
       assert.deepEqual(errors, [], "no script errors on the page");

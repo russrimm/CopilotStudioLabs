@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { readCatalogFile } from "./catalog-source.js";
 import { getConcepts, getKnownCoverageGaps, getRecommendations, validateConcepts } from "./concepts.js";
 import { extractFeatureLearnLinks } from "./learn-citations.js";
-import { getBuiltInProducts, harnessProduct, productOf, validateProducts } from "./products.js";
+import { getBuiltInProducts, getProductGroups, harnessProduct, productOf, validateProducts } from "./products.js";
 import { getDifferences, validateDifferences } from "./differences.js";
 import { validateScreenshotSlots } from "./slots.js";
 import { getDynamicFeature, resolveLearnedTopicId } from "./topic-store.js";
@@ -483,7 +483,7 @@ export function validateCatalog(raw, { now = Date.now() } = {}) {
   // The concept layer describes the shipped catalog, so a parsed fixture is not held to it.
   if (!raw) {
     problems.push(
-      ...validateProducts({ products: getBuiltInProducts(), features, harnesses }),
+      ...validateProducts({ products: getBuiltInProducts(), features, harnesses, groups: getProductGroups() }),
       ...validateCategories({ categories: load().categories, features, products: getBuiltInProducts() }),
       ...validateConcepts({
         concepts: getConcepts(),

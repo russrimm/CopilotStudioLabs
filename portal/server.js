@@ -60,7 +60,7 @@ import { UnknownTopicsError, withUnknownTopicDetails } from "./lib/lab-builder/m
 import { recommend } from "./lib/lab-builder/recommend.js";
 import { getConcepts } from "./lib/lab-builder/concepts.js";
 import { defaultDifferencesFor } from "./lib/lab-builder/differences.js";
-import { getProducts, productOf } from "./lib/lab-builder/products.js";
+import { getProductGroups, getProducts, productOf } from "./lib/lab-builder/products.js";
 import { generateLab } from "./lib/lab-builder/generator.js";
 import {
   ensurePortalStorageDirs,
@@ -110,7 +110,7 @@ import {
 } from "./lib/lab-builder/learn-drift-dashboard.js";
 import { getTopicService } from "./lib/lab-builder/topic-service.js";
 import { learnContext, newTopicCounts, newTopicCountsByLevel, registerTopicRoutes } from "./lib/lab-builder/topic-api.js";
-import { addedProductDetails, registerProductRoutes } from "./lib/lab-builder/product-api.js";
+import { addedProductDetails, groupForProduct, readPicklist, registerProductRoutes } from "./lib/lab-builder/product-api.js";
 import { registerDraftRoutes } from "./lib/lab-builder/drafts-api.js";
 import { TRAINING_EXPORT_FORMAT, registerTrainingDeckRoutes, sendTrainingExport } from "./lib/lab-builder/training-routes.js";
 import { labDiagramExtension, renderLabMarkdown } from "./lib/markdown.js";
@@ -700,15 +700,18 @@ app.get("/api/lab-builder/features", (_req, res) => {
   try {
     const products = getProducts();
     const addedDetails = addedProductDetails(products);
+    const picklist = readPicklist();
     res.json({
       industries: getIndustries(),
       roles: getRoles(),
       categories: getFeaturesByCategory(),
+      productGroups: getProductGroups(),
       products: products.map((p) => ({
         id: p.id,
         name: p.name,
         shortName: p.shortName,
         summary: p.summary,
+        group: groupForProduct(p, picklist),
         levels: p.levels,
         hasHarnesses: p.hasHarnesses,
         learnHubUrl: p.learnHubUrl,
