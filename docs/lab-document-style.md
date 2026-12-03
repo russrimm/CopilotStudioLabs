@@ -30,7 +30,7 @@ The administrator setup guide and the prerequisites checklist use the same PDF b
 | Muted | `5A6670` | Running header and footer, captions, the subtitle line |
 | Code block | pale gray `F1F3F5`, monospace 9 pt | Prompts, sample input, code |
 
-Palettes are keyed by the ids the training decks use, so a lab can take the palette of its deck: `purple-pink` (default), `teal-amber`, `blue-orange`. Pass `palette` to the builders. A brand profile's colors replace the palette's structure and emphasis colors. The portal's own default blue (`#4f8ff7`) means "no brand chosen" and never replaces the palette.
+Palettes are keyed by the ids the training decks use, so a lab can take the palette of its deck: `purple-pink` (default), `teal-amber`, `blue-orange`. Pass `palette` to the builders. A person can choose one palette for a whole lab (the wizard's **PowerPoint theme** step, `deckTheme`; see [lab-builder.md](./lab-builder.md#powerpoint-theme)): the exporter then sets `deckPalette` on the branding options, and an explicit palette wins over a brand profile's colors. A brand profile's colors otherwise replace the palette's structure and emphasis colors. The portal's own default blue (`#4f8ff7`) means "no brand chosen" and never replaces the palette.
 
 | Measurement | PDF | Word |
 | --- | --- | --- |
