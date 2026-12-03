@@ -1,10 +1,12 @@
-/* "Add another Microsoft product from Learn": pick a documentation hub from a reviewed list, or search Microsoft Learn,
- * and it joins the Product step. Saved on the server (see portal/lib/lab-builder/user-products.js).
+/* "Add another Microsoft product from Learn": search Microsoft Learn for a product that is not on the Product step, and it joins the
+ * step. Saved on the server (see portal/lib/lab-builder/user-products.js).
+ * Every product of the reviewed picklist is a card on the Product step (the wizard draws them); choosing one of those cards ends in
+ * lbProdPick, which adds it through the same add route. This script also loads that picklist.
  * Also the one place a product you added is explained and removed: its card in the Product step (lbProdCardNotesHtml and
  * lbProdCardActionsHtml, called by the wizard's lbRenderProducts) and the Products you added list below both end in lbProdRemove.
  * Loaded after lab-builder-wizard.js; it reuses the wizard's product list, refresh, and escapeHtml helpers. */
 
-const lbProd = { busy: false, picklist: [], added: [], groups: [], hidden: null, chosen: {}, loaded: false, confirming: null, undo: null, notice: null };
+const lbProd = { busy: false, picklist: [], added: [], groups: [], hidden: null, chosen: {}, loaded: false, confirming: null, undo: null, notice: null, refreshQueue: new Set(), refreshing: false };
 
 function lbProdEl(id) {
   return document.getElementById(id);
@@ -80,7 +82,7 @@ function lbProdCardNotesHtml(p) {
     ? `<div class="lb-card-flag" id="lb-prod-flag-${id}">This points to ${escapeHtml(p.notDocumentation)}, which are not product documentation, so labs built from it will not be useful. We suggest removing it.</div>${lbProdCardActionsHtml(p)}`
     : "";
   const also = p.alsoKnownAs && !p.notDocumentation ? `<div class="lb-card-also">Also known as ${escapeHtml(p.alsoKnownAs)}</div>` : "";
-  return `<div class="lb-card-notes">${flag}${also}<div class="lb-card-about" id="lb-prod-about-${id}">You added this from Microsoft Learn. Its topics are read from the address below.</div><div class="lb-card-address"><span>${escapeHtml(address)}<span class="sr-only">.</span></span>${date ? `<span>Added ${escapeHtml(date)}<span class="sr-only">.</span></span>` : ""}</div></div>`;
+  return `<div class="lb-card-notes">${flag}${also}<div class="lb-card-about" id="lb-prod-about-${id}">Added from Microsoft Learn. Not reviewed here.</div><div class="lb-card-address"><span>${escapeHtml(address)}<span class="sr-only">.</span></span>${date ? `<span>Added ${escapeHtml(date)}<span class="sr-only">.</span></span>` : ""}</div></div>`;
 }
 
 /**
@@ -119,29 +121,30 @@ function lbProdKeep(id) {
 }
 
 async function lbProdLoadPicklist() {
+  if (!lbProd.loaded) {
+    labBuilder.picklistState = "loading";
+    lbRenderProducts();
+  }
   try {
     const data = await lbProdCall("/api/lab-builder/products/picklist", "GET");
     lbProd.picklist = data.products || [];
     lbProd.added = data.added || [];
     lbProd.loaded = true;
+    labBuilder.picklist = lbProd.picklist;
+    if (!labBuilder.productGroups.length && Array.isArray(data.groups)) labBuilder.productGroups = data.groups;
+    labBuilder.picklistState = "ready";
     lbProdRender();
+    lbRenderProducts();
   } catch (err) {
+    if (!lbProd.loaded) {
+      labBuilder.picklistState = "failed";
+      lbRenderProducts();
+    }
     lbProdSetStatus("The list of Microsoft products is unavailable right now.", true);
   }
 }
 
 function lbProdRender() {
-  const select = lbProdEl("lb-addprod-pick");
-  if (select) {
-    // The server sends the picklist A to Z; each option's value is its place in lbProd.picklist, which the add button reads back.
-    const options = lbProd.picklist
-      .map((item, index) => {
-        const state = item.addedId ? " (added)" : item.coveredBy ? ` (already covered by ${item.coveredBy})` : "";
-        return `<option value="${index}"${item.addedId || item.coveredBy ? " disabled" : ""}>${escapeHtml(item.name)}${escapeHtml(state)}</option>`;
-      })
-      .join("");
-    select.innerHTML = `<option value="">Choose a product...</option>${options}`;
-  }
   const saved = lbProdEl("lb-addprod-saved");
   if (saved) {
     saved.innerHTML = lbProd.added.length
@@ -224,13 +227,20 @@ async function lbProdReloadProducts() {
 /**
  * Add a product from a documentation hub. `restore` is Undo after a removal: the same address and name through the same add
  * route (so its rules, including refusing an address that is not product documentation, still apply), told under the product list
- * instead of in the closed add panel, and selected again only when it was selected before (`select`). Returns true when it was added.
+ * instead of in the closed add panel, and selected again only when it was selected before (`select`). `cards` is a card of the
+ * Product step or a search result: told under the product list too, the topics already chosen stay chosen, and the product's topics
+ * are read from Microsoft Learn in the background (one request for the products added together) instead of making the person wait.
+ * Returns the new product's id, or false when it could not be added.
  */
-async function lbProdAdd(root, name, { restore = false, select = true } = {}) {
-  if (lbProd.busy || !root) return false;
-  lbProd.busy = true;
-  const say = restore ? (text) => lbProdNotice(text, false) : (text, isError) => lbProdSetStatus(text, isError);
-  say(restore ? `Adding ${name} back from Microsoft Learn...` : "Reading the documentation hub from Microsoft Learn...", false);
+async function lbProdAdd(root, name, { restore = false, select = true, cards = false } = {}) {
+  if (!root || (!cards && lbProd.busy)) return false;
+  if (!cards) lbProd.busy = true;
+  const underList = restore || cards;
+  const say = underList ? (text) => lbProdNotice(text, false) : (text, isError) => lbProdSetStatus(text, isError);
+  say(
+    restore ? `Adding ${name} back from Microsoft Learn...` : cards ? `Adding ${name || "the product"} to your list...` : "Reading the documentation hub from Microsoft Learn...",
+    false,
+  );
   try {
     const data = await lbProdCall("/api/lab-builder/products/mine", "POST", name ? { root, name } : { root });
     lbProd.groups = [];
@@ -242,8 +252,13 @@ async function lbProdAdd(root, name, { restore = false, select = true } = {}) {
       labBuilder.selectedProducts.add(data.product.id);
       labBuilder.chosenSteps.add("product");
     }
-    lbProductsChanged();
+    lbProductsChanged({ keepPicks: cards });
     await lbProdLoadPicklist();
+    if (cards) {
+      say(`Added "${data.product.name}" and selected it. Its topics are being read from Microsoft Learn; this can take a minute.`, false);
+      lbProdQueueRefresh(data.product.id);
+      return data.product.id;
+    }
     say(
       restore
         ? `${data.product.name} is back in your products. Its topics are read from Microsoft Learn again; this can take a minute.`
@@ -253,18 +268,70 @@ async function lbProdAdd(root, name, { restore = false, select = true } = {}) {
     await lbRefreshLearn();
     say(restore ? `${data.product.name} is back in your products. Its Microsoft Learn topics are in the Topics step.` : `Added "${data.product.name}". Its Microsoft Learn topics are in the Topics step.`, false);
     if (restore) lbProdEl("lb-product-options")?.querySelector(`input[value="${data.product.id}"]`)?.focus();
-    return true;
+    return data.product.id;
   } catch (err) {
     if (restore) {
       // Keep Undo so it can be tried again, and say what to do if it cannot work.
       lbProdNotice(lbProd.undo?.text || "", Boolean(lbProd.undo));
       lbProdProductError(`${lbProdMessage(err)} You can also add it again from Add another Microsoft product.`);
       lbProdEl("lb-product-status")?.querySelector("[data-prod-undo]")?.focus();
+    } else if (cards) {
+      lbProdNotice("", false);
+      lbProdProductError(lbProdMessage(err));
     } else lbProdSetStatus(lbProdMessage(err), true);
     return false;
   } finally {
-    lbProd.busy = false;
+    if (!cards) lbProd.busy = false;
   }
+}
+
+/**
+ * Read the topics of products just added from Microsoft Learn, in the background. Products added close together are read in one
+ * request (the refresh route counts requests), and a person who presses Refresh in the Topics step meanwhile is waited for, not
+ * fought. A failure says so under the product list and where to try again.
+ */
+async function lbProdQueueRefresh(id) {
+  lbProd.refreshQueue.add(id);
+  labBuilder.topicsReading.add(id);
+  lbRenderProducts();
+  if (lbProd.refreshing) return;
+  lbProd.refreshing = true;
+  try {
+    while (lbProd.refreshQueue.size) {
+      const ids = [...lbProd.refreshQueue];
+      lbProd.refreshQueue.clear();
+      let outcome = await lbRefreshLearn(ids);
+      for (let waited = 0; outcome?.busy && waited < 120; waited += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        outcome = await lbRefreshLearn(ids);
+      }
+      for (const done of ids) labBuilder.topicsReading.delete(done);
+      lbRenderProducts();
+      if (outcome && !outcome.ok && !outcome.busy) {
+        lbProdNotice(`Their topics could not be read from Microsoft Learn yet: ${outcome.error} Use Refresh from Microsoft Learn in the Topics step to try again.`, false);
+      } else if (!lbProd.refreshQueue.size) {
+        lbProdNotice("The topics of the products you added were read from Microsoft Learn. They are in the Topics step.", false);
+      }
+    }
+  } finally {
+    lbProd.refreshing = false;
+    for (const id of lbProd.refreshQueue) labBuilder.topicsReading.delete(id);
+  }
+}
+
+/** A card of a picklist product was chosen: add it and select it in the same click. */
+async function lbProdPick(root) {
+  const entry = labBuilder.picklist.find((item) => item.root === root);
+  if (!entry || entry.coveredBy || labBuilder.pickBusy.has(root)) return false;
+  lbProdProductError("");
+  labBuilder.pickBusy.add(root);
+  lbRenderProducts();
+  const id = await lbProdAdd(entry.root, entry.name, { cards: true });
+  labBuilder.pickBusy.delete(root);
+  lbRenderProducts();
+  if (id) lbProdEl("lb-product-options")?.querySelector(`input[value="${id}"]`)?.focus();
+  else lbProdEl("lb-product-options")?.querySelector(`input[value="${String(root).replace(/["\\]/g, "")}"]`)?.focus();
+  return id;
 }
 
 async function lbProdSearch() {
@@ -362,12 +429,6 @@ function lbProdBind() {
   panel.addEventListener("toggle", () => {
     if (panel.open && !lbProd.loaded) lbProdLoadPicklist();
   });
-  lbProdEl("lb-addprod-add")?.addEventListener("click", () => {
-    const chosen = lbProdEl("lb-addprod-pick")?.value;
-    const item = chosen ? lbProd.picklist[Number(chosen)] : null;
-    if (!item) lbProdSetStatus("Choose a product from the list first.", true);
-    else lbProdAdd(item.root, item.name);
-  });
   lbProdEl("lb-addprod-go")?.addEventListener("click", lbProdSearch);
   lbProdEl("lb-addprod-input")?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
@@ -387,6 +448,12 @@ function lbProdBind() {
   // The product cards and the message under them are outside the add panel: one listener each, for the cards' Remove question and Undo.
   const list = lbProdEl("lb-product-options");
   list?.addEventListener("click", (event) => {
+    const retry = event.target?.closest?.("[data-picklist-retry]");
+    if (retry) {
+      event.preventDefault();
+      lbProdLoadPicklist();
+      return;
+    }
     const target = event.target?.closest?.("[data-prod-remove],[data-prod-confirm],[data-prod-keep]");
     // The card is one label: a press anywhere in its Remove question must not also tick the product's checkbox.
     if (target || event.target?.closest?.(".lb-card-actions")) event.preventDefault();

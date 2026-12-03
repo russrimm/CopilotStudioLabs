@@ -641,9 +641,9 @@ test("a screen reader hears one short update when the list changes, not the whol
   assert.equal(run.element("lb-summary-announce").textContent, "Your lab so far: nothing yet.");
 });
 
-// ── Wizard card footer & prominent stat chips ───────────────────────────────
+// ── Wizard cards: a name, one factual line, and one state line ──────────────
 
-test("Step 1 product cards separate total counts from per-level breakdown rows, and the Tailor it level and harness choices show their counts inline", async () => {
+test("Step 1 product cards are a name, one factual line, and one state line, and the Tailor it level and harness choices show their counts inline", async () => {
   const { getFeaturesByCategory } = await import("../lib/lab-builder/catalog.js");
   const run = loadWizard();
   const catalogProducts = getProducts().map((p) => ({
@@ -673,36 +673,27 @@ test("Step 1 product cards separate total counts from per-level breakdown rows, 
   );
   assert.equal(run('lbProductLevelCounts({ id: "empty-product" })'), "No topics yet");
 
-  // Product card separates description from two-tier .lb-card-footer: Row 1 (.lb-stat-total-row) + Row 2 (.lb-stat-level-grid).
+  // A card is a name, one factual line (the first sentence of the summary), and one line that says what kind of product it is.
+  // There are no stat chips, no per-level grid, and no link inside it: the later steps carry the level counts.
   assert.match(productHtml, /class="lb-card-body"/);
-  assert.match(productHtml, /class="scenario-card-desc"[\s\S]*?<div class="lb-card-footer">/);
+  assert.match(productHtml, /<span class="lb-card-title" id="lb-prod-title-copilot-studio">Microsoft Copilot Studio<span class="sr-only">\.<\/span><\/span>/);
   assert.match(
     productHtml,
-    new RegExp(
-      `<div class="lb-stat-total-row"><span class="lb-stat-chip lb-stat-chip-total"><strong>${csProduct.featureCount}<\\/strong> total topics<span class="sr-only">\\.<\\/span><\\/span><\\/div>`,
-    ),
+    /<div class="scenario-card-desc" id="lb-prod-line-copilot-studio">Build, test, and publish agents with the Standard harness, the Microsoft Copilot harness, or the Customer Conversation harness\.<\/div>\s*<div class="lb-card-state" id="lb-prod-state-copilot-studio">Curated and reviewed here\. \d+ topics?[^<]*\.<\/div>/,
   );
-  assert.match(
-    productHtml,
-    new RegExp(
-      `<div class="lb-stat-level-grid lb-stat-level-grid-3">[\\s\\S]*?<span class="lb-stat-chip lb-stat-chip-level"><span class="lb-stat-level-label">Level 100<span class="sr-only">:<\\/span><\\/span> <strong>${csL100}<\\/strong><span class="sr-only">,<\\/span><\\/span>`,
-    ),
-  );
-  assert.match(
-    productHtml,
-    /<div class="lb-card-learn"><a href="https:\/\/learn\.microsoft\.com\/microsoft-copilot-studio\/"[^>]*>Microsoft Learn for Copilot Studio \(opens in a new tab\)<\/a><\/div>/,
-  );
+  assert.match(productHtml, new RegExp(`Curated and reviewed here\\. ${csProduct.featureCount} topics`));
+  assert.doesNotMatch(productHtml, /lb-stat-chip|lb-stat-level-grid|lb-stat-total-row|lb-card-learn|lb-card-footer/);
+  assert.equal(run("lbCardLine('One. Two three.')"), "One.");
+  assert.equal(run("lbCardLine('No full stop here')"), "No full stop here");
 
   // Stripping HTML tags yields natural screen-reader text with punctuation and spaces (never concatenated spans).
   const plainText = productHtml.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
   assert.ok(
-    plainText.includes(
-      `${csProduct.featureCount} total topics. Level 100: ${csL100}, Level 200: ${csL200}, Level 300: ${csL300}. Microsoft Learn for Copilot Studio (opens in a new tab)`,
-    ),
+    plainText.includes(`Microsoft Copilot Studio. Choose an agent experience. Build, test, and publish agents with the Standard harness, the Microsoft Copilot harness, or the Customer Conversation harness. Curated and reviewed here. ${csProduct.featureCount} topics`),
     `Expected natural screen-reader text in: ${plainText}`,
   );
 
-  // Checked state toggles .checked class on selected product card, plus 1-level, 2-level, and 0-topic edge cases.
+  // Checked state toggles .checked class on the selected product card, and every count reads as a plain sentence, including 1-topic and 0-topic products.
   run(`
     labBuilder.products = [
       { id: "solo", name: "Solo Product", shortName: "Solo", summary: "One topic.", featureCount: 1, learnHubUrl: "https://learn.microsoft.com/solo" },
@@ -721,11 +712,11 @@ test("Step 1 product cards separate total counts from per-level breakdown rows, 
     lbToggleProduct("solo", true);
   `);
   const edgeHtml = run.element("lb-product-options").innerHTML;
-  assert.match(edgeHtml, /<label class="scenario-role checked">\s*<input[^>]*value="solo"[^>]*checked>/);
-  assert.match(edgeHtml, /<div class="lb-stat-total-row"><span class="lb-stat-chip lb-stat-chip-total"><strong>1<\/strong> total topic<span class="sr-only">\.<\/span><\/span><\/div>/);
-  assert.match(edgeHtml, /<div class="lb-stat-level-grid lb-stat-level-grid-1"><span class="lb-stat-chip lb-stat-chip-level">/);
-  assert.match(edgeHtml, /<div class="lb-stat-level-grid lb-stat-level-grid-2"><span class="lb-stat-chip lb-stat-chip-level">/);
-  assert.match(edgeHtml, /<div class="lb-stat-total-row"><span class="lb-stat-chip lb-stat-chip-empty">No topics yet<span class="sr-only">\.<\/span><\/span><\/div>/);
+  assert.match(edgeHtml, /<label class="scenario-role lb-pcard checked">\s*<input[^>]*value="solo"[^>]*checked[^>]*>/);
+  assert.match(edgeHtml, /<div class="lb-card-state" id="lb-prod-state-solo">Curated and reviewed here\. 1 topic\.<\/div>/);
+  assert.match(edgeHtml, /<div class="lb-card-state" id="lb-prod-state-duo">Curated and reviewed here\. 3 topics\.<\/div>/);
+  assert.match(edgeHtml, /<div class="lb-card-state" id="lb-prod-state-zero">Curated and reviewed here\. No topics yet\.<\/div>/);
+  assert.equal(run.element("lb-product-count").textContent, "1 product selected.");
 
   // Tailor it: the level choice is a compact segmented control and the harness choice a radio list. Both show their
   // counts inline, next to the label, and neither uses the stat chips that product cards keep.
@@ -1022,11 +1013,13 @@ test("the product routes: picklist, search, add, refuse an overlap, and remove, 
   assert.equal(getProducts().some((p) => p.custom), false);
 });
 
-test("the Product step offers an Add another Microsoft product panel, labeled, with its script after the wizard, and marks what you added", () => {
+test("the Product step has a search box and a filter, labeled, and an Add another Microsoft product panel that only searches Microsoft Learn, with its scripts after the wizard", () => {
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /<details class="lb-mine" id="lb-addprod">/);
-  for (const id of ["lb-addprod-pick", "lb-addprod-input"]) assert.match(html, new RegExp(`<label for="${id}"`));
+  for (const id of ["lb-addprod-input", "lb-tsearch-input", "lb-product-filter"]) assert.match(html, new RegExp(`<label[^>]* for="${id}"`));
+  assert.doesNotMatch(html, /lb-addprod-pick|lb-addprod-add/, "the picklist dropdown is gone: every picklist product is a card");
   assert.ok(html.indexOf("lab-builder-wizard.js") < html.indexOf("lab-builder-my-products.js"), "the panel script loads after the wizard");
+  assert.ok(html.indexOf("lab-builder-my-products.js") < html.indexOf("lab-builder-topic-search.js"), "the search script loads after the products script");
   const panel = readFileSync(new URL("../public/lab-builder-my-products.js", import.meta.url), "utf8");
   for (const route of ["/api/lab-builder/products/picklist", "/api/lab-builder/products/mine/search", "/api/lab-builder/products/mine"]) assert.ok(panel.includes(route), route);
   const wizard = readFileSync(new URL("../public/lab-builder-wizard.js", import.meta.url), "utf8");
@@ -1057,85 +1050,28 @@ test("the shipped picklist comes back A to Z with every entry kept", () => {
   assert.deepEqual([...names].sort(), file.map((entry) => entry.name).sort(), "the same products, only reordered");
 });
 
-/** The panel script in a small fake page whose requests go to a real picklist server at `base`. */
-function loadProductPanel(base) {
-  const source = readFileSync(new URL("../public/lab-builder-my-products.js", import.meta.url), "utf8");
-  const elements = new Map();
-  const element = (id) => {
-    if (!elements.has(id)) elements.set(id, { id, innerHTML: "", textContent: "", value: "", listeners: {}, classList: { toggle() {} }, addEventListener(type, fn) { this.listeners[type] = fn; } });
-    return elements.get(id);
-  };
-  const posts = [];
-  const context = {
-    document: { readyState: "complete", getElementById: element },
-    escapeHtml: (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
-    labBuilder: { products: [], selectedProducts: new Set(), chosenSteps: new Set() },
-    lbRenderProducts() {},
-    lbProductsChanged() {},
-    lbRefreshLearn: async () => {},
-    fetch: async (path, init) => {
-      if (path === "/api/lab-builder/features") return { ok: true, json: async () => ({ products: [] }) };
-      if (init?.method === "POST") posts.push(JSON.parse(init.body));
-      return fetch(`${base}${path}`, init);
-    },
-    setTimeout,
-    console,
-  };
-  vm.createContext(context);
-  vm.runInContext(source, context);
-  const run = (code) => vm.runInContext(code, context);
-  const options = () => [...element("lb-addprod-pick").innerHTML.matchAll(/<option value="([^"]*)"( disabled)?>([^<]*)<\/option>/g)].map((m) => ({ value: m[1], disabled: Boolean(m[2]), label: m[3] }));
-  return { run, element, options, posts };
-}
-
-test("the Choose a product dropdown is A to Z, keeps an added product in its place, and each option still adds its own product", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "product-dropdown-"));
+test("the route's picklist comes back with every entry's group, and the reviewed groups in order", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "product-picklist-"));
   setCustomProducts([]);
   t.after(() => {
     setCustomProducts(undefined);
     rmSync(dir, { recursive: true, force: true });
   });
   const service = { config: { userProductsPath: join(dir, "user-products.json"), cachePath: join(dir, "c.json"), snapshotPath: join(dir, "s.json") } };
-  const learn = { search: async () => [], page: async (url) => ({ url, error: null, markdown: "# Power BI documentation\n\nLearn about the product and how to use it every day.\n" }) };
   const app = express();
   app.use(express.json());
-  registerProductRoutes(app, { getService: () => service, createRateLimiter, positiveIntFromEnv, learn });
+  registerProductRoutes(app, { getService: () => service, createRateLimiter, positiveIntFromEnv, learn: { search: async () => [], page: async () => ({ error: "unused" }) } });
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => server.close());
-  const panel = loadProductPanel(`http://127.0.0.1:${server.address().port}`);
-  const select = panel.element("lb-addprod-pick");
-  const picklist = () => JSON.parse(panel.run("JSON.stringify(lbProd.picklist.map((item) => item.name))"));
-
-  await panel.run("lbProdLoadPicklist()");
-  const before = panel.options();
-  const names = picklist();
-  assert.deepEqual(before[0], { value: "", disabled: false, label: "Choose a product..." }, "the placeholder stays first");
+  const data = await (await fetch(`http://127.0.0.1:${server.address().port}/api/lab-builder/products/picklist`)).json();
+  const names = data.products.map((item) => item.name);
   assert.ok(names.length >= 15);
-  assert.deepEqual(names, [...names].sort(A_TO_Z), "the dropdown lists the products A to Z");
-  assert.ok(before.some((option) => option.disabled && /\(already covered by /.test(option.label)), "a covered product is listed, disabled, in its own place");
-  before.slice(1).forEach((option, index) => {
-    assert.equal(option.value, String(index), "the value is the product's place in the list");
-    assert.ok(option.label.startsWith(names[index]), `${option.label} is product ${index}`);
-  });
-
-  select.value = "";
-  panel.element("lb-addprod-add").listeners.click();
-  assert.equal(panel.element("lb-addprod-status").textContent, "Choose a product from the list first.");
-  assert.deepEqual(panel.posts, []);
-
-  select.value = before.find((option) => option.label === "Power BI").value;
-  panel.element("lb-addprod-add").listeners.click();
-  assert.deepEqual(panel.posts, [{ root: "https://learn.microsoft.com/power-bi", name: "Power BI" }], "the chosen option adds that product");
-  for (let waited = 0; waited < 3000 && !/topics are in the Topics step/.test(panel.element("lb-addprod-status").textContent); waited += 10) await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.match(panel.element("lb-addprod-status").textContent, /^Added "Power BI"\./);
-
-  const after = panel.options();
-  assert.deepEqual(picklist(), names, "the list refreshes in the same order");
-  assert.deepEqual(
-    after.map((option) => option.label),
-    before.map((option) => (option.label === "Power BI" ? "Power BI (added)" : option.label)),
-    "the added product stays in its alphabetical place, marked added",
-  );
-  assert.equal(after.find((option) => option.label === "Power BI (added)").disabled, true);
+  assert.deepEqual(names, [...names].sort(A_TO_Z), "the picklist is A to Z");
+  assert.deepEqual(data.groups.map((group) => group.id), ["agents-copilot", "power-platform", "m365-sharepoint", "azure-ai-foundry", "dynamics-365", "data-security", "added"]);
+  const groupIds = new Set(data.groups.map((group) => group.id));
+  assert.ok(data.products.every((item) => groupIds.has(item.group) && item.group !== "added"), "every entry has one of the groups");
+  const teams = data.products.find((item) => item.name === "Microsoft Teams platform");
+  assert.deepEqual([teams.coveredBy, teams.coveredById, teams.addedId], ["Agent Builder and declarative agents for Microsoft 365 Copilot", "m365-copilot-agent-builder", null]);
+  assert.ok(data.limit >= data.products.length + 5, "every picklist product fits in the list a person can keep, with room for others");
 });

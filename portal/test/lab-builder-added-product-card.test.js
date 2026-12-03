@@ -217,19 +217,19 @@ test("an Added by you card says what it is and where it came from, shows its add
   const hub = page.card("Power BI");
   assert.ok(hub, "the card is rendered");
   assert.match(hub, /Added by you/);
-  assert.match(page.text(hub), /You added this from Microsoft Learn\. Its topics are read from the address below\./);
+  assert.match(page.text(hub), /Added from Microsoft Learn\. Not reviewed here\./);
   assert.match(hub, /<div class="lb-card-address"><span>learn\.microsoft\.com\/power-bi<span class="sr-only">\.<\/span><\/span><span>Added March 15, 2026<span class="sr-only">\.<\/span><\/span><\/div>/);
-  assert.match(page.text(hub), /201 topics read from Microsoft Learn\. Not reviewed by this tool, so labs built from them say so\./);
+  assert.match(page.text(hub), /201 topics read from Microsoft Learn\./);
   assert.match(hub, /<button type="button" class="btn btn-sm" data-prod-remove="custom-power-bi" data-prod-focus="remove:custom-power-bi" aria-label="Remove Power BI from my products">Remove<\/button>/);
   assert.doesNotMatch(hub, /Also known as/, "a real product name needs no second name");
   assert.match(hub, /aria-labelledby="lb-prod-title-custom-power-bi" aria-describedby="lb-prod-about-custom-power-bi"/, "the checkbox is named for the product, not for the whole card");
 
   const generic = page.card("Overview");
   assert.match(page.text(generic), /Also known as Power BI > Fundamentals/);
-  assert.match(page.text(generic), /1 topic read from Microsoft Learn\. Not reviewed by this tool, so labs built from it say so\./);
+  assert.match(page.text(generic), /1 topic read from Microsoft Learn\./);
 
   const reviewed = page.cards().find((html) => !html.includes("Added by you"));
-  assert.ok(reviewed && !/data-prod-remove|You added this/.test(reviewed), "a reviewed product has no Remove and no explanation");
+  assert.ok(reviewed && !/data-prod-remove|Added from Microsoft Learn/.test(reviewed), "a reviewed product has no Remove and no explanation");
 
   page.run("labBuilder.products = labBuilder.products.map((p) => (p.id === 'custom-power-bi' ? { ...p, addedAt: null } : p)); lbRenderProducts()");
   assert.doesNotMatch(page.card("Power BI"), /<span>Added /, "no date is shown when the saved entry has none");
@@ -241,7 +241,7 @@ test("a product that points to Q&A or another area that is not documentation say
   const flagged = page.card(QA.name);
   assert.match(page.text(flagged), /This points to Microsoft Q&A threads, which are not product documentation, so labs built from it will not be useful\. We suggest removing it\./);
   const remove = flagged.indexOf("data-prod-remove");
-  assert.ok(remove > 0 && remove < flagged.indexOf("You added this") && remove < flagged.indexOf("Microsoft Learn for"), "Remove comes before everything else on the card");
+  assert.ok(remove > 0 && remove < flagged.indexOf("Added from Microsoft Learn"), "Remove comes before everything else on the card");
   assert.equal((flagged.match(/data-prod-remove/g) || []).length, 1, "one Remove button");
   assert.doesNotMatch(flagged, /Also known as/);
   assert.doesNotMatch(page.card("Power BI"), /not product documentation/);

@@ -206,9 +206,27 @@ arrow, Home, and End keys move among the tabs of the current area.
    header that stays at the top (the four-item step list and the navigation), the **Your lab so far**
    list under it, and one card for the current step, so you always see where you are and
    where to look. See [How the page is laid out](#how-the-page-is-laid-out).
-   1. **Product** (one or more). Nothing is pre-selected on load: pick the product(s)
-      you are teaching — for example SharePoint AI alone, Copilot Studio alone, or both
-      together. Use **Start over** in the wizard header (or **Start new lab** under
+   1. **Product** (one or more). Nothing is pre-selected on load. The step opens with a search
+      box above a card for every product, so there are two ways in:
+      - **Search Microsoft Learn topics: find the lab you want to build.** Type a topic ("agent
+        flows", "document processing", "declarative agent", "Dataverse", "MCP") and the page lists
+        the topics that match, in two lists that say what they are: **In the portal's topic list**
+        (instant) and **Found on Microsoft Learn just now** (a live search; the portal's own list
+        shows first and the live pages join it when Learn answers). Each result shows the topic title,
+        its product, its level when known, and a one-line description when the source has one.
+        **Use this topic** selects the result's product (adding it first when it is a picklist
+        product that is not in your list yet), checks the topic for the Topics step, and stays on
+        the step so you can choose more; **Next** carries on. See [Search every topic](#search-every-topic).
+      - **Choose products.** Every product has a small card under a group heading (Agents and
+        Copilot, Power Platform, Microsoft 365 and SharePoint, Azure AI and Foundry, Dynamics 365,
+        Data and security), the six reviewed products first and the rest A to Z. A card is a name,
+        one factual line, and what kind of product it is: **Curated and reviewed here** or **Not
+        reviewed here**. Choosing a card of a picklist product adds it to your list (saved for next
+        time, marked **Added by you**, its topics read from Microsoft Learn) and selects it in the
+        same click. **Filter products** narrows the cards as you type, and a line under it says how
+        many are selected. See [Products](#products) and [Add a product from Microsoft Learn](#add-a-product-from-microsoft-learn).
+
+      Use **Start over** in the wizard header (or **Start new lab** under
       *Previously generated labs*) at any time to clear your selections and start fresh.
       **Start over** asks first, in the status area above the step: *Start over? This clears your
       choices. Your saved drafts are kept.* with **Start over** and **Keep working**
@@ -216,8 +234,8 @@ arrow, Home, and End keys move among the tabs of the current area.
       you confirm. It only clears the wizard: it never deletes a saved draft or a generated
       lab. To keep your choices instead, use **Save and finish later**
       (see [Save your progress and resume later](#save-your-progress-and-resume-later)).
-      Each product shows how many topics it has at each level and links to its Microsoft
-      Learn hub. See [Products](#products).
+      The level counts for each product are on **Tailor it**, and a topic chosen from the search
+      stays chosen in a saved draft.
    2. **Tailor it**: one screen for the choices that shape the lab, with every default
       already selected and explained in one line. **Next** accepts them all.
       - **Industry** (a drop-down). *Cross-industry* is selected: "Cross-industry is
@@ -900,6 +918,7 @@ each product and `portal/lib/lab-builder/products.js` exposes the lookup, valida
 | Field | Meaning |
 |---|---|
 | `id`, `name`, `shortName`, `summary`, `order` | Identity and display. Plain text; no emoji. |
+| `group` | The heading the product's card sits under on the first wizard step: an `id` from the `groups` list at the top of `products.json` (never `added`, which is reserved for products a person adds that are not on the picklist). Validated by `validateProducts`. |
 | `learnHubUrl`, `learnRoots` | The Microsoft Learn hub and URL prefixes the product's topic discovery starts from and is limited to. |
 | `levels` | The levels (100, 200, 300) the product has curated topics for. Each must have at least one feature. |
 | `hasHarnesses` | True only when a harness belongs to the product. |
@@ -997,7 +1016,9 @@ list builds into a lab the same way a Copilot Studio one does.
 #### Adding a product
 
 1. Add an entry to `products.json` (ids are lower-case slugs; set `hasHarnesses` to
-   `false` unless the product genuinely has harnesses). Read Microsoft Learn first,
+   `false` unless the product genuinely has harnesses; set `group` to one of the `groups`,
+   or add a group to that list first, because the card sits under that heading on the first
+   step). Read Microsoft Learn first,
    because product names change; mention a former name only when Learn does.
 2. Create `catalog/<product-id>.json`:
    `{ "product": "<product-id>", "categories": [...], "features": [...] }`. Features
@@ -4404,17 +4425,76 @@ Safety: the address is normalized (https, `learn.microsoft.com`, no credentials 
 through the Learn MCP server, text is stripped of markup and length-capped, and the routes share a per-user limit
 (`LAB_BUILDER_USER_TOPICS_RATE_MAX`, default 60 per hour).
 
+### Search every topic
+
+The Product step opens with **Search Microsoft Learn topics: find the lab you want to build**. "The complete list of
+Microsoft Learn topics" means two things, and the page labels each result by which one it came from:
+
+1. **In the portal's topic list**: every topic the portal knows for every product, whether or not the product is selected:
+   the reviewed catalog, the topic lists read from Microsoft Learn (the committed snapshots, a newer runtime cache, and the
+   list read for each product a person added), and the topics a person added by link. These are exactly the topics the Topics
+   step can show, so a result can always be chosen. They answer at once.
+2. **Found on Microsoft Learn just now**: a live Microsoft Learn search, made by the portal through the Learn MCP server and
+   never from the browser. Only pages that are `https` on `learn.microsoft.com`, are product documentation (not a Q&A thread,
+   a training module, and the other [areas that are not documentation](#add-a-product-from-microsoft-learn)), sit under the
+   documentation of a product in the list (a reviewed product, one the person added, or one on the reviewed picklist), and are
+   not already in the portal's list are shown, so a topic of a product that has no snapshot still turns up. A line says how many
+   pages were left out because they were outside the products in the list.
+
+Each result shows the topic title, its product, its level when known ("Level unknown" and "(estimated)" are said, never made
+up), what kind of topic it is (*Curated and reviewed here*, *Added by you*, or *Read from Microsoft Learn, not reviewed
+here*), a link to its page, and the one-line description when the source has one. Nothing is written for a topic that has none.
+
+**Using a result** does the whole job in one action. The product is selected, and when a result is on the picklist but
+not in the person's list yet, it is added first, exactly like choosing its card. The topic is checked for the Topics step
+(`picked`, the same list the Topics step and a saved draft use, so a draft saved with it resumes with it). A page from the live
+search is added to the person's topics first (`POST /api/lab-builder/topics/mine`, saved for next time, marked *Added by you*)
+and then chosen like any other. The first topic chosen also sets the lab's **level** and, for Copilot Studio, its **agent
+experience** to the topic's own, and says so; once a lab has them, a topic at another level or for another agent experience
+says why it cannot join and where to change it, because a lab has one level. The page stays on Step 1 so several topics can be
+chosen (**Topics you chose**, each with **Remove**); **Next** carries on. Adding a product from a card or a result never resets
+the topics already chosen; changing or removing a product, changing the level, or **Start over** does, as before.
+
+**When Microsoft Learn cannot be searched** the portal's own results still show, with one plain sentence under the box: that
+Learn could not be searched just now, that live search is turned off on this portal (`LAB_BUILDER_TOPICS_DISABLED`), or that
+it is paused because it was used a lot. It is never an empty error.
+
+| Route | Purpose |
+|---|---|
+| `POST /api/lab-builder/topics/search` `{ query, scope? }` | `query` is 2 to 100 characters. `scope` is `portal` (only `local`, instant), `learn` (only `live`), or `all` (the default). `local` is `{ results[], total }` (`id`, `title`, `summary`, `product`, `productName`, `productKind`, `level`, `levelBasis`, `source`, `userAdded`, `harnesses`, `url`; at most 30, best first). `live` is `{ status, message, results[], inList, outside, notDocumentation }` where `status` is `ok`, `unavailable`, `limited`, `off`, or `short`, and each result has `title`, `url`, `summary`, `productKind` (`curated`, `added`, or `picklist` with `picklist: { name, root }`). 400 for text that is too short or long or an unknown scope; 429 past the limit. |
+
+The page waits 250 ms after typing stops, sends the portal-scope search first and the live one next, drops an answer that is
+no longer for the current text, and remembers answers for the session. The server caches live answers for 10 minutes
+(`LAB_BUILDER_TOPIC_SEARCH_CACHE_MS`), counts every search per person (`LAB_BUILDER_TOPIC_SEARCH_RATE_MAX`, default 600 per
+hour) and every live call on its own (`LAB_BUILDER_TOPIC_SEARCH_LIVE_RATE_MAX`, default 60 per hour; past it the portal's results
+come back with `status: "limited"`). The route sits behind the same sign-in as every other lab builder route and works when AI
+writing is off. `portal/lib/lab-builder/topic-search.js` holds the matching (every word of the query must be in the title,
+description, or product name; a title with the whole phrase first, then the reviewed catalog before topics read from Learn).
+
 ### Add a product from Microsoft Learn
 
-The Product step ends with **Add another Microsoft product from Microsoft Learn**, so a product that is not one of the
-six reviewed ones needs no code or catalog edit. Pick one of 19 documentation hubs from the picklist
-(`product-picklist.json`: Power Automate, Power Apps, Power BI, Microsoft Fabric, Microsoft Purview, three Dynamics 365 products,
-the Teams platform, Entra Agent ID, five Azure AI services, Azure AI Bot Service, Semantic Kernel, and Microsoft Agent
-Framework; every root was confirmed to exist through the Learn MCP server on 2026-11-20), or search Learn. A documentation hub
-that overlaps a reviewed product's Learn roots is refused, and the picklist marks it as already covered. The **Choose a
-product** dropdown lists the hubs A to Z by name (case ignored, numbers by value, accents as plain letters), and a hub
-that is already added or covered stays in its alphabetical place, marked and disabled. The server sorts the picklist once
-(`sortPicklist` in `product-api.js`), so the route and the dropdown agree.
+A product that is not one of the six reviewed ones needs no code or catalog edit. Every one of the 19 documentation hubs on the
+picklist (`product-picklist.json`: Power Automate, Power Apps, Power BI, Microsoft Fabric, Microsoft Purview, three Dynamics 365
+products, the Teams platform, Entra Agent ID, five Azure AI services, Azure AI Bot Service, Semantic Kernel, and Microsoft Agent
+Framework; every root was confirmed to exist through the Learn MCP server on 2026-11-20) is a **card on the Product step**, so
+the first step shows 25 cards: the six reviewed products and the 19 others, under six group headings. Each group is data, never
+guessed at run time: `products.json` has a `groups` list (`id`, `name`, `order`; the last, `added`, is reserved) and every
+product and every picklist entry has a `group`. A product a person added from the picklist sits in its entry's group; any other
+added product is in **Other products you added**. Inside a group the reviewed products come first in catalog order, then the
+others A to Z by display name (case ignored, numbers by value, accents as plain letters; the server sorts the picklist once,
+`sortPicklist` in `product-api.js`).
+
+Choosing the card of a picklist product adds it to the person's list (the same route as any added product, so it is saved for
+next time and marked **Added by you**, not reviewed here) and selects it in the same click. Its topics are then read from
+Microsoft Learn in the background, one request for the products added close together, and the card says so until they are
+there; a failure says so under the cards and where to try again. A picklist hub that overlaps a reviewed product's Learn roots
+is refused by the route; its card is shown disabled with the product that already covers it (today only the Teams platform,
+covered by Agent Builder and declarative agents). If the picklist cannot be loaded the reviewed products and the products
+already added are still shown, with a sentence and **Try again**. A person can keep up to 30 added products, enough for the whole
+picklist and some found by search.
+
+The closed **Add another Microsoft product from Microsoft Learn** panel under the cards now has one job: searching Microsoft
+Learn for a product that is not on the list (and the **Products you added** list, with Remove).
 
 **Searching Learn.** A search shows one group per documentation hub, not one row per page (`product-scopes.js`). A group is
 named for the hub, lists its matching pages as links that open in a new tab, and offers the places the product's
@@ -4449,7 +4529,7 @@ collections, assessments, and support lifecycle pages. One quiet line says how m
 results that are not product documentation (Microsoft Q&A threads, training modules and learning paths)." The add route
 refuses those addresses as well. Add posts the chosen scope as `root`; the product's name comes from the hub page.
 
-The product is saved in `user-products.json` next to the topic caches (`LAB_BUILDER_USER_PRODUCTS` moves it; up to 10)
+The product is saved in `user-products.json` next to the topic caches (`LAB_BUILDER_USER_PRODUCTS` moves it; up to 30)
 as a definition shaped like a `products.json` entry with `custom: true`, and it is selected and refreshed at once.
 A product you added always shows its full name where a short name is used (the **Your lab so far** list, the topic
 lists, and the exports): older saved files hold a `shortName` cut at 29 characters, so `getProducts()` answers with the
@@ -4461,20 +4541,22 @@ note say "Not confirmed in Microsoft Learn by this builder", topics added by lin
 no quiz), and the lab is the neutral `learn-product` deliverable: "Hands-on *topic* for a *Scenario* Pilot", with no
 agent, no architecture drawing, and no agent-style sample prompts.
 
-**The count on the card is the count the next steps use.** The card's number is how many topics Learn discovery saved for the
-product. **Tailor it** then counts the same topics at each level (its *Level* choice and one sentence such as "Contoso Agent Builder:
+**The count on the card is the count the next steps use.** A reviewed product's card says how many reviewed topics it has and how many
+more Microsoft Learn gave it ("Curated and reviewed here. 97 topics, plus 69 from Microsoft Learn (not reviewed)."). A product you added
+says how many topics Learn discovery saved for it. **Tailor it** then counts the same topics at each level (its *Level* choice and one
+sentence such as "Contoso Agent Builder:
 62 topics, 9 at Level 100, 51 at Level 200, and 2 at Level 300"), and **Topics** lists the ones at the chosen level, open under
-**Topics for this level** because a product with no reviewed topics has no suggestions. A reviewed product's card also says how many
-topics Learn gave it beyond its reviewed ones ("Plus 38 topics read from Microsoft Learn, not reviewed by this tool"), so its total
-and the level counts add up. The product, its saved topic list (`topics-cache-<product id>.json`) and its
+**Topics for this level** because a product with no reviewed topics has no suggestions, so the card's total and the level counts
+add up. The product, its saved topic list (`topics-cache-<product id>.json`) and its
 topics survive a restart: both files live under `PORTAL_DATA_DIR/lab-builder`, which the Azure deployment mirrors to Blob storage
 under the `data/lab-builder/` prefix.
 
 **What *Added by you* means, and removing it.** A product you added is shown on the Product step as a card marked **Added by
-you**, and the card says what it is and where it came from, in plain lines and without extra boxes: "You added this from
-Microsoft Learn. Its topics are read from the address below.", then its address (`learn.microsoft.com/power-bi`) and the date it was
+you**, and the card says what it is and where it came from, in plain lines and without extra boxes: "Added from Microsoft Learn.
+Not reviewed here.", then its address (`learn.microsoft.com/power-bi`) and the date it was
 added (the saved entry's `addedAt`; an entry saved without one shows no date), and, in the footer, how many topics Microsoft Learn gave it
-("201 topics read from Microsoft Learn. Not reviewed by this tool, so labs built from them say so."). A hub is named for its
+("201 topics read from Microsoft Learn."; "Reading its topics from Microsoft Learn. This can take a minute." while they are being
+read). A hub is named for its
 landing page title, so a name that is a question or a bare landing page title ("What do you need help with today?",
 "Overview", "Welcome"; `looksGenericName` in `product-scopes.js`) also shows **Also known as** with the address read as words
 (*Microsoft Fabric*). The saved name is never changed, and renaming is not offered: the saved prerequisites, license note,
@@ -4502,7 +4584,7 @@ it; its question says it cannot be added again and it gets no Undo. Nothing is r
 
 | Route | Purpose |
 |---|---|
-| `GET /api/lab-builder/products/picklist` | The reviewed hubs A to Z (`addedId`, `coveredBy`) and the products already added (with `address`, `addedAt`, `notDocumentation`, `alsoKnownAs`). |
+| `GET /api/lab-builder/products/picklist` | The reviewed hubs A to Z (each with `group`, `addedId`, `coveredBy`, `coveredById`), the `groups` (`id`, `name`) the cards sit under, the `limit` on added products, and the products already added (with `group`, `address`, `addedAt`, `notDocumentation`, `alsoKnownAs`). |
 | `POST /api/lab-builder/products/mine/search` `{ query }` | Search Learn. `groups[]` (one per documentation hub: `name`, `pages[]`, `allCovered`, `coveredBy[]`, and `scopes[]` widest first, each with `root`, `label`, `path`, `kind`, `note`, `coveredBy`, `recommended`) and `hidden` (`count`, `kinds[]`) for results that are not product documentation. |
 | `POST /api/lab-builder/products/mine` `{ root, name? }` | Add a product. 201; 400 for an address that is not https on learn.microsoft.com or a full list; 409 when a reviewed or added product already covers it; 422 for an address that is not product documentation (such as a Q&A thread or a training module); 404/502 when Learn has no readable page or cannot be reached. |
 | `DELETE /api/lab-builder/products/mine/:id` | Remove a product you added, and its cached topic list. Labs already built from it do not change. |
