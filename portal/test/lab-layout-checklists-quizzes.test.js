@@ -305,7 +305,7 @@ test("generated lab typography CSS restores paragraph, list, heading, checklist,
 
 test("wizard Review and build exposes Knowledge Check opt-in above More options, defaults to false, and round-trips through manifests", () => {
   const indexHtml = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-  const reviewPaneStart = indexHtml.indexOf('id="lb-pane-4"');
+  const reviewPaneStart = indexHtml.indexOf('id="lb-pane-5"');
   const quizToggleIdx = indexHtml.indexOf('id="lb-include-knowledge-check"', reviewPaneStart);
   const advancedIdx = indexHtml.indexOf('<details class="lb-advanced lb-more-options" id="lb-more-options">', reviewPaneStart);
   assert.ok(reviewPaneStart > 0 && quizToggleIdx > reviewPaneStart, "Review and build must contain #lb-include-knowledge-check");

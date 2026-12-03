@@ -347,7 +347,7 @@ function loadWizard() {
 
 test("a fresh wizard starts on Step 1 with no products selected and requires at least one product before advancing", async () => {
   const run = loadWizard();
-  assert.deepEqual(JSON.parse(run("JSON.stringify(LB_STEPS.map((s) => s.label))")), ["Product", "Tailor it", "Topics", "Review and build"]);
+  assert.deepEqual(JSON.parse(run("JSON.stringify(LB_STEPS.map((s) => s.label))")), ["Product", "Tailor it", "Topics", "PowerPoint theme", "Review and build"]);
   assert.equal(run("labBuilder.step"), 1);
   assert.deepEqual(JSON.parse(run("JSON.stringify([...labBuilder.selectedProducts])")), []);
   assert.deepEqual(JSON.parse(run("JSON.stringify(lbSelectedProductList())")), []);
@@ -398,7 +398,7 @@ test("the harness choice on Tailor it appears only when a selected product has h
   run(`labBuilder.categories = ${JSON.stringify(getFeaturesByCategory())};`);
   run(`labBuilder.harnesses = ${JSON.stringify(getHarnesses())};`);
   run("labBuilder.selectedProducts = new Set(['sharepoint-ai'])");
-  assert.deepEqual(JSON.parse(run("JSON.stringify(lbVisibleStepIds())")), [1, 2, 3, 4], "the step count stays four");
+  assert.deepEqual(JSON.parse(run("JSON.stringify(lbVisibleStepIds())")), [1, 2, 3, 4, 5], "the step count stays five");
   assert.equal(run("lbAdjacentStep(2, 1)"), 3, "Tailor it goes straight to Topics");
   assert.equal(run("lbAdjacentStep(3, -1)"), 2, "Topics goes straight back to Tailor it");
   run("lbRenderHarnesses()");
@@ -410,7 +410,7 @@ test("the harness choice on Tailor it appears only when a selected product has h
 
   run("labBuilder.selectedProducts = new Set(['sharepoint-ai', 'copilot-studio'])");
   run("lbRenderHarnesses()");
-  assert.deepEqual(JSON.parse(run("JSON.stringify(lbVisibleStepIds())")), [1, 2, 3, 4], "the step count does not change");
+  assert.deepEqual(JSON.parse(run("JSON.stringify(lbVisibleStepIds())")), [1, 2, 3, 4, 5], "the step count does not change");
   assert.equal(run("lbAdjacentStep(2, 1)"), 3);
   assert.equal(run.element("lb-harness-row").hidden, false, "Tailor it shows the harness choice once a product has harnesses");
   assert.match(run.element("lb-harness-options").innerHTML, /<input type="radio" name="lb-harness" value="standard"[^>]*\bchecked\b[^>]*>/);
@@ -769,7 +769,7 @@ test("Step 1 product cards are a name, one factual line, and one state line, and
   }
 });
 
-test("sticky top navigation and right-anchored step footers stay synchronized across all four steps, with the harness row appearing on Tailor it without changing any label", async () => {
+test("sticky top navigation and right-anchored step footers stay synchronized across all five steps, with the harness row appearing on Tailor it without changing any label", async () => {
   const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
   const html = read("../public/index.html");
   const serverJs = read("../server.js");
@@ -782,8 +782,8 @@ test("sticky top navigation and right-anchored step footers stay synchronized ac
 
   // Sticky bar exposes persistent Back + Next controls alongside Start over, and every pane ends in a footer with a prominent Next (or Build).
   assert.match(html, /id="lb-wizard-sticky"[\s\S]*?id="lb-sticky-back"[^>]*hidden[\s\S]*?id="lb-sticky-next"[^>]*>Next: Tailor it →<\/button>/);
-  const footerLabels = { 1: "Next: Tailor it →", 2: "Next: Topics →", 3: "Next: Review and build →", 4: "Build my lab" };
-  for (const paneId of [1, 2, 3, 4]) {
+  const footerLabels = { 1: "Next: Tailor it →", 2: "Next: Topics →", 3: "Next: PowerPoint theme →", 4: "Next: Review and build →", 5: "Build my lab" };
+  for (const paneId of [1, 2, 3, 4, 5]) {
     const paneMatch = html.match(
       new RegExp(`id="lb-pane-${paneId}"[\\s\\S]*?(?=<!-- Step |<div class="panel" id="lb-result-panel")`),
     );
@@ -826,12 +826,13 @@ test("sticky top navigation and right-anchored step footers stay synchronized ac
   assert.equal(run("lbNextActionLabel(1)"), footerLabels[1]);
   assert.equal(run("lbNextActionLabel(3)"), footerLabels[3]);
   assert.equal(run("lbNextActionLabel(4)"), footerLabels[4]);
+  assert.equal(run("lbNextActionLabel(5)"), footerLabels[5]);
 
   run("lbStickyPrimaryAction()"); // 2 -> 3
   assert.equal(run("labBuilder.step"), 3);
   assert.equal(run.element("lb-sticky-next").textContent, footerLabels[3]);
 
-  // Clearing selectedIds on Topics enforces the topic guard; picking a topic lets sticky Next advance 3 -> 4.
+  // Clearing selectedIds on Topics enforces the topic guard; picking a topic lets sticky Next advance 3 -> 4 (the theme) -> 5.
   const firstTopicId = run("labBuilder.rec.concepts[0].topics[0].id");
   run("labBuilder.rec.selectedIds = [];");
   run("lbStickyPrimaryAction()");
@@ -842,6 +843,9 @@ test("sticky top navigation and right-anchored step footers stay synchronized ac
   await run("lbRefresh()");
   run("lbStickyPrimaryAction()"); // 3 -> 4
   assert.equal(run("labBuilder.step"), 4);
+  assert.equal(run.element("lb-sticky-next").textContent, footerLabels[4]);
+  run("lbStickyPrimaryAction()"); // 4 -> 5
+  assert.equal(run("labBuilder.step"), 5);
   assert.equal(run.element("lb-sticky-next").textContent, "Build my lab");
 
   // Deselecting all topics on Review and build disables the sticky primary and the Build button.
@@ -851,7 +855,7 @@ test("sticky top navigation and right-anchored step footers stay synchronized ac
   assert.equal(run.element("lb-sticky-next").disabled, true);
   assert.equal(run.element("lb-generate-btn").disabled, true);
 
-  // Re-selecting a topic re-enables both, and the sticky primary on step 4 triggers lab generation.
+  // Re-selecting a topic re-enables both, and the sticky primary on step 5 triggers lab generation.
   run(`labBuilder.rec.selectedIds = ${JSON.stringify(selectedIds)}; lbSyncReviewControls();`);
   assert.equal(run.element("lb-sticky-next").disabled, false);
   assert.equal(run.element("lb-generate-btn").disabled, false);
@@ -862,8 +866,8 @@ test("sticky top navigation and right-anchored step footers stay synchronized ac
     run("labBuilder.busy = true; lbSyncNavControls();");
   };
   run("lbStickyPrimaryAction()");
-  assert.equal(generatedCount, 1, "clicking the sticky primary on step 4 triggers lab generation");
-  assert.equal(run("labBuilder.step"), 4, "building does not move to another step");
+  assert.equal(generatedCount, 1, "clicking the sticky primary on step 5 triggers lab generation");
+  assert.equal(run("labBuilder.step"), 5, "building does not move to another step");
   assert.equal(run.element("lb-sticky-next").disabled, true, "sticky primary disables while generation is busy");
   assert.equal(run.element("lb-sticky-back").disabled, true, "sticky Back disables while generation is busy");
 });

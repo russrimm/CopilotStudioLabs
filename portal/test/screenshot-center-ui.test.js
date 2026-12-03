@@ -195,7 +195,7 @@ function makeHarness({ eventSource = true, generated = false, buildStep = true }
   add(body, "input", { id: "bp-copilotStudioUrl" });
   let buildEls = null;
   if (buildStep) {
-    const pane = add(body, "div", { id: "lb-pane-4" });
+    const pane = add(body, "div", { id: "lb-pane-5" });
     const choice = add(pane, "fieldset", { id: "lb-capture-on-build-choice", attrs: { hidden: "" } });
     const label = add(choice, "label", { id: "lb-capture-on-build-label" });
     const box = add(label, "input", { id: "lb-capture-on-build", attrs: { type: "radio", disabled: "" } });
@@ -2002,7 +2002,7 @@ test("the build flow never waits on capture and hands a queued job to the live p
   assert.doesNotMatch(APP_SOURCE, /cliCommandHeaded|screenshotCapture\.cliCommand|Playwright/, "no command-line string is shown after a build");
   const wizard = publicFile("lab-builder-wizard.js");
   assert.match(wizard, /step === LB_STEP\.review\)\s*\{[\s\S]{0,260}scSyncCaptureOnBuild\(\)/, "Review and build reads the capture status when it opens");
-  const reviewPane = INDEX_HTML.slice(INDEX_HTML.indexOf('id="lb-pane-4"'), INDEX_HTML.indexOf('<div class="lb-step-footer"', INDEX_HTML.indexOf('id="lb-pane-4"')));
+  const reviewPane = INDEX_HTML.slice(INDEX_HTML.indexOf('id="lb-pane-5"'), INDEX_HTML.indexOf('<div class="lb-step-footer"', INDEX_HTML.indexOf('id="lb-pane-5"')));
   assert.match(reviewPane, /<fieldset[^>]*id="lb-capture-on-build-choice"[^>]*hidden>\s*<legend class="lb-legend">Screenshots<\/legend>/, "the choice is a fieldset with a legend, hidden until a computer is connected");
   assert.match(reviewPane, /<label[^>]*for="lb-capture-on-build"[^>]*id="lb-capture-on-build-label">\s*<input type="radio" name="lb-capture-when" id="lb-capture-on-build" autocomplete="off" disabled aria-describedby="lb-capture-on-build-help lb-capture-on-build-status">/, "take them right after the build is off and unavailable until a computer is connected");
   assert.match(reviewPane, /<label[^>]*for="lb-capture-later"[^>]*>\s*<input type="radio" name="lb-capture-when" id="lb-capture-later" autocomplete="off" checked aria-describedby="lb-capture-later-help lb-capture-on-build-status">/, "build now, take them later is the default");

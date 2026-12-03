@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
 const PLAYWRIGHT = resolve(PORTAL_ROOT, "..", "tools", "screenshot-capture", "node_modules", "playwright", "index.mjs");
-const CLICK_BUDGET = 5;
+const CLICK_BUDGET = 6;
 const cleanups = [];
 const ctx = {};
 
@@ -107,7 +107,7 @@ after(() => {
   }
 });
 
-test("a default lab for one product builds in five clicks, with every default visible", async (t) => {
+test("a default lab for one product builds in six clicks, with every default visible", async (t) => {
   if (ctx.skipReason) return t.skip(ctx.skipReason);
   const context = await ctx.browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
@@ -120,20 +120,20 @@ test("a default lab for one product builds in five clicks, with every default vi
   try {
     await page.goto(`${ctx.base}/#labbuilder`);
     await page.waitForSelector("#lb-product-options input");
-    await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 4);
+    await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
 
-    // Four steps, named in plain words, whatever the product.
+    // Five steps, named in plain words, whatever the product.
     assert.deepEqual(
       await page.$$eval("#lb-steps li", (items) => items.map((li) => li.textContent.replace(/^\s*\d+\s*/, "").trim())),
-      ["Product", "Tailor it", "Topics", "Review and build"],
+      ["Product", "Tailor it", "Topics", "PowerPoint theme", "Review and build"],
     );
-    assert.match(await page.textContent("#lb-heading-1"), /^Step 1 of 4:/);
+    assert.match(await page.textContent("#lb-heading-1"), /^Step 1 of 5:/);
 
     // 1. Product. 2. Next.
     await click('#lb-product-options label:has(input[value="copilot-studio"])');
     await click("#lb-pane-1 .lb-nav-next");
     await page.waitForSelector("#lb-pane-2", { state: "visible" });
-    assert.match(await page.textContent("#lb-heading-2"), /^Step 2 of 4: Tailor it/);
+    assert.match(await page.textContent("#lb-heading-2"), /^Step 2 of 5: Tailor it/);
 
     // Every default is visibly selected and explained on Tailor it.
     await page.waitForFunction(() => document.querySelectorAll("#lb-level-options .lb-seg-count").length === 3 && /topic/.test(document.querySelector("#lb-level-options .lb-seg-count").textContent));
@@ -159,7 +159,7 @@ test("a default lab for one product builds in five clicks, with every default vi
     await click("#lb-pane-2 .lb-nav-next");
     await page.waitForSelector("#lb-pane-3", { state: "visible" });
     // Topics arrives with the suggestion selected and open, and everything else collapsed behind a count, so there is nothing to click to accept it.
-    assert.match(await page.textContent("#lb-heading-3"), /^Step 3 of 4:/);
+    assert.match(await page.textContent("#lb-heading-3"), /^Step 3 of 5:/);
     await page.waitForSelector("#lb-topic-groups details.lb-group");
     await page.waitForFunction(() => /^Suggested lab: \d+ topics?/.test(document.getElementById("lb-topic-summary").textContent));
     assert.ok((await page.$$eval("#lb-pane-3 input[data-topic]:checked", (els) => els.length)) > 0, "the suggested topics are already selected");
@@ -175,12 +175,19 @@ test("a default lab for one product builds in five clicks, with every default vi
     assert.equal(await visible("#lb-topic-tools"), true, "the search and bulk tools are in the toolbar, not behind a button");
     assert.equal(await visible("#lb-topic-review-toggle"), true, "and the dock offers Review selection");
 
-    // 4. Next. Review and build is one screen with one primary action.
+    // 4. Next. The PowerPoint theme is already chosen (Automatic, with no brand profile), so there is nothing to change.
     await click("#lb-pane-3 .lb-nav-next");
     await page.waitForSelector("#lb-pane-4", { state: "visible" });
-    assert.match(await page.textContent("#lb-heading-4"), /^Step 4 of 4: Review and build/);
+    assert.match(await page.textContent("#lb-heading-4"), /^Step 4 of 5: Choose a PowerPoint theme/);
+    await page.waitForSelector('#lb-theme-options input[name="lb-deck-theme"]');
+    assert.equal(await page.isChecked("#lb-theme-auto"), true, "Automatic is selected, so Next is all a person needs");
+
+    // 5. Next. Review and build is one screen with one primary action.
+    await click("#lb-pane-4 .lb-nav-next");
+    await page.waitForSelector("#lb-pane-5", { state: "visible" });
+    assert.match(await page.textContent("#lb-heading-5"), /^Step 5 of 5: Review and build/);
     await page.waitForSelector("#lb-preview .lb-outline-group");
-    assert.equal(await page.$$eval("#lb-pane-4 .btn-primary", (els) => els.filter((el) => el.offsetParent !== null).length), 1);
+    assert.equal(await page.$$eval("#lb-pane-5 .btn-primary", (els) => els.filter((el) => el.offsetParent !== null).length), 1);
     assert.equal(await page.textContent("#lb-generate-btn"), "Build my lab");
     assert.equal(await visible("#lb-customize-card"), false, "the brand card stays closed until it is asked for");
     assert.equal(await visible("#lb-sharepoint-site-prompt"), false);
@@ -191,7 +198,7 @@ test("a default lab for one product builds in five clicks, with every default vi
       document.getElementById("lb-use-llm").checked = false;
     });
 
-    // 5. Build my lab.
+    // 6. Build my lab.
     await click("#lb-generate-btn");
     await page.waitForSelector("#lb-result-panel", { state: "visible", timeout: 120000 });
     await page.waitForSelector(".lb-result-title");

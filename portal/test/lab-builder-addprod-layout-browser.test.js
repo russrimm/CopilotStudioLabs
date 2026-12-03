@@ -153,7 +153,7 @@ async function openStep(viewport, theme) {
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(`${ctx.base}/#labbuilder`);
   await page.waitForFunction(() => document.querySelectorAll("#lb-product-options .lb-pcard").length >= 25, null, { timeout: 20000 });
-  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 4);
+  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   return { context, page, errors };
 }
 

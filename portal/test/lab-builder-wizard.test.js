@@ -12,12 +12,12 @@ const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 
 const builderPanel = html.match(/id="panel-labbuilder"[\s\S]*?<!-- Preview tab -->/)?.[0] || "";
 
-test("the wizard has four steps, in the required order", () => {
+test("the wizard has five steps, in the required order", () => {
   const headings = [...builderPanel.matchAll(/id="lb-heading-(\d)"[^>]*>([^<]+)</g)].map((m) => [Number(m[1]), m[2]]);
-  assert.deepEqual(headings.map(([n]) => n), [1, 2, 3, 4]);
-  const order = ["products", "Tailor it", "topics", "Review and build"];
+  assert.deepEqual(headings.map(([n]) => n), [1, 2, 3, 4, 5]);
+  const order = ["products", "Tailor it", "topics", "PowerPoint theme", "Review and build"];
   headings.forEach(([n, text], i) => {
-    assert.match(text, new RegExp(`Step ${n} of 4`));
+    assert.match(text, new RegExp(`Step ${n} of 5`));
     assert.match(text, new RegExp(order[i], "i"));
   });
 });
@@ -25,8 +25,8 @@ test("the wizard has four steps, in the required order", () => {
 test("the step list is real buttons with the current step announced", () => {
   const list = builderPanel.match(/<ol class="lb-steps"[\s\S]*?<\/ol>/)?.[0];
   assert.ok(list, "the stepper is an ordered list");
-  assert.equal([...list.matchAll(/<button\b/g)].length, 4);
-  assert.deepEqual([...list.matchAll(/<\/span> ([^<]+)<\/button>/g)].map((m) => m[1]), ["Product", "Tailor it", "Topics", "Review and build"]);
+  assert.equal([...list.matchAll(/<button\b/g)].length, 5);
+  assert.deepEqual([...list.matchAll(/<\/span> ([^<]+)<\/button>/g)].map((m) => m[1]), ["Product", "Tailor it", "Topics", "PowerPoint theme", "Review and build"]);
   assert.match(list, /aria-current="step"/);
   assert.match(builderPanel, /<nav aria-label="Lab builder steps">/);
   assert.match(wizard, /setAttribute\("aria-current", "step"\)/);
@@ -34,7 +34,7 @@ test("the step list is real buttons with the current step announced", () => {
 });
 
 test("each pane heading can take focus so a step change is announced", () => {
-  for (let n = 1; n <= 4; n += 1) {
+  for (let n = 1; n <= 5; n += 1) {
     assert.match(builderPanel, new RegExp(`id="lb-heading-${n}" tabindex="-1"`));
   }
 });
@@ -52,10 +52,10 @@ test("a running total, reset affordances, and the time-as-guidance message are a
   assert.doesNotMatch(wizard + app, /timeBudget/);
 });
 
-test("the Build a Custom Lab intro is one short sentence, and a 560px rule keeps the four-step stepper on one row", () => {
+test("the Build a Custom Lab intro is one short sentence, and a 560px rule keeps the five-step stepper on one row", () => {
   const intro = builderPanel.match(/<p class="lb-build-lead"[^>]*>\s*([\s\S]*?)\s*<\/p>/)?.[1];
   assert.equal(intro, "Every module is checked against Microsoft Learn, and times are estimates, never limits.");
-  assert.doesNotMatch(builderPanel, /Four steps/i, "the intro no longer announces the step count; the stepper does");
+  assert.doesNotMatch(builderPanel, /(Four|Five) steps/i, "the intro no longer announces the step count; the stepper does");
 
   // The block that starts at .lb-build-lead's phone rule, read to its closing brace.
   const css = html.slice(0, html.indexOf("@media print"));
@@ -74,10 +74,10 @@ test("the Build a Custom Lab intro is one short sentence, and a 560px rule keeps
   }
   const block = css.slice(open, end);
   assert.match(block, /^@media \(max-width: 560px\) \{/);
-  assert.match(block, /\.lb-steps \{ flex-wrap: nowrap;/, "the four steps stay on one row");
+  assert.match(block, /\.lb-steps \{ flex-wrap: nowrap;/, "the five steps stay on one row");
   assert.match(block, /\.lb-step:not\(\.active\) \{ font-size: 0; gap: 0; \}/, "a step that is not current shows only its number");
   assert.match(css, /\.lb-step span \{[^}]*font-size: 11px/, "and the number has its own size, so font-size: 0 on the button never hides it");
-  assert.equal([...builderPanel.matchAll(/<button type="button" class="lb-step[^"]*" data-lb-step="\d"[^>]*><span aria-hidden="true">\d<\/span> [^<]+<\/button>/g)].length, 4, "every step has a number and words");
+  assert.equal([...builderPanel.matchAll(/<button type="button" class="lb-step[^"]*" data-lb-step="\d"[^>]*><span aria-hidden="true">\d<\/span> [^<]+<\/button>/g)].length, 5, "every step has a number and words");
   assert.match(css, /\.lb-summary\[hidden\] \{ display: none; \}/, "the summary list can be hidden until there is something to summarize");
 
   // Focus rings and the click size of the small text buttons.
@@ -93,23 +93,23 @@ test("the Build a Custom Lab intro is one short sentence, and a 560px rule keeps
   }
 });
 
-test("no visible text or script string still names Step 7 or Step 8 of the old eight-step flow", () => {
+test("no visible text or script string still names a step of the old eight-step flow", () => {
   // Visible text: the page without its style blocks, scripts, and comments (attributes such as title and aria-label are visible too).
   const visible = html
     .replace(/<style[\s\S]*?<\/style>/g, "")
     .replace(/<script[\s\S]*?<\/script>/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
-  assert.doesNotMatch(visible, /\bSteps? [5-8]\b/i, "index.html text names no step beyond Step 4");
+  assert.doesNotMatch(visible, /\bSteps? [6-8]\b/i, "index.html text names no step beyond Step 5");
   assert.match(visible, /Review and build/, "the last step is called by its name");
 
   // Strings in the browser scripts: comments are not shown to anyone, so only code is read.
-  for (const name of ["lab-builder-wizard.js", "lab-builder-drafts.js", "generated-labs.js", "app.js", "screenshot-center.js", "use-case-builder.js", "lab-checklist.js"]) {
+  for (const name of ["lab-builder-wizard.js", "lab-builder-drafts.js", "lab-builder-theme.js", "generated-labs.js", "app.js", "screenshot-center.js", "use-case-builder.js", "lab-checklist.js"]) {
     const code = readFileSync(new URL(`../public/${name}`, import.meta.url), "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .split("\n")
       .filter((line) => !/^\s*\/\//.test(line))
       .join("\n");
-    assert.doesNotMatch(code, /\bSteps? [5-8]\b/i, `${name} names no step beyond Step 4`);
+    assert.doesNotMatch(code, /\bSteps? [6-8]\b/i, `${name} names no step beyond Step 5`);
   }
 });
 
@@ -149,7 +149,7 @@ test("wizard inputs disable browser form autocomplete restoration across soft re
 });
 
 test("topics are checkboxes, Back to suggested, Select all, and Clear sit in the toolbar, and each group has its own select and clear", () => {
-  const pane = builderPanel.match(/id="lb-pane-3"[\s\S]*?<!-- Step 4: review and build -->/)?.[0] || "";
+  const pane = builderPanel.match(/id="lb-pane-3"[\s\S]*?<!-- Step 4: PowerPoint theme/)?.[0] || "";
   assert.doesNotMatch(pane, /id="lb-topic-change"/, "the tools are not tucked behind a Change button");
   const tools = pane.match(/<div id="lb-topic-tools"[\s\S]*?<div class="lb-topic-notices"/)?.[0] || "";
   assert.doesNotMatch(tools.split(">")[0], /\shidden/, "the tools are always shown");
@@ -333,7 +333,7 @@ test("the Topics step badges 3rd-party connectors as optional, offers a 3rd-part
 });
 
 test("the Topics step has the search and filters in one toolbar row, one summary line in the dock, one notice slot, closed help, and compact rows with details", async () => {
-  const pane6 = builderPanel.match(/id="lb-pane-3"[\s\S]*?<!-- Step 4: review and build -->/)?.[0] || "";
+  const pane6 = builderPanel.match(/id="lb-pane-3"[\s\S]*?<!-- Step 4: PowerPoint theme/)?.[0] || "";
   assert.ok(pane6, "the Topics pane must exist");
 
   // The help is closed, and sits with the Suggested group instead of above the list.

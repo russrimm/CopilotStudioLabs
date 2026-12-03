@@ -190,13 +190,13 @@ async function openWizard(viewport, theme) {
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(`${ctx.base}/#labbuilder`);
   await page.waitForSelector("#lb-product-options input");
-  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 4);
+  await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   return { context, page, errors };
 }
 
 for (const theme of ["light", "dark"]) {
   for (const viewport of VIEWPORTS) {
-    test(`Your lab so far lists every product and choice in full on Steps 1 to 4 at ${viewport.width}px (${theme})`, async (t) => {
+    test(`Your lab so far lists every product and choice in full on Steps 1 to 5 at ${viewport.width}px (${theme})`, async (t) => {
       if (ctx.skipReason) return t.skip(ctx.skipReason);
       const { context, page, errors } = await openWizard(viewport, theme);
       try {
@@ -237,7 +237,7 @@ for (const theme of ["light", "dark"]) {
         assert.ok(card.includes(LONG_NAME) && !card.includes("…"), "the product card names the whole product too");
         const stickyHeight = first.stickyHeight;
 
-        // Steps 2 to 4: the same products, plus what Tailor it chose.
+        // Steps 2 to 5: the same products, plus what Tailor it chose.
         await click("#lb-pane-1 .lb-nav-next");
         await page.waitForSelector("#lb-pane-2", { state: "visible" });
         const second = await check("Step 2", { products, choices: DEFAULT_CHOICES, back: true });
@@ -248,12 +248,16 @@ for (const theme of ["light", "dark"]) {
         await check("Step 3", { products, choices: DEFAULT_CHOICES, back: true });
         await click("#lb-pane-3 .lb-nav-next");
         await page.waitForSelector("#lb-pane-4", { state: "visible" });
-        await check("Step 4", { products, choices: DEFAULT_CHOICES, back: true });
+        const TOPICS_LINE = /^Topics: .+ \(estimate, not a limit\)$|^Topics: No topics selected yet$|^Topics: Calculating\.\.\.$/;
+        await check("Step 4", { products, choices: [...DEFAULT_CHOICES, TOPICS_LINE, "PowerPoint theme: Automatic"], back: true });
+        await click("#lb-pane-4 .lb-nav-next");
+        await page.waitForSelector("#lb-pane-5", { state: "visible" });
+        await check("Step 5", { products, choices: DEFAULT_CHOICES, back: true });
 
         // Going back to Tailor it after Topics adds the topic count and time, as the one-line summary did.
         await click('#lb-steps [data-lb-step="2"]');
         await page.waitForSelector("#lb-pane-2", { state: "visible" });
-        await check("Step 2 again", { products, choices: [...DEFAULT_CHOICES, /^Topics: .+ \(estimate, not a limit\)$|^Topics: No topics selected yet$/], back: true });
+        await check("Step 2 again", { products, choices: [...DEFAULT_CHOICES, TOPICS_LINE, "PowerPoint theme: Automatic"], back: true });
 
         // A step that is scrolled well down keeps the header at the top and the list does not follow it.
         if (viewport.width > 720 && viewport.height >= 760) {

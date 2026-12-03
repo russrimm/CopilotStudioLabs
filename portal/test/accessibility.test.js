@@ -134,7 +134,7 @@ test("the legacy left navigation pane is gone and the wizard Tailor it step is t
   assert.equal([...html.matchAll(/id=["']lb-level-options["']/g)].length, 1);
   const tailorPane = html.match(/id=["']lb-pane-2["'][\s\S]*?<!-- Step 3: topics -->/)?.[0] || "";
   assert.match(tailorPane, /id=["']lb-level-options["']/, "the level picker sits in the Tailor it pane");
-  assert.match(tailorPane, /Step 2 of 4: Tailor it/);
+  assert.match(tailorPane, /Step 2 of 5: Tailor it/);
   assert.match(appSource, /const DEFAULT_TAB = "labbuilder"/);
 });
 

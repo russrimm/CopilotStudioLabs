@@ -398,6 +398,71 @@ test("a version 1 draft with a step that never existed is still reported as unre
   assert.equal(JSON.parse(readFileSync(file, "utf8")).schemaVersion, DRAFT_SCHEMA_VERSION + 1, "the newer file is left as it was");
 });
 
+/** Rewrite a saved draft's file the way portal version 4 wrote it: four wizard steps (Review and build is 4) and no PowerPoint theme. */
+function asVersionFour(dir, id, wizard) {
+  const file = path.join(draftsDirFor(dir), "local", `${id}.json`);
+  const record = JSON.parse(readFileSync(file, "utf8"));
+  const { deckTheme, ...selections } = record.content.selections;
+  writeFileSync(file, JSON.stringify({ ...record, schemaVersion: 4, content: { ...record.content, selections, wizard: { ...record.content.wizard, ...wizard } } }));
+  return file;
+}
+
+test("a draft saved with a PowerPoint theme keeps it, and the choice is checked in plain words", () => {
+  const store = createDraftStore({ dir: tmp() });
+  for (const deckTheme of ["auto", "purple-pink", "teal-amber", "blue-orange", "brand"]) {
+    const draft = store.create("local", { name: `Theme ${deckTheme}`, content: rich({ selections: { deckTheme } }) });
+    assert.equal(store.get("local", draft.id).content.selections.deckTheme, deckTheme);
+  }
+  const unset = store.create("local", { name: "No theme", content: rich() });
+  assert.equal(store.get("local", unset.id).content.selections.deckTheme, "auto", "a draft that never chose is Automatic");
+  assert.throws(() => normalizeDraftContent(rich({ selections: { deckTheme: "neon" } })), (err) => err instanceof DraftError && /PowerPoint theme in this draft is not one of the themes on offer/.test(err.message));
+  assert.throws(() => normalizeDraftContent(rich({ selections: { deckTheme: 7 } })), /PowerPoint theme/);
+  // The wizard has five steps now, and "theme" is a step a person can have answered.
+  assert.equal(normalizeDraftContent(rich({ wizard: { step: 5, furthest: 5, chosenSteps: ["product", "tailor", "topics", "theme"] } })).wizard.chosenSteps.join(), "product,tailor,topics,theme");
+});
+
+test("a version 4 draft resumes as Automatic, Review and build moves from step 4 to 5, and the steps before it keep their numbers", () => {
+  const dir = tmp();
+  const store = createDraftStore({ dir });
+  const expectations = [
+    // [old step, old furthest, new step, new furthest]
+    [1, 1, 1, 1],
+    [3, 3, 3, 3],
+    [3, 4, 3, 5],
+    [4, 4, 5, 5],
+  ];
+  for (const [step, furthest, newStep, newFurthest] of expectations) {
+    const draft = store.create("local", { name: `Four steps ${step}-${furthest}`, content: rich({ selections: { deckTheme: "teal-amber" } }) });
+    const original = store.get("local", draft.id).content.selections;
+    const file = asVersionFour(dir, draft.id, { step, furthest });
+    const before = readFileSync(file, "utf8");
+    assert.equal(JSON.parse(before).content.selections.deckTheme, undefined, "the file is shaped the way version 4 wrote it");
+
+    const read = store.get("local", draft.id);
+    assert.equal(read.schemaVersion, DRAFT_SCHEMA_VERSION);
+    assert.deepEqual([read.content.wizard.step, read.content.wizard.furthest], [newStep, newFurthest], `old step ${step}, furthest ${furthest}`);
+    assert.equal(read.content.selections.deckTheme, "auto");
+    assert.deepEqual({ ...read.content.selections, deckTheme: "teal-amber" }, original, "every other selection is untouched");
+    assert.deepEqual(read.content.wizard.chosenSteps, ["product", "tailor", "topics"]);
+    assert.equal(store.list("local").drafts.find((d) => d.id === draft.id).step, newStep, "the Saved drafts list reads the new step");
+    assert.equal(readFileSync(file, "utf8"), before, "reading never rewrites the file");
+  }
+  // Saving it again writes the current version with its theme.
+  const draft = store.create("local", { name: "Saved again", content: rich() });
+  asVersionFour(dir, draft.id, { step: 4, furthest: 4 });
+  const renamed = store.update("local", draft.id, { name: "Saved again, renamed" });
+  assert.equal(renamed.schemaVersion, DRAFT_SCHEMA_VERSION);
+  assert.equal(JSON.parse(readFileSync(path.join(draftsDirFor(dir), "local", `${draft.id}.json`), "utf8")).content.selections.deckTheme, "auto");
+});
+
+test("a built lab opens in the wizard with the theme it was built with, and a lab that never chose is Automatic", () => {
+  const request = { industry: "retail", roles: [], products: ["copilot-studio"], features: ["create-agent"], level: 100, excluded: [] };
+  assert.equal(selectionsFromManifest({ request: { ...request, deckTheme: "teal-amber" } }).deckTheme, "teal-amber");
+  assert.equal(selectionsFromManifest({ request: { ...request, deckTheme: "brand" } }).deckTheme, "brand");
+  assert.equal(selectionsFromManifest({ request }).deckTheme, "auto");
+  assert.equal(selectionsFromManifest({ request: { ...request, deckTheme: "neon" } }).deckTheme, "auto", "anything that is not a theme is Automatic");
+});
+
 test("the last save wins, and the response says when it happened", () => {
   const now = clock();
   const store = createDraftStore({ dir: tmp(), now });

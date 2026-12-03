@@ -213,7 +213,7 @@ async function makePage(t, drafts, initialTopics) {
 }
 
 /** A draft that names one topic the list has and the ones in `extra`. */
-function draftContent({ extra = [], step = 4, labels = {} } = {}) {
+function draftContent({ extra = [], step = 5, labels = {} } = {}) {
   return {
     selections: {
       products: [PRODUCT], industry: null, roles: [], level: 100, harness: null, differencesFor: null, features: [KEEP.id], excluded: [], excludedSubtopics: [], moduleOrder: [],
@@ -236,7 +236,7 @@ test("a resumed draft drops the missing topic, names it in the draft's notice, a
   assert.deepEqual(h.value("[...labBuilder.picked]"), [KEEP.id], "the missing topic is out of the selection");
   assert.deepEqual(h.value("labBuilder.rec.selectedIds"), [KEEP.id]);
   assert.match(lines.join(" "), /1 topic you chose is no longer listed in the catalog or on Microsoft Learn, so it was left out: "Agents overview"\. Pick another topic if you still need that subject\./);
-  assert.equal(h.value("labBuilder.step"), 4, "the draft still opens where it was left");
+  assert.equal(h.value("labBuilder.step"), 5, "the draft still opens where it was left");
   assert.equal(h.byId("lb-draft-notice").hidden, false, "the draft's own notice says it once");
   assert.equal(slot(h), "", "nothing else is said in the status slot");
 
@@ -301,11 +301,11 @@ test("a draft whose every topic is gone says so once, opens on Topics, and still
 
   // Left on a later step, the draft also says where it opened (an older sentence), and names the topics once.
   const late = await makePage(t, await startDrafts(), [UNRELATED]);
-  const lateContent = draftContent({ extra: [GONE_ID], step: 4, labels: { [GONE_ID]: "Agents overview" } });
+  const lateContent = draftContent({ extra: [GONE_ID], step: 5, labels: { [GONE_ID]: "Agents overview" } });
   lateContent.wizard.picked = [GONE_ID];
   const result = await resume(late, lateContent);
   assert.equal(late.value("labBuilder.step"), 3);
-  assert.match(Array.from(result.lines).join(" "), /"Agents overview"\. Pick another topic if you still need that subject\. This draft was on Step 4 of 4: Review and build, but none of its topics are left, so it opened on the Topics step\./);
+  assert.match(Array.from(result.lines).join(" "), /"Agents overview"\. Pick another topic if you still need that subject\. This draft was on Step 5 of 5: Review and build, but none of its topics are left, so it opened on the Topics step\./);
 });
 
 test("a selected topic that leaves the list while the wizard is open is taken out and named once in the status slot", async (t) => {

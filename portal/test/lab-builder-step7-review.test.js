@@ -12,7 +12,7 @@ import { generateLab } from "../lib/lab-builder/generator.js";
 
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const wizardSource = readFileSync(new URL("../public/lab-builder-wizard.js", import.meta.url), "utf8");
-const reviewPane = html.match(/id="lb-pane-4"[\s\S]*?<div class="panel" id="lb-result-panel"/)?.[0] || "";
+const reviewPane = html.match(/id="lb-pane-5"[\s\S]*?<div class="panel" id="lb-result-panel"/)?.[0] || "";
 
 function previewPayload(request) {
   const plan = planLab(request);
@@ -89,7 +89,7 @@ function loadReviewHarness() {
       const node = {
         id,
         innerHTML: "",
-        textContent: id.startsWith("lb-heading-") ? `Step ${id.slice(-1)} of 4: Heading` : "",
+        textContent: id.startsWith("lb-heading-") ? `Step ${id.slice(-1)} of 5: Heading` : "",
         value: "",
         type: id === "lb-use-learn" || id === "lb-use-llm" ? "checkbox" : "text",
         checked: id === "lb-use-learn" || id === "lb-use-llm",
@@ -271,7 +271,7 @@ test("deselecting modules and prerequisite recaps on Review and build removes th
   run("labBuilder.editOrder = true");
   element("lb-time").value = "30";
   await context.lbRefresh();
-  context.lbGoToStep(4);
+  context.lbGoToStep(5);
   await new Promise((r) => setImmediate(r));
 
   let previewHtml = element("lb-preview").innerHTML;
@@ -386,15 +386,15 @@ test("unchecking the last remaining module on Review and build keeps the learner
 
   run(`labBuilder.picked = new Set(["connector-tools"]);`);
   await context.lbRefresh();
-  context.lbGoToStep(4);
+  context.lbGoToStep(5);
   await new Promise((r) => setImmediate(r));
-  assert.equal(run("labBuilder.step"), 4);
+  assert.equal(run("labBuilder.step"), 5);
   const callsBeforeEmpty = previewCalls.length;
 
   // Uncheck the sole picked level module.
   await context.lbSetOutlineModule("connector-tools", false);
 
-  assert.equal(run("labBuilder.step"), 4, "must stay on Review and build rather than bouncing back to Topics");
+  assert.equal(run("labBuilder.step"), 5, "must stay on Review and build rather than bouncing back to Topics");
   assert.equal(previewCalls.length, callsBeforeEmpty, "empty curriculum renders client-side without a 400 preview call");
   const emptyHtml = element("lb-preview").innerHTML;
   assert.match(emptyHtml, /No modules remain in your curriculum\./);
@@ -409,21 +409,21 @@ test("unchecking the last remaining module on Review and build keeps the learner
   assert.equal(element("lb-sticky-next").disabled, true, "the sticky copy of Build my lab is blocked too");
 
   // Choosing Review and build again from the step list while empty keeps the learner there, with a plain reason.
-  context.lbGoToStep(4);
-  assert.equal(run("labBuilder.step"), 4);
+  context.lbGoToStep(5);
+  assert.equal(run("labBuilder.step"), 5);
   assert.equal(element("lb-review-error").textContent, "Keep or re-select at least one module before building your lab.");
 
   // Meanwhile, the Topics -> Review and build guard with 0 topics still stays on Topics as before.
   context.lbGoToStep(3);
   assert.equal(run("labBuilder.step"), 3);
-  context.lbGoToStep(4);
+  context.lbGoToStep(5);
   assert.equal(run("labBuilder.step"), 3);
   assert.match(element("lb-topic-error").textContent, /Choose at least one topic before you review the lab\./);
 
   // Return to Review and build after re-checking there: simulate re-selecting from the empty state.
   run(`labBuilder.picked = new Set(["connector-tools"]); labBuilder.excluded.clear();`);
   await context.lbRefresh();
-  context.lbGoToStep(4);
+  context.lbGoToStep(5);
   await new Promise((r) => setImmediate(r));
   await context.lbSetOutlineModule("connector-tools", false);
   assert.equal(element("lb-sticky-next").disabled, true);
@@ -446,7 +446,7 @@ test("deselecting prerequisite refreshers on Review and build preserves Part 1..
 
   run(`labBuilder.picked = new Set(["generative-orchestration", "connector-tools"]);`);
   await context.lbRefresh();
-  context.lbGoToStep(4);
+  context.lbGoToStep(5);
   await new Promise((r) => setImmediate(r));
 
   const stepCellsOf = (htmlSnippet) =>
@@ -485,7 +485,7 @@ test("Review rows show only Include, the title, and the time; Edit order adds or
 
   run(`labBuilder.picked = new Set(["connector-tools"]);`);
   await context.lbRefresh();
-  context.lbGoToStep(4);
+  context.lbGoToStep(5);
   await settle();
   const preview = element("lb-preview");
 
@@ -542,7 +542,7 @@ test("a custom module order still shows 'Custom module order active' with Reset 
 
   run(`labBuilder.picked = new Set(["generative-orchestration", "connector-tools"]);`);
   await context.lbRefresh();
-  context.lbGoToStep(4);
+  context.lbGoToStep(5);
   await settle();
   assert.doesNotMatch(element("lb-preview").innerHTML, /lb-outline-order-bar|Custom module order active/, "the default order shows no bar");
 
@@ -575,7 +575,7 @@ test("the outline is a title and one facts line, without the old pills or the sc
   element("lb-sharepoint-site-name").value = "Contoso Team";
   element("lb-sharepoint-site-url").value = "https://contoso.sharepoint.com/sites/team";
   await context.lbRefresh();
-  context.lbGoToStep(4);
+  context.lbGoToStep(5);
   await settle();
   const request = previewCalls.at(-1);
   assert.equal(request.includeKnowledgeCheck, true);
@@ -613,7 +613,7 @@ test("sub-topic rows read 'Sub-topic: title', say 'left out' when unchecked, and
 
   run(`labBuilder.picked = new Set(["connector-tools"]);`);
   await context.lbRefresh();
-  context.lbGoToStep(4);
+  context.lbGoToStep(5);
   await settle();
 
   const subRowTexts = (previewHtml) =>

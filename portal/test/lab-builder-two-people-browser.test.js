@@ -140,7 +140,7 @@ async function shot(page, name, scrollTo) {
 const next = (page, step) => page.click(`#lb-pane-${step} .lb-nav-next`);
 const stepIs = (page, step) => page.waitForFunction((n) => labBuilder.step === n && document.activeElement?.id === `lb-heading-${n}`, step, { timeout: 20000 });
 
-/** Product, Tailor it, Topics (the suggestion), then Review and build: the wizard up to its last step. */
+/** Product, Tailor it, Topics (the suggestion), the PowerPoint theme (as suggested), then Review and build: the wizard up to its last step. */
 async function driveToReview(page, { industry, title }) {
   await page.check('input[name="lb-product"][value="copilot-studio"]');
   await next(page, 1);
@@ -154,8 +154,10 @@ async function driveToReview(page, { industry, title }) {
   await page.waitForSelector("#lb-topic-groups details.lb-group");
   await next(page, 3);
   await stepIs(page, 4);
+  await next(page, 4);
+  await stepIs(page, 5);
   await page.waitForSelector("#lb-preview .lb-outline-head");
-  await page.evaluate(() => document.querySelectorAll("#lb-pane-4 details").forEach((d) => (d.open = true)));
+  await page.evaluate(() => document.querySelectorAll("#lb-pane-5 details").forEach((d) => (d.open = true)));
   await page.fill("#lb-title", title);
   await page.uncheck("#lb-use-learn");
   await page.uncheck("#lb-use-llm");
