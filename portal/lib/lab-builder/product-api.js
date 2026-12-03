@@ -66,7 +66,7 @@ export function sortPicklist(entries) {
 }
 
 /** The product whose Learn roots overlap this address (it contains, equals, or sits inside one), or null. */
-function overlappingProduct(root, products) {
+export function overlappingProduct(root, products) {
   for (const product of products) {
     for (const raw of product.learnRoots || []) {
       const other = normalizeLearnUrl(raw);
