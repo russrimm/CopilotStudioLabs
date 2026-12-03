@@ -376,6 +376,11 @@ function lbTsDrop(id) {
   lbTsEl("lb-tsearch-input")?.focus?.();
 }
 
+/** True while topics chosen from the search are part of the lab. */
+function lbSearchHasChosen() {
+  return lbTs.chosen.size > 0;
+}
+
 /** The wizard calls this when the topic choices start over (a product or level changed, Start over, a draft was opened): the list of topics chosen here no longer matches. */
 function lbSearchReset() {
   if (!lbTs.chosen.size && !lbTs.notice) return;

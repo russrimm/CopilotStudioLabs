@@ -202,11 +202,11 @@ test("without the list of levels the step says so and Try again brings it back",
 test("a reviewed product's card says how many more topics Microsoft Learn gave it, so the card and the next steps agree", async () => {
   const h = makeWizard();
   const card = () => h.all("#lb-product-options label").find((label) => label.querySelector("input")?.getAttribute("value") === "m365-copilot-agent-builder");
-  assert.ok(!/read from Microsoft Learn/.test(card().textContent), "nothing is said until the list is known");
+  assert.ok(!/plus \d+ from Microsoft Learn/.test(card().textContent), "nothing is said until the list is known");
   h.run('lbApplyLearn({ topics: [], products: { "m365-copilot-agent-builder": { newTopics: 38 }, "copilot-studio": { newTopics: 1 } } })');
-  assert.match(card().textContent.replace(/\s+/g, " "), /Plus 38 topics read from Microsoft Learn, not reviewed by this tool\./);
+  assert.match(card().textContent.replace(/\s+/g, " "), /Curated and reviewed here\. \d+ topics, plus 38 from Microsoft Learn \(not reviewed\)\./);
   const studio = h.all("#lb-product-options label").find((label) => label.querySelector("input")?.getAttribute("value") === "copilot-studio");
-  assert.match(studio.textContent.replace(/\s+/g, " "), /Plus 1 topic read from Microsoft Learn/);
+  assert.match(studio.textContent.replace(/\s+/g, " "), /plus 1 from Microsoft Learn \(not reviewed\)/);
 });
 
 test("Topics opens the one group when nothing is suggested, and names it for the level", async () => {

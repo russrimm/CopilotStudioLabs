@@ -1234,7 +1234,8 @@ function lbToggleProduct(id, checked) {
       labBuilder.furthest = LB_STEP.product;
     }
   }
-  lbProductsChanged();
+  // Choosing one more product leaves the topics picked in the search as they are; taking a product away starts the topic choices over.
+  lbProductsChanged({ keepPicks: checked && typeof lbSearchHasChosen === "function" && lbSearchHasChosen() });
 }
 
 /**

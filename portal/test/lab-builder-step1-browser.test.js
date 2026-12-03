@@ -389,6 +389,32 @@ test("the search waits for typing to pause, drops stale answers, and works from 
   }
 });
 
+test("choosing another product keeps the topics chosen in the search; taking a product away starts the topic choices over", async (t) => {
+  const opened = await openStep(t);
+  if (!opened) return;
+  const { context, page, errors } = opened;
+  try {
+    const feature = await aReviewedTopic(2);
+    await page.fill("#lb-tsearch-input", feature.name);
+    await waitForLive(page);
+    await page.locator(`[data-ts-use="${feature.id}"]`).click();
+    await page.waitForFunction(() => document.getElementById("lb-tsearch-chosen").textContent.includes("Topics you chose (1)"));
+
+    await page.locator('#lb-product-options label:has-text("Microsoft Foundry")').first().click();
+    await page.waitForFunction(() => document.getElementById("lb-product-count").textContent.trim() === "2 products selected.");
+    assert.deepEqual(await page.evaluate(() => [...labBuilder.picked]), [feature.id], "the topic is still chosen");
+    assert.match(await page.textContent("#lb-tsearch-chosen"), /Topics you chose \(1\)/);
+
+    await page.locator('#lb-product-options label:has-text("Microsoft Foundry")').first().click();
+    await page.waitForFunction(() => document.getElementById("lb-product-count").textContent.trim() === "1 product selected.");
+    assert.equal(await page.evaluate(() => labBuilder.picked), null, "taking a product away starts the topic choices over, as before");
+    assert.equal(await page.locator("#lb-tsearch-chosen").innerHTML(), "", "and the list of topics chosen here is empty");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test("a draft saved with a search-chosen topic resumes with the topic still chosen", async (t) => {
   const opened = await openStep(t);
   if (!opened) return;

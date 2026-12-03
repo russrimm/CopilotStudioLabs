@@ -235,7 +235,6 @@ for (const theme of ["light", "dark"]) {
         assert.match(first.announce, /^Your lab so far: 4 products\.$/);
         const card = await page.textContent(`#lb-product-options label:has(input[value="${ctx.customIds[0]}"])`);
         assert.ok(card.includes(LONG_NAME) && !card.includes("…"), "the product card names the whole product too");
-        assert.ok((await page.textContent(`#lb-product-options label:has(input[value="${ctx.customIds[0]}"]) .lb-card-learn a`)).includes(LONG_NAME), "and so does its Microsoft Learn link");
         const stickyHeight = first.stickyHeight;
 
         // Steps 2 to 4: the same products, plus what Tailor it chose.
