@@ -11,7 +11,7 @@ import path from "node:path";
 import { createKeyedMutex } from "../concurrency/keyed-mutex.js";
 import { visitorKey } from "../concurrency/visitor.js";
 import { connect, fetchDocPage, searchDocs } from "./learn-mcp.js";
-import { getBuiltInProducts, getProducts, setCustomProducts } from "./products.js";
+import { ADDED_GROUP, getBuiltInProducts, getProductGroups, getProducts, setCustomProducts } from "./products.js";
 import { candidateRoots, createNamer, describeAddedProduct, groupSearchResults, nonDocumentationKind } from "./product-scopes.js";
 import { cleanText, normalizeLearnUrl } from "./topic-sanitize.js";
 import { parsePage } from "./topic-discovery.js";
@@ -32,18 +32,29 @@ function changeSaved(file, change) {
   });
 }
 
-/** The reviewed picklist, with every address re-normalized so a bad entry can never reach the wizard. */
+/** The reviewed picklist, with every address re-normalized so a bad entry can never reach the wizard. An entry whose group is not a known one goes to the "added" group. */
 export function readPicklist() {
   try {
     const parsed = JSON.parse(fs.readFileSync(PICKLIST_PATH, "utf8"));
+    const groups = new Set(getProductGroups().map((group) => group.id));
     return sortPicklist(
       (parsed.products || [])
-        .map((entry) => ({ name: cleanText(String(entry?.name || ""), 80), root: normalizeLearnUrl(String(entry?.root || "")) }))
+        .map((entry) => ({
+          name: cleanText(String(entry?.name || ""), 80),
+          root: normalizeLearnUrl(String(entry?.root || "")),
+          group: groups.has(entry?.group) ? entry.group : ADDED_GROUP,
+        }))
         .filter((entry) => entry.name && entry.root),
     );
   } catch {
     return [];
   }
+}
+
+/** The group a product's card sits under: a reviewed product's own, a product added from the picklist takes its entry's, and any other added product is in "added". */
+export function groupForProduct(product, picklist = readPicklist()) {
+  if (!product.custom) return product.group || ADDED_GROUP;
+  return picklist.find((entry) => entry.root === product.learnHubUrl)?.group || ADDED_GROUP;
 }
 
 /** Entries A to Z by display name; this is the one place the picklist is ordered, so the route and the dropdown agree (the dropdown's option values are places in this list). */
@@ -107,7 +118,7 @@ export function registerProductRoutes(app, { getService, createRateLimiter, posi
   };
   const filePath = () => getService().config?.userProductsPath || userProductsPath();
   const saved = () => readUserProducts(filePath());
-  const describe = (product) => ({ id: product.id, name: product.name, shortName: product.shortName, summary: product.summary, learnHubUrl: product.learnHubUrl, custom: Boolean(product.custom) });
+  const describe = (product) => ({ id: product.id, name: product.name, shortName: product.shortName, summary: product.summary, learnHubUrl: product.learnHubUrl, custom: Boolean(product.custom), group: groupForProduct(product) });
 
   /** GET /api/lab-builder/products/picklist: reviewed documentation hubs to add, and the products already added. */
   app.get("/api/lab-builder/products/picklist", (_req, res) => {
@@ -116,10 +127,16 @@ export function registerProductRoutes(app, { getService, createRateLimiter, posi
     const items = readPicklist().map((entry) => {
       const mine = added.find((product) => product.learnHubUrl === entry.root);
       const overlap = mine ? null : overlappingProduct(entry.root, getBuiltInProducts());
-      return { ...entry, addedId: mine?.id ?? null, coveredBy: overlap ? overlap.name : null };
+      return { ...entry, addedId: mine?.id ?? null, coveredBy: overlap ? overlap.name : null, coveredById: overlap ? overlap.id : null };
     });
     const details = addedProductDetails(added);
-    res.json({ products: items, added: added.map((product) => ({ ...describe(product), ...details.get(product.id) })), limit: MAX_USER_PRODUCTS, known: all.length });
+    res.json({
+      products: items,
+      groups: getProductGroups(),
+      added: added.map((product) => ({ ...describe(product), ...details.get(product.id) })),
+      limit: MAX_USER_PRODUCTS,
+      known: all.length,
+    });
   });
 
   /**

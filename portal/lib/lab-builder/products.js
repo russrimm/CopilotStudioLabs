@@ -29,18 +29,31 @@ const SLUG = /^[a-z][a-z0-9-]*$/;
 // Emoji are not allowed in product labels: the wizard shows text badges, so meaning never rests on a glyph.
 const EMOJI = /\p{Extended_Pictographic}/u;
 
+/** The group of a product a person added that is not on the reviewed picklist; the first wizard step lists these last. */
+export const ADDED_GROUP = "added";
+
 let cached = null;
+let cachedGroups = null;
 let combined = null;
 let customLoaded = null;
 let customOverride;
 
+function readProductsFile() {
+  const raw = JSON.parse(fs.readFileSync(PRODUCTS_PATH, "utf8"));
+  cached = [...(raw.products || [])].sort((a, b) => a.order - b.order);
+  cachedGroups = [...(raw.groups || [])].sort((a, b) => a.order - b.order).map(({ id, name }) => ({ id, name }));
+}
+
 /** The products in products.json: the ones this repository reviewed and curated. */
 export function getBuiltInProducts() {
-  if (!cached) {
-    const raw = JSON.parse(fs.readFileSync(PRODUCTS_PATH, "utf8"));
-    cached = [...(raw.products || [])].sort((a, b) => a.order - b.order);
-  }
+  if (!cached) readProductsFile();
   return cached;
+}
+
+/** The headings the first wizard step groups its product cards under, in order: `[{ id, name }]`. The last one, "added", is for products a person added. */
+export function getProductGroups() {
+  if (!cachedGroups) readProductsFile();
+  return cachedGroups;
 }
 
 function customProducts() {
@@ -136,13 +149,15 @@ function httpsLearn(value) {
  * Problems with the product definitions and with every feature's product, as
  * human-readable strings.
  *
- * @param {{products: object[], features: object[], harnesses?: object[]}} input
+ * @param {{products: object[], features: object[], harnesses?: object[], groups?: {id: string}[]}} input
+ *   `groups`, when given, is the list of group ids each product's `group` must come from
  */
-export function validateProducts({ products, features, harnesses = [] }) {
+export function validateProducts({ products, features, harnesses = [], groups = null }) {
   const problems = [];
   const ids = new Set();
   const byId = new Map(products.map((p) => [p.id, p]));
   const harnessIds = new Set(harnesses.map((h) => h.id));
+  const groupIds = groups ? new Set(groups.map((g) => g.id)) : null;
 
   if (!products.length) problems.push("products: at least one product is required");
   products.forEach((p, position) => {
@@ -159,6 +174,7 @@ export function validateProducts({ products, features, harnesses = [] }) {
       else if (EMOJI.test(p[field])) problems.push(`${label}: ${field} must be plain text without emoji`);
     }
     if (!Number.isFinite(p.order)) problems.push(`${label}: needs a numeric order`);
+    if (groupIds && (!groupIds.has(p.group) || p.group === ADDED_GROUP)) problems.push(`${label}: group must be one of the listed groups other than "${ADDED_GROUP}"`);
     if (!httpsLearn(p.learnHubUrl)) problems.push(`${label}: learnHubUrl must be an https URL on ${LEARN_HOST}`);
     if (!Array.isArray(p.learnRoots) || !p.learnRoots.length || !p.learnRoots.every(httpsLearn)) {
       problems.push(`${label}: learnRoots must list at least one https URL on ${LEARN_HOST}`);

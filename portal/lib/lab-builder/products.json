@@ -1,12 +1,22 @@
 {
-  "$comment": "The products (solution areas) the Dynamic Microsoft Training and Lab Generator can build labs for. A product sits above the harness: a harness only exists for a product with hasHarnesses true (today, Copilot Studio). Every catalog feature belongs to exactly one product (a feature with no product field is a copilot-studio feature) and every concept lists the products it applies to. Labels are plain text. learnHubUrl and learnRoots are the Microsoft Learn locations the product's topic discovery starts from and is limited to; every URL must be https on learn.microsoft.com. levels lists the learner levels the product has curated topics for; the wizard says so instead of showing an empty list. labPrerequisites and licenseNote are quoted into generated labs, so state only what Microsoft Learn states and mark the rest 'Not confirmed in Microsoft Learn.' To add a product, see docs/lab-builder.md ('Adding a product').",
+  "$comment": "The products (solution areas) the Dynamic Microsoft Training and Lab Generator can build labs for. A product sits above the harness: a harness only exists for a product with hasHarnesses true (today, Copilot Studio). Every catalog feature belongs to exactly one product (a feature with no product field is a copilot-studio feature) and every concept lists the products it applies to. Labels are plain text. learnHubUrl and learnRoots are the Microsoft Learn locations the product's topic discovery starts from and is limited to; every URL must be https on learn.microsoft.com. levels lists the learner levels the product has curated topics for; the wizard says so instead of showing an empty list. labPrerequisites and licenseNote are quoted into generated labs, so state only what Microsoft Learn states and mark the rest 'Not confirmed in Microsoft Learn.' Every product has a group (an id in groups): the heading its card sits under on the first wizard step. The group 'added' is reserved for products a person adds that are not in product-picklist.json. To add a product, see docs/lab-builder.md ('Adding a product').",
   "version": 1,
+  "groups": [
+    { "id": "agents-copilot", "name": "Agents and Copilot", "order": 10 },
+    { "id": "power-platform", "name": "Power Platform", "order": 20 },
+    { "id": "m365-sharepoint", "name": "Microsoft 365 and SharePoint", "order": 30 },
+    { "id": "azure-ai-foundry", "name": "Azure AI and Foundry", "order": 40 },
+    { "id": "dynamics-365", "name": "Dynamics 365", "order": 50 },
+    { "id": "data-security", "name": "Data and security", "order": 60 },
+    { "id": "added", "name": "Other products you added", "order": 900 }
+  ],
   "products": [
     {
       "id": "copilot-studio",
       "name": "Microsoft Copilot Studio",
       "shortName": "Copilot Studio",
       "order": 10,
+      "group": "agents-copilot",
       "summary": "Build, test, and publish agents with the Standard harness, the Microsoft Copilot harness, or the Customer Conversation harness.",
       "learnHubUrl": "https://learn.microsoft.com/microsoft-copilot-studio/",
       "learnRoots": ["https://learn.microsoft.com/microsoft-copilot-studio/"],
@@ -23,6 +33,7 @@
       "name": "Agent Builder and declarative agents for Microsoft 365 Copilot",
       "shortName": "Declarative agents",
       "order": 20,
+      "group": "agents-copilot",
       "summary": "Build declarative agents for Microsoft 365 Copilot, either with Agent Builder in Microsoft 365 Copilot or with Microsoft 365 Agents Toolkit (an evolution of Teams Toolkit).",
       "learnHubUrl": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-declarative-agent",
       "learnRoots": [
@@ -46,6 +57,7 @@
       "name": "SharePoint AI features",
       "shortName": "SharePoint AI",
       "order": 30,
+      "group": "m365-sharepoint",
       "summary": "Copilot in SharePoint, agents grounded in SharePoint content, document processing such as autofill columns, and SharePoint Advanced Management controls for Copilot readiness.",
       "learnHubUrl": "https://learn.microsoft.com/sharepoint/copilot-in-sharepoint-get-started",
       "learnRoots": [
@@ -69,6 +81,7 @@
       "name": "Microsoft Foundry",
       "shortName": "Foundry",
       "order": 40,
+      "group": "azure-ai-foundry",
       "summary": "Microsoft Foundry (formerly Azure AI Foundry and Azure AI Studio) is a platform for building agents and working with models. It has Foundry projects (new portal) and hub-based projects (classic portal).",
       "learnHubUrl": "https://learn.microsoft.com/azure/foundry/what-is-foundry",
       "learnRoots": [
@@ -90,6 +103,7 @@
       "name": "Microsoft 365 Copilot hub and Copilot controls",
       "shortName": "Copilot hub",
       "order": 50,
+      "group": "agents-copilot",
       "summary": "The Copilot and Agents areas of the Microsoft 365 admin center, where admins assign Microsoft Copilot licenses, manage agents, apply data security and governance controls, and review adoption reports. Microsoft Learn groups this guidance under Copilot controls.",
       "learnHubUrl": "https://learn.microsoft.com/copilot/implement/copilot-controls-overview",
       "learnRoots": [
@@ -114,6 +128,7 @@
       "name": "Power Platform AI hub (AI Builder)",
       "shortName": "AI Builder and AI hub",
       "order": 60,
+      "group": "power-platform",
       "summary": "AI Builder creates and uses prebuilt and custom AI models and prompts in Power Apps and Power Automate. Makers reach it through the AI hub item in the left navigation of both portals.",
       "learnHubUrl": "https://learn.microsoft.com/ai-builder/overview",
       "learnRoots": [
