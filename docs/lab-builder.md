@@ -5573,6 +5573,11 @@ the Saved drafts panel and its dialogs, focus and announcements, autosave and th
 Built. `portal/test/lab-builder-drafts-browser.test.js` configures a lab in headless Chromium against a throwaway server (no language
 model, no Microsoft Learn), saves, reloads, resumes, checks every choice, and builds (it skips itself when Playwright or Chromium is
 missing; set `DRAFTS_DEMO_DIR` to also save screenshots of each moment).
+`portal/test/lab-builder-step1-browser.test.js` uses Step 1 the way a person does, against a throwaway portal whose Microsoft Learn is the
+scripted `portal/test/fixtures/fake-learn-server.mjs` (the portal is started with `LEARN_MCP_URL` pointing at it, so nothing leaves the
+computer): a card for every product under its group, the filter, choosing a picklist card, the search with the portal's list and a live
+search, choosing a result and seeing it checked in Topics, Microsoft Learn unreachable, typing and the keyboard, and a draft saved with a
+search-chosen topic resuming. `portal/test/lab-builder-addprod-layout-browser.test.js` keeps Step 1 inside the page from 1440 to 360 wide.
 `portal/test/lab-builder-containers-browser.test.js` keeps the Build a Lab tab to one frame: it counts the visible boxes in every
 step and state in headless Chromium (light and dark, 1440 and 360 wide) and checks that the status area shows one message at a time
 (it skips itself when Playwright or Chromium is missing). `portal/test/lab-builder-review-step-browser.test.js` keeps Review and
