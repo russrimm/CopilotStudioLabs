@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-20T05:54:35.229Z",
+  "generatedAt": "2026-12-07T06:37:32.288Z",
   "source": "microsoft-learn-mcp",
   "product": "m365-copilot-agent-builder",
   "catalogVersion": 1,
@@ -28,7 +28,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "d22c0afe756d263b"
     },
@@ -38,8 +38,7 @@
       "product": "m365-copilot-agent-builder",
       "summary": "Build and manage plugins for Microsoft 365 Copilot, from planning through publishing and retirement.",
       "urls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agents-are-apps"
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility"
       ],
       "harnesses": [],
       "conceptId": "integrations",
@@ -48,18 +47,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "be3e2485417d0d1f",
-      "subtopics": [
-        {
-          "id": "learn-microsoft-365-copilot-extensibility-agents-are-apps",
-          "title": "What is a Microsoft 365 Copilot plugin?",
-          "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agents-are-apps",
-          "summary": "A plugin is an installable package that adds new capabilities to Microsoft 365 Copilot and other Microsoft AI experiences. It brings together the skills, tools, and optional agents needed for a job in one unit that people can find, install, share, and manage.",
-          "level": 200
-        }
-      ]
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "49300e1bd413bada"
     },
     {
       "id": "learn-microsoft-365-copilot-extensibility-agent-builder",
@@ -83,7 +73,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "bb6ded986043095f"
     },
@@ -104,9 +94,38 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "9d5807b4e757340a"
+    },
+    {
+      "id": "learn-microsoft-365-copilot-extensibility-agents-are-apps",
+      "title": "Ways to extend Microsoft 365 Copilot",
+      "product": "m365-copilot-agent-builder",
+      "summary": "Choose the path that matches where people will use your solution. This article compares the two paths so you can select the right starting point before Prepare .",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agents-are-apps",
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "cecf9d9c2d9f7ad9",
+      "subtopics": [
+        {
+          "id": "learn-microsoft-365-copilot-extensibility-overview",
+          "title": "Ways to extend Microsoft 365 Copilot",
+          "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview",
+          "summary": "Choose the path that matches where people will use your solution. This article compares the two paths so you can select the right starting point before Prepare .",
+          "level": 100
+        }
+      ]
     },
     {
       "id": "learn-microsoft-365-copilot-extensibility-agents-overview",
@@ -123,7 +142,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "ee8fe9840f0ecb58"
     },
@@ -142,7 +161,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "260bc51a728e935f"
     },
@@ -161,7 +180,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "547465316abdf0a7"
     },
@@ -180,7 +199,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "12afa6c1ef507467"
     },
@@ -199,9 +218,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "24f410875fcf070e"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "b5c2d6edb1b7c80c"
     },
     {
       "id": "learn-microsoft-365-copilot-extensibility-api-ai-services-search-overview",
@@ -218,7 +237,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "27a34962ab1afe35"
     },
@@ -237,9 +256,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "7794e08f2cfd5cca"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "501ab6bfdbff4497"
     },
     {
       "id": "learn-microsoft-365-copilot-extensibility-build-declarative-agents",
@@ -259,7 +278,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "ca7268621c744194"
     },
@@ -281,7 +300,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f65c2306944d410c"
     },
@@ -302,7 +321,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "73e9bef2bd380e64"
     },
@@ -321,7 +340,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "01a4a9e2c0a1098d"
     },
@@ -340,7 +359,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "7b5c0d16f4ed68e9"
     },
@@ -359,7 +378,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "9794d88429ccbab6"
     },
@@ -378,7 +397,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "2734e573c368920f"
     },
@@ -397,7 +416,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "03342d6146d42e72"
     },
@@ -416,7 +435,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "fd521d2a70e21695"
     },
@@ -435,7 +454,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "255f2925fcadb801"
     },
@@ -454,7 +473,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "e15a89c59fd24cde"
     },
@@ -473,7 +492,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "cb470bd59e0fb1f0"
     },
@@ -492,7 +511,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "766a7c66d9b7dea9"
     },
@@ -511,7 +530,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "afe30b9691de457f"
     },
@@ -530,7 +549,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "73dae455d28b37c6"
     },
@@ -549,7 +568,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "7b2c356fa8df81eb"
     },
@@ -568,7 +587,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "c59a8945157c4e30"
     },
@@ -587,7 +606,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "d01428b854608b9b"
     },
@@ -606,7 +625,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "a2bf7aebe18c01d0"
     },
@@ -628,9 +647,9 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ff882803dbb5b007"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "9fce2665ce10167a"
     },
     {
       "id": "learn-microsoft-365-copilot-extensibility-declarative-agent-skills",
@@ -649,7 +668,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "179b34a001067f7e"
     },
@@ -668,7 +687,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "03ea54bd299a1437"
     },
@@ -687,7 +706,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "fc1270069c125959"
     },
@@ -706,7 +725,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "c561b2fe992b7ab9"
     },
@@ -725,28 +744,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "d0843a997bc7826d"
-    },
-    {
-      "id": "learn-microsoft-365-copilot-extensibility-overview",
-      "title": "Ways to extend Microsoft 365 Copilot",
-      "product": "m365-copilot-agent-builder",
-      "summary": "Choose the path that matches where people will use your solution. This article compares the two paths so you can select the right starting point before Prepare .",
-      "urls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview"
-      ],
-      "harnesses": [],
-      "conceptId": "integrations",
-      "availability": null,
-      "status": "new",
-      "featureIds": [],
-      "level": 100,
-      "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "1bfbcc0c9ff17750"
     },
     {
       "id": "learn-microsoft-365-copilot-extensibility-overview-custom-engine-agent",
@@ -763,7 +763,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "ecba0322e0462eb2"
     },
@@ -785,7 +785,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "ae1bd923ebdc85e1"
     },
@@ -807,7 +807,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "3661f33263e5bfc2"
     },
@@ -826,7 +826,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "b27c7840fbf7ef02"
     },
@@ -845,7 +845,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "8eb4420e2c3eb2da"
     },
@@ -864,9 +864,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "9636f365c0e43227"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "a1c7c9dae3898338"
     },
     {
       "id": "learn-microsoft-365-copilot-extensibility-plugin-manifest-2-4",
@@ -883,9 +883,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "7132c3f99f91e64a"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "9812e1cc942c38c3"
     },
     {
       "id": "learn-microsoft-365-copilot-extensibility-prerequisites",
@@ -909,7 +909,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "15d986ba14f3821f"
     },
@@ -928,7 +928,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "432578f3c7f7be2c"
     },
@@ -947,7 +947,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "415dd841ad7b61e0"
     },
@@ -966,7 +966,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "d5fafd73dea331fe"
     },
@@ -974,22 +974,22 @@
       "id": "learn-microsoftteams-platform-toolkit-overview-agents-toolkit",
       "title": "Microsoft 365 Agents Toolkit",
       "product": "m365-copilot-agent-builder",
-      "summary": "Microsoft 365 Agents Toolkit is a suite of tools for building enterprise-ready agents and apps that work across Microsoft 365 Copilot, Teams, Office, web, and other third-party messaging channels.",
+      "summary": "Microsoft 365 Agents Toolkit is deprecated for Teams agent and app development, and TeamsFx SDK is fully deprecated for all scenarios.",
       "urls": [
         "https://learn.microsoft.com/microsoftteams/platform/toolkit/overview-agents-toolkit"
       ],
       "harnesses": [],
       "conceptId": "create-agent",
-      "availability": null,
+      "availability": "retired",
       "status": "covered",
       "featureIds": [
         "dca-toolkit-typespec-agent"
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ed453663dd598406"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "042e7d050d5d0376"
     }
   ],
   "catalog": [
@@ -1023,9 +1023,9 @@
     },
     {
       "featureId": "dca-agent-builder-knowledge",
-      "status": "current",
-      "contentHash": "e096a97cbb3085e2",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "21184980dd69feae",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
@@ -1058,9 +1058,9 @@
     },
     {
       "featureId": "dca-agent-builder-troubleshooting",
-      "status": "current",
-      "contentHash": "648f7ac01800e3b8",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "34afa6873d8e4a03",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
@@ -1107,9 +1107,9 @@
     },
     {
       "featureId": "dca-toolkit-knowledge-capabilities",
-      "status": "current",
-      "contentHash": "9b131ea1d2db7f34",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "9a389a3e597bb9b9",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
@@ -1121,9 +1121,9 @@
     },
     {
       "featureId": "dca-toolkit-typespec-agent",
-      "status": "current",
-      "contentHash": "95ddf00b226d1ce1",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "19c5ab9126b39385",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
@@ -1136,22 +1136,22 @@
   ],
   "pageHashes": {
     "https://learn.microsoft.com/microsoft-365/admin/manage/agent-registry": "d22c0afe756d263b",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility": "3b60b43202fae2f5",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility": "49300e1bd413bada",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder": "bb6ded986043095f",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge": "29d0991b3fd9df52",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge": "c3b0a6a806ca7344",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-skills": "9d5807b4e757340a",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents": "7a41fb6ffd189d74",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents": "7d72f4ca4ad4eea9",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-submit-to-org-catalog": "0ab7fcd86433ca5a",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-templates-overview": "330708a15d87e48b",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agents-are-apps": "e5351a33c3e0c49b",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agents-are-apps": "11388b7a5b42113f",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agents-overview": "ee8fe9840f0ecb58",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/api/ai-services/chat/overview": "260bc51a728e935f",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/api/ai-services/meeting-insights/callaiinsight-get": "12afa6c1ef507467",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/api/ai-services/meeting-insights/onlinemeeting-list-aiinsights": "547465316abdf0a7",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/api/ai-services/retrieval/overview": "24f410875fcf070e",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/api/ai-services/retrieval/overview": "b5c2d6edb1b7c80c",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/api/ai-services/search/overview": "27a34962ab1afe35",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/apps-agents-overview": "7794e08f2cfd5cca",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/apps-agents-overview": "501ab6bfdbff4497",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-api-plugins-typespec": "b917d04d1dc9ca98",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents": "ca7268621c744194",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-add-capabilities": "130a164b9b175627",
@@ -1178,21 +1178,21 @@
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-manifest-1.3": "c59a8945157c4e30",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-manifest-1.4": "d01428b854608b9b",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-manifest-1.5": "a2bf7aebe18c01d0",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-manifest-1.9": "ff882803dbb5b007",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-manifest-1.9": "9fce2665ce10167a",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-skills": "179b34a001067f7e",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/instructions-api-plugins": "03ea54bd299a1437",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/integrate-test-plugin-components": "fc1270069c125959",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/knowledge-sources": "c561b2fe992b7ab9",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/optimize-content-retrieval": "d0843a997bc7826d",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview": "1bfbcc0c9ff17750",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview": "11388b7a5b42113f",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-custom-engine-agent": "ecba0322e0462eb2",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-declarative-agent": "ae1bd923ebdc85e1",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-plugins": "3661f33263e5bfc2",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/plugin-authentication": "e04e8f712736b702",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/plugin-ci-cd": "b27c7840fbf7ef02",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/plugin-confirmation-prompts": "8eb4420e2c3eb2da",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/plugin-manifest-2.2": "9636f365c0e43227",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/plugin-manifest-2.4": "7132c3f99f91e64a",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/plugin-manifest-2.2": "a1c7c9dae3898338",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/plugin-manifest-2.4": "9812e1cc942c38c3",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites": "15d986ba14f3821f",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/rai-validation": "8047782198748aed",
     "https://learn.microsoft.com/microsoft-365/copilot/extensibility/samples": "432578f3c7f7be2c",
@@ -1203,8 +1203,8 @@
     "https://learn.microsoft.com/microsoft-agent-365/admin/agent-registry-overview": "d22c0afe756d263b",
     "https://learn.microsoft.com/microsoft-agent-365/admin/agent-settings": "6e35325a8f073c97",
     "https://learn.microsoft.com/microsoftteams/platform/toolkit": "ceb089a2ae7c6811",
-    "https://learn.microsoft.com/microsoftteams/platform/toolkit/overview-agents-toolkit": "ed453663dd598406"
+    "https://learn.microsoft.com/microsoftteams/platform/toolkit/overview-agents-toolkit": "042e7d050d5d0376"
   },
-  "listHash": "c1fc43e2fbdab5a7",
+  "listHash": "438bf9705ae1126d",
   "endpoint": "https://learn.microsoft.com/api/mcp"
 }

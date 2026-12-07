@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-20T05:55:20.130Z",
+  "generatedAt": "2026-12-07T06:38:29.542Z",
   "source": "microsoft-learn-mcp",
   "product": "ai-foundry",
   "catalogVersion": 1,
@@ -28,7 +28,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "693f2bb25e0ed46a"
     },
@@ -47,9 +47,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "7ac1202de336dc0a"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "fa442d46836cbc60"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-agent-identity",
@@ -66,7 +66,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "7e928de276e2985c"
     },
@@ -85,7 +85,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "b677f717602ecf6e"
     },
@@ -104,9 +104,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "121a0596bdc0d2a5"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "642fa3143bb183f0"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-agents-networking-deep-dive",
@@ -123,9 +123,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "b1f0a32b732c9dd3"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "9f8653ba244de410"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-azure-yaml-reference",
@@ -142,9 +142,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "6badd870e61d2992"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "68309662d95c4cc1"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-cli-agent-development",
@@ -161,9 +161,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "d7b61c592a99b041"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "13e3fd95f74a8d76"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-development-lifecycle",
@@ -180,9 +180,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ce8d1b9368d2bbb3"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "cb419c57a875c51d"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-foundry-canvas",
@@ -200,7 +200,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "223b1b61bb3afb5c",
       "subtopics": [
@@ -228,7 +228,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "393c719c6ffff35f"
     },
@@ -247,9 +247,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "f3b8217c8594e14e"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "ba71e8e0af1fbd2a"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-hosted-agent-permissions",
@@ -266,9 +266,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ef3c1b8b19398340"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "5a50156e74ee0579"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-hosted-agents",
@@ -285,9 +285,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ae2bb39c5dc4f3ee"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "3f78c20deb736d20"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-identity-access-overview",
@@ -304,7 +304,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "0d4dc2733612ba6b"
     },
@@ -323,9 +323,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "742bb85e1d9a618b"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "662ee07a7efc80db"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-long-running-agent-resilience",
@@ -342,9 +342,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "23621f6a638752e9"
+    },
+    {
+      "id": "learn-azure-foundry-agents-concepts-native-activity-adapter",
+      "title": "Native Activity protocol overview for Microsoft Foundry",
+      "product": "ai-foundry",
+      "summary": "With the native Activity adapter, your Microsoft Foundry hosted agent handles messages and events from Teams and other supported channels directly. Use it to build custom interactions, such as responding to a card action or welcoming someone who joins a conversation.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/agents/concepts/native-activity-adapter"
+      ],
+      "harnesses": [],
+      "conceptId": "create-agent",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
+      "changedAt": null,
+      "contentHash": "2da7c9800074b392"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-prompt-agents",
@@ -361,7 +380,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "895b7c95f3133483"
     },
@@ -380,9 +399,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ffb7768a7b70b3cd"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "076c56d79f0979e7"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-runtime-components",
@@ -399,9 +418,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "64ceaee19887c314"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "cd090179981c9039"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-tool-catalog",
@@ -418,9 +437,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "60279f8f86be8600"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "13bd4fd923745bc1"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-toolbox-overview",
@@ -441,9 +460,9 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "60279f8f86be8600"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "13bd4fd923745bc1"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-user-delegation",
@@ -460,9 +479,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "f274f0eb700650ca"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "97fd6ed2082d7e6c"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-vector-stores",
@@ -479,9 +498,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "12f7adc3ddfe2a12"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "ba186131edd70fa7"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-voice-agent-best-practice",
@@ -498,7 +517,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "d87df8545b181629"
     },
@@ -517,9 +536,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "050fec7a4e389d5b"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "26796580705053e9"
     },
     {
       "id": "learn-azure-foundry-agents-concepts-voice-agent-pricing",
@@ -536,7 +555,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "c08798a29750819e"
     },
@@ -555,7 +574,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "06aff5885e2ad78b"
     },
@@ -574,7 +593,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "0c2b18c7e5c4a465"
     },
@@ -593,7 +612,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "54bf27f612ece649"
     },
@@ -612,7 +631,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "4519d6393986f305"
     },
@@ -631,9 +650,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "b6ed29dd4456fc2a"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "f2c6e36c0016ca0c"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-agent-applications",
@@ -650,7 +669,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "0709e6c9140098a3"
     },
@@ -669,9 +688,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "db384dc3900234ba"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "25787f4f3f74deb9"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-agent-inspector",
@@ -688,7 +707,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "371237c06c1e2b0f"
     },
@@ -707,9 +726,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "5087828314cfd469"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "c3c51f4b005d5330"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-build-voice-agent",
@@ -726,9 +745,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "c48fd618dd7891af"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "30626e4057867173"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-cli-project-context",
@@ -745,7 +764,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "1ab95b7f80422ad5"
     },
@@ -764,9 +783,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "636664a2f06f74a5"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "fab0e2ec45a6feb2"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-configure-voice-agent",
@@ -783,9 +802,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "66c6e7e89f923c60"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "d795b4f431f371f0"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-connected-models",
@@ -802,7 +821,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "e5b01d536d9ab5a4"
     },
@@ -821,9 +840,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f9a977d8b93e4846"
+    },
+    {
+      "id": "learn-azure-foundry-agents-how-to-deploy-gpt-live-agent",
+      "title": "Deploy a GPT Live voice agent with the Azure Developer CLI",
+      "product": "ai-foundry",
+      "summary": "Deploy a GPT Live voice agent in Microsoft Foundry by using a complete azure.yaml template and the Azure Developer CLI ( azd ). The GPT Live Responses-delegation sample creates a spoken English tutor that delegates grammar questions to a Responses-model deployment.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/agents/how-to/deploy-gpt-live-agent"
+      ],
+      "harnesses": [],
+      "conceptId": "publish",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
+      "changedAt": null,
+      "contentHash": "742df3541f3005a0"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-deploy-hosted-agent",
@@ -840,9 +878,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "41414df9d6a4c1ee"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "e4a21bbb7fe34adf"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-deploy-hosted-agent-code",
@@ -859,9 +897,28 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "8bfaa5c215b41951"
+    },
+    {
+      "id": "learn-azure-foundry-agents-how-to-deploy-hosted-voice-agent-cli",
+      "title": "Deploy a hosted voice agent with the Azure Developer CLI",
+      "product": "ai-foundry",
+      "summary": "Deploy a hosted voice agent in Microsoft Foundry by using the Azure Developer CLI ( azd ). This walkthrough uses the Voice Live Bridge basic Python sample.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/agents/how-to/deploy-hosted-voice-agent-cli"
+      ],
+      "harnesses": [],
+      "conceptId": "publish",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
-      "contentHash": "df91aa93e0d5e172"
+      "contentHash": "61b2459b9352f0cb"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-enable-agent-to-agent-endpoint",
@@ -878,9 +935,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "a5b3f751ddbe92ba"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "46c6def89982f62b"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-foundry-iq-connect",
@@ -897,9 +954,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "9f70596692edd0a6"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "6a73b15fdd971999"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-govern-hosted-agent-egress-azure-policy",
@@ -916,9 +973,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "e9b279617c2843df"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "154370ea20845f2f"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-init-agent-project",
@@ -935,9 +992,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "c94c12f5d4fa48e4"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "ca822f800df14f2e"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-install-cli-foundry-extensions",
@@ -954,9 +1011,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "44b8577bba91e665"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "7f23062e29e05704"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-invoke-hosted-agent",
@@ -973,7 +1030,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "cb138b3832038a47"
     },
@@ -992,9 +1049,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "bc10397e36f4f75d"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "42ce846b91aafc61"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-manage-hosted-agent-compute",
@@ -1011,9 +1068,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "922cf2c6adc9ea36"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "1b349057727abe87"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-manage-hosted-sessions",
@@ -1030,9 +1087,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "bc1b244e2bd88ee7"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "e4541db118915826"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-manage-task-state",
@@ -1049,9 +1106,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "d2eb15d67cc227d6"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "92b242d402df81a9"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-migrate",
@@ -1068,7 +1125,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "82d8f9b078447456"
     },
@@ -1087,7 +1144,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "02f4c7a7585c0b81"
     },
@@ -1106,7 +1163,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "73fe70a0c7d47e9f"
     },
@@ -1125,7 +1182,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "45c14ea5c18ce958"
     },
@@ -1144,7 +1201,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "dbacd7e3bea24634"
     },
@@ -1167,9 +1224,9 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "03388811a57a361f"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "7beb71d12362cca1"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-publish-copilot-virtual-network",
@@ -1186,9 +1243,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "aeeab7b625d568d3"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "6a228ac52a9337a5"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-register-external-agent",
@@ -1205,7 +1262,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "c747edb30be1118d"
     },
@@ -1213,7 +1270,7 @@
       "id": "learn-azure-foundry-agents-how-to-run-hosted-agent-locally",
       "title": "Run a hosted agent locally with the Azure Developer CLI",
       "product": "ai-foundry",
-      "summary": "Use azd ai agent run to start your Microsoft Foundry hosted agent on your local machine and azd ai agent invoke --local to test it without deploying to Azure. You also learn how to set ports, choose an agent in a multi-agent project, override startup commands, and pass local runtime secrets.",
+      "summary": "Use azd ai agent run to start your Microsoft Foundry hosted agent locally without deploying to Azure. Test Responses and Invocations with azd ai agent invoke --local , or use the Microsoft 365 Agents Playground for native Activity.",
       "urls": [
         "https://learn.microsoft.com/azure/foundry/agents/how-to/run-hosted-agent-locally"
       ],
@@ -1224,9 +1281,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "48eef1be21b1a791"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "7b2e8d8432af1da0"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-agent-to-agent",
@@ -1243,9 +1300,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "48872a9f12cc1088"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "77d4fa817e3bee61"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-ai-search",
@@ -1264,9 +1321,9 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "d254a87bbbe85728"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "c8b3c2181e897031"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-azure-ai-speech",
@@ -1283,7 +1340,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "5e54e7de23681dea"
     },
@@ -1302,7 +1359,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "4168bc8fc462b4b7"
     },
@@ -1321,9 +1378,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "2d9dd122a58bc375"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "0cc703907ffc78e9"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-code-interpreter",
@@ -1340,9 +1397,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "06cfd8853c2b32a8"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "0137d4ab0835bf99"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-computer-use",
@@ -1359,9 +1416,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "8ff7125d401f1c9f"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "cd622e31df98cad9"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-connectors",
@@ -1378,9 +1435,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "dc9a924b57ea11e6"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "6592709bff46e82a"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-fabric-iq",
@@ -1397,9 +1454,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "f15cfa8b27d3ec70"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "d741297fe2b021dc"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-file-search",
@@ -1418,9 +1475,9 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "c149200fda4890bb"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "f8fd3ce9a14cd9d5"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-function-calling",
@@ -1437,9 +1494,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "a8e7c21e9edaeed4"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "d22e6107b5664c08"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-governance",
@@ -1456,7 +1513,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "4957ca0b2447b88d"
     },
@@ -1475,9 +1532,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "927e0c59d8d7d950"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "2fec310c896c6d52"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-model-context-protocol",
@@ -1494,9 +1551,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ab8bf5c946b4daf7"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "b88b575a12a74795"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-monitor-toolbox",
@@ -1513,7 +1570,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "be15edc2f109e7ed"
     },
@@ -1532,9 +1589,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "dcae7c40532863eb"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "205a4b349dc35151"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-skills",
@@ -1551,9 +1608,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "3b23a62bb779fb06"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "e6c8dea863712558"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-tool-authentication",
@@ -1570,9 +1627,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "74ae673032e71407"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "0812f04f07a2e79c"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-toolbox",
@@ -1591,9 +1648,9 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "89faff63d7e13223"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "95c163cc6a9460ae"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-use-toolbox-hosted-agent",
@@ -1610,9 +1667,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "cf74967c91322620"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "79d667c40c53b1ab"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-tools-web-overview",
@@ -1629,7 +1686,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "5020c54597a7a227"
     },
@@ -1648,9 +1705,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "edd08cc361eb382f"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "a00200fe919ccd4a"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-update-agent-endpoint-cli",
@@ -1667,9 +1724,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ef306b6d6a3b1078"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "6a2ab05c1581b205"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-use-cli-with-coding-agents",
@@ -1686,7 +1743,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "5355aa896831e88d"
     },
@@ -1705,9 +1762,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "f7083cb069281cd7"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "8d8cd557e446a16e"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-use-inline-subagent-voice-agent",
@@ -1724,7 +1781,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f5c0bcc67c8cdf58"
     },
@@ -1743,9 +1800,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "b96b10a60d93dd4f"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "07372a677f6a797b"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-use-tools-skills-copilot-harness",
@@ -1762,9 +1819,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "2798d9ee068d00da"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "c61521b5cb1ddfa5"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-use-your-own-resources",
@@ -1781,9 +1838,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "e7df29565f874eda"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "64b39d35adf22c9a"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-virtual-networks",
@@ -1800,9 +1857,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "560af3edfea46dda"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "3c96c748d7ea0947"
     },
     {
       "id": "learn-azure-foundry-agents-how-to-voice-agent-channels-publish",
@@ -1819,7 +1876,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "6b59ff8006f52fed"
     },
@@ -1838,9 +1895,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "5e7f67d74857d06c"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "897bc5287299b0b1"
     },
     {
       "id": "learn-azure-foundry-agents-overview",
@@ -1857,9 +1914,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "cc628625df2f8f7b"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "12445f7f40394a0c"
     },
     {
       "id": "learn-azure-foundry-agents-quickstarts-create-web-research-agent",
@@ -1876,7 +1933,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "45e30eedb25f65f0"
     },
@@ -1897,9 +1954,9 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "dd3a8121987485e5"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "cf6c0eb7b35a4f95"
     },
     {
       "id": "learn-azure-foundry-agents-quickstarts-prompt-voice-agent",
@@ -1916,9 +1973,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "9d5e8a594467769e"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "a1885b285647a8a8"
     },
     {
       "id": "learn-azure-foundry-agents-quickstarts-quickstart-deploy-own-code",
@@ -1935,9 +1992,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "0edfe23b5b8a6992"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "bc1c11a6e4867efc"
     },
     {
       "id": "learn-azure-foundry-agents-quickstarts-quickstart-hosted-agent",
@@ -1956,9 +2013,9 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "bb3d5f55c39c3ab4"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "9e45c19d70d525d6"
     },
     {
       "id": "learn-azure-foundry-agents-quickstarts-responses-api",
@@ -1975,7 +2032,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f10ac61432c4e9a4"
     },
@@ -1994,9 +2051,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "236b81bdbc7b349d"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "23881c16b1149639"
     },
     {
       "id": "learn-azure-foundry-classic",
@@ -2013,7 +2070,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "48e423be1e404f9b"
     },
@@ -2032,9 +2089,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "568aef3f37a0042c"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "7dbc216570833c1a"
     },
     {
       "id": "learn-azure-foundry-classic-agents-environment-setup",
@@ -2051,7 +2108,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "4fc5c5b3a88a8e24"
     },
@@ -2070,7 +2127,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "d28d006646ad6e32"
     },
@@ -2089,7 +2146,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "e258595ad8228226"
     },
@@ -2108,7 +2165,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "859681ee7284fdae"
     },
@@ -2127,7 +2184,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "098e5eef88175858"
     },
@@ -2146,9 +2203,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "098ddc10d2b22aa4"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "b353a449fb0d65f6"
     },
     {
       "id": "learn-azure-foundry-classic-agents-how-to-tools-classic-openapi-spec",
@@ -2165,7 +2222,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "3df04afc6126abcf"
     },
@@ -2184,9 +2241,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "28cb05435f9e1a69"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "530e07c75009c656"
     },
     {
       "id": "learn-azure-foundry-classic-agents-overview",
@@ -2203,7 +2260,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f5aaf9cc0be3d60f"
     },
@@ -2222,9 +2279,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "59a0f5dfc9c7d86a"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "46372d1be3aca74a"
     },
     {
       "id": "learn-azure-foundry-classic-concepts-ai-resources",
@@ -2243,7 +2300,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "49da290b67b2bab6"
     },
@@ -2262,7 +2319,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "9a6c0c91ef44d12b"
     },
@@ -2281,7 +2338,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "d1d001fb3d8077c9"
     },
@@ -2300,9 +2357,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "3189569207f2d718"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "eb976a3b9791b8e8"
     },
     {
       "id": "learn-azure-foundry-classic-concepts-vulnerability-management",
@@ -2319,7 +2376,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "73700df4e374e395"
     },
@@ -2338,7 +2395,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "55b0520079d7e967"
     },
@@ -2357,7 +2414,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "4475c26f6887c067"
     },
@@ -2376,7 +2433,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "497929b5dd82962d"
     },
@@ -2395,7 +2452,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f0834448996b50a3"
     },
@@ -2416,7 +2473,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "5eddd73eb7bb20e2"
     },
@@ -2437,7 +2494,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "3062500730ac7a96",
       "subtopics": [
@@ -2472,7 +2529,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "61ae1fe2e1749e5f"
     },
@@ -2491,7 +2548,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "e03c2d3e3f9b7c99"
     },
@@ -2512,7 +2569,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "1eed184a26d5a009"
     },
@@ -2531,7 +2588,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "c3371c05ae897cae"
     },
@@ -2550,7 +2607,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "7fe312982a07a23d"
     },
@@ -2569,7 +2626,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "4f9bf5c33c1ef4ec"
     },
@@ -2588,7 +2645,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "0acbe0750341ba99"
     },
@@ -2609,7 +2666,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "e829467f26168711"
     },
@@ -2628,7 +2685,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "e7e8c04093ac3793"
     },
@@ -2652,7 +2709,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "1286270073d0b7b2"
     },
@@ -2671,7 +2728,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "7a81a196146ee8fd"
     },
@@ -2690,7 +2747,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "538dd6080bbde582"
     },
@@ -2709,7 +2766,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "183a7f84543f4d0e"
     },
@@ -2728,9 +2785,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "77fe9b067d52c1c1"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "f2aa76c84e620bf4"
     },
     {
       "id": "learn-azure-foundry-concepts-built-in-evaluators",
@@ -2747,7 +2804,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "b7902602c24b3c01"
     },
@@ -2766,7 +2823,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f2bc42272fbef185"
     },
@@ -2785,7 +2842,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "a3bdcde15e57d359"
     },
@@ -2804,7 +2861,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "66229e08b401b178"
     },
@@ -2825,7 +2882,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "a2a016a0c63508bf"
     },
@@ -2844,9 +2901,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "123ba2efb1b4fe80"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "9cfabda1cfed20a1"
     },
     {
       "id": "learn-azure-foundry-concepts-cost-management-permissions",
@@ -2863,9 +2920,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "15b16fdea1b8764c"
+    },
+    {
+      "id": "learn-azure-foundry-concepts-customer-managed-keys",
+      "title": "Customer-managed key encryption in Microsoft Foundry",
+      "product": "ai-foundry",
+      "summary": "Microsoft Foundry automatically encrypts your data when it persists to the cloud. To add an extra layer of control, Foundry supports customer-managed keys (CMKs) that use keys stored in Azure Key Vault or Azure Managed HSM.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/concepts/customer-managed-keys"
+      ],
+      "harnesses": [],
+      "conceptId": "uncategorized",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
+      "changedAt": null,
+      "contentHash": "4095e5a279db94ce"
     },
     {
       "id": "learn-azure-foundry-concepts-evaluation-evaluators-agent-evaluators",
@@ -2882,7 +2958,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "2af80a35a90812d4"
     },
@@ -2901,7 +2977,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "ed742aff1cb208f5"
     },
@@ -2922,7 +2998,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "90f43d0850978abe"
     },
@@ -2941,7 +3017,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "6dfce7bfaaea885b"
     },
@@ -2962,7 +3038,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "d855a9da56479d10"
     },
@@ -2990,9 +3066,9 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "2516ea6815cda74b"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "f17fba9d01fe255b"
     },
     {
       "id": "learn-azure-foundry-concepts-instant-models",
@@ -3009,7 +3085,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "050397b00e1299fe"
     },
@@ -3030,7 +3106,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "1f3a1688ee0f52a6"
     },
@@ -3049,7 +3125,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f772dd9903217d03"
     },
@@ -3068,7 +3144,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "2655941e012ce5d3"
     },
@@ -3087,7 +3163,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "5e5c8d4ebc571125"
     },
@@ -3106,7 +3182,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "c8cb4dda3db16c4d"
     },
@@ -3127,7 +3203,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "61f418a86e010053"
     },
@@ -3148,7 +3224,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "5ed6aac45b1d754d"
     },
@@ -3167,7 +3243,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "5efa384bd1ba436a"
     },
@@ -3186,7 +3262,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "387ad6bb8679ab68"
     },
@@ -3205,7 +3281,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "9ae0f11b89120212"
     },
@@ -3224,7 +3300,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "1c75f2fe3aacd677"
     },
@@ -3243,7 +3319,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "04b00168937fa9a1"
     },
@@ -3262,7 +3338,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "3d0dec66dfa1eb98"
     },
@@ -3281,7 +3357,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "6ca3120100d3160e"
     },
@@ -3300,7 +3376,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "aaad850ccb7005d3"
     },
@@ -3319,7 +3395,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "32d4a608a92277fc"
     },
@@ -3338,7 +3414,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "c51dea120f9f5be4"
     },
@@ -3357,7 +3433,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "ea08469602da75da"
     },
@@ -3376,7 +3452,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "3a45a239d5d20d10"
     },
@@ -3395,7 +3471,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "e05cdd2fee8743c5"
     },
@@ -3414,7 +3490,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "39b7ed91b36fa08e"
     },
@@ -3433,7 +3509,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f8cfdceec19ad4cd"
     },
@@ -3452,7 +3528,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "6f03af95a2ffd743"
     },
@@ -3471,7 +3547,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "4d49a819f9c5b656"
     },
@@ -3490,7 +3566,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "34f4c22d0d0fd2e2"
     },
@@ -3513,7 +3589,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "2ce357e5d32e94e3"
     },
@@ -3532,7 +3608,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "de02c64cb90c87ed"
     },
@@ -3551,7 +3627,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "8277dd93b4a4acd6"
     },
@@ -3570,7 +3646,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "63d0aad001e07aa2"
     },
@@ -3589,7 +3665,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "2f8201e7c0516087"
     },
@@ -3608,7 +3684,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "e7cf8c702dbf22ac"
     },
@@ -3627,7 +3703,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "785915282876ceba"
     },
@@ -3648,7 +3724,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "e90ece3ae6c19e29"
     },
@@ -3667,9 +3743,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "058b5cd649d447fe"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "72954a3308e05175"
     },
     {
       "id": "learn-azure-foundry-how-to-configure-private-link",
@@ -3686,7 +3762,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "5df717aae2491785"
     },
@@ -3705,9 +3781,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "0dd59731f6505500"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "f6936262fe1f277e"
     },
     {
       "id": "learn-azure-foundry-how-to-create-projects",
@@ -3726,7 +3802,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "6ab038f7b7a15b9c"
     },
@@ -3745,7 +3821,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "b7acb66c6ac52802"
     },
@@ -3764,7 +3840,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "99df93f5795ed676"
     },
@@ -3783,7 +3859,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "efcf8e73cfc849bd"
     },
@@ -3802,7 +3878,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "9cc986b70eaecdb4"
     },
@@ -3821,9 +3897,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ed9ed1edd0f30c65"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "ba06f57bec7ebd63"
     },
     {
       "id": "learn-azure-foundry-how-to-develop-install-cli-sdk",
@@ -3840,7 +3916,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "a0129048265493c4"
     },
@@ -3859,7 +3935,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "57c9704d668c1c57"
     },
@@ -3867,7 +3943,7 @@
       "id": "learn-azure-foundry-how-to-develop-langchain",
       "title": "Get started with LangChain and LangGraph with Foundry",
       "product": "ai-foundry",
-      "summary": "Use the langchain-azure-ai package as the entry point for building LangChain and LangGraph applications with Microsoft Foundry capabilities. This article gives you a high-level map of the package so you can start quickly, then move to the right deep-dive documentation for each capability.",
+      "summary": "Use the langchain-azure-ai package as the entry point for building LangChain, LangGraph, and Deep Agents applications with Microsoft Foundry capabilities. This article gives you a high-level map of the package so you can start quickly, then move to the right deep-dive documentation for each capability.",
       "urls": [
         "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain"
       ],
@@ -3878,9 +3954,28 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "6bca615d31c2e006"
+    },
+    {
+      "id": "learn-azure-foundry-how-to-develop-langchain-agents",
+      "title": "Use Foundry Agent Service with LangGraph",
+      "product": "ai-foundry",
+      "summary": "Use the langchain-azure-ai package to connect LangGraph and LangChain applications to Foundry Agent Service. This article walks through practical scenarios, from using existing agents and composing multi-agent graphs to tool-enabled workflows, human-in-the-loop approvals, and tracing.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-agents"
+      ],
+      "harnesses": [],
+      "conceptId": "uncategorized",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
-      "contentHash": "ef563d21ab666a84"
+      "contentHash": "d1d88f5330f063de"
     },
     {
       "id": "learn-azure-foundry-how-to-develop-langchain-hosted-agents",
@@ -3897,9 +3992,104 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "c52f6b03a1c7781a"
+    },
+    {
+      "id": "learn-azure-foundry-how-to-develop-langchain-memory",
+      "title": "Use Foundry Memory with LangChain and LangGraph",
+      "product": "ai-foundry",
+      "summary": "Use langchain-azure-ai and Foundry Memory to add long-term memory to your applications. In this article, you create a memory-backed chain, store user preferences, recall them in a new session, and run direct memory queries.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-memory"
+      ],
+      "harnesses": [],
+      "conceptId": "memory",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
-      "contentHash": "423bb61c0b22ef3c"
+      "contentHash": "5d116de073ade1ee"
+    },
+    {
+      "id": "learn-azure-foundry-how-to-develop-langchain-middleware",
+      "title": "Use Foundry Content Safety middleware with LangChain",
+      "product": "ai-foundry",
+      "summary": "Use the langchain-azure-ai package to add Azure Content Safety in Foundry Tools capabilities to agents built with create agent or create deep agent .",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-middleware"
+      ],
+      "harnesses": [],
+      "conceptId": "security",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
+      "changedAt": null,
+      "contentHash": "230b672931b4db9c"
+    },
+    {
+      "id": "learn-azure-foundry-how-to-develop-langchain-models",
+      "title": "Use LangChain with models in Microsoft Foundry",
+      "product": "ai-foundry",
+      "summary": "Use langchain-azure-ai to build LangChain apps that call models deployed in Microsoft Foundry.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-models"
+      ],
+      "harnesses": [],
+      "conceptId": "model-orchestration",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
+      "changedAt": null,
+      "contentHash": "d55e1481ab63e15c"
+    },
+    {
+      "id": "learn-azure-foundry-how-to-develop-langchain-toolbox",
+      "title": "Use Foundry Toolbox with LangChain",
+      "product": "ai-foundry",
+      "summary": "Use the langchain-azure-ai package to load tools and skills from a Foundry Toolbox into your LangChain and LangGraph agents. A Foundry Toolbox is a managed multi-MCP server that aggregates multiple configured tools behind a single Model Context Protocol (MCP) endpoint.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-toolbox"
+      ],
+      "harnesses": [],
+      "conceptId": "uncategorized",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
+      "changedAt": null,
+      "contentHash": "83773ffccab63a0e"
+    },
+    {
+      "id": "learn-azure-foundry-how-to-develop-langchain-traces",
+      "title": "Trace LangChain and LangGraph apps with Microsoft Foundry and Azure Monitor",
+      "product": "ai-foundry",
+      "summary": "Use the langchain-azure-ai integration package to emit OpenTelemetry traces from LangChain and LangGraph applications and sink them in Azure Application Insights. In this article, you configure AzureAIOpenTelemetryTracer , attach it to your runnable, and inspect traces in Azure Monitor.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-traces"
+      ],
+      "harnesses": [],
+      "conceptId": "monitor",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
+      "changedAt": null,
+      "contentHash": "b1f07aa1a3f8aa20"
     },
     {
       "id": "learn-azure-foundry-how-to-develop-run-ai-red-teaming-cloud",
@@ -3916,7 +4106,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "812143b02e037e26"
     },
@@ -3936,7 +4126,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "4633cf5f23c8b726",
       "subtopics": [
@@ -3964,7 +4154,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "73a796a0b85b33ea"
     },
@@ -3983,9 +4173,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "02b76e092762580f"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "42a4317a2b6758b2"
     },
     {
       "id": "learn-azure-foundry-how-to-develop-vs-code-agent-inspector",
@@ -4002,7 +4192,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "54e615524d521e61"
     },
@@ -4021,7 +4211,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "cf8a1b383eb98c40"
     },
@@ -4040,9 +4230,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "f3914d7252bdde45"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "f135b66147cda634"
     },
     {
       "id": "learn-azure-foundry-how-to-develop-vs-code-tracing",
@@ -4059,9 +4249,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "dc5d9e716c270a20"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "3942f8dfad26c5a2"
     },
     {
       "id": "learn-azure-foundry-how-to-diagnostic-logging",
@@ -4078,9 +4268,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "c3be496f1b721340"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "da2df6497e6a54f3"
     },
     {
       "id": "learn-azure-foundry-how-to-evaluate-generative-ai-app",
@@ -4099,7 +4289,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "28f67d7fc89430d2"
     },
@@ -4118,7 +4308,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "4b2e635f51d82c56"
     },
@@ -4137,7 +4327,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f7fb08fc0237ac15"
     },
@@ -4156,9 +4346,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "94834872cbca2297"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "334afcf0b1b5d2e2"
     },
     {
       "id": "learn-azure-foundry-how-to-fireworks-import-custom-models",
@@ -4175,9 +4365,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "19823b3476909076"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "fa7e5ec8baa965d7"
     },
     {
       "id": "learn-azure-foundry-how-to-healthcare-ai-healthcare-ai-models",
@@ -4194,9 +4384,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "159f11eef319eac8"
+    },
+    {
+      "id": "learn-azure-foundry-how-to-managed-virtual-network",
+      "title": "Configure managed virtual network for Microsoft Foundry projects",
+      "product": "ai-foundry",
+      "summary": "This article explains how to set up a managed virtual network for your Foundry resource. A managed virtual network streamlines and automates network isolation by provisioning a Microsoft-managed virtual network that secures the Agents service underlying compute within your Foundry projects.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/how-to/managed-virtual-network"
+      ],
+      "harnesses": [],
+      "conceptId": "uncategorized",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
+      "changedAt": null,
+      "contentHash": "37ca50a26df6888c"
     },
     {
       "id": "learn-azure-foundry-how-to-model-deployment-policy",
@@ -4213,7 +4422,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "6e78f8ec9eb5713d"
     },
@@ -4232,7 +4441,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "08bd366dd98589ec"
     },
@@ -4251,7 +4460,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "ac505bd5262805b9"
     },
@@ -4272,7 +4481,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "5a29276610234bc7"
     },
@@ -4291,7 +4500,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "ffae8b8d1297448e"
     },
@@ -4310,7 +4519,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "104a8f16afb12d82"
     },
@@ -4329,7 +4538,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "fca4664635f98cf9"
     },
@@ -4348,7 +4557,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "2ea10269dc970fe5"
     },
@@ -4356,7 +4565,7 @@
       "id": "learn-azure-foundry-how-to-voice-first-with-hosted-agent",
       "title": "Use a hosted agent as the conversation engine in a voice agent",
       "product": "ai-foundry",
-      "summary": "Voice agents are generally available, with some features still in preview. See General availability and preview features.",
+      "summary": "For the separate azd sample that deploys a Bridge Protocol 1.0 target over invocations ws and its voice wrapper, see Deploy a hosted voice agent. This article uses the dedicated voice conversation engine route; don't substitute one sample's protocol declarations for the other.",
       "urls": [
         "https://learn.microsoft.com/azure/foundry/how-to/voice-first-with-hosted-agent"
       ],
@@ -4367,9 +4576,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "163992d18b4aaf3b"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "08ecdc83fea2f04c"
     },
     {
       "id": "learn-azure-foundry-mcp-get-started",
@@ -4386,7 +4595,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "8aa5f3ff33053e2e"
     },
@@ -4405,7 +4614,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "dac35cddc915b378"
     },
@@ -4424,7 +4633,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "086bffdcc22049b4"
     },
@@ -4443,7 +4652,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "266489dcadd037eb"
     },
@@ -4462,9 +4671,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "ba84d7937da5c913"
+    },
+    {
+      "id": "learn-azure-foundry-observability-how-to-cloud-evaluation-simulate-conversations",
+      "title": "Simulate conversations with the Microsoft Foundry SDK",
+      "product": "ai-foundry",
+      "summary": "Generate simulated conversations from scenario descriptions and evaluate them at the conversation level. Use this scenario to test your agent's behavior in controlled situations before deployment. The service generates realistic conversations based on your scenario descriptions and then evaluates them.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/observability/how-to/cloud-evaluation-simulate-conversations"
+      ],
+      "harnesses": [],
+      "conceptId": "testing",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
+      "changedAt": null,
+      "contentHash": "db89bd78eb20510d"
     },
     {
       "id": "learn-azure-foundry-observability-how-to-cluster-analysis",
@@ -4481,7 +4709,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "b65f21541c3ae112"
     },
@@ -4500,7 +4728,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "8c8e03090087c5bc"
     },
@@ -4519,7 +4747,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "dd0d392680b578fe"
     },
@@ -4538,7 +4766,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "0240aa4c99a796b0"
     },
@@ -4559,7 +4787,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "a959bf0d9e386d36"
     },
@@ -4578,7 +4806,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "da21218431d4943e"
     },
@@ -4597,7 +4825,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "5d34e3d1edfcc475"
     },
@@ -4616,7 +4844,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "d03efbf824cbd522"
     },
@@ -4638,9 +4866,28 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "3c0f3dcee33b0ce1"
+    },
+    {
+      "id": "learn-azure-foundry-openai-concepts-content-filter-severity-levels",
+      "title": "Harm categories and severity levels in Microsoft Foundry",
+      "product": "ai-foundry",
+      "summary": "Guardrails, powered by Azure AI Content Safety, ensure that AI-generated outputs align with ethical guidelines and safety standards. The content filtering system classifies harmful content into four categories — hate, sexual, violence, and self-harm - for both text and image content.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/openai/concepts/content-filter-severity-levels"
+      ],
+      "harnesses": [],
+      "conceptId": "uncategorized",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
+      "changedAt": null,
+      "contentHash": "908e79db7cc7bc3a"
     },
     {
       "id": "learn-azure-foundry-openai-concepts-model-router",
@@ -4657,9 +4904,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "e616b1f67bb1e37a"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "9be048e959361ee3"
     },
     {
       "id": "learn-azure-foundry-openai-how-to-embeddings",
@@ -4676,7 +4923,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "88bab9bfb796b45d"
     },
@@ -4695,7 +4942,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "3a45a239d5d20d10"
     },
@@ -4714,9 +4961,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "0105578ca7302558"
+    },
+    {
+      "id": "learn-azure-foundry-openai-quotas-limits",
+      "title": "Azure OpenAI in Microsoft Foundry Models quotas and limits",
+      "product": "ai-foundry",
+      "summary": "This article contains a quick reference and a detailed description of the quotas and limits for Azure OpenAI.",
+      "urls": [
+        "https://learn.microsoft.com/azure/foundry/openai/quotas-limits"
+      ],
+      "harnesses": [],
+      "conceptId": "model-orchestration",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-07",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
-      "contentHash": "64636cd75ef729c3"
+      "contentHash": "c1c1ac724bfea607"
     },
     {
       "id": "learn-azure-foundry-quickstarts-get-started-code",
@@ -4733,9 +4999,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "53314b6a4acc36fc"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "b5c4cead32e5b307"
     },
     {
       "id": "learn-azure-foundry-reference-region-support",
@@ -4752,7 +5018,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "6a8c3636cd1bda99"
     },
@@ -4771,7 +5037,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f5f765c7a663ec2f"
     },
@@ -4790,7 +5056,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "f7603ba0175dc70e"
     },
@@ -4812,7 +5078,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-07",
       "changedAt": null,
       "contentHash": "b6e81fda0aa0a3a8"
     },
@@ -4836,24 +5102,24 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "05ea8b059eaa4689"
+      "lastSeen": "2026-12-07",
+      "changedAt": "2026-12-07",
+      "contentHash": "6de50af3cdb1e284"
     }
   ],
   "catalog": [
     {
       "featureId": "fdy-agent-ai-search",
-      "status": "current",
-      "contentHash": "dbedf3f36dd7f276",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "f7a51b08acfe7efc",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
       "featureId": "fdy-agent-file-search",
-      "status": "current",
-      "contentHash": "e80a1f5d541545e5",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "e6622aa4dd3e433f",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
@@ -4865,16 +5131,16 @@
     },
     {
       "featureId": "fdy-connect-agent-to-copilot-studio",
-      "status": "current",
-      "contentHash": "6e6fa607f0576bf7",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "99f0887200711438",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
       "featureId": "fdy-create-foundry-project",
-      "status": "current",
-      "contentHash": "72d67a706a783546",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "d96ec8fa689d5378",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
@@ -4886,16 +5152,16 @@
     },
     {
       "featureId": "fdy-create-prompt-agent",
-      "status": "current",
-      "contentHash": "00e71cbf235ede8f",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "90ee83ae04275be7",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
       "featureId": "fdy-deploy-hosted-agent",
-      "status": "current",
-      "contentHash": "c4cf2471c228ce8f",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "04db3161f9497920",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
@@ -4914,9 +5180,9 @@
     },
     {
       "featureId": "fdy-explore-model-catalog",
-      "status": "current",
-      "contentHash": "2d27d539ba9a2e00",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "6628312ae1d0c4bd",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
@@ -4935,73 +5201,73 @@
     },
     {
       "featureId": "fdy-manage-quota",
-      "status": "current",
-      "contentHash": "8611abbca0d0716a",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "d519b142b77074f3",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
       "featureId": "fdy-monitor-agent-dashboard",
-      "status": "current",
-      "contentHash": "5a1da41b13ec03ee",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "6c24bc3113188638",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
       "featureId": "fdy-orient-foundry",
-      "status": "current",
-      "contentHash": "9bb42b5fff7413c7",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "a8881212720d70f5",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
       "featureId": "fdy-publish-agent-copilot-teams",
-      "status": "current",
-      "contentHash": "6937fc445de31dbd",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "f771e36a29440b83",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
       "featureId": "fdy-toolbox-tools",
-      "status": "current",
-      "contentHash": "e9277e1501a3b088",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "c11a830acaa077e0",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
       "featureId": "fdy-trace-agent",
-      "status": "current",
-      "contentHash": "1e2a91ac38dcf4c3",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "f37f5ffb5d92d12d",
+      "changedAt": "2026-12-07",
       "missing": []
     },
     {
       "featureId": "fdy-troubleshoot-publishing",
-      "status": "current",
-      "contentHash": "94cb950c909bc786",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "7e2de9886fcc6036",
+      "changedAt": "2026-12-07",
       "missing": []
     }
   ],
   "pageHashes": {
     "https://learn.microsoft.com/azure/foundry": "693f2bb25e0ed46a",
     "https://learn.microsoft.com/azure/foundry-classic": "48e423be1e404f9b",
-    "https://learn.microsoft.com/azure/foundry-classic/agents/concepts/standard-agent-setup": "568aef3f37a0042c",
+    "https://learn.microsoft.com/azure/foundry-classic/agents/concepts/standard-agent-setup": "7dbc216570833c1a",
     "https://learn.microsoft.com/azure/foundry-classic/agents/environment-setup": "4fc5c5b3a88a8e24",
     "https://learn.microsoft.com/azure/foundry-classic/agents/how-to/connected-agents": "d28d006646ad6e32",
     "https://learn.microsoft.com/azure/foundry-classic/agents/how-to/tools-classic/bing-grounding": "e258595ad8228226",
     "https://learn.microsoft.com/azure/foundry-classic/agents/how-to/tools-classic/code-interpreter": "859681ee7284fdae",
     "https://learn.microsoft.com/azure/foundry-classic/agents/how-to/tools-classic/file-search": "098e5eef88175858",
-    "https://learn.microsoft.com/azure/foundry-classic/agents/how-to/tools-classic/model-context-protocol": "098ddc10d2b22aa4",
+    "https://learn.microsoft.com/azure/foundry-classic/agents/how-to/tools-classic/model-context-protocol": "b353a449fb0d65f6",
     "https://learn.microsoft.com/azure/foundry-classic/agents/how-to/tools-classic/openapi-spec": "3df04afc6126abcf",
-    "https://learn.microsoft.com/azure/foundry-classic/agents/how-to/use-your-own-resources": "28cb05435f9e1a69",
+    "https://learn.microsoft.com/azure/foundry-classic/agents/how-to/use-your-own-resources": "530e07c75009c656",
     "https://learn.microsoft.com/azure/foundry-classic/agents/overview": "f5aaf9cc0be3d60f",
-    "https://learn.microsoft.com/azure/foundry-classic/agents/quickstart": "59a0f5dfc9c7d86a",
+    "https://learn.microsoft.com/azure/foundry-classic/agents/quickstart": "46372d1be3aca74a",
     "https://learn.microsoft.com/azure/foundry-classic/concepts/ai-resources": "49da290b67b2bab6",
     "https://learn.microsoft.com/azure/foundry-classic/concepts/encryption-keys-portal": "9a6c0c91ef44d12b",
     "https://learn.microsoft.com/azure/foundry-classic/concepts/hub-rbac-foundry": "dac6d93d8dc5067c",
     "https://learn.microsoft.com/azure/foundry-classic/concepts/planning": "d1d001fb3d8077c9",
-    "https://learn.microsoft.com/azure/foundry-classic/concepts/rbac-foundry": "3189569207f2d718",
+    "https://learn.microsoft.com/azure/foundry-classic/concepts/rbac-foundry": "eb976a3b9791b8e8",
     "https://learn.microsoft.com/azure/foundry-classic/concepts/vulnerability-management": "73700df4e374e395",
     "https://learn.microsoft.com/azure/foundry-classic/how-to/azure-policy": "55b0520079d7e967",
     "https://learn.microsoft.com/azure/foundry-classic/how-to/configure-private-link": "4475c26f6887c067",
@@ -5021,127 +5287,131 @@
     "https://learn.microsoft.com/azure/foundry-classic/quickstarts/get-started-playground": "e829467f26168711",
     "https://learn.microsoft.com/azure/foundry-classic/tutorials/copilot-sdk-build-rag": "e7e8c04093ac3793",
     "https://learn.microsoft.com/azure/foundry-classic/what-is-foundry": "1286270073d0b7b2",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/agent-365-integration": "7ac1202de336dc0a",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/agent-365-integration": "fa442d46836cbc60",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/agent-identity": "7e928de276e2985c",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/agent-optimizer-overview": "b677f717602ecf6e",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/agent-state-store": "121a0596bdc0d2a5",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/agents-networking-deep-dive": "b1f0a32b732c9dd3",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference": "6badd870e61d2992",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/cli-agent-development": "d7b61c592a99b041",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/development-lifecycle": "ce8d1b9368d2bbb3",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/agent-state-store": "642fa3143bb183f0",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/agents-networking-deep-dive": "9f8653ba244de410",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/azure-yaml-reference": "68309662d95c4cc1",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/cli-agent-development": "13e3fd95f74a8d76",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/development-lifecycle": "cb419c57a875c51d",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/foundry-agent-canvas": "8edcf589dcdb4970",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/foundry-canvas": "8edcf589dcdb4970",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/foundry-iq-faq": "393c719c6ffff35f",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/hosted-agent-contract": "f3b8217c8594e14e",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/hosted-agent-permissions": "ef3c1b8b19398340",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/hosted-agents": "ae2bb39c5dc4f3ee",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/hosted-agent-contract": "ba71e8e0af1fbd2a",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/hosted-agent-permissions": "5a50156e74ee0579",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/hosted-agents": "3f78c20deb736d20",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/identity-access-overview": "0d4dc2733612ba6b",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/limits-quotas-regions": "742bb85e1d9a618b",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/limits-quotas-regions": "662ee07a7efc80db",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/long-running-agent-resilience": "23621f6a638752e9",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/native-activity-adapter": "2da7c9800074b392",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/prompt-agents": "895b7c95f3133483",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/routines": "ffb7768a7b70b3cd",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/runtime-components": "64ceaee19887c314",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/tool-catalog": "60279f8f86be8600",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/toolbox-overview": "60279f8f86be8600",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/user-delegation": "f274f0eb700650ca",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/vector-stores": "12f7adc3ddfe2a12",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/routines": "076c56d79f0979e7",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/runtime-components": "cd090179981c9039",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/tool-catalog": "13bd4fd923745bc1",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/toolbox-overview": "13bd4fd923745bc1",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/user-delegation": "97fd6ed2082d7e6c",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/vector-stores": "ba186131edd70fa7",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/voice-agent-best-practice": "d87df8545b181629",
-    "https://learn.microsoft.com/azure/foundry/agents/concepts/voice-agent-observability": "050fec7a4e389d5b",
+    "https://learn.microsoft.com/azure/foundry/agents/concepts/voice-agent-observability": "26796580705053e9",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/voice-agent-pricing": "c08798a29750819e",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/what-is-foundry-iq": "06aff5885e2ad78b",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/what-is-memory": "0c2b18c7e5c4a465",
     "https://learn.microsoft.com/azure/foundry/agents/concepts/workflow": "54bf27f612ece649",
     "https://learn.microsoft.com/azure/foundry/agents/environment-setup": "4519d6393986f305",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/add-hosted-agent-guardrails": "b6ed29dd4456fc2a",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/add-hosted-agent-guardrails": "f2c6e36c0016ca0c",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/agent-applications": "0709e6c9140098a3",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/agent-doctor": "db384dc3900234ba",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/agent-doctor": "25787f4f3f74deb9",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/agent-inspector": "371237c06c1e2b0f",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/author-azure-yaml": "5087828314cfd469",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/build-voice-agent": "c48fd618dd7891af",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/author-azure-yaml": "c3c51f4b005d5330",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/build-voice-agent": "30626e4057867173",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/cli-project-context": "1ab95b7f80422ad5",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/configure-hosted-agent-env-variables": "636664a2f06f74a5",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/configure-voice-agent": "66c6e7e89f923c60",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/configure-hosted-agent-env-variables": "fab0e2ec45a6feb2",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/configure-voice-agent": "d795b4f431f371f0",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/connected-models": "e5b01d536d9ab5a4",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/create-optimizer-dataset": "f9a977d8b93e4846",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/deploy-hosted-agent": "41414df9d6a4c1ee",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/deploy-hosted-agent-code": "df91aa93e0d5e172",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/enable-agent-to-agent-endpoint": "a5b3f751ddbe92ba",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/foundry-iq-connect": "9f70596692edd0a6",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/govern-hosted-agent-egress-azure-policy": "e9b279617c2843df",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/init-agent-project": "c94c12f5d4fa48e4",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/install-cli-foundry-extensions": "44b8577bba91e665",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/deploy-gpt-live-agent": "742df3541f3005a0",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/deploy-hosted-agent": "e4a21bbb7fe34adf",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/deploy-hosted-agent-code": "8bfaa5c215b41951",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/deploy-hosted-voice-agent-cli": "61b2459b9352f0cb",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/enable-agent-to-agent-endpoint": "46c6def89982f62b",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/foundry-iq-connect": "6a73b15fdd971999",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/govern-hosted-agent-egress-azure-policy": "154370ea20845f2f",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/init-agent-project": "ca822f800df14f2e",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/install-cli-foundry-extensions": "7f23062e29e05704",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/invoke-hosted-agent": "cb138b3832038a47",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/manage-hosted-agent": "bc10397e36f4f75d",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/manage-hosted-agent-compute": "922cf2c6adc9ea36",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/manage-hosted-sessions": "bc1b244e2bd88ee7",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/manage-task-state": "d2eb15d67cc227d6",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/manage-hosted-agent": "42ce846b91aafc61",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/manage-hosted-agent-compute": "1b349057727abe87",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/manage-hosted-sessions": "e4541db118915826",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/manage-task-state": "92b242d402df81a9",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/migrate": "82d8f9b078447456",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/migrate-from-voice-live": "02f4c7a7585c0b81",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/monitor-hosted-agent-logs": "73fe70a0c7d47e9f",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/optimize-agent-targets": "45c14ea5c18ce958",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/optimize-voice-agent-instructions": "dbacd7e3bea24634",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/publish-copilot": "03388811a57a361f",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/publish-copilot-virtual-network": "aeeab7b625d568d3",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/publish-copilot": "7beb71d12362cca1",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/publish-copilot-virtual-network": "6a228ac52a9337a5",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/register-external-agent": "c747edb30be1118d",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/run-hosted-agent-locally": "48eef1be21b1a791",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/agent-to-agent": "48872a9f12cc1088",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/ai-search": "d254a87bbbe85728",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/run-hosted-agent-locally": "7b2e8d8432af1da0",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/agent-to-agent": "77d4fa817e3bee61",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/ai-search": "c8b3c2181e897031",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/azure-ai-speech": "5e54e7de23681dea",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/azure-functions": "4168bc8fc462b4b7",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/browser-automation": "2d9dd122a58bc375",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/code-interpreter": "06cfd8853c2b32a8",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/computer-use": "8ff7125d401f1c9f",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/connectors": "dc9a924b57ea11e6",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/fabric-iq": "f15cfa8b27d3ec70",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/file-search": "c149200fda4890bb",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/function-calling": "a8e7c21e9edaeed4",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/browser-automation": "0cc703907ffc78e9",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/code-interpreter": "0137d4ab0835bf99",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/computer-use": "cd622e31df98cad9",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/connectors": "6592709bff46e82a",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/fabric-iq": "d741297fe2b021dc",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/file-search": "f8fd3ce9a14cd9d5",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/function-calling": "d22e6107b5664c08",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/governance": "4957ca0b2447b88d",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/image-generation": "927e0c59d8d7d950",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/model-context-protocol": "ab8bf5c946b4daf7",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/image-generation": "2fec310c896c6d52",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/model-context-protocol": "b88b575a12a74795",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/monitor-toolbox": "be15edc2f109e7ed",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/openapi": "dcae7c40532863eb",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/skills": "3b23a62bb779fb06",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/tool-authentication": "74ae673032e71407",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/toolbox": "89faff63d7e13223",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/use-toolbox-hosted-agent": "cf74967c91322620",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/openapi": "205a4b349dc35151",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/skills": "e6c8dea863712558",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/tool-authentication": "0812f04f07a2e79c",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/toolbox": "95c163cc6a9460ae",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/use-toolbox-hosted-agent": "79d667c40c53b1ab",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/web-overview": "5020c54597a7a227",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/work-iq": "edd08cc361eb382f",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/troubleshoot-publish-copilot": "e5503f18d76d1846",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/update-agent-endpoint-cli": "ef306b6d6a3b1078",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/tools/work-iq": "a00200fe919ccd4a",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/troubleshoot-publish-copilot": "7c23911075854665",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/update-agent-endpoint-cli": "6a2ab05c1581b205",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/use-cli-with-coding-agents": "5355aa896831e88d",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/use-hosted-agent-memory-snapshots": "f7083cb069281cd7",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/use-hosted-agent-memory-snapshots": "8d8cd557e446a16e",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/use-inline-subagent-voice-agent": "f5c0bcc67c8cdf58",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/use-routines": "b96b10a60d93dd4f",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/use-tools-skills-copilot-harness": "2798d9ee068d00da",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/use-your-own-resources": "e7df29565f874eda",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks": "560af3edfea46dda",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/use-routines": "07372a677f6a797b",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/use-tools-skills-copilot-harness": "c61521b5cb1ddfa5",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/use-your-own-resources": "64b39d35adf22c9a",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/virtual-networks": "3c96c748d7ea0947",
     "https://learn.microsoft.com/azure/foundry/agents/how-to/voice-agent-channels-publish": "6b59ff8006f52fed",
-    "https://learn.microsoft.com/azure/foundry/agents/how-to/voice-agent-telephony-channels": "5e7f67d74857d06c",
-    "https://learn.microsoft.com/azure/foundry/agents/overview": "cc628625df2f8f7b",
+    "https://learn.microsoft.com/azure/foundry/agents/how-to/voice-agent-telephony-channels": "897bc5287299b0b1",
+    "https://learn.microsoft.com/azure/foundry/agents/overview": "12445f7f40394a0c",
     "https://learn.microsoft.com/azure/foundry/agents/quickstarts/create-web-research-agent": "45e30eedb25f65f0",
-    "https://learn.microsoft.com/azure/foundry/agents/quickstarts/prompt-agent": "dd3a8121987485e5",
-    "https://learn.microsoft.com/azure/foundry/agents/quickstarts/prompt-voice-agent": "9d5e8a594467769e",
-    "https://learn.microsoft.com/azure/foundry/agents/quickstarts/quickstart-deploy-own-code": "0edfe23b5b8a6992",
-    "https://learn.microsoft.com/azure/foundry/agents/quickstarts/quickstart-hosted-agent": "bb3d5f55c39c3ab4",
+    "https://learn.microsoft.com/azure/foundry/agents/quickstarts/prompt-agent": "cf6c0eb7b35a4f95",
+    "https://learn.microsoft.com/azure/foundry/agents/quickstarts/prompt-voice-agent": "a1885b285647a8a8",
+    "https://learn.microsoft.com/azure/foundry/agents/quickstarts/quickstart-deploy-own-code": "bc1c11a6e4867efc",
+    "https://learn.microsoft.com/azure/foundry/agents/quickstarts/quickstart-hosted-agent": "9e45c19d70d525d6",
     "https://learn.microsoft.com/azure/foundry/agents/quickstarts/responses-api": "f10ac61432c4e9a4",
-    "https://learn.microsoft.com/azure/foundry/agents/quickstarts/set-up-cicd-hosted-agent": "236b81bdbc7b349d",
+    "https://learn.microsoft.com/azure/foundry/agents/quickstarts/set-up-cicd-hosted-agent": "23881c16b1149639",
     "https://learn.microsoft.com/azure/foundry/concepts/ai-red-teaming-agent": "7a81a196146ee8fd",
     "https://learn.microsoft.com/azure/foundry/concepts/architecture": "538dd6080bbde582",
     "https://learn.microsoft.com/azure/foundry/concepts/authentication-authorization-foundry": "183a7f84543f4d0e",
-    "https://learn.microsoft.com/azure/foundry/concepts/billing-concepts": "77fe9b067d52c1c1",
+    "https://learn.microsoft.com/azure/foundry/concepts/billing-concepts": "f2aa76c84e620bf4",
     "https://learn.microsoft.com/azure/foundry/concepts/built-in-evaluators": "b7902602c24b3c01",
     "https://learn.microsoft.com/azure/foundry/concepts/capabilities": "f2bc42272fbef185",
     "https://learn.microsoft.com/azure/foundry/concepts/capability-reference": "a3bdcde15e57d359",
     "https://learn.microsoft.com/azure/foundry/concepts/concept-notification-center": "66229e08b401b178",
     "https://learn.microsoft.com/azure/foundry/concepts/concept-playgrounds": "a2a016a0c63508bf",
-    "https://learn.microsoft.com/azure/foundry/concepts/cost-controls": "123ba2efb1b4fe80",
+    "https://learn.microsoft.com/azure/foundry/concepts/cost-controls": "9cfabda1cfed20a1",
     "https://learn.microsoft.com/azure/foundry/concepts/cost-management-permissions": "15b16fdea1b8764c",
+    "https://learn.microsoft.com/azure/foundry/concepts/customer-managed-keys": "4095e5a279db94ce",
     "https://learn.microsoft.com/azure/foundry/concepts/evaluation-evaluators/agent-evaluators": "2af80a35a90812d4",
     "https://learn.microsoft.com/azure/foundry/concepts/evaluation-evaluators/custom-evaluators": "ed742aff1cb208f5",
     "https://learn.microsoft.com/azure/foundry/concepts/evaluation-overview": "90f43d0850978abe",
     "https://learn.microsoft.com/azure/foundry/concepts/evaluation-regions-limits-virtual-network": "6dfce7bfaaea885b",
     "https://learn.microsoft.com/azure/foundry/concepts/foundry-models-overview": "d855a9da56479d10",
-    "https://learn.microsoft.com/azure/foundry/concepts/general-availability": "2516ea6815cda74b",
+    "https://learn.microsoft.com/azure/foundry/concepts/general-availability": "f17fba9d01fe255b",
     "https://learn.microsoft.com/azure/foundry/concepts/instant-models": "050397b00e1299fe",
     "https://learn.microsoft.com/azure/foundry/concepts/manage-costs": "1f3a1688ee0f52a6",
     "https://learn.microsoft.com/azure/foundry/concepts/managed-compute-overview": "f772dd9903217d03",
@@ -5176,36 +5446,43 @@
     "https://learn.microsoft.com/azure/foundry/foundry-models/quotas-limits": "e7cf8c702dbf22ac",
     "https://learn.microsoft.com/azure/foundry/guardrails/guardrails-overview": "785915282876ceba",
     "https://learn.microsoft.com/azure/foundry/guardrails/how-to-create-guardrails": "e90ece3ae6c19e29",
-    "https://learn.microsoft.com/azure/foundry/how-to/agent-deployment-policy": "058b5cd649d447fe",
+    "https://learn.microsoft.com/azure/foundry/how-to/agent-deployment-policy": "72954a3308e05175",
     "https://learn.microsoft.com/azure/foundry/how-to/configure-private-link": "5df717aae2491785",
-    "https://learn.microsoft.com/azure/foundry/how-to/create-cost-controls": "0dd59731f6505500",
+    "https://learn.microsoft.com/azure/foundry/how-to/create-cost-controls": "f6936262fe1f277e",
     "https://learn.microsoft.com/azure/foundry/how-to/create-projects": "6ab038f7b7a15b9c",
     "https://learn.microsoft.com/azure/foundry/how-to/deploy-models-managed": "b7acb66c6ac52802",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/ai-template-get-started": "99df93f5795ed676",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/create-agent-visual-studio-code": "efcf8e73cfc849bd",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/create-prompt-agent-visual-studio-code": "9cc986b70eaecdb4",
-    "https://learn.microsoft.com/azure/foundry/how-to/develop/framework-hosted-agents": "ed9ed1edd0f30c65",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/framework-hosted-agents": "ba06f57bec7ebd63",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/get-started-projects-visual-studio-code": "ffefdec24673acd4",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/get-started-projects-vs-code": "ffefdec24673acd4",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/install-cli-sdk": "a0129048265493c4",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/install-foundry-toolkit-visual-studio-code": "57c9704d668c1c57",
-    "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain": "ef563d21ab666a84",
-    "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-hosted-agents": "423bb61c0b22ef3c",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain": "6bca615d31c2e006",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-agents": "d1d88f5330f063de",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-hosted-agents": "c52f6b03a1c7781a",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-memory": "5d116de073ade1ee",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-middleware": "230b672931b4db9c",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-models": "d55e1481ab63e15c",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-toolbox": "83773ffccab63a0e",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/langchain-traces": "b1f07aa1a3f8aa20",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/run-ai-red-teaming-cloud": "812143b02e037e26",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/sdk-overview": "82d2b74513ca1384",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/set-up-foundry-project-visual-studio-code": "73a796a0b85b33ea",
-    "https://learn.microsoft.com/azure/foundry/how-to/develop/use-microsoft-foundry-skill": "02b76e092762580f",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/use-microsoft-foundry-skill": "42a4317a2b6758b2",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/vs-code-agent-inspector": "54e615524d521e61",
     "https://learn.microsoft.com/azure/foundry/how-to/develop/vs-code-agents-workflow-low-code": "cf8a1b383eb98c40",
-    "https://learn.microsoft.com/azure/foundry/how-to/develop/vs-code-agents-workflow-pro-code": "f3914d7252bdde45",
-    "https://learn.microsoft.com/azure/foundry/how-to/develop/vs-code-tracing": "dc5d9e716c270a20",
-    "https://learn.microsoft.com/azure/foundry/how-to/diagnostic-logging": "c3be496f1b721340",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/vs-code-agents-workflow-pro-code": "f135b66147cda634",
+    "https://learn.microsoft.com/azure/foundry/how-to/develop/vs-code-tracing": "3942f8dfad26c5a2",
+    "https://learn.microsoft.com/azure/foundry/how-to/diagnostic-logging": "da2df6497e6a54f3",
     "https://learn.microsoft.com/azure/foundry/how-to/evaluate-generative-ai-app": "28f67d7fc89430d2",
     "https://learn.microsoft.com/azure/foundry/how-to/evaluate-results": "4b2e635f51d82c56",
     "https://learn.microsoft.com/azure/foundry/how-to/fal-ai-models/enable-fal-models": "f7fb08fc0237ac15",
-    "https://learn.microsoft.com/azure/foundry/how-to/fireworks/enable-fireworks-models": "94834872cbca2297",
-    "https://learn.microsoft.com/azure/foundry/how-to/fireworks/import-custom-models": "19823b3476909076",
+    "https://learn.microsoft.com/azure/foundry/how-to/fireworks/enable-fireworks-models": "334afcf0b1b5d2e2",
+    "https://learn.microsoft.com/azure/foundry/how-to/fireworks/import-custom-models": "fa7e5ec8baa965d7",
     "https://learn.microsoft.com/azure/foundry/how-to/healthcare-ai/healthcare-ai-models": "159f11eef319eac8",
+    "https://learn.microsoft.com/azure/foundry/how-to/managed-virtual-network": "37ca50a26df6888c",
     "https://learn.microsoft.com/azure/foundry/how-to/model-deployment-policy": "6e78f8ec9eb5713d",
     "https://learn.microsoft.com/azure/foundry/how-to/model-inference-to-openai-migration": "08bd366dd98589ec",
     "https://learn.microsoft.com/azure/foundry/how-to/navigate-from-classic": "ac505bd5262805b9",
@@ -5214,12 +5491,13 @@
     "https://learn.microsoft.com/azure/foundry/how-to/upgrade-azure-openai": "104a8f16afb12d82",
     "https://learn.microsoft.com/azure/foundry/how-to/upgrade-azure-openai-auto": "fca4664635f98cf9",
     "https://learn.microsoft.com/azure/foundry/how-to/view-subscription-costs": "2ea10269dc970fe5",
-    "https://learn.microsoft.com/azure/foundry/how-to/voice-first-with-hosted-agent": "163992d18b4aaf3b",
+    "https://learn.microsoft.com/azure/foundry/how-to/voice-first-with-hosted-agent": "08ecdc83fea2f04c",
     "https://learn.microsoft.com/azure/foundry/mcp/get-started": "8aa5f3ff33053e2e",
     "https://learn.microsoft.com/azure/foundry/mcp/security-best-practices": "dac35cddc915b378",
     "https://learn.microsoft.com/azure/foundry/observability/concepts/trace-agent-concept": "086bffdcc22049b4",
     "https://learn.microsoft.com/azure/foundry/observability/how-to/azure-developer-cli-evaluation": "266489dcadd037eb",
     "https://learn.microsoft.com/azure/foundry/observability/how-to/cloud-evaluation": "ba84d7937da5c913",
+    "https://learn.microsoft.com/azure/foundry/observability/how-to/cloud-evaluation-simulate-conversations": "db89bd78eb20510d",
     "https://learn.microsoft.com/azure/foundry/observability/how-to/cluster-analysis": "b65f21541c3ae112",
     "https://learn.microsoft.com/azure/foundry/observability/how-to/evaluate-agent": "8c8e03090087c5bc",
     "https://learn.microsoft.com/azure/foundry/observability/how-to/evaluation-dataset-schema": "dd0d392680b578fe",
@@ -5229,18 +5507,20 @@
     "https://learn.microsoft.com/azure/foundry/observability/how-to/monitor-project": "5d34e3d1edfcc475",
     "https://learn.microsoft.com/azure/foundry/observability/how-to/prompt-optimizer": "d03efbf824cbd522",
     "https://learn.microsoft.com/azure/foundry/observability/how-to/trace-agent-setup": "3c0f3dcee33b0ce1",
-    "https://learn.microsoft.com/azure/foundry/openai/concepts/model-router": "e616b1f67bb1e37a",
+    "https://learn.microsoft.com/azure/foundry/openai/concepts/content-filter-severity-levels": "908e79db7cc7bc3a",
+    "https://learn.microsoft.com/azure/foundry/openai/concepts/model-router": "9be048e959361ee3",
     "https://learn.microsoft.com/azure/foundry/openai/how-to/embeddings": "88bab9bfb796b45d",
     "https://learn.microsoft.com/azure/foundry/openai/how-to/fine-tuning": "3a45a239d5d20d10",
-    "https://learn.microsoft.com/azure/foundry/openai/how-to/responses": "64636cd75ef729c3",
-    "https://learn.microsoft.com/azure/foundry/quickstarts/get-started-code": "53314b6a4acc36fc",
+    "https://learn.microsoft.com/azure/foundry/openai/how-to/responses": "0105578ca7302558",
+    "https://learn.microsoft.com/azure/foundry/openai/quotas-limits": "c1c1ac724bfea607",
+    "https://learn.microsoft.com/azure/foundry/quickstarts/get-started-code": "b5c4cead32e5b307",
     "https://learn.microsoft.com/azure/foundry/reference/region-support": "6a8c3636cd1bda99",
     "https://learn.microsoft.com/azure/foundry/responsible-ai/agents/transparency-note": "f5f765c7a663ec2f",
     "https://learn.microsoft.com/azure/foundry/responsible-use-of-ai-overview": "f7603ba0175dc70e",
     "https://learn.microsoft.com/azure/foundry/tutorials/quickstart-create-foundry-resources": "b6e81fda0aa0a3a8",
-    "https://learn.microsoft.com/azure/foundry/what-is-foundry": "05ea8b059eaa4689",
+    "https://learn.microsoft.com/azure/foundry/what-is-foundry": "6de50af3cdb1e284",
     "https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/add-agent-foundry": "404ec6cc9ae0f43f"
   },
-  "listHash": "1c617a97abc826cd",
+  "listHash": "1b3a376c3394dbb4",
   "endpoint": "https://learn.microsoft.com/api/mcp"
 }
