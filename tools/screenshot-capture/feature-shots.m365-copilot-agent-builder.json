@@ -1484,7 +1484,7 @@
         "In Add a name, group, or email, enter people or groups and set Can edit or Can chat on the Add people panel.",
         "Leave Send notification selected to email the new users, then select Add. Copy the chat link from the confirmation, or use Copy chat link.",
         "To change access later, open Share, use the role dropdown next to a user, and choose Can edit, Can chat, or Remove.",
-        "If your admin policy allows it, turn on Org-wide sharing for chat access; other users in the tenant then see the agent in the Agent Store.",
+        "If your admin policy allows it, turn on Org-wide sharing for chat access to make the agent available to everyone in your tenant for chat. Publishing to the Agent Store is a separate path that needs admin approval.",
         "Select the More ellipses (...) > About this agent and set Short description (required, 80 characters), Creator website, Privacy statement, and Terms of use (valid HTTPS URLs).",
         "To change a shared agent, open All agents, select the ellipses next to it, choose Edit, make changes, and select Update in the top right. Reshare it if it uses SharePoint files or folders.",
         "To keep a copy outside the tenant UI, select the ellipses next to an agent in View all agents and choose Download .zip file; embedded files cannot be included."
@@ -1520,7 +1520,7 @@
         "In Add a name, group, or email, enter people or groups and set Can edit or Can chat on the Add people panel.",
         "Leave Send notification selected to email the new users, then select Add. Copy the chat link from the confirmation, or use Copy chat link.",
         "To change access later, open Share, use the role dropdown next to a user, and choose Can edit, Can chat, or Remove.",
-        "If your admin policy allows it, turn on Org-wide sharing for chat access; other users in the tenant then see the agent in the Agent Store.",
+        "If your admin policy allows it, turn on Org-wide sharing for chat access to make the agent available to everyone in your tenant for chat. Publishing to the Agent Store is a separate path that needs admin approval.",
         "Select the More ellipses (...) > About this agent and set Short description (required, 80 characters), Creator website, Privacy statement, and Terms of use (valid HTTPS URLs).",
         "To change a shared agent, open All agents, select the ellipses next to it, choose Edit, make changes, and select Update in the top right. Reshare it if it uses SharePoint files or folders.",
         "To keep a copy outside the tenant UI, select the ellipses next to an agent in View all agents and choose Download .zip file; embedded files cannot be included."
@@ -1569,7 +1569,7 @@
         "In Add a name, group, or email, enter people or groups and set Can edit or Can chat on the Add people panel.",
         "Leave Send notification selected to email the new users, then select Add. Copy the chat link from the confirmation, or use Copy chat link.",
         "To change access later, open Share, use the role dropdown next to a user, and choose Can edit, Can chat, or Remove.",
-        "If your admin policy allows it, turn on Org-wide sharing for chat access; other users in the tenant then see the agent in the Agent Store.",
+        "If your admin policy allows it, turn on Org-wide sharing for chat access to make the agent available to everyone in your tenant for chat. Publishing to the Agent Store is a separate path that needs admin approval.",
         "Select the More ellipses (...) > About this agent and set Short description (required, 80 characters), Creator website, Privacy statement, and Terms of use (valid HTTPS URLs).",
         "To change a shared agent, open All agents, select the ellipses next to it, choose Edit, make changes, and select Update in the top right. Reshare it if it uses SharePoint files or folders.",
         "To keep a copy outside the tenant UI, select the ellipses next to an agent in View all agents and choose Download .zip file; embedded files cannot be included."
