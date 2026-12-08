@@ -21,6 +21,7 @@ import {
   buildArchitectureModel,
   serializeArchitectureBlock,
 } from "./architecture-overview.js";
+import { pickQuestionText, pickSourceText, scenarioModuleNote } from "./scenario-kinds.js";
 
 export const DELIVERABLE_MODES = Object.freeze({
   COPILOT_STUDIO_AGENT: "copilot-studio-agent",
@@ -871,10 +872,8 @@ export function buildFeatureScenarioNote(feature, plan, u) {
   const name = `**${u.esc(profile.agentName)}**`;
   const audience = u.esc(profile.audience || "your target users");
   const domain = profile.domain || "this business workflow";
-  const sources = profile.knowledgeSources?.length ? profile.knowledgeSources : ["your approved SharePoint library"];
-  const source = u.lowerFirst(sources[idx % sources.length]);
-  const questions = profile.sampleQuestions?.length ? profile.sampleQuestions : ["a representative user request"];
-  const question = questions[idx % questions.length];
+  const source = u.lowerFirst(pickSourceText(profile, feature));
+  const question = pickQuestionText(profile, feature, idx);
   const entities = profile.entities?.length ? profile.entities : profile.terms || ["record ID"];
   const entityList = entities.slice(0, 3).join(", ");
   const terms = (profile.terms || []).slice(0, 3).join(", ");
@@ -885,6 +884,10 @@ export function buildFeatureScenarioNote(feature, plan, u) {
   );
   const cat = String(feature.category || "");
   const id = String(feature.id || "");
+
+  // A module that adds data names the source or sample file it can use, never one picked by its position.
+  const dataNote = scenarioModuleNote(plan, feature, { name, audience, entityList, domain });
+  if (dataNote) return dataNote;
 
   if (feature.learnTopic && info.mode !== DELIVERABLE_MODES.LEARN_PRODUCT) {
     return `Try **${u.esc(feature.name)}** in your own environment for ${name}. Use the scenario's sample content (${source}) wherever a step asks for your own data.`;

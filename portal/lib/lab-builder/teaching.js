@@ -20,6 +20,7 @@ import {
   normalizeCitationTitleKey,
   selectRelevantLearnSource,
 } from "./learn-citations.js";
+import { pickSourceText, scenarioSampleLines } from "./scenario-kinds.js";
 
 const CAUTION = /\b(?:can't|cannot|can not|must|requires?|required|only|unavailable|isn't|aren't|not available|don't|doesn't|won't|might|may not|limits?)\b/i;
 
@@ -358,7 +359,7 @@ export function sampleInputBlock(feature, plan, index, u) {
   const questions = profile.sampleQuestions || [];
   const entities = (profile.entities || []).slice(0, 3);
   const terms = (profile.terms || []).slice(0, 4);
-  const source = profile.knowledgeSources?.[index % Math.max(1, (profile.knowledgeSources || []).length)];
+  const source = pickSourceText(profile, feature, null);
   const d = describeDeliverable(plan);
   const fence = (label, text) => ["", label, "", "```text", text, "```"];
 
@@ -508,6 +509,10 @@ export function sampleInputBlock(feature, plan, index, u) {
       ? ["", `**Sample prompt.** Try asking **${u.esc(profile.agentName)}** in Microsoft 365 Copilot: "${questions[index % questions.length]}"`]
       : [];
   }
+
+  // A module that adds data gives the sample file it can use and the answer to look for, never a source picked by position.
+  const dataLines = scenarioSampleLines(plan, feature, { name: u.esc(profile.agentName) });
+  if (dataLines) return dataLines;
 
   if (CREATE_IDS.has(feature.id)) {
     return fence(

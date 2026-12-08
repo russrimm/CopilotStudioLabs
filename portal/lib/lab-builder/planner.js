@@ -44,11 +44,14 @@ import {
   normalizeSharepointSiteUrl,
   resolveSharepointSite,
 } from "./sharepoint-site.js";
+import { GENERIC_SCENARIO_DATA, assertScenarioProfiles, attachScenarioSampleData, mergeScenarioItems, scenarioItems } from "./scenario-kinds.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const profiles = JSON.parse(fs.readFileSync(path.join(__dirname, "scenario-profiles.json"), "utf8"));
+assertScenarioProfiles(attachScenarioSampleData(profiles));
 
 const DEFAULT_PROFILE = {
+  ...GENERIC_SCENARIO_DATA,
   agentName: "Team Assistant",
   domain: "everyday team operations",
   audience: "the team that owns the process",
@@ -392,8 +395,7 @@ export function composeScenarioProfile(industryId, departmentIds = [], roleOrder
     audience: `${crowded ? `${listNames(names)} teams` : joinWith(depts.map((d) => d.audience))}${industryId ? ` in ${setting}` : ""}`,
     problem: several ? depts.map((d) => `For ${d.name}: ${atSetting(d.problem)}`).join(" ") : atSetting(depts[0].problem),
     outcome: `an end-to-end agent that ${listNames(capabilities)}`,
-    knowledgeSources: interleave(depts.map((d) => d.knowledgeSources), several ? 6 : 3),
-    sampleQuestions: interleave(depts.map((d) => d.sampleQuestions), several ? 6 : 3),
+    ...mergeScenarioItems(depts.map(scenarioItems), { sourceLimit: several ? 6 : 3, questionLimit: several ? 6 : 3 }),
     entities: interleave(depts.map((d) => d.entities), 6),
     terms: interleave([...depts.map((d) => d.terms), industryId ? base.terms.slice(0, 2) : []], 8),
     kpi: joinWith(depts.slice(0, 3).map((d) => d.kpi)),

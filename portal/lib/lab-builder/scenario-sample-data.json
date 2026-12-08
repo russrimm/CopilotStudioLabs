@@ -1,0 +1,419 @@
+{
+  "$comment": "Synthetic sample content that lets a generated lab pass its own final test. Keys match portal/lib/lab-builder/scenario-profiles.json. sampleAnswers is parallel to that profile's sampleQuestions: for a question answered by a documents source it is the sentence the generated sample document holds, for a question answered by a table it is the result the learner should see, and it is null when the question needs no lab data or needs a live service. sampleTables is parallel to knowledgeSources: a table source has { name, columns, rows } (the rows become the sample CSV), every other source is null. Everything here is fictional training data: no real people, customers, tenants, or addresses. scenario-kinds.js validates this file together with scenario-profiles.json when the planner loads it.",
+  "version": "1.0.0",
+  "industries": {
+    "manufacturing": {
+      "sampleAnswers": [
+        "Lock out and tag out line 3 before any maintenance: switch the line to Off, apply your personal lock at the main disconnect, attach a tag, and confirm the line cannot start.",
+        "Two work orders are open for the packaging conveyor (PKG-CNV-01): WO-3101 and WO-3102.",
+        "Line 2 stopped for 95 minutes because of a pump seal failure on FIL-PMP-02 (work order WO-3110)."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Assets, work orders, and downtime events",
+          "columns": ["Work order number", "Asset tag", "Line", "Status", "Opened", "Downtime minutes", "Reason"],
+          "rows": [
+            ["WO-3095", "PKG-CNV-01", "Line 1", "Closed", "2026-01-28", "20", "Lubrication"],
+            ["WO-3101", "PKG-CNV-01", "Line 1", "Open", "2026-02-02", "0", "Belt tracking check"],
+            ["WO-3102", "PKG-CNV-01", "Line 1", "Open", "2026-02-03", "35", "Replace worn conveyor roller"],
+            ["WO-3110", "FIL-PMP-02", "Line 2", "Closed", "2026-02-04", "95", "Pump seal failure stopped the line overnight"],
+            ["WO-3111", "LBL-APP-03", "Line 3", "Open", "2026-02-05", "0", "Label applicator calibration"]
+          ]
+        }
+      ]
+    },
+    "retail": {
+      "sampleAnswers": [
+        "Opened electronics can be returned within 15 days with the receipt, and a 10 percent restocking fee applies.",
+        "Order 10428 shipped on 2026-03-01 and is in transit. No return has been started.",
+        "The spring promotion runs through 2026-03-29, so it is still running this weekend."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Orders, returns, and store inventory",
+          "columns": ["Order number", "Status", "Store number", "Shipped on", "Return status"],
+          "rows": [
+            ["10421", "Delivered", "S-014", "2026-02-24", "None"],
+            ["10428", "In transit", "S-014", "2026-03-01", "None"],
+            ["10433", "Delivered", "S-021", "2026-02-27", "Return approved"],
+            ["10440", "Processing", "S-009", "", "None"]
+          ]
+        }
+      ]
+    },
+    "financial-services": {
+      "sampleAnswers": [
+        "To add a beneficiary you need the signed beneficiary form, a government-issued identification document, and proof of the account holder's authority.",
+        "Case CS-4471 is In Review and was last updated on 2026-02-20 by the servicing team.",
+        "The premium account tier has a 25 dollar monthly fee, which is waived when the balance stays above 10,000 dollars."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Clients, cases, and service requests",
+          "columns": ["Case number", "Account type", "Status", "Owner team", "Last updated"],
+          "rows": [
+            ["CS-4468", "Standard", "Closed", "Servicing", "2026-02-12"],
+            ["CS-4471", "Premium", "In Review", "Servicing", "2026-02-20"],
+            ["CS-4475", "Standard", "Escalated", "Compliance", "2026-02-21"],
+            ["CS-4480", "Premium", "Open", "Servicing", "2026-02-24"]
+          ]
+        }
+      ]
+    },
+    "healthcare": {
+      "sampleAnswers": [
+        "Patients should bring a photo identification, their insurance card, a list of current medications, and any referral paperwork.",
+        "A cardiology referral needs a signed referral form from the primary care office, then scheduling confirms coverage before booking.",
+        "The next available follow-up slot is 2026-03-10 at 9:30 AM in the Primary Care department."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Appointments, referrals, and coverage rules",
+          "columns": ["Appointment id", "Department", "Referral type", "Slot", "Status"],
+          "rows": [
+            ["APT-5501", "Primary Care", "None", "2026-03-10 09:30", "Available"],
+            ["APT-5502", "Primary Care", "None", "2026-03-10 10:00", "Booked"],
+            ["APT-5510", "Cardiology", "Specialist referral", "2026-03-17 13:00", "Available"],
+            ["APT-5515", "Radiology", "Imaging order", "2026-03-12 08:15", "Booked"]
+          ]
+        }
+      ]
+    },
+    "energy-resources": {
+      "sampleAnswers": [
+        "Stay at least 10 feet (3 meters) away from energized equipment at substation 12 unless a switching order allows closer work.",
+        null,
+        "The last three outages on feeder 8 are OUT-2230 (65 minutes, storm damage), OUT-2214 (17 minutes, equipment fault), and OUT-2207 (42 minutes, tree contact)."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Sites, outages, and field reports",
+          "columns": ["Outage number", "Site id", "Feeder", "Start", "Duration minutes", "Cause"],
+          "rows": [
+            ["OUT-2189", "WC-04", "Feeder 8", "2026-01-30 06:10", "25", "Scheduled switching"],
+            ["OUT-2207", "WC-04", "Feeder 8", "2026-02-11 14:45", "42", "Tree contact"],
+            ["OUT-2214", "WC-07", "Feeder 8", "2026-02-18 03:20", "17", "Equipment fault"],
+            ["OUT-2222", "WC-02", "Feeder 5", "2026-02-22 19:05", "88", "Lightning"],
+            ["OUT-2230", "WC-04", "Feeder 8", "2026-02-27 22:40", "65", "Storm damage"]
+          ]
+        }
+      ]
+    },
+    "education": {
+      "sampleAnswers": [
+        "You can drop a course without a W grade until the end of the second week of the term.",
+        "The data science certificate requires introductory statistics and introductory programming before the first course.",
+        "To appeal a financial aid decision, submit the appeal form with supporting documents to the financial aid office within 30 days of the decision."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Students, enrollments, and advising cases",
+          "columns": ["Case number", "Program", "Topic", "Status", "Opened"],
+          "rows": [
+            ["ADV-701", "Data Science Certificate", "Course planning", "Open", "2026-02-03"],
+            ["ADV-702", "Business Administration", "Financial aid appeal", "In Review", "2026-02-05"],
+            ["ADV-703", "Nursing", "Drop a course", "Closed", "2026-02-06"],
+            ["ADV-704", "Data Science Certificate", "Prerequisite waiver", "Open", "2026-02-09"]
+          ]
+        }
+      ]
+    },
+    "nonprofit": {
+      "sampleAnswers": [
+        "Sign up for a weekend shift in the volunteer portal by choosing an open Saturday or Sunday slot, or ask the volunteer coordinator.",
+        "Donations to the program are tax deductible to the extent the law allows, and a receipt is emailed after each gift.",
+        "New volunteers complete the orientation session and the safety briefing before their first shift."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Volunteers, shifts, and donations",
+          "columns": ["Shift id", "Day", "Role", "Volunteers needed", "Status"],
+          "rows": [
+            ["SH-101", "Saturday", "Food sorting", "6", "Open"],
+            ["SH-102", "Saturday", "Front desk", "2", "Filled"],
+            ["SH-103", "Sunday", "Food sorting", "6", "Open"],
+            ["SH-104", "Sunday", "Delivery driver", "3", "Open"]
+          ]
+        }
+      ]
+    }
+  },
+  "departments": {
+    "executives": {
+      "sampleAnswers": [
+        "Revenue versus plan fell 4 points to 97 percent, customer satisfaction rose 3 points to 84, and open risks rose from 5 to 7.",
+        "The open risks for Thursday's leadership meeting are supplier delivery delays, a delayed data platform milestone, and a pending regulatory update.",
+        "Two initiatives are behind plan: Regional expansion (owned by Operations) and Supplier consolidation (owned by Procurement)."
+      ],
+      "sampleTables": [
+        null,
+        {
+          "name": "Metrics leaders track",
+          "columns": ["Metric", "This month", "Last month", "Change"],
+          "rows": [
+            ["Revenue versus plan (percent)", "97", "101", "-4"],
+            ["Customer satisfaction score", "84", "81", "3"],
+            ["Open risks", "7", "5", "2"],
+            ["Employee engagement score", "72", "72", "0"]
+          ]
+        },
+        {
+          "name": "Strategic initiatives, owners, and status",
+          "columns": ["Initiative", "Owner", "Status", "Due"],
+          "rows": [
+            ["Regional expansion", "Operations", "Behind plan", "2026-06-30"],
+            ["Data platform migration", "Technology", "On track", "2026-09-30"],
+            ["Supplier consolidation", "Procurement", "Behind plan", "2026-05-15"],
+            ["Brand refresh", "Marketing", "Complete", "2026-03-01"]
+          ]
+        }
+      ]
+    },
+    "sales": {
+      "sampleAnswers": [
+        "Contoso is a Premier account with two open opportunities: a 40,000 dollar renewal due 2026-04-15 and a 15,000 dollar add-on. The last activity was a call on 2026-02-20.",
+        "Two open opportunities have no activity in the last 14 days: OPP-310 (Fabrikam) and OPP-322 (Adventure Works).",
+        "The pricing guidance says discounts above 10 percent need manager approval, so the follow-up should offer the standard rate and mention the approval step for anything larger."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Accounts, contacts, and opportunities",
+          "columns": ["Opportunity", "Account", "Stage", "Amount", "Last activity"],
+          "rows": [
+            ["OPP-301", "Contoso", "Proposal", "40000", "2026-02-20"],
+            ["OPP-305", "Contoso", "Discovery", "15000", "2026-02-18"],
+            ["OPP-310", "Fabrikam", "Negotiation", "28000", "2026-01-30"],
+            ["OPP-322", "Adventure Works", "Proposal", "12000", "2026-01-28"]
+          ]
+        }
+      ]
+    },
+    "marketing": {
+      "sampleAnswers": [
+        "Three subject lines in the brand voice (warm, direct, no exclamation marks): \"Spring is here: meet the new collection\", \"Your spring refresh starts today\", \"Fresh ideas for the season ahead\".",
+        "The approved sustainability wording is: \"We are reducing packaging waste every year and publish our progress each spring.\"",
+        "The Small Business Spring Launch and the Partner Webinar Series reached the small-business audience last quarter."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Campaigns, audiences, and results",
+          "columns": ["Campaign", "Audience", "Quarter", "Reach", "Click rate percent"],
+          "rows": [
+            ["Small Business Spring Launch", "Small business", "Q4", "18000", "4.2"],
+            ["Partner Webinar Series", "Small business", "Q4", "9500", "5.1"],
+            ["Holiday Gift Guide", "Consumer", "Q4", "42000", "2.8"],
+            ["Enterprise Briefing", "Enterprise", "Q4", "6000", "3.4"]
+          ]
+        }
+      ]
+    },
+    "customer-service": {
+      "sampleAnswers": [
+        "If you no longer have your old phone, verify your identity with the backup email code, then reset the password from the account recovery page.",
+        "Case 10482 is Pending Customer: the team is waiting for the customer to confirm the replacement address.",
+        null
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Cases, customers, and resolutions",
+          "columns": ["Case number", "Customer tier", "Status", "Last update", "Resolution"],
+          "rows": [
+            ["10479", "Standard", "Resolved", "2026-02-19", "Password reset sent"],
+            ["10482", "Premium", "Pending Customer", "2026-02-21", "Waiting for address confirmation"],
+            ["10485", "Standard", "Open", "2026-02-22", ""],
+            ["10490", "Premium", "Escalated", "2026-02-23", "Sent to the billing team"]
+          ]
+        }
+      ]
+    },
+    "legal": {
+      "sampleAnswers": [
+        "The approved limitation of liability clause caps each party's liability at the fees paid in the 12 months before the claim and excludes indirect damages.",
+        "The Records Retention Policy covers retention of customer records: keep them for seven years after the contract ends.",
+        null
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Matters, requests, and reviewers",
+          "columns": ["Request number", "Matter type", "Reviewer", "Status", "Opened"],
+          "rows": [
+            ["LR-801", "Vendor agreement", "Commercial legal", "In Review", "2026-02-10"],
+            ["LR-802", "NDA", "Commercial legal", "Complete", "2026-02-11"],
+            ["LR-803", "Employment", "Employment legal", "Open", "2026-02-14"],
+            ["LR-804", "Privacy review", "Privacy counsel", "In Review", "2026-02-17"]
+          ]
+        }
+      ]
+    },
+    "finance": {
+      "sampleAnswers": [
+        "A purchase over 10,000 dollars needs the budget owner's approval and a second approval from the finance director.",
+        "Invoice INV-2041 is Approved and scheduled for payment on 2026-03-05.",
+        "Two budget lines are over forecast this month: Cloud services (12 percent over) and Travel (8 percent over)."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Invoices, budget lines, and approvals",
+          "columns": ["Record", "Type", "Status", "Amount", "Variance percent"],
+          "rows": [
+            ["INV-2041", "Invoice", "Approved", "8200", "0"],
+            ["INV-2047", "Invoice", "Pending approval", "15400", "0"],
+            ["BL-Cloud", "Budget line", "Over forecast", "63000", "12"],
+            ["BL-Travel", "Budget line", "Over forecast", "27000", "8"],
+            ["BL-Training", "Budget line", "On forecast", "14000", "-2"]
+          ]
+        }
+      ]
+    },
+    "hr": {
+      "sampleAnswers": [
+        "Eligible employees receive 12 weeks of paid parental leave, which can start up to two weeks before the expected date.",
+        "In your first week, complete the security training, set up your payroll details, and meet your manager to agree your first-month goals.",
+        "To change your benefits election, contact the benefits team during open enrollment or within 30 days of a qualifying life event."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Onboarding tasks and requests",
+          "columns": ["Task", "Owner", "Due", "Status"],
+          "rows": [
+            ["Complete security training", "New hire", "Day 3", "Open"],
+            ["Set up payroll details", "New hire", "Day 5", "Open"],
+            ["Agree first-month goals", "Manager", "Day 5", "Open"],
+            ["Order equipment", "IT", "Day 1", "Complete"]
+          ]
+        }
+      ]
+    },
+    "it": {
+      "sampleAnswers": [
+        "To connect to the VPN from a personal laptop, install the approved VPN client, sign in with your work account, and approve the multifactor prompt.",
+        null,
+        "Two agents were created in the last 30 days: Facilities Helper (owned by Operations) and Onboarding Guide (owned by HR)."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Tickets, assets, and agent owners",
+          "columns": ["Agent", "Owner", "Created", "Status"],
+          "rows": [
+            ["Facilities Helper", "Operations", "2026-02-09", "Published"],
+            ["Onboarding Guide", "HR", "2026-02-16", "In test"],
+            ["Policy Assistant", "Legal", "2025-11-20", "Published"],
+            ["Expense Helper", "Finance", "2025-10-05", "Published"]
+          ]
+        }
+      ]
+    },
+    "communications": {
+      "sampleAnswers": [
+        "Draft post: \"The new travel policy starts April 1. Book through the approved portal and check the policy page for the updated limits.\"",
+        "Leadership said the reorganization will keep all teams in place and add a shared services group on 2026-05-01.",
+        "Two announcements are scheduled for the frontline audience this month: the Safety Week kickoff and the new schedule app."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Communications calendar and audiences",
+          "columns": ["Announcement", "Audience", "Send date", "Status"],
+          "rows": [
+            ["Safety Week kickoff", "Frontline", "2026-03-03", "Scheduled"],
+            ["New schedule app", "Frontline", "2026-03-17", "Scheduled"],
+            ["Travel policy update", "All employees", "2026-03-24", "Draft"],
+            ["Quarterly business update", "All employees", "2026-03-31", "Scheduled"]
+          ]
+        }
+      ]
+    },
+    "operations": {
+      "sampleAnswers": [
+        "To onboard a new supplier: collect the supplier form, complete the risk check, get procurement approval, and add the supplier to the approved list.",
+        "Request 3307 is Blocked: it is waiting for the budget owner's approval.",
+        null
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Requests, owners, and status",
+          "columns": ["Request number", "Type", "Owner", "Status", "Blocker"],
+          "rows": [
+            ["3301", "Supplier onboarding", "Procurement", "Complete", ""],
+            ["3305", "Purchase request", "Facilities", "In progress", ""],
+            ["3307", "Purchase request", "Operations", "Blocked", "Waiting for budget owner approval"],
+            ["3312", "Supplier onboarding", "Procurement", "Open", ""]
+          ]
+        }
+      ]
+    },
+    "sustainability": {
+      "sampleAnswers": [
+        "The Denver site used 4.2 million kilowatt-hours of energy in the last reporting year (2025).",
+        "Supplier emissions are estimated with the spend-based method described in the Reporting Methodology, using supplier statements where they exist.",
+        "Two facilities have not submitted data for this period: Phoenix and Tulsa."
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Facilities, metrics, and reporting periods",
+          "columns": ["Facility", "Reporting period", "Energy use (kWh)", "Data submitted"],
+          "rows": [
+            ["Denver", "2025", "4200000", "Yes"],
+            ["Phoenix", "2026 Q1", "", "No"],
+            ["Tulsa", "2026 Q1", "", "No"],
+            ["Seattle", "2026 Q1", "1150000", "Yes"]
+          ]
+        }
+      ]
+    },
+    "accessibility": {
+      "sampleAnswers": [
+        "Body text needs a contrast ratio of at least 4.5 to 1 against its background.",
+        "To request a screen reader license, submit an accommodation request and the accessibility team assigns a license within three business days.",
+        null
+      ],
+      "sampleTables": [
+        null,
+        null,
+        {
+          "name": "Accommodation requests and their status",
+          "columns": ["Request number", "Accommodation", "Status", "Opened"],
+          "rows": [
+            ["AC-201", "Screen reader license", "Complete", "2026-02-02"],
+            ["AC-202", "Captioning for meetings", "In progress", "2026-02-09"],
+            ["AC-203", "Adjustable desk", "Open", "2026-02-12"],
+            ["AC-204", "Screen reader license", "Open", "2026-02-18"]
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -27,6 +27,7 @@ import { rehearsalFindings } from "./rehearsal.js";
 import { readinessFindings } from "./lab-gate-readiness.js";
 import { getFeature } from "./catalog.js";
 import { waitNotFlaggedMessage } from "./wait-notes.js";
+import { scenarioDataFindings } from "./scenario-gate.js";
 
 export const GATE_VERSION = 1;
 
@@ -399,6 +400,9 @@ export function scanLabMarkdown(markdown, options = {}) {
 
   // Only a lab that was built and then read from its folder can have been rehearsed; a lab scanned at build time has not been yet.
   if (labDir && isGenerated && manifest) findings.push(...rehearsalFindings(manifest, { now: options.now }));
+
+  // Scenario data (training readiness, risk 5): a module naming a source it cannot use, and a question no module can answer.
+  findings.push(...scenarioDataFindings({ markdown, manifest, ids, modules: stepModules, isGenerated }));
 
   const count = (severity) => findings.filter((f) => f.severity === severity).reduce((sum, f) => sum + f.count, 0);
   const gapModules = new Set(findings.filter((f) => f.severity === "gap" && f.module).map((f) => f.module)).size;

@@ -29,6 +29,7 @@ import {
 import { clearBuilding, markBuilding } from "./lab-state.js";
 import { assessLab } from "./qa.js";
 import { scanLabMarkdown, summarizeGate } from "./lab-gate.js";
+import { alignScenarioToModules } from "./scenario-kinds.js";
 import { combinedModuleNames, plainModuleNames } from "./module-names.js";
 import { moduleHarnessRecord } from "./harness-parts.js";
 import { getHarnesses } from "./catalog.js";
@@ -1272,6 +1273,8 @@ export async function generateLab(request, opts = {}) {
   // Grounding and step reading are done with the catalog names; the lab itself uses plain module names
   // (no repeated "(Microsoft Copilot harness)"), because its HARNESS row already says which one it is.
   plan = { ...plan, features: plan.harnessParts ? combinedModuleNames(plan.features) : plainModuleNames(plan.features, plan.harness) };
+  // The modules are final: keep only the scenario sources and questions they can use, so the lab can pass its own final test.
+  plan = alignScenarioToModules(plan);
   // Credit the model with the narrative only if some of its narrative survived.
   // Choosing the catalog narrative after a partial failure discards all of it,
   // and the lab must not then claim the narrative was model-drafted.
@@ -1317,7 +1320,7 @@ export async function generateLab(request, opts = {}) {
   // Counts what the learner will hit; unlike the QA score above it reads the substance of every module.
   const labGate = scanLabMarkdown(markdown, {
     moduleIds: plan.features.map((f) => f.id),
-    manifest: { title: plan.title, request: plan.request },
+    manifest: { title: plan.title, request: plan.request, scenarioData: plan.scenarioData || null },
     pendingPictureCount: screenshots.shots.filter((s) => s.status !== "captured").length,
   });
 
@@ -1337,6 +1340,8 @@ export async function generateLab(request, opts = {}) {
     verifiedAt: linkCheckSummary.verifiedAt,
     durationMs: Date.now() - startedAt,
     request: plan.request,
+    // Which sources and sample files each module uses and which sample questions the lab can answer (see scenario-kinds.js).
+    ...(plan.scenarioData ? { scenarioData: plan.scenarioData } : {}),
     requiresSharepointSite: Boolean(plan.requiresSharepointSite),
     sharepointSite: plan.sharepointSite?.configured
       ? {

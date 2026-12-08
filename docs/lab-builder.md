@@ -4190,6 +4190,50 @@ uses a tool (about a minute). Not confirmed on Learn and not in the catalog: how
 the reference runs), and a publish time for the Microsoft Copilot harness. Code: `portal/lib/lab-builder/wait-notes.js`;
 tests: `portal/test/wait-notes.test.js`.
 
+#### Scenario data that matches the module (training readiness, risk 5)
+
+A lab used to pick the source and the sample question for a module by the module's position, so a SharePoint step could be told to
+connect "a public weather or grid-status service" and the final test could ask for data no module adds. The research behind this is
+in [training-readiness-top-10.md](training-readiness-top-10.md), item 5 and work item B. Now:
+
+- **Kinds.** Each knowledge source in `scenario-profiles.json` has a kind in `knowledgeSourceKinds` (parallel to `knowledgeSources`):
+  `documents` (a SharePoint library or files), `table` (a Dataverse table), `website` (a public website), or `web-service` (a live
+  service or API). Each sample question points at the source that answers it in `sampleQuestionSources` (an index, or `null` when it
+  needs no lab data). The research listed three kinds; a public website is a fourth because Copilot Studio can add one as knowledge
+  while a live service needs a tool. `scenario-sample-data.json` holds the fictional answers and table rows. `scenario-kinds.js`
+  validates all of it when the planner loads the profiles, so a bad edit fails at load.
+- **What a module can use.** `scenario-kinds.js` says, for each module that adds data, which kinds its steps connect and which it can
+  take as an uploaded sample file (a file-upload module takes a table as a CSV). SharePoint knowledge connects `documents`; File uploads and
+  public websites connects `documents` and `website` and takes a `table` as a CSV; Dataverse knowledge connects `table`; tool modules
+  connect `web-service`. A module that is not listed adds no data.
+- **The build.** Once the modules are final, the generator keeps only the sources and questions the modules can use
+  (`alignScenarioToModules`) and records the result in `manifest.scenarioData`: the mode, each source with its kind, its sample file
+  and the modules that use it, each question with the module and file that answer it, and what was left out. A question no module can
+  answer is left out of the lab (and the facilitator guide lists it), and a source nothing uses is left out of the prerequisites. A lab
+  with no data module at all (only instructions, testing, and publishing) has test prompts only: nothing is dropped and nothing is
+  promised. If no module can answer any question, all are kept so the gate reports it.
+- **The text.** The "In your scenario" and "Sample data" lines of a module that adds data name the source it connects or the sample
+  file it uses, and give the answer to look for. "Scenario data you will need" (and so the content-owner items of the Prerequisites
+  checklist) names each sample file and the step that hands it out.
+- **Sample files.** A documents source becomes a Word file (the Learn page on Copilot Studio limits lists Word, PowerPoint, and PDF as the
+  file types a SharePoint site can supply as knowledge; uploaded files also accept Word) with the questions and answers of the lab. A
+  table source becomes a CSV, with the steps to create the table from it: in Power Apps open **Tables**, select **New table**, select
+  **Create with external data**, select **File (Excel, .CSV)**, upload the file, and select **Create** (confirmed on Learn on
+  2026-12-07: `power-apps/maker/data-platform/create-edit-entities-portal`; uploaded files accept CSV per
+  `microsoft-copilot-studio/knowledge-add-file-upload`). The files go to the module folder's `sample-files/` and replace the generic
+  handbook and records a knowledge module got before. A website or a live service has no file: the trainer names it.
+- **Gate rules** (both `gap`): `scenario-source-mismatch` (a module's scenario line names a source of a kind it cannot connect) and
+  `question-unanswerable` (a promised question that no module's data answers). They read `manifest.scenarioData` and, for a lab built
+  before it was recorded, match the lab's text against the shipped profiles. A lab with no data module and a hand-written lab are not
+  graded by them.
+- **Facilitator guide.** A generated walkthrough, "Check that the lab can pass its own final test", has the lab's own question map
+  (question, what it needs, module, source or file, status) and the five steps for the rehearsal: list the questions, name the module
+  and source for each, add the source or cut the question, read each scenario line, and arrange the second account for any
+  "user without access" check.
+
+Not confirmed (so the lab does not rely on it): which questions a live service answers. The lab only says a tool module can connect one;
+the trainer names the service.
+
 ---
 
 ## PowerPoint theme
