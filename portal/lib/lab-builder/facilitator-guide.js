@@ -47,6 +47,7 @@ import { SHARED_PART, harnessTitle, isCombinedHarnessMode, labHarnesses, partLab
 import { buildGuideExtras, rehearsalFirstPageLine } from "./guide-extras.js";
 import { renderSectionsHtml, renderSectionsMarkdown } from "./guide-sections.js";
 import {
+  canarySharepointSteps,
   creditBudget,
   creditBudgetHtml,
   creditBudgetMarkdown,
@@ -55,6 +56,7 @@ import {
   walkthroughHtml,
   walkthroughMarkdown,
 } from "./readiness-content.js";
+import { CANARY_DESCRIPTION_PREFIX, canaryForLab } from "./knowledge-canary.js";
 import {
   ensureReadableColor,
   getBrandFont,
@@ -978,6 +980,23 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
   pacing.preLabTrainingMinutes = preLab.totalMinutes;
   pacing.totalWithTrainingMinutes = preLab.totalMinutes + pacing.totalWorkshopMinutes;
 
+  // Licensing, credits, publishing, tenant policy, and knowledge readiness (docs/training-readiness-top-10.md, items 1, 2, 4, and 6).
+  const readinessInput = {
+    products: rawProducts,
+    connectorNames: adminReadiness.connectorNames,
+    harnesses: combinedOrder.length ? combinedOrder : harnessId ? [harnessId] : [],
+    sharepoint: Boolean(requiresSharepoint),
+    canary: canaryForLab(manifest),
+    canaryFile:
+      modulePlaybooks.flatMap((m) => m.sampleFiles || []).find((f) => String(f.description || "").startsWith(CANARY_DESCRIPTION_PREFIX))?.filename || "",
+    modules: split.modules
+      .filter((m) => !m.isRecap)
+      .map((m) => {
+        const meta = manifestModules.find((mm) => Number(mm.order) === Number(m.order)) || {};
+        return { id: m.id || meta.id || "", name: m.title, label: `${m.stepLabel} - ${m.title}`, product: meta.product || rawProducts[0] };
+      }),
+  };
+
   const sharepointReadiness = {
     required: requiresSharepoint,
     configured: Boolean(spSite.configured),
@@ -991,6 +1010,7 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
             : `Provision or select a non-production SharePoint team/communication site and upload the synthetic policy documents from the module \`sample-files/\` folders at least 24 hours before class so search indexing completes.`,
           `Confirm SharePoint URLs pasted into knowledge sources point to the site or library root without file-level query parameters (\`?web=1\` or \`AllItems.aspx\`).`,
           `Verify test accounts carry Microsoft Entra ID permissions matching the documents you expect grounded responses to cite.`,
+          ...canarySharepointSteps(readinessInput),
         ]
       : [
           `No mandatory SharePoint site dependency detected for the selected modules; skip SharePoint library provisioning unless demonstrating optional knowledge extensions.`,
@@ -1004,19 +1024,6 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
     folderPath: m.sampleFilesFolder,
     files: m.sampleFiles,
   }));
-
-  // Licensing, credits, and publishing readiness (docs/training-readiness-top-10.md, items 1 and 2).
-  const readinessInput = {
-    products: rawProducts,
-    connectorNames: adminReadiness.connectorNames,
-    harnesses: combinedOrder.length ? combinedOrder : harnessId ? [harnessId] : [],
-    modules: split.modules
-      .filter((m) => !m.isRecap)
-      .map((m) => {
-        const meta = manifestModules.find((mm) => Number(mm.order) === Number(m.order)) || {};
-        return { id: m.id || meta.id || "", name: m.title, label: `${m.stepLabel} - ${m.title}`, product: meta.product || rawProducts[0] };
-      }),
-  };
 
   const twentyFourHourChecklist = [
     `Provision and test at least 2 non-production attendee accounts plus 1 clean instructor demo account in a dedicated InPrivate / Incognito browser profile.`,

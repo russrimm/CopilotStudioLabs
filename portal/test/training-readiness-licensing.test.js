@@ -197,7 +197,7 @@ const officeText = (buffer) =>
 test("the administrator guide carries the credits and publish walkthroughs in every format, and an AI hub lab carries none", () => {
   const { manifest, markdown } = labOf("std");
   const guide = buildAdministratorSetupGuide({ manifest, markdown, now: NOW });
-  assert.deepEqual(guide.walkthroughs.map((w) => w.id), ["credits", "publish", "policy"]);
+  assert.deepEqual(guide.walkthroughs.map((w) => w.id), ["credits", "publish", "policy", "knowledge"]);
   for (const walkthrough of guide.walkthroughs) {
     assert.ok(walkthrough.steps.length >= 4);
     for (const step of walkthrough.steps) assert.ok(step.doThis && step.expect && step.ifNot, `row ${step.n} has what to do, what to expect, and what to do if not`);
