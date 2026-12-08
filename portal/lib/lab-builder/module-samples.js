@@ -280,12 +280,17 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
   const domainSlug = slugToken(profile.industryId !== "default" ? profile.industryId : profile.agentName, "enterprise");
   const terms = profile.terms || ["request", "policy", "owner", "SLA"];
   const entities = profile.entities || ["RequestId", "Department", "Priority", "ApprovalAmount"];
-  const questions = profile.sampleQuestions || [
+  // What the lab promises is what its modules can answer (scenario-kinds.js): the lab's recorded scenario data, when it has any, replaces
+  // the profile's lists, so a starter file never offers a prompt for a table or a live service the lab does not supply.
+  const recorded = manifest.scenarioData?.version ? manifest.scenarioData : null;
+  const recordedQuestions = (recorded?.questions || []).map((q) => q.text).filter(Boolean);
+  const recordedSources = (recorded?.sources || []).map((s) => s.text).filter(Boolean);
+  const questions = (recordedQuestions.length ? recordedQuestions : profile.sampleQuestions) || [
     "What is the policy for expedited approval?",
     "Look up the status of request REQ-1042.",
     "Route this exception to an approver.",
   ];
-  const sources = profile.knowledgeSources || ["Operations Policy Library", "Standard Operating Procedures"];
+  const sources = (recordedSources.length ? recordedSources : profile.knowledgeSources) || ["Operations Policy Library", "Standard Operating Procedures"];
   const actions = profile.sampleActions || ["look up a record", "create a follow-up request", "notify an approver"];
 
   const files = [];
