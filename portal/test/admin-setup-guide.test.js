@@ -403,26 +403,26 @@ test("the ZIP has a learner overview, a 'For the administrator' folder, and the 
   // The administrator folder uses short fixed names; the full lab title is inside each document, not in the file name.
   const folder = names.filter((name) => name.startsWith(`${ADMIN_FOLDER_NAME}/`)).map((name) => name.slice(ADMIN_FOLDER_NAME.length + 1)).sort();
   const wanted = [];
-  for (const ext of ["docx", "pdf", "html", "md"]) wanted.push(`Administrator setup guide.${ext}`, `Prerequisites checklist.${ext}`);
-  assert.equal(folder.length, 8);
+  for (const ext of ["docx", "pdf", "html", "md"]) wanted.push(`Administrator setup guide.${ext}`, `Prerequisites checklist.${ext}`, `Readiness sheet.${ext}`);
+  assert.equal(folder.length, 12);
   for (const name of wanted) assert.ok(folder.includes(name), `the folder holds ${name}`);
   assert.ok(names.some((name) => /^Send to Customer - Prerequisites Checklist - .+\.docx$/.test(name)), "the customer's file is still at the top");
   assert.ok(names.filter((name) => !name.includes("/")).includes("README.md"));
 
   const exportManifest = JSON.parse(entries.get("export-manifest.json").toString("utf8"));
   assert.equal(exportManifest.administratorFolder, ADMIN_FOLDER_NAME);
-  assert.equal(exportManifest.administratorFiles.length, 8);
+  assert.equal(exportManifest.administratorFiles.length, 12);
   assert.equal(exportManifest.overviewFolder, `${labFolder}/00 - Overview`);
-  assert.match(entries.get("README.md").toString("utf8"), /For the administrator\/` — the Administrator setup guide and the Prerequisites checklist\. Admin settings only/);
+  assert.match(entries.get("README.md").toString("utf8"), /For the administrator\/` — the Administrator setup guide, the Prerequisites checklist, and the Readiness sheet\. Admin settings only/);
   const guideDocx = names.find((name) => name.endsWith("Administrator setup guide.docx"));
   assert.deepEqual(checkDocxPackage(entries.get(guideDocx)), []);
   assert.match(officeText(entries.get(guideDocx), "docx"), /For the administrator\. Not part of the learner guides\./);
 
   // The requested formats decide which Word, PDF, and web page copies are made; Markdown is always there.
   const pdfOnly = [...(await zipEntries(ctx.generatedRoot, built.labId, { formats: "pdf" })).keys()].filter((n) => n.startsWith(`${ADMIN_FOLDER_NAME}/`));
-  assert.deepEqual(pdfOnly.map((n) => n.split(".").pop()).sort(), ["md", "md", "pdf", "pdf"]);
+  assert.deepEqual(pdfOnly.map((n) => n.split(".").pop()).sort(), ["md", "md", "md", "pdf", "pdf", "pdf"]);
   const pptxOnly = [...(await zipEntries(ctx.generatedRoot, built.labId, { formats: "pptx" })).keys()].filter((n) => n.startsWith(`${ADMIN_FOLDER_NAME}/`));
-  assert.deepEqual(pptxOnly.map((n) => n.split(".").pop()).sort(), ["docx", "docx", "md", "md"], "a PowerPoint-only request still hands over a Word guide");
+  assert.deepEqual(pptxOnly.map((n) => n.split(".").pop()).sort(), ["docx", "docx", "docx", "md", "md", "md"], "a PowerPoint-only request still hands over a Word guide");
 });
 
 // ── The administrator setup guide ───────────────────────────────────────────

@@ -102,3 +102,71 @@ A knowledge source can show Ready while the agent answers "I'm not sure how to h
 - `microsoft-copilot-studio/knowledge-add-file-upload` (confirmed: text and Markdown files are supported; files up to 512 MB; no encrypted files; Dataverse search required).
 - `microsoft-copilot-studio/knowledge-test` (confirmed: Ready, In progress for file upload and Dataverse sources, Unknown, Error).
 - `microsoft-copilot-studio/agents-experience/knowledge-add-existing-copilot` (confirmed for the Microsoft Copilot harness: the same source categories, file upload always available, a source blocked by the Knowledge sources for agents setting shows a cross icon, and test in Preview).
+
+## Class readiness check (layers 0 to 2)
+
+The whole check is three layers. Each one prints or records PASS, FIX, or NOT RUN, and none of them claims more than Microsoft Learn confirms.
+
+| Layer | What it is | Who runs it | Where |
+| --- | --- | --- | --- |
+| 0 | The **Readiness sheet**: one row per checklist item, with where to look, what PASS looks like, the fix, and a date. The web page totals GO or NO-GO. | The trainer and the administrator, by hand | Download it from the lab's **For the administrator** group in the portal, from `For the administrator/` in the ZIP, or by command line |
+| 1 | `tools/lab-builder/class-readiness.mjs`: browser version, reachability of the addresses the checklist lists, and a WebSocket test | Anyone, on a computer like a learner's, on the workshop network | `npm run class-readiness` |
+| 2 | `tools/lab-builder/tenant-readiness.mjs`: an attendee test account's licenses and authors-group membership, read through Microsoft Graph | A tenant administrator | `npm run tenant-readiness -- --user <attendee test account>` |
+
+### Layer 0: the Readiness sheet
+
+**What it holds.** One row for each item of the lab's Prerequisites checklist (the knowledge rows stay in the lab, because they are checked after indexing), in the checklist's own order, then a row for the local check (layer 1) and an optional row for the tenant check (layer 2). The rows come from the same data as the Administrator setup guide, so they follow the lab: a Standard lab shows the viral trial and authors-group rows, a Microsoft Copilot harness lab does not (Learn says not to apply those causes to it). An item that applies only in some organizations is marked **Only if** and may stay NOT RUN. The text for "what PASS looks like" and "the fix" is written for the items this builder knows (`HINTS` in `readiness-sheet.js`); any other item gets its own checklist text as the fix.
+
+**How GO is decided.** GO means every item that applies is PASS and none is FIX. An empty or unmarked sheet is NO-GO. The same function (`readinessVerdict`) is run by the tests and copied, as text, into the web page, and a test compares the two.
+
+**The web page.** A standalone file with three marks and a date for each row, a sticky GO or NO-GO bar, a **Clear all marks** button, and a print button. Marking a row fills today's date. Nothing leaves the browser: the page's Content-Security-Policy is `default-src 'none'` with only inline style and script and `data:` images, the script has no network call, and nothing is stored. A browser test opens the page in Chromium, checks NO-GO, then GO, then NO-GO again, confirms that a request from the page is refused, and records that no request left the page. Print it or save it as a PDF to keep the marks.
+
+**Formats and where it is wired.** `readiness-sheet-docx`, `-pdf`, `-html`, and `-md` on `/api/lab-builder/generated/:labId/export` (also under `/api/generated-labs`); the `For the administrator/` folder of the ZIP (`Readiness sheet.<ext>`, in the requested formats plus Markdown, and listed in `export-manifest.json` under `administratorFiles`); a **Readiness sheet** group with a format picker in the lab panel; and `npm run export-readiness-sheet -- --lab <id|folder> [--format docx|pdf|html|md] [--out <file|dir|->]`. It is administrator content: it is never in the learner guides.
+
+**It is not one page.** The request was a one-page sheet. A lab with 35 items makes an eight-page PDF, because each row carries where to look, what PASS looks like, and the fix. The web page is one scrolling page with one GO or NO-GO total, and the rows are short enough to scan.
+
+### Layer 1: the local check
+
+```
+node tools/lab-builder/class-readiness.mjs
+node tools/lab-builder/class-readiness.mjs --lab path/to/lab-folder --host <your tenant>.sharepoint.com
+node tools/lab-builder/class-readiness.mjs --browser "Edge 131" --websocket-url wss://<an address you control>/echo --json
+```
+
+It needs only Node 22 or later and reads and writes nothing except what it prints. It sends only a TLS handshake to each address (and opens the WebSocket you name). Exit code 0 when nothing is FIX, 1 when something is FIX, 2 for a usage error.
+
+| Check | What it does | Confirmed on Learn |
+| --- | --- | --- |
+| Browser | Finds the browsers on the computer (the Windows registry, the macOS application bundles, or the command on the path) and compares the version with the minimum: Microsoft Edge and Google Chrome 122, Mozilla Firefox 127, Apple Safari 17. `--browser` states one when detection misses it. | Confirmed: `microsoft-copilot-studio/requirements-licensing-subscriptions`, read 2026-12-07. |
+| Addresses | DNS lookup, then a TLS handshake on port 443, to `login.microsoftonline.com`, `login.microsoft.com`, `graph.microsoft.com`, `copilotstudio.microsoft.com`, `make.powerapps.com`, `flow.microsoft.com`, and `admin.powerplatform.microsoft.com`, plus the network addresses in the lab's Prerequisites checklist (`--lab`) and any `--host`. An address with a wildcard is NOT RUN, with the way to test it. | The sign-in and Graph addresses are confirmed on `microsoft-365/enterprise/urls-and-ip-address-ranges`. The Copilot Studio addresses come from the commercial column of the table on `microsoft-copilot-studio/requirements-licensing-gcc`, which Learn shows "for contextual reference". |
+| WebSocket | Opens a WebSocket to the address you give with `--websocket-url`. With no address it is NOT RUN. | **Not confirmed.** Learn names no public WebSocket test address for Copilot Studio, so the tool does not invent one. |
+
+**What a PASS does not prove.** The Copilot Studio allow list for the commercial cloud is **not confirmed complete** on Microsoft Learn, and the report says so on every run. The Learn table also lists `api.powerva.microsoft.com`, but on 2026-12-07 a DNS query for that bare name answered "does not exist", so the tool leaves it out instead of printing a false FIX; allow it as Learn says, and add the exact name your tenant's agents use with `--host`. Node does not read the browser's proxy settings, so on a network that needs a proxy a FIX can differ from what the browser sees: confirm it in a browser.
+
+### Layer 2: the tenant check (only what Learn confirms)
+
+```
+set GRAPH_ACCESS_TOKEN=<a delegated Microsoft Graph access token>   (never on the command line)
+node tools/lab-builder/tenant-readiness.mjs --user <attendee test account> --authors-group-id <object id>
+node tools/lab-builder/tenant-readiness.mjs --user <attendee test account> --harness microsoft-copilot
+```
+
+It only reads. It does not sign in: it takes a delegated token from the environment variable, sends it only to the Graph address (a next-page link that points anywhere else is not followed), and never prints or stores it. A Graph error becomes NOT RUN with the permission Learn says is needed, never a FIX.
+
+| Check | Request and permission (Learn, read 2026-12-07) | Result |
+| --- | --- | --- |
+| Licenses of an attendee test account | `GET /users/{id}/licenseDetails`. Delegated permission `LicenseAssignment.Read.All`, and the signed-in account needs an Entra role such as License Administrator, User Administrator, Directory Readers, Directory Writers, or Guest Inviter (`graph/api/user-list-licensedetails`). The license names come from `entra/identity/users/licensing-service-plan-reference`. | FIX when the account has the Microsoft Copilot Studio Viral Trial (`CCIBOTS_PRIVPREV_VIRAL`), which overrides the assigned user license and cannot publish. PASS with the Microsoft Copilot Studio User License (`VIRTUAL_AGENT_USL`) and no trial. NOT RUN with neither, because a tenant on pay-as-you-go needs no user license. |
+| Authors-group membership | `POST /users/{id}/checkMemberGroups` with `groupIds` (up to 20). Delegated permission `GroupMember.Read.All` (`graph/api/directoryobject-checkmembergroups`). A group with hidden membership is left out of the answer. | PASS for a member, FIX for a non-member. Needed only under pay-as-you-go billing. NOT RUN without `--authors-group-id`. |
+
+`--harness microsoft-copilot` skips both, because Learn says the per-user license, authors group, and viral trial causes do not apply to the Microsoft Copilot harness.
+
+**Left on the sheet with its manual path (not implemented, and why).** For each of these no request or cmdlet that could decide PASS or FIX was confirmed on Learn, so the tool prints NOT RUN with the manual path and never guesses an API: the Copilot Credits balance and overage setting (Power Platform admin center, Licensing), the "Publish bots with AI features" tenant setting, data policies for the tools and connectors the lab uses, Conditional Access for the workshop sign-in (a policy list cannot say PASS or FIX, so the answer is the probe step), Teams app setup and permission policies (the probe step; a change takes hours), and the SharePoint Restricted Search mode. The last one is a SharePoint Online Management Shell cmdlet, not a Graph request: `Get-SPOTenantRestrictedSearchMode` returns Enabled or Disabled and needs at least the SharePoint Administrator role (`sharepoint/restricted-sharepoint-search-admin-scripts`). That page also says Restricted SharePoint Search is retiring and new enablement is blocked from July 31, 2026, so the item matters only for a tenant that already has it on.
+
+### Learn pages read (2026-12-07)
+
+- `microsoft-copilot-studio/requirements-licensing-subscriptions` (confirmed: "Get access to Copilot Studio", Prerequisites: the browser minimums above; the same list is on `microsoft-copilot-studio/fundamentals-what-is-copilot-studio`).
+- `microsoft-copilot-studio/requirements-licensing-gcc` (confirmed: the table of commercial and US Government service addresses, shown for contextual reference. Its wildcard domain list is for the US Government clouds, so it is not used as the commercial allow list).
+- `microsoft-365/enterprise/urls-and-ip-address-ranges` (confirmed: the sign-in and Graph addresses).
+- `graph/api/user-list-licensedetails`, `graph/api/directoryobject-checkmembergroups`, `entra/identity/users/licensing-service-plan-reference` (confirmed: the requests, permissions, and license names in the table above).
+- `sharepoint/restricted-sharepoint-search-admin-scripts` (confirmed: the cmdlet, its result, the role, and the retirement note).
+- Not confirmed anywhere on Learn: a public WebSocket test address for Copilot Studio, a complete commercial allow list, and any API for the credits balance or the tenant settings above.

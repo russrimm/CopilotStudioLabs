@@ -83,6 +83,15 @@ import {
   normalizeAdminGuideFormat,
   renderAdministratorSetupGuideFile,
 } from "./lab-builder/admin-guide-render.js";
+import { buildReadinessSheet, renderReadinessSheetMarkdown } from "./lab-builder/readiness-sheet.js";
+import { renderReadinessSheetHtml } from "./lab-builder/readiness-sheet-html.js";
+import {
+  READINESS_SHEET_FORMATS,
+  normalizeReadinessSheetFormat,
+  renderReadinessSheetDocxBuffer,
+  renderReadinessSheetFile,
+  renderReadinessSheetPdfBuffer,
+} from "./lab-builder/readiness-sheet-render.js";
 
 const SAFE_GENERATED_LAB_ID = /^[a-z0-9][a-z0-9-]{0,99}$/i;
 const ALLOWED_DOC_FORMATS = ["docx", "pptx", "pdf", "html"];
@@ -262,7 +271,7 @@ export function renderBundleReadme({ title, brand, formats = [], modules = [], h
     lines.push(`- One folder per module${labFolder ? ` inside \`${labFolder}/\`` : ""} with the guide in ${formats.map((f) => `.${f}`).join(", ")} and a \`sample-files/\` starter pack. Folders start with the module's number, so they list in teaching order.`);
   }
   if (hasAdministratorFolder) {
-    lines.push(`- \`${ADMIN_FOLDER_NAME}/\` — the ${ADMIN_GUIDE_TITLE} and the Prerequisites checklist. Admin settings only: hand this folder to your administrator and keep it out of the learner materials.`);
+    lines.push(`- \`${ADMIN_FOLDER_NAME}/\` — the ${ADMIN_GUIDE_TITLE}, the Prerequisites checklist, and the Readiness sheet. Admin settings only: hand this folder to your administrator and keep it out of the learner materials.`);
   }
   if (customerChecklistFile) lines.push(`- \`${customerChecklistFile}\` — only the prerequisites, safe to send to the customer hosting the workshop.`);
   if (hasFacilitatorGuide) lines.push(`- \`${labFolder ? `${labFolder}/` : ""}Facilitator Guide/\` — the instructor pack for delivering the lab.`);
@@ -771,7 +780,34 @@ export function renderGeneratedLabFacilitatorPdf(
   return { status: 200, labId: ctx.labId, title: ctx.title, buffer };
 }
 
-export { PREREQUISITES_FORMATS, normalizePrerequisitesFormat, ADMIN_GUIDE_FORMATS, normalizeAdminGuideFormat };
+export { PREREQUISITES_FORMATS, normalizePrerequisitesFormat, ADMIN_GUIDE_FORMATS, normalizeAdminGuideFormat, READINESS_SHEET_FORMATS, normalizeReadinessSheetFormat };
+
+/**
+ * The Readiness sheet for a generated lab: one PASS, FIX, or NOT RUN row for each checklist item, with where to look,
+ * what PASS looks like, what to do when it does not, and a date, in Word (`docx`), `pdf`, a single-file web page (`html`) that
+ * totals GO or NO-GO in the browser, or Markdown (`md`). Reads only the saved manifest and `index.md`, so it works for labs built
+ * before this document existed.
+ */
+export function renderGeneratedLabReadinessSheet(
+  generatedRoot,
+  rawLabId,
+  format = "docx",
+  replacements = {},
+  { branding, logoSourcePath, now } = {},
+) {
+  if (!normalizeReadinessSheetFormat(format)) return renderReadinessSheetFile({ format });
+  const found = resolveSafeGeneratedLabDir(generatedRoot, rawLabId);
+  if (found.status !== 200) return { status: found.status, error: found.error };
+  return renderReadinessSheetFile({
+    manifest: found.manifest,
+    markdown: readFileSync(join(found.labDir, "index.md"), "utf-8"),
+    format,
+    replacements,
+    branding,
+    logoSourcePath,
+    now,
+  });
+}
 
 /**
  * The Administrator setup guide for a generated lab: every administrator setting, grouped by role and in the
@@ -1308,6 +1344,27 @@ export function exportGeneratedLab(
         );
       }
       addAdminFile("Prerequisites checklist.md", renderPrerequisitesChecklistMarkdown(checklistModel), "Prerequisites checklist", checklistModel.title || `${brandedLabTitle} — Prerequisites checklist`);
+
+      // The Readiness sheet: PASS, FIX, or NOT RUN for each checklist item, with a GO or NO-GO total in the web page.
+      const sheetModel = buildReadinessSheet({
+        manifest: effectiveManifest,
+        markdown: rawSourceMd,
+        brand: customizedBranding ? branding : null,
+        replacements,
+      });
+      for (const fmt of adminFormats) {
+        addAdminFile(
+          `Readiness sheet.${fmt}`,
+          fmt === "docx"
+            ? renderReadinessSheetDocxBuffer(sheetModel, { branding: docBranding })
+            : fmt === "pdf"
+              ? renderReadinessSheetPdfBuffer(sheetModel, { branding: docBranding })
+              : renderReadinessSheetHtml(sheetModel, htmlOptions),
+          "Readiness sheet",
+          sheetModel.title || `${brandedLabTitle} — Readiness sheet`,
+        );
+      }
+      addAdminFile("Readiness sheet.md", renderReadinessSheetMarkdown(sheetModel), "Readiness sheet", sheetModel.title || `${brandedLabTitle} — Readiness sheet`);
 
       // The pre-lab training decks, in the folder that sorts first. They are PowerPoint files, so they follow the formats asked for.
       let trainingExport = null;

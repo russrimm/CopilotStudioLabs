@@ -1073,6 +1073,8 @@ app.get("/api/lab-builder/generated/:labId", (req, res) => {
 const PREREQUISITES_EXPORT_FORMAT = /^prerequisites-(?:docx|pdf|html|md|markdown)$/;
 /** The Administrator setup guide: `admin-guide-docx`, `-pdf`, `-html`, `-md` (or `-markdown`). */
 const ADMIN_GUIDE_EXPORT_FORMAT = /^admin-guide-(?:docx|pdf|html|md|markdown)$/;
+/** The Readiness sheet: `readiness-sheet-docx`, `-pdf`, `-html`, `-md` (or `-markdown`). */
+const READINESS_SHEET_EXPORT_FORMAT = /^readiness-sheet-(?:docx|pdf|html|md|markdown)$/;
 
 async function handleGeneratedLabExport(req, res) {
   const format = String(req.query?.format ?? req.body?.format ?? "zip").trim().toLowerCase();
@@ -1091,11 +1093,12 @@ async function handleGeneratedLabExport(req, res) {
     format !== "facilitator-html" &&
     !TRAINING_EXPORT_FORMAT.test(format) &&
     !PREREQUISITES_EXPORT_FORMAT.test(format) &&
-    !ADMIN_GUIDE_EXPORT_FORMAT.test(format)
+    !ADMIN_GUIDE_EXPORT_FORMAT.test(format) &&
+    !READINESS_SHEET_EXPORT_FORMAT.test(format)
   ) {
     return res.status(400).json({
       error:
-        "format must be 'zip', 'html', 'docx', 'pptx', 'pdf', 'md', 'facilitator-docx', 'facilitator-pdf', 'facilitator-md', 'facilitator-html', 'training', 'training-complete', 'training-foundations', 'prerequisites-docx', 'prerequisites-pdf', 'prerequisites-html', 'prerequisites-md', 'admin-guide-docx', 'admin-guide-pdf', 'admin-guide-html', or 'admin-guide-md'.",
+        "format must be 'zip', 'html', 'docx', 'pptx', 'pdf', 'md', 'facilitator-docx', 'facilitator-pdf', 'facilitator-md', 'facilitator-html', 'training', 'training-complete', 'training-foundations', 'prerequisites-docx', 'prerequisites-pdf', 'prerequisites-html', 'prerequisites-md', 'admin-guide-docx', 'admin-guide-pdf', 'admin-guide-html', 'admin-guide-md', 'readiness-sheet-docx', 'readiness-sheet-pdf', 'readiness-sheet-html', or 'readiness-sheet-md'.",
     });
   }
 
@@ -1183,6 +1186,32 @@ async function handleGeneratedLabExport(req, res) {
         GENERATED_LABS_DIR,
         found.labId,
         format.slice("admin-guide-".length),
+        replacements,
+      ]);
+      if (rendered.status !== 200) {
+        return res.status(rendered.status).json({ error: rendered.error });
+      }
+      const preferredName = shortenDownloadFileName(`${rendered.baseName}.${rendered.ext}`);
+      const asciiSafeName = preferredName.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
+      const encodedUtf8 = encodeURIComponent(preferredName).replace(
+        /['()*]/g,
+        (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+      );
+      res.setHeader("Content-Type", rendered.contentType);
+      res.setHeader("Content-Disposition", `attachment; filename="${asciiSafeName}"; filename*=UTF-8''${encodedUtf8}`);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      return res.send(rendered.buffer ?? rendered.text);
+    } catch (err) {
+      return res.status(err.status || 500).json({ error: err.message });
+    }
+  }
+
+  if (READINESS_SHEET_EXPORT_FORMAT.test(format)) {
+    try {
+      const rendered = await exportService.render("renderGeneratedLabReadinessSheet", [
+        GENERATED_LABS_DIR,
+        found.labId,
+        format.slice("readiness-sheet-".length),
         replacements,
       ]);
       if (rendered.status !== 200) {

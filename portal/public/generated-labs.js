@@ -298,7 +298,30 @@ function lbAdministratorGroupHtml(labId, title, scopePrefix) {
         </div>
       </div>
       ${lbPrerequisitesGroupHtml(labId, title, scopePrefix)}
+      ${lbReadinessSheetGroupHtml(labId, title, scopePrefix)}
     </div>`;
+}
+
+/** The Readiness sheet: PASS, FIX, or NOT RUN for each checklist item, with a GO or NO-GO total in the web page. */
+function lbReadinessSheetGroupHtml(labId, title, scopePrefix) {
+  const safeId = escapeHtml(labId);
+  const safeTitle = escapeHtml(title || "Lab");
+  const base = `${scopePrefix}-readiness-${safeId}`;
+  return `
+      <div class="lb-readiness-group" role="group" aria-label="Readiness sheet for ${safeTitle}">
+        <span class="lb-download-files-label">Readiness sheet</span>
+        <p class="lb-admin-note">Mark each checklist item PASS, FIX, or NOT RUN before the workshop. The web page totals GO or NO-GO and keeps your marks in your browser only.</p>
+        <div class="lb-download-files-links">
+          <label class="sr-only" for="${base}-format">Format of the readiness sheet for ${safeTitle}</label>
+          <select id="${base}-format" class="lb-zip-format-select" data-readiness-format-select data-lab-id="${safeId}">
+            <option value="html">Web page (.html), totals GO or NO-GO</option>
+            <option value="docx">Word (.docx)</option>
+            <option value="pdf">PDF (.pdf)</option>
+            <option value="md">Markdown (.md)</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-primary" data-gen-action="export-readiness-sheet" data-lab-id="${safeId}" aria-label="Download readiness sheet for ${safeTitle}">Download readiness sheet</button>
+        </div>
+      </div>`;
 }
 
 function lbGeneratedActionButtonsHtml(labId, title, options = {}) {
@@ -498,7 +521,7 @@ function lbRenderAdminPrerequisitesHtml(prereqs) {
         </div>
       </div>
       <p class="lb-admin-prereqs-intro">
-        <strong>For the administrator.</strong> These settings are not part of the learner guides. Hand them to your Power Platform, Microsoft Entra, Microsoft 365, and Azure administrators before the workshop so every connector, DLP/ACP rule, environment toggle, and storage allocation is ready. Download the Administrator setup guide or the Prerequisites checklist from <strong>For the administrator</strong> above; the Lab ZIP carries both in its <code>For the administrator</code> folder.
+        <strong>For the administrator.</strong> These settings are not part of the learner guides. Hand them to your Power Platform, Microsoft Entra, Microsoft 365, and Azure administrators before the workshop so every connector, DLP/ACP rule, environment toggle, and storage allocation is ready. Download the Administrator setup guide, the Prerequisites checklist, or the Readiness sheet from <strong>For the administrator</strong> above; the Lab ZIP carries all three in its <code>For the administrator</code> folder.
       </p>
       ${spCalloutHtml}
 
@@ -1077,6 +1100,31 @@ async function lbDownloadAdminGuide(labId, format = "docx") {
   }
 }
 
+/** Download the Readiness sheet (web page, Word, PDF, or Markdown): admin use only. */
+async function lbDownloadReadinessSheet(labId, format = "html") {
+  if (!labId) return;
+  const kind = LB_PREREQ_FORMATS.includes(format) ? format : "html";
+  try {
+    const res = await fetch(`/api/lab-builder/generated/${encodeURIComponent(labId)}/export?format=readiness-sheet-${kind}`);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(lbGenErrorText(res, data, "Download failed"));
+    }
+    const blob = await res.blob();
+    const labTitle = lbResolveDisplayLabTitle(labId);
+    lbDownloadText(`${lbSanitizeFileBase(labTitle, labId)} - Readiness sheet.${kind}`, blob, blob.type || "application/octet-stream");
+    toast(`Downloaded the readiness sheet for "${labTitle}"`, "success");
+  } catch (err) {
+    toast(`Could not download the readiness sheet: ${err.message}`, "error");
+  }
+}
+
+function lbReadinessSheetFormatFor(triggerEl) {
+  const select = triggerEl?.closest?.(".lb-readiness-group")?.querySelector?.("[data-readiness-format-select]");
+  const value = String(select?.value || "html").toLowerCase();
+  return LB_PREREQ_FORMATS.includes(value) ? value : "html";
+}
+
 /** Show the document in a dialog before it is sent: the customer's checklist, or the administrator's guide. */
 async function lbOpenAdminPreview(kind, labId, triggerEl) {
   const dialog = document.getElementById("lb-prereq-preview-dialog");
@@ -1545,6 +1593,7 @@ function lbGenBind() {
       case "preview-prereqs": lbPreviewPrerequisites(labId, button); break;
       case "export-admin-guide": lbDownloadAdminGuide(labId, lbAdminGuideFormatFor(button)); break;
       case "preview-admin-guide": lbPreviewAdminGuide(labId, button); break;
+      case "export-readiness-sheet": lbDownloadReadinessSheet(labId, lbReadinessSheetFormatFor(button)); break;
       case "download": lbDownload(labId); lbChecklistShared(labId); break;
       case "print": lbPrintGenerated(labId); lbChecklistShared(labId); break;
       case "validate": lbValidateGenerated(labId); break;

@@ -32,6 +32,7 @@ const TASKS = {
   renderGeneratedLabFacilitatorPdf: exporter.renderGeneratedLabFacilitatorPdf,
   renderGeneratedLabAdminGuide: exporter.renderGeneratedLabAdminGuide,
   renderGeneratedLabPrerequisites: exporter.renderGeneratedLabPrerequisites,
+  renderGeneratedLabReadinessSheet: exporter.renderGeneratedLabReadinessSheet,
   readGeneratedLabTopicDocument,
   /** The walkthrough PDF of a built-in lab (labs/<id>/index.md), see lab-pdf.js. */
   renderBuiltInLabPdf,
