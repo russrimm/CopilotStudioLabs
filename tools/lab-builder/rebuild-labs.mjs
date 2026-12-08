@@ -19,7 +19,9 @@
  *   --root <folder>        the generated labs folder (default: LAB_BUILDER_OUTPUT_DIR, then PORTAL_STORAGE_ROOT, then <repo>/generated-labs)
  *   --data-dir <folder>    the portal's data folder (brand profiles, added products and topics). Default: PORTAL_DATA_DIR, else the
  *                          portal/data folder next to the labs folder when there is one, else this checkout's portal/data.
- *   --lab <ids|all|flagged>  which labs (default flagged). Named labs are rebuilt whether or not they are flagged.
+ *   --lab <ids|all|flagged|learn-off>  which labs (default flagged). Named labs are rebuilt whether or not they are flagged. learn-off
+ *                          selects every lab whose manifest records Microsoft Learn lookups off, even one rebuilt before: it is rebuilt
+ *                          with the lookups on, and accepted only if every module that could be read from a Learn page was.
  *   --out <folder>         the work folder: rebuilt labs, rebuild-state.json, and the report. Never inside the labs folder.
  *   --in-place             write accepted labs into the labs folder (needs --backup-dir, or --no-backup)
  *   --apply                only swap accepted labs from a trial in --out into the labs folder (no building)
@@ -32,6 +34,14 @@
  *   --max-minutes <n>      stop starting new labs after n minutes (the lab in progress finishes)
  *   --lab-timeout-min <n>  stop one build after n minutes (default 10)
  *   --pause-ms <n>         pause between builds that use Microsoft Learn (default 1500)
+ *   --learn-concurrency <n>  modules read from Microsoft Learn at the same time within one lab (default 1: polite to Learn for a long run)
+ *   --learn-gap-ms <n>     minimum gap between two Microsoft Learn requests (default 300; LAB_BUILDER_LEARN_MIN_GAP_MS)
+ *   --link-gap-ms <n>      minimum gap between two link checks to a Microsoft host (default 400); answers are shared by all labs in the run
+ *   --throttle-waits <s,s,s>  seconds to wait before building a lab again when Learn was unreachable or throttling (default 120,300,600).
+ *                          A lab is never accepted on curated fallbacks because Learn had a bad minute: it is built again, then reported.
+ *   --max-failures-in-a-row <n>  stop the run when this many labs in a row could not be built because Learn was unreachable (default 3)
+ *   --accept-learn-topic-gaps  go on when the only modules without a procedure on their Learn page are topics found only on Learn (no reviewed
+ *                          steps exist for them): the lab labels each as unverified and the report lists them. Any other module still needs a person.
  *   --report-dir <folder>  where rebuild-report.json and rebuild-report.md go (default: the work folder)
  *   --skip-file-checks     skip the Office, deck and document checks
  *   --json                 print the report as JSON
@@ -101,7 +111,7 @@ if (restore && !backupArg) fail("--restore needs --backup-dir <folder> (the back
 
 const which = (() => {
   const raw = (valueOf("--lab", "flagged") || "flagged").trim();
-  if (raw === "flagged" || raw === "all") return raw;
+  if (raw === "flagged" || raw === "all" || raw === "learn-off") return raw;
   return raw.split(",").map((s) => s.trim()).filter(Boolean);
 })();
 const learn = valueOf("--learn", "on");
@@ -116,6 +126,19 @@ const numberOf = (name, fallback) => {
 const maxMinutes = numberOf("--max-minutes", 0);
 const labTimeoutMs = numberOf("--lab-timeout-min", 10) * 60 * 1000;
 const pauseMs = numberOf("--pause-ms", 1500);
+const learnConcurrency = Math.max(1, Math.floor(numberOf("--learn-concurrency", 1)));
+const learnGapMs = numberOf("--learn-gap-ms", 300);
+const linkGapMs = numberOf("--link-gap-ms", 400);
+const maxFailuresInARow = Math.max(1, Math.floor(numberOf("--max-failures-in-a-row", 3)));
+const throttleWaitsMs = (() => {
+  const raw = valueOf("--throttle-waits");
+  if (raw === null) return undefined;
+  const seconds = raw.split(",").map((s) => Number(s.trim()));
+  if (!seconds.length || seconds.some((n) => !Number.isFinite(n) || n < 0)) fail("--throttle-waits needs seconds separated by commas, for example 120,300,600.");
+  return seconds.map((n) => n * 1000);
+})();
+// A long run is polite to Microsoft Learn: the Learn client keeps a gap between requests unless the operator chose otherwise.
+if (!process.env.LAB_BUILDER_LEARN_MIN_GAP_MS && learnGapMs > 0) process.env.LAB_BUILDER_LEARN_MIN_GAP_MS = String(Math.round(learnGapMs));
 const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-");
 const json = flag("--json");
 const say = (line = "") => {
@@ -232,7 +255,19 @@ if (mode !== "apply") {
     root,
     outDir,
     plan: plan.labs,
-    options: { learn, force: flag("--force"), includeAi: flag("--include-ai"), labTimeoutMs, pauseMs, signal: abort.signal },
+    options: {
+      learn,
+      force: flag("--force"),
+      includeAi: flag("--include-ai"),
+      labTimeoutMs,
+      pauseMs,
+      learnConcurrency,
+      throttleWaitsMs,
+      maxConsecutiveTransient: maxFailuresInARow,
+      acceptLearnTopicGaps: flag("--accept-learn-topic-gaps"),
+      checkLink: learnLookupsEnabled() ? rebuild.politeLinkChecker({ gapMs: linkGapMs }) : undefined,
+      signal: abort.signal,
+    },
     deps,
     control: { shouldStop, log: say },
   });

@@ -128,6 +128,49 @@ test("a module is given a source and a question of the kind it uses, never one p
   assert.equal(sampleFileStem("A SharePoint site holding returns, pricing, and promotion policies"), "returns-pricing-promotion-policies");
 });
 
+test("a module that adds data never names a source of a kind it cannot connect: a connector in a scenario with no live service gets neutral wording", async () => {
+  // The customer-service scenario has documents, a website and a table, but no live service.
+  const profile = composeScenarioProfile("energy-resources", ["customer-service"], ["customer-service"]);
+  assert.ok(!profile.knowledgeSourceKinds.includes("web-service"));
+  assert.equal(pickSourceText(profile, { id: "connector-tools" }), "the live service your trainer names");
+  assert.equal(pickSourceText(profile, { id: "connector-tools" }, null), null, "a caller that passes its own fallback keeps it");
+  assert.equal(pickSourceText({ knowledgeSources: ["A Dataverse table of cases"], knowledgeSourceKinds: ["table"], sampleTables: [{ columns: ["a"], rows: [["1"]] }] }, { id: "knowledge-sharepoint" }), "your approved SharePoint library");
+  assert.equal(pickSourceText(profile, { id: "knowledge-dataverse" }), "A Dataverse table of cases, customers, and resolutions");
+  assert.match(pickSourceText(profile, { id: "agent-flows" }), /SharePoint library/, "a module that adds no data keeps the older choice");
+
+  // The lab the bulk rebuild kept: a Foundry-led lab for energy customer service, with a connector module and no module that adds
+  // documents or a table. Its Step 2 used to name the SharePoint library (and, with the Dataverse module, the table): a gap.
+  const small = await generateLab(
+    { industry: "energy-resources", roles: ["customer-service"], products: ["copilot-studio", "ai-foundry"], features: ["fdy-create-prompt-agent", "fdy-agent-ai-search", "fdy-evaluate-agent", "connector-tools"], level: 200, harness: "standard", includeCore: false },
+    OPTS,
+  );
+  const gate = scanLabMarkdown(small.markdown, { moduleIds: small.plan.features.map((f) => f.id), manifest: small.manifest });
+  assert.deepEqual(gate.findings.filter((f) => f.severity === "gap"), []);
+  assert.match(small.markdown, /live service your trainer names/, "the connector module says a trainer names the service");
+});
+
+test("a fresh lab with the same settings as the lab the bulk rebuild kept passes the gate with no gap", async () => {
+  const lab = await generateLab(
+    {
+      industry: "energy-resources",
+      roles: ["customer-service"],
+      products: ["copilot-studio", "m365-copilot-agent-builder", "sharepoint-ai", "ai-foundry", "power-platform-ai-hub"],
+      features: [
+        "fdy-create-prompt-agent", "generative-orchestration", "knowledge-dataverse", "dca-agent-builder-knowledge", "spai-agent-sharepoint-knowledge-sources", "fdy-agent-ai-search",
+        "connector-tools", "spai-autofill-columns", "spai-prebuilt-document-processing", "ppai-document-processing-model", "ppai-category-classification-model", "ppai-prediction-model",
+        "agent-flows", "ppai-use-prompt-in-flow-and-app", "fdy-evaluate-agent", "fdy-trace-agent", "fdy-monitor-agent-dashboard", "dca-agent-builder-share-agent", "ppai-human-review-prompt-output",
+      ],
+      level: 200,
+      harness: "standard",
+      differencesFor: ["microsoft-copilot"],
+      includeCore: false,
+    },
+    OPTS,
+  );
+  const gate = scanLabMarkdown(lab.markdown, { moduleIds: lab.plan.features.map((f) => f.id), manifest: lab.manifest });
+  assert.deepEqual(gate.findings.filter((f) => f.severity === "gap"), []);
+});
+
 test("a rebuilt Energy and Resources Standard lab names a document source in Step 5 and a sample file in Step 6, and passes its own gate", async () => {
   const { markdown, manifest } = await generateLab(
     { industry: "energy-resources", products: ["copilot-studio"], harness: "standard", features: ENERGY_STANDARD_8 },

@@ -20,6 +20,8 @@ import { findProfile, resolveLabBrand } from "../branding-profiles.js";
 import { effectiveDeckTheme } from "./deck-theme.js";
 import { generateLab } from "./generator.js";
 import { learnLookupsEnabled } from "./learn-switch.js";
+import { learnThrottleCount } from "./learn-mcp.js";
+import { LEARN_HOSTS, createLinkChecker } from "./linkcheck.js";
 import { selectionsFromManifest } from "./generated-labs.js";
 import { GATE_VERSION, scanLabDirectory } from "./lab-gate.js";
 import { refreshGeneratedLabOutputs, readLabConfirmations, readLabVerification, recordLabShotCaptured, writeLabConfirmation, writeLabVerificationRecord } from "./lab-screenshots.js";
@@ -49,6 +51,9 @@ export const REBUILD_FIXES = Object.freeze({
   "connector-id": "The current build shows a connector by its display name, never its internal name.",
   "run-on-substeps": "The current build writes each sub-step on its own line.",
 });
+
+/** The blockers that mean Microsoft Learn had a bad moment (not that a module has no usable page). A rebuild waits and tries again. */
+const TRANSIENT_BLOCKERS = new Set(["learn-mcp-unavailable", "steps-fetch-failed"]);
 
 /** Rules a rebuild cannot fix. They never flag a lab by themselves (a gap still does). */
 export const NEVER_FLAGS = Object.freeze({
@@ -276,7 +281,7 @@ const sumChecks = (checks, key, field) => Number(checks?.[key]?.[field] || 0);
  *
  * @returns {{accepted: boolean, reasons: string[], differences: string[]}}
  */
-export function evaluateRebuild({ before, after, oldModuleIds = [], newModuleIds = [], oldTitle, newTitle, oldProfileId = null, newProfileId = null, checksBefore = null, checksAfter = null }) {
+export function evaluateRebuild({ before, after, oldModuleIds = [], newModuleIds = [], oldTitle, newTitle, oldProfileId = null, newProfileId = null, checksBefore = null, checksAfter = null, oldManifest = null, newManifest = null, requireLearn = false }) {
   const reasons = [];
   const differences = [];
   const afterRules = after.rulesShown || after.rules;
@@ -319,6 +324,19 @@ export function evaluateRebuild({ before, after, oldModuleIds = [], newModuleIds
   if ((oldProfileId || null) !== (newProfileId || null)) reasons.push("The brand profile of the lab changed.");
   if (oldTitle !== newTitle) reasons.push(`The title changed from "${oldTitle}" to "${newTitle}".`);
 
+  // A rebuild that must use Microsoft Learn is accepted only if it did, read at least as many modules from a live page as the old lab,
+  // and kept the lab's deck theme, agent name, harness and level.
+  if (requireLearn) {
+    const was = learnReading(oldManifest);
+    const now = learnReading(newManifest);
+    if (!now.on) reasons.push("The rebuilt lab was not built with Microsoft Learn lookups on, or its manifest does not say so.");
+    // A module whose page is conceptual keeps verified curated steps (checked against the page that build confirmed live), which is as good as
+    // steps read from it, and better than steps an older reader pieced together from two procedures; it counts here.
+    if (now.checkedAgainstLearn < was.checkedAgainstLearn) reasons.push(`Fewer modules were read from, or checked against, a live Microsoft Learn page (${now.checkedAgainstLearn} instead of ${was.checkedAgainstLearn}).`);
+    reasons.push(...identityChanges(oldManifest, newManifest));
+    if (now.readFromLearn !== was.readFromLearn || now.verifiedCurated !== was.verifiedCurated) differences.push(`Modules whose steps were read from a live Microsoft Learn page: ${was.readFromLearn} before, ${now.readFromLearn} now, of ${now.modules}${now.verifiedCurated !== was.verifiedCurated ? `; verified curated steps for a conceptual page: ${was.verifiedCurated} before, ${now.verifiedCurated} now` : ""}.`);
+  }
+
   if (checksBefore || checksAfter) {
     for (const [key, field, label] of [
       ["office", "problems", "Office package problem(s)"],
@@ -347,6 +365,52 @@ function patchManifest(labDir, change) {
 }
 
 const moduleIdsOf = (manifest) => (Array.isArray(manifest?.modules) ? manifest.modules.map((m) => String(m?.id ?? "")) : []);
+
+/**
+ * How a lab was built with respect to Microsoft Learn, from its manifest: whether lookups were on and connected, how many modules had
+ * their steps read from a live Learn page (or written from one and verified), how many use verified curated steps because their page
+ * was confirmed live but is conceptual, how many cite a live search, and which modules did not come from a page, with the recorded reason.
+ */
+export function learnReading(manifest) {
+  const modules = Array.isArray(manifest?.modules) ? manifest.modules : [];
+  const fromPage = (m) => m?.steps?.source === "doc-derived" || m?.steps?.source === "llm-verified";
+  const verifiedCurated = modules.filter((m) => !fromPage(m) && m?.steps?.reason === "conceptual-page-curated" && m?.steps?.canonicalVerified === true).length;
+  return {
+    on: manifest?.options?.useLearnMcp === true && manifest?.grounding?.connected === true,
+    modules: modules.length,
+    readFromLearn: modules.filter(fromPage).length,
+    verifiedCurated,
+    // Steps read from a live page, or curated steps checked against a page that was confirmed live on that build.
+    checkedAgainstLearn: modules.filter(fromPage).length + verifiedCurated,
+    citedFromSearch: modules.filter((m) => m?.learnVerified === true).length,
+    citedFromCatalog: Array.isArray(manifest?.grounding?.citedFromCatalog) ? manifest.grounding.citedFromCatalog.length : 0,
+    notRead: modules.filter((m) => !fromPage(m)).map((m) => ({ id: m.id, name: m.name, reason: m.steps?.reason || null })),
+  };
+}
+
+/** What a rebuild must keep about a lab: its deck theme, agent name, harness and level (null when the lab does not record one). */
+export function identityOf(manifest) {
+  const selections = selectionsFromManifest(manifest);
+  const request = manifest?.request || {};
+  const both = request.harnessMode === "both" && Array.isArray(request.harnesses) ? request.harnesses.join("+") : null;
+  return {
+    deckTheme: selections ? selections.deckTheme : null,
+    agentName: manifest?.deliverable?.agentName ?? manifest?.options?.agentName ?? null,
+    harness: manifest?.labHarness?.id ?? both ?? request.harness ?? null,
+    level: Number.isFinite(manifest?.level) ? manifest.level : null,
+  };
+}
+
+/** The identity facts the old lab records that the rebuilt lab does not keep, in plain words. */
+export function identityChanges(oldManifest, newManifest) {
+  const was = identityOf(oldManifest);
+  const now = identityOf(newManifest);
+  const notes = [];
+  for (const [key, label] of [["deckTheme", "PowerPoint theme"], ["agentName", "agent name"], ["harness", "harness"], ["level", "level"]]) {
+    if (was[key] !== null && was[key] !== now[key]) notes.push(`The ${label} changed from "${was[key]}" to "${now[key]}".`);
+  }
+  return notes;
+}
 
 function harnessLabel(manifest) {
   const request = manifest?.request || {};
@@ -377,6 +441,7 @@ function emptyEntry(facts, before, flagged) {
     title: facts.title,
     harness: facts.harness,
     learn: facts.learn,
+    learnWas: facts.learn,
     ai: facts.ai,
     flagged,
     outcome: null,
@@ -393,6 +458,9 @@ function emptyEntry(facts, before, flagged) {
     modulesAfter: null,
     checksBefore: null,
     checksAfter: null,
+    learnBefore: null,
+    learnAfter: null,
+    attempts: 0,
     durationMs: 0,
   };
 }
@@ -444,30 +512,56 @@ export async function rebuildOne({ root, outDir, facts, before, flagged, options
     controller.abort("Timed out");
   }, timeoutMs);
   timer.unref?.();
+  const throttleNow = deps.throttleCount || learnThrottleCount;
+  const throttledBefore = throttleNow();
   let writer = null;
   try {
     if (facts.ai) {
       if (!deps.authorizeAi) return finish("failed", "AI writing is not available to this tool.");
       writer = await deps.authorizeAi(prepared.selections.ai);
     }
-    const result = await generate(
-      { ...prepared.request, captureScreenshots: false },
-      {
-        outputRoot: workRoot,
-        labDirName: facts.id,
-        useLearnMcp: prepared.useLearnMcp,
-        useLlm: prepared.request.useLlm,
-        captureScreenshots: false,
-        decisions: {},
-        decisionSource: "bulk-rebuild",
-        signal: controller.signal,
-        maxConcurrency: options.learnConcurrency || 2,
-        ai: writer,
-        onProgress: options.onProgress,
-      },
-    );
+    const build = (decisions) =>
+      generate(
+        { ...prepared.request, captureScreenshots: false },
+        {
+          outputRoot: workRoot,
+          labDirName: facts.id,
+          useLearnMcp: prepared.useLearnMcp,
+          useLlm: prepared.request.useLlm,
+          captureScreenshots: false,
+          decisions,
+          decisionSource: "bulk-rebuild",
+          signal: controller.signal,
+          maxConcurrency: options.learnConcurrency || 2,
+          ...(options.checkLink ? { checkLink: options.checkLink } : {}),
+          ai: writer,
+          onProgress: options.onProgress,
+        },
+      );
+    let result = await build({});
+    // A topic found only on Microsoft Learn has no reviewed steps to fall back to. When its page has no procedure at all, the build asks
+    // whether to go on with the pointer step the lab labels as unverified. With --accept-learn-topic-gaps the tool says yes for exactly that
+    // case (every module in the block is such a topic) and lists them; any other module in the block still needs a person.
+    if (options.acceptLearnTopicGaps && result.status === "blocked" && (result.blockers || []).length) {
+      const blockers = result.blockers;
+      const only = blockers.every((b) => b.code === "steps-not-derived" && (b.detail?.modules || []).length > 0 && b.detail.modules.every((m) => /^learn-/.test(String(m.id))));
+      if (only) {
+        const names = blockers.flatMap((b) => b.detail.modules.map((m) => m.name));
+        result = await build({ "steps-not-derived": "proceed-catalog" });
+        entry.acceptedGaps = names;
+        entry.differences.push(`No procedure on the Microsoft Learn page of ${names.join(", ")} (a Learn-only topic): the lab labels each as unverified.`);
+        entry.notes.push(`Microsoft Learn has a page for ${names.join(", ")} but no procedure on it, and the topic has no reviewed steps. The lab labels each one as unverified and points to the Learn article; their steps are not read from Learn.`);
+      }
+    }
     if (result.status !== "complete") {
       const needs = (result.blockers || []).map((b) => b.title || b.code).join("; ");
+      // Microsoft Learn being unreachable, or a page that could not be read, is waited out and tried again; the lab is never built on
+      // curated steps because Learn had a bad minute.
+      const codes = (result.blockers || []).map((b) => b.code);
+      if (codes.length && codes.every((code) => TRANSIENT_BLOCKERS.has(code))) {
+        entry.transient = true;
+        return finish("failed", `Microsoft Learn could not be reached, or a page could not be read: ${needs}. The lab is built again after a wait.`);
+      }
       return finish("failed", `The generator stopped for a decision that needs a person: ${needs || result.status}.`);
     }
 
@@ -499,6 +593,18 @@ export async function rebuildOne({ root, outDir, facts, before, flagged, options
       };
     });
 
+    // A lab built while Learn was answering "slow down" whose references fell back to curated links is not accepted: it is built again
+    // after a wait, because those fallbacks are the throttling's doing and not the module's.
+    const throttled = throttleNow() - throttledBefore;
+    entry.learnBefore = learnReading(facts.manifest);
+    entry.learnAfter = learnReading(rebuilt);
+    if (prepared.useLearnMcp && throttled > 0 && entry.learnAfter.citedFromCatalog > 0) {
+      entry.transient = true;
+      entry.throttled = throttled;
+      return finish("failed", `Microsoft Learn asked this build to slow down ${throttled} time(s), and ${entry.learnAfter.citedFromCatalog} module(s) cite curated links instead of a live search. The lab is built again after a wait.`);
+    }
+    if (throttled > 0) entry.notes.push(`Microsoft Learn asked this build to slow down ${throttled} time(s); every module was still read from Learn.`);
+
     const after = inspectLab(newDir, { now: options.now });
     entry.gradeAfter = after.grade;
     entry.rulesAfter = severityMap(after);
@@ -517,6 +623,9 @@ export async function rebuildOne({ root, outDir, facts, before, flagged, options
       newProfileId: rebuilt.customization?.profileId || null,
       checksBefore: entry.checksBefore,
       checksAfter: entry.checksAfter,
+      oldManifest: facts.manifest,
+      newManifest: rebuilt,
+      requireLearn: prepared.useLearnMcp,
     });
     entry.differences.push(...verdict.differences);
     if (!verdict.accepted) {
@@ -544,7 +653,7 @@ export async function rebuildOne({ root, outDir, facts, before, flagged, options
  *
  * @param {object} input
  * @param {string} input.root
- * @param {"flagged"|"all"|string[]} [input.which]
+ * @param {"flagged"|"all"|"learn-off"|string[]} [input.which] `learn-off` selects every lab whose manifest records Microsoft Learn lookups off, even one rebuilt before
  * @param {boolean} [input.includeAi]
  * @param {boolean} [input.force] rebuild labs that already carry a rebuild record
  * @returns {{labs: object[], unknown: string[]}} one row per lab, with `action`: rebuild, skip-ai, already-rebuilt, cannot, or not-selected
@@ -564,14 +673,14 @@ export function planRebuild({ root, which = "flagged", includeAi = false, force 
     } catch (err) {
       problem = `The lab cannot be read: ${err.message}`;
     }
-    const selected = wanted ? wanted.has(id) : which === "all" ? true : reasons.length > 0;
+    const selected = wanted ? wanted.has(id) : which === "all" ? true : which === "learn-off" ? facts.learn === false : reasons.length > 0;
     let action = "not-selected";
     let note = "";
     if (selected) {
       if (problem || !facts.manifest) {
         action = "cannot";
         note = problem || "manifest.json cannot be read.";
-      } else if (facts.rebuilt && !force) {
+      } else if (facts.rebuilt && !force && which !== "learn-off") {
         action = "already-rebuilt";
         note = `Already rebuilt on ${facts.manifest.rebuild.rebuiltAt}. Pass --force to rebuild it again.`;
       } else if (facts.ai && !includeAi) {
@@ -601,6 +710,42 @@ export function saveState(outDir, state) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Wait `ms`, but give up early (returning false) as soon as `shouldStop` says so. Checked every second. */
+export async function interruptibleSleep(ms, shouldStop) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    if (shouldStop?.()) return false;
+    await sleep(Math.min(1000, Math.max(0, until - Date.now())));
+  }
+  return true;
+}
+
+/** How long a rebuild waits before it builds a lab again after Microsoft Learn was unreachable or throttling: 2, 5 and 10 minutes. */
+export const DEFAULT_THROTTLE_WAITS_MS = Object.freeze([2 * 60 * 1000, 5 * 60 * 1000, 10 * 60 * 1000]);
+
+/**
+ * A link checker for a long run: one request at a time per Microsoft host with a gap between them, more retries, and one answer per
+ * address for the whole run (most labs cite the same pages), so a 50-lab run asks Learn far less than 50 separate builds would.
+ */
+export function politeLinkChecker({ gapMs = 400, fetchImpl, sleep: sleepImpl } = {}) {
+  const check = createLinkChecker({
+    hostConcurrency: Object.fromEntries(LEARN_HOSTS.map((host) => [host, 1])),
+    minHostIntervalMs: Object.fromEntries(LEARN_HOSTS.map((host) => [host, gapMs])),
+    maxRetries: 3,
+    ...(fetchImpl ? { fetchImpl } : {}),
+    ...(sleepImpl ? { sleep: sleepImpl } : {}),
+  });
+  const answers = new Map();
+  return async (url) => {
+    const known = answers.get(url);
+    if (known) return known;
+    const record = await check(url);
+    // An answer that says nothing about the page (a timeout, a throttle, a refusal) is asked again next time.
+    if (record.ok || (record.status >= 400 && record.status < 500 && record.status !== 408 && record.status !== 425 && record.status !== 429)) answers.set(url, record);
+    return record;
+  };
+}
+
 /**
  * Phase A: rebuild the selected labs one at a time into `<outDir>/labs`, check each, and record the outcome in
  * `<outDir>/rebuild-state.json`. A lab already accepted in an earlier run is not built again (unless `force`). The labs folder is only read.
@@ -614,6 +759,7 @@ export async function buildPhase({ root, outDir, plan, options = {}, deps = {}, 
   const log = control.log || (() => {});
   const state = loadState(outDir);
   let stopped = false;
+  let consecutiveTransient = 0;
   const todo = plan.filter((row) => ["rebuild", "skip-ai", "cannot", "already-rebuilt"].includes(row.action));
   let index = 0;
   for (const row of todo) {
@@ -640,10 +786,29 @@ export async function buildPhase({ root, outDir, plan, options = {}, deps = {}, 
       break;
     }
     log(`[${index}/${todo.length}] ${row.id}: rebuilding (Learn ${prepareLearnLabel(row.facts, options)})...`);
-    const entry = await rebuildOne({ root, outDir, facts: row.facts, before: row.before, flagged: row.reasons, options, deps });
+    const waits = options.throttleWaitsMs || DEFAULT_THROTTLE_WAITS_MS;
+    let entry;
+    let tries = 0;
+    for (;;) {
+      tries += 1;
+      entry = await rebuildOne({ root, outDir, facts: row.facts, before: row.before, flagged: row.reasons, options, deps });
+      entry.attempts = tries;
+      if (!entry.transient || tries > waits.length || control.shouldStop?.()) break;
+      const wait = waits[tries - 1];
+      log(`    ${entry.why.join(" ")}`);
+      log(`    Waiting ${Math.round(wait / 1000)} s before build ${tries + 1} of ${waits.length + 1} (nothing is accepted on curated fallbacks).`);
+      if (!(await (deps.sleep || interruptibleSleep)(wait, control.shouldStop))) break;
+    }
+    if (entry.transient) entry.why.push(`Built ${tries} time(s); Microsoft Learn did not recover in time. The old lab is untouched: run the tool again later to continue.`);
     state.labs[row.id] = entry;
     saveState(outDir, state);
     log(`    ${entry.outcome}${entry.why.length ? `: ${entry.why.join(" ")}` : ""} (${Math.round(entry.durationMs / 1000)} s)`);
+    consecutiveTransient = entry.transient ? consecutiveTransient + 1 : 0;
+    if (consecutiveTransient >= (options.maxConsecutiveTransient || 3)) {
+      stopped = true;
+      log(`Stopping: Microsoft Learn was unreachable or throttling for ${consecutiveTransient} labs in a row, after waiting between builds. Nothing was accepted on curated fallbacks. Run the same command again later: labs already accepted are skipped, and this one is built again.`);
+      break;
+    }
     if (options.pauseMs && entry.learn) await sleep(options.pauseMs);
   }
   saveState(outDir, state);
@@ -716,7 +881,27 @@ export function summarizeRun({ plan, state }) {
     for (const code of rulesAfterOf(row)) rulesAfter[code] = (rulesAfter[code] || 0) + 1;
   }
   const outcomes = countBy(entries, (entry) => entry.outcome);
+  // Microsoft Learn across the whole folder: how many labs record lookups on, and how many modules had their steps read from a live page.
+  const swapped = (row) => {
+    const entry = state.labs[row.id];
+    return entry && ["accepted", "applied"].includes(entry.outcome) && entry.learnAfter ? entry : null;
+  };
+  const learn = { labsOnBefore: 0, labsOnAfter: 0, modules: 0, readBefore: 0, readAfter: 0, curatedBefore: 0, curatedAfter: 0 };
+  for (const row of plan) {
+    if (!row.facts?.manifest) continue;
+    const was = learnReading(row.facts.manifest);
+    const entry = swapped(row);
+    const now = entry ? entry.learnAfter : was;
+    learn.labsOnBefore += row.facts.learn ? 1 : 0;
+    learn.labsOnAfter += (entry ? now.on : row.facts.learn) ? 1 : 0;
+    learn.modules += now.modules;
+    learn.readBefore += was.readFromLearn;
+    learn.readAfter += now.readFromLearn;
+    learn.curatedBefore += was.modules - was.readFromLearn;
+    learn.curatedAfter += now.modules - now.readFromLearn;
+  }
   return {
+    learn,
     labsInFolder: plan.length,
     flagged: plan.filter((row) => row.reasons.length).length,
     selected: plan.filter((row) => row.action !== "not-selected").length,
@@ -748,6 +933,7 @@ export function reportMarkdown(report) {
     `- Labs in the folder: ${s.labsInFolder}. Flagged: ${s.flagged}. Selected: ${s.selected}.`,
     `- Rebuilt: ${s.rebuilt} (applied to the folder: ${s.applied}). Kept old: ${s.keptOld}. Skipped AI-written: ${s.skippedAi}. Failed: ${s.failed}. Already rebuilt earlier: ${s.skippedAlreadyRebuilt}.`,
     `- Grades before: ${JSON.stringify(s.gradesBefore)}. After: ${JSON.stringify(s.gradesAfter)}.`,
+    ...(s.learn ? [`- Labs recording Microsoft Learn lookups on: ${s.learn.labsOnBefore} before, ${s.learn.labsOnAfter} after, of ${s.labsInFolder}.`, `- Modules whose steps were read from a live Learn page: ${s.learn.readBefore} before, ${s.learn.readAfter} after (curated: ${s.learn.curatedBefore} before, ${s.learn.curatedAfter} after).`] : []),
     "",
     "| Rule | Labs before | Labs after |",
     "| --- | ---: | ---: |",
@@ -757,11 +943,11 @@ export function reportMarkdown(report) {
   if (report.backup) {
     lines.push("## Backup", "", `- Folder: ${report.backup.dir}`, `- ${report.backup.entries} entries, ${report.backup.files} files, ${report.backup.bytes} bytes, verified.`, `- Restore: ${report.backup.restore}`, "");
   }
-  lines.push("## Labs", "", "| Lab | Title | Harness | Flagged for | Grade | Findings after | Pictures (shown) | Outcome | Why | Seconds |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: |");
+  lines.push("## Labs", "", "| Lab | Title | Harness | Flagged for | Grade | Findings after | Pictures (shown) | Learn (modules read) | Outcome | Why | Seconds |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: |");
   const cell = (value) => String(value ?? "").replace(/\|/g, "/").replace(/\r?\n/g, " ");
   for (const lab of report.labs) {
     lines.push(
-      `| ${cell(lab.id)} | ${cell(lab.title)} | ${cell(lab.harness)} | ${cell((lab.flagged || []).join(", "))} | ${cell(arrow(lab.gradeBefore, lab.gradeAfter))} | ${cell(lab.rulesAfter ? Object.keys(lab.rulesAfter).join(", ") : "")} | ${cell(lab.picturesBefore && lab.picturesAfter ? arrow(lab.picturesBefore.shown, lab.picturesAfter.shown) : lab.picturesBefore ? lab.picturesBefore.shown : "")} | ${cell(lab.outcome)} | ${cell([...(lab.why || []), ...(lab.differences || [])].join(" "))} | ${Math.round((lab.durationMs || 0) / 1000)} |`,
+      `| ${cell(lab.id)} | ${cell(lab.title)} | ${cell(lab.harness)} | ${cell((lab.flagged || []).join(", "))} | ${cell(arrow(lab.gradeBefore, lab.gradeAfter))} | ${cell(lab.rulesAfter ? Object.keys(lab.rulesAfter).join(", ") : "")} | ${cell(lab.picturesBefore && lab.picturesAfter ? arrow(lab.picturesBefore.shown, lab.picturesAfter.shown) : lab.picturesBefore ? lab.picturesBefore.shown : "")} | ${cell(lab.learnAfter ? `${lab.learnWas === false ? "off" : "on"} to ${lab.learnAfter.on ? "on" : "off"}; ${arrow(lab.learnBefore?.readFromLearn ?? 0, lab.learnAfter.readFromLearn)} of ${lab.learnAfter.modules}` : "")} | ${cell(lab.outcome)} | ${cell([...(lab.why || []), ...(lab.differences || [])].join(" "))} | ${Math.round((lab.durationMs || 0) / 1000)} |`,
     );
   }
   lines.push("");
@@ -780,10 +966,10 @@ export function dryRunLines(plan) {
   return plan
     .filter((row) => row.action !== "not-selected")
     .map((row) => {
-      const reasons = row.reasons.length ? row.reasons.join(", ") : "(selected by name)";
+      const reasons = row.reasons.length ? row.reasons.join(", ") : row.facts.learn === false ? "(built with Learn lookups off)" : "(selected by name)";
       const what =
         row.action === "rebuild"
-          ? `would rebuild in place as the same id (Learn ${row.facts.learn ? "on" : "off"} as recorded), keeping title, brand profile, notes and deck theme`
+          ? `would rebuild in place as the same id with Learn lookups on (recorded: ${row.facts.learn ? "on" : "off"}), keeping title, brand profile, notes and deck theme`
           : row.note;
       return `${row.id}  [${row.before?.grade || "?"}]  ${reasons}\n    ${what}`;
     });

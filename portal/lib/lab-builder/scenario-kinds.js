@@ -421,12 +421,26 @@ export function neededKind(feature) {
   return moduleRole(feature)?.primary || null;
 }
 
-/** The text of the profile source a module can use: the first of its kind, else the first documents source, else the first source. */
-export function pickSourceText(profile, feature, fallback = "your approved SharePoint library") {
+/** What a module that adds data names when the scenario has no source of a kind it can use: its own neutral wording, never another kind's source. */
+const NO_SOURCE_OF_ITS_KIND = Object.freeze({ "web-service": "the live service your trainer names", table: "your own table of sample data" });
+
+/**
+ * The text of the profile source a module can use. A module that adds data (it has a role) only ever names a source of a kind it can
+ * connect: its own kind first, else another kind it connects. When the scenario has none, it gets neutral wording, so a connector never
+ * names a table or a document library it cannot use (the lab gate's scenario-source-mismatch). A module that adds no data keeps the older
+ * choice: the first documents source, else the first source. Pass `fallback` (even null) to use it where there is nothing to name.
+ */
+export function pickSourceText(profile, feature, fallback = undefined) {
+  const none = fallback === undefined ? "your approved SharePoint library" : fallback;
   const { sources } = scenarioItems(profile);
-  if (!sources.length) return fallback;
-  const kind = neededKind(feature) || "documents";
-  return (sources.find((s) => s.kind === kind) || sources.find((s) => s.kind === "documents") || sources[0]).text;
+  if (!sources.length) return none;
+  const role = moduleRole(feature);
+  if (role) {
+    const usable = sources.find((s) => s.kind === role.primary) || sources.find((s) => role.connects.includes(s.kind));
+    if (usable) return usable.text;
+    return fallback === undefined ? NO_SOURCE_OF_ITS_KIND[role.primary] || none : none;
+  }
+  return (sources.find((s) => s.kind === "documents") || sources[0]).text;
 }
 
 /** The sample question a module should use: one its own data answers, else the module's turn in the list. */
