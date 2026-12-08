@@ -91,8 +91,8 @@ function loadReviewHarness() {
         innerHTML: "",
         textContent: id.startsWith("lb-heading-") ? `Step ${id.slice(-1)} of 5: Heading` : "",
         value: "",
-        type: id === "lb-use-learn" || id === "lb-use-llm" ? "checkbox" : "text",
-        checked: id === "lb-use-learn" || id === "lb-use-llm",
+        type: id === "lb-use-llm" ? "checkbox" : "text",
+        checked: id === "lb-use-llm",
         hidden: false,
         disabled: false,
         style: {},
@@ -168,7 +168,6 @@ function loadReviewHarness() {
     "lb-time",
     "lb-title",
     "lb-agent-name",
-    "lb-use-learn",
     "lb-use-llm",
   ]) {
     element(id);

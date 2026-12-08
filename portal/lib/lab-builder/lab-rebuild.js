@@ -19,6 +19,7 @@ import { readJsonOr, writeFileAtomic, writeJsonAtomic } from "../concurrency/ato
 import { findProfile, resolveLabBrand } from "../branding-profiles.js";
 import { effectiveDeckTheme } from "./deck-theme.js";
 import { generateLab } from "./generator.js";
+import { learnLookupsEnabled } from "./learn-switch.js";
 import { selectionsFromManifest } from "./generated-labs.js";
 import { GATE_VERSION, scanLabDirectory } from "./lab-gate.js";
 import { refreshGeneratedLabOutputs, readLabConfirmations, readLabVerification, recordLabShotCaptured, writeLabConfirmation, writeLabVerificationRecord } from "./lab-screenshots.js";
@@ -166,13 +167,14 @@ export function requestFromSelections(selections) {
  * The lab keeps its title: when the generator would now title the same choices differently, the old title is sent as a custom title.
  *
  * @param {object} manifest the old lab's manifest
- * @param {{learn?: "recorded"|"on"|"off"}} [options]
+ * @param {{learn?: "on"|"off"}} [options]
  */
-export function prepareRebuild(manifest, { learn = "recorded" } = {}) {
+export function prepareRebuild(manifest, { learn = "on" } = {}) {
   const selections = selectionsFromManifest(manifest);
   if (!selections) return { error: "The manifest does not record the choices the lab was built from, so it cannot be rebuilt here." };
   const notes = [];
-  const useLearnMcp = learn === "on" ? true : learn === "off" ? false : selections.useLearnMcp;
+  // Lookups are always on. "off" exists for the library's own tests, and the operator's LAB_BUILDER_LEARN=off (an offline trial) wins.
+  const useLearnMcp = learn !== "off" && learnLookupsEnabled();
   const request = requestFromSelections({ ...selections, useLearnMcp });
 
   if (request.deckTheme) {
@@ -416,7 +418,7 @@ export async function rebuildOne({ root, outDir, facts, before, flagged, options
   if (facts.ai && !options.includeAi) {
     return finish("skipped-ai", "Written with AI. A rebuild spends AI prompts and changes the wording, so it is skipped unless you pass --include-ai (AI writing must be on in the portal's settings; the recorded model and parts are reused).");
   }
-  const prepared = prepareRebuild(facts.manifest, { learn: options.learn || "recorded" });
+  const prepared = prepareRebuild(facts.manifest, { learn: options.learn || "on" });
   if (prepared.error) return finish("failed", prepared.error);
   entry.notes.push(...prepared.notes);
   entry.learn = prepared.useLearnMcp;
@@ -648,9 +650,8 @@ export async function buildPhase({ root, outDir, plan, options = {}, deps = {}, 
   return { state, stopped };
 }
 
-function prepareLearnLabel(facts, options) {
-  const learn = options.learn === "on" ? true : options.learn === "off" ? false : facts.learn;
-  return learn ? "on" : "off";
+function prepareLearnLabel(_facts, options) {
+  return options.learn === "off" ? "off" : "on";
 }
 
 /**

@@ -193,9 +193,6 @@ test("a stale page that still sends the topic gets one button: Remove it and bui
   const { context, page, errors, sent } = await openPage();
   try {
     await toReview(page);
-    await page.evaluate(() => {
-      document.getElementById("lb-use-learn").checked = false;
-    });
     const selected = await page.evaluate(() => [...labBuilder.rec.selectedIds]);
     assert.ok(selected.length >= 2, "there is more than one topic, so one can go");
     const [stale, ...rest] = selected;

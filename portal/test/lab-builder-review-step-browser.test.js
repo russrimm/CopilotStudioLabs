@@ -191,7 +191,6 @@ const SCENARIOS = [
       await page.fill("#lb-time", "180");
       await page.fill("#lb-title", "Contoso onboarding lab");
       await page.fill("#lb-agent-name", "Ada");
-      await page.uncheck("#lb-use-learn");
       await page.uncheck("#lb-use-llm");
       await page.check("#lb-include-knowledge-check");
       await page.fill("#lb-sharepoint-site-name", "Contoso Operations Hub");
@@ -496,17 +495,19 @@ test("every option is still reachable: the rows that matter are shown, the rest 
     assert.equal(await page.locator('label:has(input[name="lb-save-mode"][value="replace"])').innerText().then((text) => /Replace "Demo lab"/.test(text)), true, "the save choice names the lab it would replace");
 
     // Everything else waits behind More options, and so do the topics behind their group.
-    const hidden = ["#lb-time", "#lb-agent-name", "#lb-title", "#lb-use-learn", "#lb-use-llm", "#lb-brand-change", "#lb-brand-profile", "#lb-preview input[data-outline-module]"];
+    const hidden = ["#lb-time", "#lb-agent-name", "#lb-title", "#lb-use-llm", "#lb-brand-change", "#lb-brand-profile", "#lb-preview input[data-outline-module]"];
     for (const selector of hidden) assert.equal(await visible(page, selector), false, `${selector} is closed away`);
     assert.equal(await page.evaluate(() => document.getElementById("lb-more-options").open), false, "More options starts closed");
-    const quiet = "Brand, lab title, length, agent name, and how the lab is researched";
+    const quiet = "Brand, lab title, length, agent name, and the language model";
+    assert.equal(await page.locator("#lb-use-learn").count(), 0, "there is no control to turn Microsoft Learn lookups off");
     assert.equal(await page.locator("#lb-more-options-note").innerText(), quiet, "the closed summary says what is inside");
 
     await page.click("#lb-more-options > summary");
-    for (const selector of ["#lb-time", "#lb-agent-name", "#lb-title", "#lb-use-learn", "#lb-use-llm", "#lb-brand-change", "#lb-brand-summary"]) {
+    for (const selector of ["#lb-time", "#lb-agent-name", "#lb-title", "#lb-use-llm", "#lb-brand-change", "#lb-brand-summary"]) {
       assert.equal(await visible(page, selector), true, `${selector} is there once More options is open`);
     }
     assert.equal(await visible(page, "#lb-customize-card"), false, "the brand fields wait for Change");
+    assert.equal(await page.locator("#lb-learn-note").innerText(), "Steps and sources are read from Microsoft Learn.", "More options says once where the steps and sources come from");
     await page.click("#lb-brand-change");
     for (const selector of ["#lb-brand-profile", "#lb-ov-companyName", "#lb-ov-tagline", "#lb-ov-moreInfoUrl", "#lb-ov-moreInfoLabel", "#lb-ov-supportName", "#lb-ov-supportEmail", "#lb-ov-footerText", "#lb-customize-preview"]) {
       assert.equal(await page.locator(selector).first().count(), 1, `${selector} exists`);
@@ -518,13 +519,13 @@ test("every option is still reachable: the rows that matter are shown, the rest 
     await page.fill("#lb-title", "Contoso onboarding");
     assert.equal(await page.locator("#lb-more-options-note").innerText(), "Changed: lab title");
     await page.fill("#lb-time", "120");
-    await page.uncheck("#lb-use-learn");
-    assert.equal(await page.locator("#lb-more-options-note").innerText(), "Changed: lab title, length, Microsoft Learn research");
+    await page.uncheck("#lb-use-llm");
+    assert.equal(await page.locator("#lb-more-options-note").innerText(), "Changed: lab title, length, language model");
     await page.fill("#lb-ov-companyName", "Contoso");
     assert.match(await page.locator("#lb-more-options-note").innerText(), /^Changed: brand, lab title, length/);
     await page.fill("#lb-title", "");
     await page.fill("#lb-time", "");
-    await page.check("#lb-use-learn");
+    await page.check("#lb-use-llm");
     await page.fill("#lb-ov-companyName", "");
     assert.equal(await page.locator("#lb-more-options-note").innerText(), quiet, "and says so no more when it is all back to usual");
 

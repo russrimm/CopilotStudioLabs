@@ -26,7 +26,8 @@
  *   --backup-dir <folder>  where the whole labs folder is copied before anything in it changes, and where replaced labs are moved
  *   --no-backup            write into the labs folder without a backup (replaced labs still go to a dated folder, never deleted)
  *   --include-ai           also rebuild labs written with AI (spends AI prompts; AI writing must be on in the portal's settings)
- *   --learn <recorded|on|off>  Microsoft Learn for the builds (default recorded: each lab keeps the setting it was built with)
+ *   --learn on             Microsoft Learn lookups for the builds. They are always on (the default), whatever a lab was built with before.
+ *                          For an offline trial set the environment variable LAB_BUILDER_LEARN=off; the tool then refuses to change the labs folder.
  *   --force                rebuild labs already rebuilt, and labs accepted in an earlier run
  *   --max-minutes <n>      stop starting new labs after n minutes (the lab in progress finishes)
  *   --lab-timeout-min <n>  stop one build after n minutes (default 10)
@@ -80,6 +81,7 @@ else if (!process.env.PORTAL_DATA_DIR && !process.env.PORTAL_STORAGE_ROOT) {
 }
 const rebuild = await lib("lab-rebuild.js");
 const swap = await lib("lab-rebuild-swap.js");
+const { learnLookupsEnabled, learnSwitchNotice } = await lib("learn-switch.js");
 
 const restore = flag("--restore");
 const inPlace = flag("--in-place");
@@ -102,8 +104,8 @@ const which = (() => {
   if (raw === "flagged" || raw === "all") return raw;
   return raw.split(",").map((s) => s.trim()).filter(Boolean);
 })();
-const learn = valueOf("--learn", "recorded");
-if (!["recorded", "on", "off"].includes(learn)) fail('--learn must be "recorded", "on" or "off".');
+const learn = valueOf("--learn", "on");
+if (learn !== "on") fail('--learn only accepts "on": every lab is rebuilt with Microsoft Learn lookups on, whatever it was built with before. For an offline trial set the environment variable LAB_BUILDER_LEARN=off.');
 const numberOf = (name, fallback) => {
   const raw = valueOf(name);
   if (raw === null) return fallback;
@@ -166,6 +168,10 @@ if (flag("--backup-only")) {
 
 // ── Look at the labs ─────────────────────────────────────────────────────────────────────────
 say(`Labs folder: ${root}`);
+{
+  const notice = learnSwitchNotice();
+  if (notice) say(notice);
+}
 say(`Mode: ${mode}. Looking at every lab with the lab gate (an empty picture library, so the answer is the same on any computer)...`);
 const plan = rebuild.planRebuild({ root, which, includeAi: flag("--include-ai"), force: flag("--force") });
 if (plan.unknown.length) fail(`No such lab in ${root}: ${plan.unknown.join(", ")}`);
@@ -190,6 +196,9 @@ if (mode === "dry") {
   }
   process.exit(0);
 }
+
+// A rebuild that writes into the labs folder must read Microsoft Learn; the operator switch is for trials and offline demos.
+if (inPlace && !learnLookupsEnabled()) fail("LAB_BUILDER_LEARN=off is set, so labs would be rebuilt without Microsoft Learn. Unset it, or run a trial with --out and apply it later.");
 
 // ── Back up before anything in the labs folder can change ──────────────────────────────────────
 let backup = null;

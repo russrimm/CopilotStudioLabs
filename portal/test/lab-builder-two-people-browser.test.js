@@ -142,7 +142,6 @@ async function driveToReview(page, { industry, title }) {
   await page.waitForSelector("#lb-preview .lb-outline-head");
   await page.evaluate(() => document.querySelectorAll("#lb-pane-5 details").forEach((d) => (d.open = true)));
   await page.fill("#lb-title", title);
-  await page.uncheck("#lb-use-learn");
   await page.uncheck("#lb-use-llm");
 }
 

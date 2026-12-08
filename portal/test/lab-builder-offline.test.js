@@ -27,7 +27,7 @@ function runWithoutPackages(args) {
     cwd: repoRoot,
     encoding: "utf8",
     // Offline and hermetic, like the CI step: no link checks, no model.
-    env: { ...process.env, LAB_BUILDER_LINK_CHECK: "off", LAB_BUILDER_LLM: "off", LAB_BUILDER_VENDOR_DOCS: "" },
+    env: { ...process.env, LAB_BUILDER_LINK_CHECK: "off", LAB_BUILDER_LEARN: "off", LAB_BUILDER_LLM: "off", LAB_BUILDER_VENDOR_DOCS: "" },
     timeout: 60000,
   });
 }
@@ -39,7 +39,7 @@ test("the hook really blocks npm packages", () => {
 });
 
 test("the offline dry run from CI needs no npm package", () => {
-  const run = runWithoutPackages([BUILD, "--features", "create-agent", "--no-learn", "--no-llm", "--dry-run"]);
+  const run = runWithoutPackages([BUILD, "--features", "create-agent", "--no-llm", "--dry-run"]);
   assert.equal(run.status, 0, `${run.stderr}\n${run.stdout}`);
   assert.match(run.stdout, /Dry run — nothing was written/);
 });
@@ -52,7 +52,6 @@ test("an offline build that writes a lab, including a vendor module, needs no np
     BUILD,
     "--features",
     "create-agent,mcp-servers",
-    "--no-learn",
     "--no-llm",
     "--non-interactive",
     "--out",

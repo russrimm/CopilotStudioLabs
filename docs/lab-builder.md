@@ -30,7 +30,7 @@ Two ways to use it:
 | | |
 |---|---|
 | **Portal** | The **Build a Lab** tab (`http://localhost:3005`) — an eight-step wizard (seven when no selected product has harnesses) with live preview and multi-format exports (`.md`, `.html`, `.docx`, `.pdf`, `.pptx`, per-topic `.docx`/`.pptx`, and `.zip`). |
-| **CLI** | `node tools/lab-builder/build.mjs` — no portal and no sign-in. Offline builds (`--no-learn`) need nothing beyond Node 24; live vendor-page reads load `sanitize-html` from `portal/` (run `npm ci` there first). |
+| **CLI** | `node tools/lab-builder/build.mjs` — no portal and no sign-in. Offline builds (`LAB_BUILDER_LEARN=off`, for tests and demos only) need nothing beyond Node 24; live vendor-page reads load `sanitize-html` from `portal/` (run `npm ci` there first). |
 
 Output lands in `generated-labs/<slug>/` (git-ignored) as:
 
@@ -99,7 +99,7 @@ Useful flags:
 | `--exclude-subtopics <a,b>` | Sub-topic ids to leave out of a Microsoft Learn topic. Every sub-topic is included unless it is named here; an unknown id is an error. List the ids with `npm run export-topics -- --format json` (see [Export All Topics](#export-all-topics)). |
 | `--time <minutes>` | Preferred lab length. Guidance only: no module is ever removed. A lab that runs longer gets a suggestion to split it into parts. |
 | `--core` | Also add the level 100 Copilot Studio foundation modules (create, instructions, and so on). Off by default: only the features you list, plus the prerequisites they need, are built. The older `--no-core` is still accepted and is now the default. |
-| `--no-learn` | Offline mode. Skips Microsoft Learn and vendor documentation reads, and uses the curated doc links. |
+| `--no-learn` | Removed: labs are always built from Microsoft Learn, so the flag now stops with a message. For a test or an offline demo set `LAB_BUILDER_LEARN=off` (see [Microsoft Learn lookups are always on](#microsoft-learn-lookups-are-always-on)). |
 | `--no-llm` | Deterministic composition even if LLM credentials are configured. |
 | `--synthesize-steps <ids\|all>` | Opt in to [grounded step synthesis](#4b-opt-in-grounded-step-synthesis) for these modules. Needs a language model and Microsoft Learn. |
 | `--decide <code>=<option>` | Pre-answer a build blocker. Repeatable. See [Blocked builds](#blocked-builds). |
@@ -119,6 +119,33 @@ Exit codes:
 | `3` | A decision canceled the build. |
 
 ---
+
+## Microsoft Learn lookups are always on
+
+Every lab is built from live Microsoft Learn pages: the steps are read from the module's page, and the sources come from a Learn search.
+There is no control to turn that off.
+
+- **Wizard.** The "Ground every module against Microsoft Learn" checkbox is gone. More options says, in one sentence, *Steps and
+  sources are read from Microsoft Learn.*
+- **Requests, drafts and saved labs.** `POST /api/lab-builder/generate` ignores `useLearnMcp: false` (an old page, an old saved draft or a
+  hand-made request cannot turn lookups off). A draft saved with it off resumes with it on (draft schema version 6). A saved lab opens
+  in **Edit selections**, and is rebuilt, with it on; a new manifest records `options.useLearnMcp: true`.
+- **The operator switch.** `LAB_BUILDER_LEARN=off` builds every lab on the curated links and steps and never contacts Microsoft Learn. It
+  exists for tests, CI and an offline demo, is never shown in the interface and is never set in the deployed app. The portal server and the
+  command-line tools read it through `learnLookupsEnabled()` in `portal/lib/lab-builder/learn-switch.js`, and the server prints one line
+  at start-up when it is set. The library function `generateLab` keeps its own `useLearnMcp` option (default `true`) so a test can build an
+  offline lab without touching the environment; it never reads the variable. The older `--no-learn` flag of `build.mjs` is removed and
+  stops with a message that names the variable.
+- **When Learn cannot read a module.** Nothing falls back to curated steps in silence. When Learn cannot be reached, or a page cannot be
+  read or has no procedure that fits, the build stops and asks (the blockers in [Blocked builds](#blocked-builds)). If a person chooses the
+  curated steps, the lab says so for each module in its own text (*These steps come from this repository's curated catalog, because ...*),
+  `manifest.json` records it (`grounding.notReadFromLearn` lists each module with the reason, `grounding.citedFromCatalog` lists modules whose
+  references are curated links), and the build summary names them in plain words, for example *The steps for 2 of 7 modules were not read
+  from a live Microsoft Learn page and come from the curated catalog instead ... : Connector tools (no procedure on its documentation page
+  matched the module closely enough).* The lab gate's `catalog-steps-share` note keeps counting them.
+- **Being polite to Learn.** The Learn client makes up to three tries per request (`LAB_BUILDER_LEARN_ATTEMPTS`), backs off with jitter,
+  honors `Retry-After`, and after a throttling answer (429 or 503) every request in the process waits, not only the one that was told.
+  `LAB_BUILDER_LEARN_MIN_GAP_MS` keeps a minimum gap between request starts; the bulk rebuild tool sets it for long runs.
 
 ## Blocked builds
 
@@ -141,8 +168,8 @@ each stating its tradeoff.
 | `llm-partial-failure` | A configured model wrote some passages but not others. | `retry` *(recommended)*, `proceed-deterministic`, `proceed-mixed`, `cancel` |
 | `vendor-docs-unavailable` | A vendor documentation page a module cites could not be read, or was refused by the builder's safety rules. | `retry` *(recommended)*, `proceed-unverified`, `cancel` |
 
-An explicit choice you already made is never a blocker. `--no-learn` and
-`--no-llm`, `LAB_BUILDER_VENDOR_DOCS=off`, stay warnings — you decided those.
+An explicit choice you already made is never a blocker. `--no-llm` and
+`LAB_BUILDER_VENDOR_DOCS=off` (and the operator's `LAB_BUILDER_LEARN=off`) stay warnings — you decided those.
 
 There is no blocker for lab length. The earlier `modules-deferred` blocker was
 retired with the time budget; a decision for it is still accepted and ignored so
@@ -470,13 +497,14 @@ arrow, Home, and End keys move among the tabs of the current area.
         computer connected (or if the check failed), the choice is hidden and one short paragraph says
         the same, with a **Set up screenshot capture** button to connect one in about two minutes.
       - **More options** — one closed disclosure for everything else, with a plain summary that says what is
-        inside (*Brand, lab title, length, agent name, and how the lab is researched*) and, once you change
+        inside (*Brand, lab title, length, agent name, and the language model*) and, once you change
         something in it, says what (*Changed: lab title, length*), so nothing set there is out of sight when
         you build. Inside it: **Brand: Default [Change]**, one line naming the brand profile the lab uses
         (**Change** opens the brand card with the profile, per-lab overrides, and the cover preview, and
         **Hide** closes it; the lab keeps its own copy of the profile); the preferred length (it only
-        suggests split points), the agent name, and the lab title; and the Microsoft Learn checks and the
-        optional language model narrative.
+        suggests split points), the agent name, and the lab title; the optional language model narrative; and one
+                plain sentence, *Steps and sources are read from Microsoft Learn.* There is no control for it: every lab is built
+                with Microsoft Learn lookups on.
       - **How should this be saved?** — only while a lab opened with **Edit selections** is being
         changed, directly above **Build my lab** because it changes what the button does: **Save as a
         new lab** (the default) or **Replace** the original.
@@ -1673,7 +1701,7 @@ the public internet, so:
 - Only successful reads are cached (15 minutes); a failure never is, so `retry`
   really does try again.
 - `sanitize-html` is loaded only when a vendor HTML page is actually read, so
-  the CLI still runs offline (`--no-learn`) without the portal's npm
+  the CLI still runs offline (`LAB_BUILDER_LEARN=off`) without the portal's npm
   dependencies installed. If a live build runs without it, the read fails and
   raises `vendor-docs-unavailable`, telling you to run `npm ci` in `portal/`.
 
@@ -1706,7 +1734,7 @@ rules above raises `vendor-docs-unavailable`: `retry` (recommended),
 supplements a module that is still grounded on Microsoft Learn. When the failure
 was the builder's own refusal, the blocker says a retry will not help.
 
-Switching grounding off (`--no-learn`, or `useLearnMcp: false`) skips vendor
+Building with Learn lookups off (the operator's `LAB_BUILDER_LEARN=off`, or the library option `useLearnMcp: false`) skips vendor
 reads too, with a warning rather than a blocker — the same rule as Microsoft
 Learn. `LAB_BUILDER_VENDOR_DOCS=off` skips only the vendor reads, for air-gapped
 builds and hermetic tests.
@@ -1744,7 +1772,7 @@ used:
 - **Completeness.** It is never allowed to be materially shorter than the curated
   procedure. A shorter candidate is a fragment, not the procedure.
 
-When nothing clears the gates, the builder checks whether `--no-learn` is off and
+When nothing clears the gates, the builder checks that Learn lookups are on and
 the module's canonical Learn page (`verifiedAgainst`) was fetched live as a
 Conceptual or Overview article that carries no numbered procedure while the
 module's curated steps are freshly verified (`lastVerified`). When that holds,
@@ -4119,7 +4147,7 @@ flagging gate sees only the lab's own pictures (an empty picture library), so th
 generator would now write differently is passed as a custom title), agent name, SharePoint site, harness, level, target
 minutes, excluded topics and sub-topics, module order, differences, knowledge check, PowerPoint theme, notes, brand profile
 with its overrides (copied from the old manifest as saved, so a profile that was deleted since still leaves the lab's own
-copy), and the Microsoft Learn setting it was built with (`--learn on|off` overrides it). A lab written with AI is skipped
+copy), and its Learn lookups (always on: a lab recorded with them off is rebuilt with them on, and `--learn on` is the only value `--learn` takes; an offline trial needs `LAB_BUILDER_LEARN=off`, and a run that changes the labs folder refuses it). A lab written with AI is skipped
 (a rebuild spends AI prompts and changes the wording); `--include-ai` rebuilds it with the recorded model and parts, and only
 works when AI writing is on in the portal's settings. A lab that cannot be rebuilt (no recorded choices, a topic the catalog no
 longer has, a Learn blocker that needs a person, a build error, a timeout) is left exactly as it was and listed with the reason.
@@ -5252,7 +5280,7 @@ The Setup checklist's **Microsoft Learn freshness** row runs the same check:
 - **Filtering & sorting**: Filter the saved library by **Microsoft Learn status** (`All statuses`, `Needs an update (Microsoft Learn changed)`, `Missing screenshots`, `Up to date`, `Not checked yet`) or choose **Needs update first** in **Sort by** to surface changed labs at the top. Checking a single lab in the **Screenshot Center** automatically synchronizes the card badges and the counts above.
 
 The manifest records the choices in `request` (industry, roles, features, excluded, harness, level, differencesFor,
-targetMinutes) and `options` (custom title, agent name, `useLearnMcp`, `useLlm`), plus `validation`
+targetMinutes) and `options` (custom title, agent name, `useLearnMcp`, `useLlm`; `useLearnMcp` is `true` for every lab built with Learn lookups on, which is every lab but one built for a test or an offline demo), plus `validation`
 (`passed`, `failed`, `checkedAt`) and, after a rename, `notes` and `updatedAt`.
 
 Request body for preview and generate:

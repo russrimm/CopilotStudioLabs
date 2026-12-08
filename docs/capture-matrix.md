@@ -34,7 +34,7 @@ The same commands without npm: `node tools/capture-matrix/run.mjs --plan quick -
 | `--max-minutes <n>` | Stop cleanly after `n` minutes. The job that is running is canceled after its current slot, and what finished is saved. |
 | `--label <text>` | Prefix of the labs it builds (default `Matrix test`). |
 | `--retake-failed` | After each combination, queue its failed slots once more, to tell a timing problem (it recovers) from a deterministic one (it does not). It doubles the capture requests, and the portal allows 60 capture job changes per hour. |
-| `--learn` | Ground the labs in Microsoft Learn. Off by default, so a build takes seconds and is the same every time. |
+| `--learn` | No longer needed: the portal always builds labs from Microsoft Learn, so a build takes longer. The flag is accepted so old command lines still work. |
 | `--poll-seconds`, `--job-timeout-minutes` | How often to read a job, and the longest one job may take before it is canceled. |
 
 Exit codes: 0 finished with PASS (or a dry run), 2 finished with a FAIL verdict, 1 error or bad arguments, 130 interrupted.

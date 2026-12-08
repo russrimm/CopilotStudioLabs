@@ -47,7 +47,7 @@ export const DEFAULT_BASE_DELAY_MS = 250;
 export const DEFAULT_MAX_DELAY_MS = 2500;
 export const DEFAULT_MAX_RETRY_AFTER_MS = 5000;
 
-const LEARN_HOSTS = Object.freeze([
+export const LEARN_HOSTS = Object.freeze([
   "learn.microsoft.com",
   "docs.microsoft.com",
   "techcommunity.microsoft.com",

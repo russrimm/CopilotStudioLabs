@@ -18,7 +18,7 @@ Options
   --max-minutes <n>       Stop cleanly after this many minutes (the running job is canceled after its current slot).
   --label <text>          Prefix of the labs the run builds. Default "Matrix test".
   --retake-failed         After each combination, queue its failed slots once more and record whether they recover.
-  --learn                 Ground the labs in Microsoft Learn (slower; off by default).
+  --learn                 No longer needed: the portal always builds labs from Microsoft Learn (accepted so old command lines still work).
   --poll-seconds <n>      How often to read the job (default 3).
   --job-timeout-minutes <n>  Longest one capture job may take before it is canceled (default: worked out from the slot count).
   --allow-remote          Allow a portal that is not on this computer.

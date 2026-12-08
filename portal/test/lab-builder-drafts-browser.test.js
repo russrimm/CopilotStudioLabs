@@ -373,7 +373,6 @@ test("configure a partial lab, save and finish later, reload, resume, find every
 
   // Carry on to the end and build: Review and build has one primary button.
   await page.evaluate(() => document.querySelectorAll("#lb-pane-5 details").forEach((d) => (d.open = true)));
-  await page.uncheck("#lb-use-learn");
   await page.uncheck("#lb-use-llm");
   assert.equal(await page.textContent("#lb-generate-btn"), "Build my lab");
   await page.click("#lb-generate-btn");

@@ -4366,7 +4366,6 @@ function lbResetAnswers() {
     ["lb-agent-name", ""],
     ["lb-sharepoint-site-name", ""],
     ["lb-sharepoint-site-url", ""],
-    ["lb-use-learn", true],
     ["lb-use-llm", true],
     ["lb-include-knowledge-check", false],
     ["lb-topic-search", ""],
@@ -4500,7 +4499,6 @@ function lbApplySavedSelections(saved, draft = null) {
   labBuilder.sharepointSiteUrl = loadedSpUrlCheck.valid ? loadedSpUrlCheck.url : draft ? String(saved.sharepointSiteUrl || "").trim() : "";
   lbSetFormValue("lb-sharepoint-site-name", loadedSpName);
   lbSetFormValue("lb-sharepoint-site-url", labBuilder.sharepointSiteUrl);
-  lbSetFormValue("lb-use-learn", saved.useLearnMcp !== false);
   lbSetFormValue("lb-use-llm", saved.useLlm !== false);
   lbSetFormValue("lb-include-knowledge-check", Boolean(saved.includeKnowledgeCheck));
   if (typeof lbAiApplySaved === "function") lbAiApplySaved(saved.ai);
@@ -4619,7 +4617,6 @@ function lbRequest() {
     agentName: document.getElementById("lb-agent-name")?.value.trim() || undefined,
     ...(includeSharepoint && spState.name ? { sharepointSiteName: spState.name } : {}),
     ...(includeSharepoint && spUrlValue ? { sharepointSiteUrl: spUrlValue } : {}),
-    useLearnMcp: document.getElementById("lb-use-learn")?.checked !== false,
     useLlm: document.getElementById("lb-use-llm")?.checked !== false,
     includeKnowledgeCheck: lbIncludeKnowledgeCheck(),
     // Optional AI writing (ai-writing.js): present only when the person turned it on and the server can do it.
@@ -5338,7 +5335,7 @@ function lbSyncCustomizeSummary() {
     : `Brand: ${profile.name}`;
 }
 
-const LB_MORE_OPTIONS_NOTE = "Brand, lab title, length, agent name, and how the lab is researched";
+const LB_MORE_OPTIONS_NOTE = "Brand, lab title, length, agent name, and the language model";
 
 /** The closed "More options" says what is different from the usual inside it, so nothing set there is out of sight when you build. */
 function lbSyncMoreOptionsNote() {
@@ -5352,7 +5349,6 @@ function lbSyncMoreOptionsNote() {
   if (value("lb-title")) changed.push("lab title");
   if (Number(value("lb-time")) > 0) changed.push("length");
   if (value("lb-agent-name")) changed.push("agent name");
-  if (document.getElementById("lb-use-learn")?.checked === false) changed.push("Microsoft Learn research");
   if (document.getElementById("lb-use-llm")?.checked === false) changed.push("language model");
   const text = changed.length ? `Changed: ${changed.join(", ")}` : LB_MORE_OPTIONS_NOTE;
   if (note.textContent !== text) note.textContent = text;

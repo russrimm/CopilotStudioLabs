@@ -68,6 +68,7 @@ import {
   normalizeDecisions,
   resolveDecision,
 } from "./blockers.js";
+import { modulesNotReadFromLearn, notReadWarning, modulesCitedFromCatalog, citedFromCatalogWarning } from "./steps-provenance.js";
 import { validateLabDir } from "../validator.js";
 import { resolveLabScreenshot } from "./captured.js";
 import { guardLabPictures } from "./picture-guard.js";
@@ -520,7 +521,9 @@ async function enrich(llm, plan, groundingByFeature, stepsByFeature, { onProgres
  * @param {boolean} [opts.write=true] set false for a dry-run preview
  * @param {string} [opts.labDirName] write the lab to exactly this folder name (the bulk rebuild keeps a lab's id this way);
  *   the folder must not exist yet. Without it the folder is named after the slug, with a number added when that name is taken.
- * @param {boolean} [opts.useLearnMcp=true]
+ * @param {boolean} [opts.useLearnMcp=true] false builds on the curated links and steps with no Microsoft Learn lookup (tests and
+ *   offline fixtures). The portal server and the command-line tools pass `learnLookupsEnabled()` (the operator's
+ *   LAB_BUILDER_LEARN=off, see learn-switch.js); the library itself never reads the environment. The manifest records what happened.
  * @param {boolean} [opts.useLlm=true]
  * @param {true|string|string[]} [opts.synthesizeSteps] feature ids (or "all")
  *   whose steps a model should write from the documentation, kept only if they
@@ -866,9 +869,6 @@ export async function generateLab(request, opts = {}) {
         }),
       );
       if (outcome.halt) return outcome.halt;
-      plan.warnings.push(
-        `The documentation page for ${unreadable.length} module(s) could not be read, so their steps come from the curated catalog, ${freshness.phrase}: ${names}.`,
-      );
     }
   }
 
@@ -936,9 +936,6 @@ export async function generateLab(request, opts = {}) {
         }),
       );
       if (outcome.halt) return outcome.halt;
-      plan.warnings.push(
-        `${underived.length} module(s) had no matching procedure in the documentation and use the curated steps instead: ${names}.`,
-      );
     }
   }
 
@@ -1149,6 +1146,15 @@ export async function generateLab(request, opts = {}) {
   verifiedCuratedFeatures = plan.features.filter(
     (f) => stepsByFeature.get(f.id)?.reason === "conceptual-page-curated",
   ).length;
+
+  // One plain sentence for the build summary: which modules were not read from a live Learn page, and why. When Learn could not be
+  // reached at all, the warning above already says it for every module.
+  const notReadFromLearn = useLearnMcp && session.ok ? modulesNotReadFromLearn(plan.features, stepsByFeature) : [];
+  const notReadNote = notReadWarning(notReadFromLearn, plan.features.length);
+  if (notReadNote) plan.warnings.push(notReadNote);
+  const citedFromCatalog = useLearnMcp && session.ok ? modulesCitedFromCatalog(plan.features, groundingByFeature) : [];
+  const citedNote = citedFromCatalogWarning(citedFromCatalog, plan.features.length);
+  if (citedNote) plan.warnings.push(citedNote);
 
   const vendorUrls = new Set([...vendorByFeature.values()].flat().map((source) => source.url));
   const linkCheckSummary = summarizeLinkCheck(linkCheck.records, {
@@ -1530,6 +1536,10 @@ export async function generateLab(request, opts = {}) {
       docDerivedModules: docDerivedFeatures,
       synthesizedModules: synthesizedFeatures,
       verifiedCuratedModules: verifiedCuratedFeatures,
+      // The modules whose steps were not read from a live Learn page, and why (empty when every module was read).
+      notReadFromLearn,
+      // The modules whose references are curated links because the Learn search returned nothing relevant for them.
+      citedFromCatalog,
       totalModules: plan.features.length,
     },
     // Liveness of every URL the lab embeds, as of `verifiedAt`. `broken` links

@@ -47,16 +47,16 @@ test("the planner carries the choice beside the plan, not inside the lab's own r
   assert.equal(planLab({ ...BASE, ai: { enabled: false } }).aiChoice, undefined);
 });
 
-test("drafts are schema version 5: an older draft opens with AI off and its other choices untouched", () => {
-  assert.equal(DRAFT_SCHEMA_VERSION, 5);
+test("drafts are schema version 6: an older draft opens with AI off and its other choices untouched", () => {
+  assert.equal(DRAFT_SCHEMA_VERSION, 6);
   const v3 = { schemaVersion: 3, id: "draft-" + "a".repeat(24), name: "Old", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", content: { selections: { products: ["copilot-studio"], features: ["create-agent"], harnessMode: "single", harnesses: ["standard", "microsoft-copilot"], useLlm: true }, wizard: { step: 2 }, labels: {} } };
   const migrated = migrateDraftRecord(v3);
-  assert.equal(migrated.schemaVersion, 5);
+  assert.equal(migrated.schemaVersion, 6);
   assert.deepEqual(migrated.content.selections.ai, { enabled: false, model: null, scope: ["lab", "training", "labday"] });
   assert.deepEqual(migrated.content.selections.features, ["create-agent"]);
   assert.equal(migrated.content.selections.deckTheme, "auto", "and it opens with the PowerPoint theme on Automatic");
-  assert.equal(migrateDraftRecord({ ...v3, schemaVersion: 1 }).schemaVersion, 5, "a version 1 draft climbs all the way");
-  assert.throws(() => migrateDraftRecord({ ...v3, schemaVersion: 6 }), /newer version/);
+  assert.equal(migrateDraftRecord({ ...v3, schemaVersion: 1 }).schemaVersion, 6, "a version 1 draft climbs all the way");
+    assert.throws(() => migrateDraftRecord({ ...v3, schemaVersion: 7 }), /newer version/);
 });
 
 test("a draft keeps the AI choice and refuses a malformed one, never saving anything but the choice", () => {
@@ -86,7 +86,7 @@ test("the build CLI documents the AI flags, refuses a conflicting mode, and neve
   assert.match(help.stdout, /--ai-scope <a,b>/);
   assert.match(help.stdout, /--ai-list-models/);
   assert.match(help.stdout, /Nothing is sent without this flag/);
-  const conflict = spawnSync(process.execPath, ["tools/lab-builder/build.mjs", "--features", "create-agent", "--ai-model", "gpt-5", "--dry-run", "--no-learn"], { cwd: REPO, encoding: "utf8", env: { ...process.env, AI_GENERATION: "per-user" } });
+  const conflict = spawnSync(process.execPath, ["tools/lab-builder/build.mjs", "--features", "create-agent", "--ai-model", "gpt-5", "--dry-run"], { cwd: REPO, encoding: "utf8", env: { ...process.env, AI_GENERATION: "per-user" } });
   assert.equal(conflict.status, 1);
   assert.match(conflict.stderr, /the command line uses local mode, but AI_GENERATION is "per-user"/);
   const decks = spawnSync(process.execPath, ["tools/lab-builder/export-training-decks.mjs", "--help"], { cwd: REPO, encoding: "utf8" });

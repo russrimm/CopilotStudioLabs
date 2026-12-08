@@ -177,7 +177,7 @@ export function selectionsFromManifest(manifest) {
     agentName: typeof options.agentName === "string" ? options.agentName.slice(0, 128) : null,
     sharepointSiteName: resolvedSpSite.name,
     sharepointSiteUrl: resolvedSpSite.url,
-    useLearnMcp: options.useLearnMcp !== false,
+    useLearnMcp: true,
     useLlm: options.useLlm !== false,
     includeKnowledgeCheck: Boolean(options.includeKnowledgeCheck ?? request.includeKnowledgeCheck ?? false),
     // The PowerPoint theme the lab was built with, so "Edit selections" opens it with the same choice (a lab that never chose is automatic).

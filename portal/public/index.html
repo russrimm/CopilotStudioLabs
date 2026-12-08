@@ -2187,6 +2187,7 @@
     .lb-more-options-body .lb-customize-card { padding: 0; }
     .lb-more-options-body .lb-more-fields { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
     .lb-more-checks { display: grid; gap: 8px; font-size: 14px; }
+    .lb-more-note { margin: 0; color: var(--text-muted); }
     .lb-more-checks label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
     .lb-more-checks input { margin-top: 3px; flex: 0 0 auto; accent-color: var(--accent); }
     .lb-pane .lb-save-mode { margin: 0; padding: 16px 0; border-top: 1px solid var(--border); }
@@ -6846,7 +6847,7 @@
               </div>
               <!-- Everything else, closed until it is wanted. The note changes to say what is different from the usual. -->
               <details class="lb-advanced lb-more-options" id="lb-more-options">
-                <summary><span class="lb-more-options-title">More options</span> <span class="lb-more-options-note" id="lb-more-options-note">Brand, lab title, length, agent name, and how the lab is researched</span></summary>
+                <summary><span class="lb-more-options-title">More options</span> <span class="lb-more-options-note" id="lb-more-options-note">Brand, lab title, length, agent name, and the language model</span></summary>
                 <div class="lb-more-options-body">
               <div class="lb-brand-row" id="lb-brand-row">
                 <p id="lb-brand-summary" class="lb-brand-summary" role="status" aria-live="polite">Brand: Default</p>
@@ -6927,10 +6928,7 @@
                   </div>
                 </div>
                 <div class="lb-more-checks">
-                  <label>
-                    <input type="checkbox" id="lb-use-learn" autocomplete="off" checked>
-                    Ground every module against Microsoft Learn and read the vendor specifications it cites (recommended)
-                  </label>
+                  <p class="lb-more-note" id="lb-learn-note">Steps and sources are read from Microsoft Learn.</p>
                   <label>
                     <input type="checkbox" id="lb-use-llm" autocomplete="off" checked>
                     Use a language model for scenario narrative when one is configured

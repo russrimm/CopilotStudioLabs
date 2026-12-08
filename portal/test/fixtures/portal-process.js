@@ -61,6 +61,7 @@ export async function launchPortal(env = {}, { expectExit = false } = {}) {
       LAB_BUILDER_USER_PRODUCTS: join(throwaway("portal-access-products-"), "user-products.json"),
       FEATURE_TOUR_SCREENSHOTS_DIR: "",
       LAB_BUILDER_LINK_CHECK: "off",
+      LAB_BUILDER_LEARN: "off",
       LAB_BUILDER_LLM: "off",
       CAPTURE_STARTUP_SCAN: "off",
       ...env,

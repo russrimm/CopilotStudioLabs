@@ -34,6 +34,9 @@ const { generateLab, OUTPUT_ROOT } = await import(
 const { normalizeDecisions } = await import(
   pathToFileURL(path.join(LIB, "lab-builder", "blockers.js")).href
 );
+const { learnLookupsEnabled, learnSwitchNotice } = await import(
+  pathToFileURL(path.join(LIB, "lab-builder", "learn-switch.js")).href
+);
 const { formatQaReport } = await import(pathToFileURL(path.join(LIB, "lab-builder", "qa.js")).href);
 const { detectProvider } = await import(pathToFileURL(path.join(LIB, "lab-builder", "llm.js")).href);
 const { getIndustries, getDepartments, getRoles } = await import(
@@ -177,8 +180,8 @@ Flags:
   --title "<text>"          Override the generated lab title.
   --agent-name "<text>"     Override the scenario deliverable or agent name.
   --out <dir>               Output directory (default: generated-labs/).
-  --no-learn                Skip Microsoft Learn grounding and vendor documentation
-                            reads (offline mode).
+  --no-learn                Removed. Labs are always built from Microsoft Learn. For an offline demo or a test, set the
+                            environment variable LAB_BUILDER_LEARN=off (the curated links and steps are used).
   --no-llm                  Skip LLM enrichment even if credentials are present.
   --ai-model <id>           Optional AI writing with the GitHub Copilot SDK, using this PC's own Copilot sign-in.
                             The model rewords the lab text and decks for your audience; steps, interface names and
@@ -373,6 +376,14 @@ if (args.list) {
   printCatalog();
   process.exit(0);
 }
+if (args["no-learn"]) {
+  console.error("Error: --no-learn was removed. Labs are always built from Microsoft Learn.\nFor an offline demo or a test, set the environment variable LAB_BUILDER_LEARN=off and run the command again.");
+  process.exit(EXIT.VALIDATION_FAILED);
+}
+{
+  const notice = learnSwitchNotice();
+  if (notice) console.warn(notice);
+}
 
 let request;
 if (args.interactive) {
@@ -450,8 +461,8 @@ if (args["synthesize-steps"]) {
     console.error("Error: --synthesize-steps needs a language model, and --no-llm switches it off.");
     process.exit(EXIT.VALIDATION_FAILED);
   }
-  if (args["no-learn"]) {
-    console.error("Error: --synthesize-steps writes steps from Microsoft Learn pages, and --no-learn skips reading them.");
+  if (!learnLookupsEnabled()) {
+    console.error("Error: --synthesize-steps writes steps from Microsoft Learn pages, and LAB_BUILDER_LEARN=off skips reading them.");
     process.exit(EXIT.VALIDATION_FAILED);
   }
   const provider = detectProvider();
@@ -520,7 +531,7 @@ try {
     result = await generateLab(request, {
       outputRoot: typeof args.out === "string" ? path.resolve(args.out) : OUTPUT_ROOT,
       write: !args["dry-run"],
-      useLearnMcp: !args["no-learn"],
+      useLearnMcp: learnLookupsEnabled(),
       useLlm: !args["no-llm"],
       synthesizeSteps,
       decisions,

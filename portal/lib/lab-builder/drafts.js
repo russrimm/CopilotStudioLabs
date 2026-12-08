@@ -27,7 +27,7 @@ export const LOCAL_OWNER = "local";
 const CLAIM_FILE = ".claimed.json";
 
 /** The version written into every file. Bump it, and add a step to MIGRATIONS, when the saved shape changes. */
-export const DRAFT_SCHEMA_VERSION = 5;
+export const DRAFT_SCHEMA_VERSION = 6;
 export const MAX_DRAFTS = 50;
 export const MAX_DRAFT_BYTES = 256 * 1024;
 export const MAX_NAME_LENGTH = 80;
@@ -93,7 +93,17 @@ function migrateV2ToV3(record) {
 }
 
 /** Steps that upgrade a file saved by an older version, keyed by the version they upgrade from. */
-const MIGRATIONS = Object.freeze({ 1: migrateV1ToV2, 2: migrateV2ToV3, 3: migrateV3ToV4, 4: migrateV4ToV5 });
+const MIGRATIONS = Object.freeze({ 1: migrateV1ToV2, 2: migrateV2ToV3, 3: migrateV3ToV4, 4: migrateV4ToV5, 5: migrateV5ToV6 });
+
+/**
+ * Version 6 retires the "Ground every module against Microsoft Learn" checkbox: every lab is built with Learn lookups on. A
+ * draft saved with it off resumes with it on (and the build ignores the field anyway), and its other choices are untouched.
+ */
+function migrateV5ToV6(record) {
+  const selections = record?.content?.selections;
+  if (!selections || typeof selections !== "object" || Array.isArray(selections)) return record;
+  return { ...record, content: { ...record.content, selections: { ...selections, useLearnMcp: true } } };
+}
 
 /**
  * Version 4 adds the optional AI writing choice: `selections.ai` = { enabled, model, scope }. A draft saved before it never
@@ -270,7 +280,8 @@ export function normalizeDraftContent(raw) {
     agentName: optionalText(sel.agentName, 128),
     sharepointSiteName: optionalText(sel.sharepointSiteName, 200),
     sharepointSiteUrl: optionalText(sel.sharepointSiteUrl, 500),
-    useLearnMcp: flag(sel.useLearnMcp, true),
+    // Microsoft Learn lookups are always on, so a draft never says otherwise (an old client may still send false).
+    useLearnMcp: true,
     useLlm: flag(sel.useLlm, true),
     includeKnowledgeCheck: flag(sel.includeKnowledgeCheck, false),
     ai: aiChoice(sel.ai),

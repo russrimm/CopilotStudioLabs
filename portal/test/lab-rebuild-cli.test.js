@@ -33,7 +33,7 @@ const run = (...args) =>
     cwd,
     encoding: "utf8",
     timeout: 240_000,
-    env: { ...process.env, LAB_BUILDER_LINK_CHECK: "off", LAB_BUILDER_VENDOR_DOCS: "off", FEATURE_TOUR_SCREENSHOTS_DIR: LIBRARY },
+    env: { ...process.env, LAB_BUILDER_LINK_CHECK: "off", LAB_BUILDER_LEARN: "off", LAB_BUILDER_VENDOR_DOCS: "off", FEATURE_TOUR_SCREENSHOTS_DIR: LIBRARY },
   });
 
 let root;
@@ -91,7 +91,7 @@ test("a trial run builds into the work folder only, and a later apply swaps the 
   assert.deepEqual(treeStats(join(standalone, "generated-labs", broken)), before);
   assert.deepEqual(treeStats(join(root, broken)), before);
   const out = folder("trial-out");
-  const trial = run("--root", root, "--out", out, "--learn", "off");
+  const trial = run("--root", root, "--out", out);
   assert.equal(trial.status, 0, trial.stderr);
   assert.deepEqual(treeStats(join(root, broken)), before, "a trial never changes the labs folder");
   assert.ok(existsSync(join(out, "labs", broken, "manifest.json")));
