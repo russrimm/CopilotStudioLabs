@@ -1043,7 +1043,7 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
     ...readinessT24Items(readinessInput),
   ];
 
-  const extras = buildGuideExtras({ markdown, manifest, labId, modules: modulePlaybooks });
+  const extras = buildGuideExtras({ markdown, manifest, labId, modules: modulePlaybooks, pacing, preLab });
 
   return {
     schemaVersion: FACILITATOR_GUIDE_SCHEMA_VERSION,
@@ -1066,6 +1066,7 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
     pacing,
     preLab,
     rehearsal: extras.rehearsal,
+    dayPlan: extras.dayPlan,
     extraSections: { pacing: extras.pacing, readiness: [...extras.readiness, ...buildReadinessSections({ manifest, markdown })] },
     readinessRunbook: {
       leadTimeHours: 24,
