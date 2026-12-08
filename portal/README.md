@@ -211,6 +211,9 @@ All configuration is provided through environment variables (see `.env.template`
 | `LAB_BUILDER_CONCURRENCY` | No | Modules grounded, derived, and enriched in parallel within one build (default: `4`) |
 | `LAB_BUILDER_LINK_CHECK` | No | Set to `off` to skip citation liveness checks |
 | `LAB_BUILDER_LINK_TIMEOUT_MS` | No | Citation liveness check timeout (default: `8000`) |
+| `LAB_BUILDER_LEARN` | No | Operator switch for tests, CI and offline demos: `off` builds every lab on the curated links and steps with no Microsoft Learn lookup. Never set it in a real deployment; the wizard has no control for it and a request cannot turn lookups off. The server logs one line at start-up when it is set |
+| `LAB_BUILDER_LEARN_ATTEMPTS` | No | Tries per Microsoft Learn request (default: `3`) |
+| `LAB_BUILDER_LEARN_MIN_GAP_MS` | No | Minimum gap in milliseconds between Microsoft Learn request starts (default: `0`; the bulk rebuild tool sets it) |
 | `LAB_BUILDER_VENDOR_DOCS` | No | Set to `off` to skip fetching allowlisted third-party vendor documentation |
 | `LAB_BUILDER_VENDOR_TIMEOUT_MS` | No | Vendor documentation fetch timeout (default: `10000`) |
 | `LAB_BUILDER_CONNECTOR_CACHE` | No | Where connector display names looked up on Microsoft Learn are remembered (default: `lab-builder/connector-names-cache.json` in the data folder); see [Connector names](../docs/lab-builder.md#7b-connector-names) |
