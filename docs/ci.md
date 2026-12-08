@@ -95,6 +95,34 @@ A few timing-sensitive browser tests fail when the computer is busy and pass whe
 `lab-builder-topics-step-browser` and `server-boot`. If one of them fails on GitHub, run that one file alone before
 treating it as a regression. A runner with four processors is far less loaded than a working PC, so this is expected to be rare.
 
+Some of what looked like load on this computer was a port collision: browser test files that scanned the same range for a
+free port (for example `ai-wizard-browser` and `btn-primary-contrast-browser`, both from 3204) each started a portal on the
+same port when the runner started them together, and one file then talked to the other file's portal. Every browser test
+file now takes its port from `portal/test/fixtures/free-port.mjs`, which asks the operating system. A new test file must do
+the same.
+
+## What the first runs on a real runner found
+
+| Finding | Cause | Fix |
+|---|---|---|
+| `persistent-storage-config`: 403 requests counted 6 or 7, not 4 | The test stopped the portal with a polite signal; on Linux the portal then shut down gracefully and kept listing | The test stops the process hard and waits for it |
+| Leftover `export-*.zip.blob-tmp-export` after a failed build | The staging file was deleted before its write stream had finished opening | `render-worker.js` waits for the stream to close first (a real leak, also on Windows) |
+| `pptx-title-fit`: a Check your work card ended below the footer | The card grid was sized from a fixed slide top, not from where the title ended | `lab-deck-lab.js` sizes it from the real top |
+| `lab-builder-product-scopes-browser`: Add as a product button 26 px tall | No minimum height, so the font set decided (28 px or more with Segoe UI) | `min-height: 32px` in `index.html` |
+| Browser tests: timeouts and connection refused | The port collision above | `free-port.mjs` |
+| `npm audit`: high severity in `minimatch` 7.4.0 to 11.0.7 | The lockfile held 11.0.5 (reached through `archiver`) although the override allowed 11.0.11 | Lockfile bumped to 11.0.11 |
+| `reference links`: 2 new drift warnings | See the next section | Lab text fixed |
+
+### When `reference links` reports new drift
+
+The job searches Microsoft Learn with the lab's product and first three tags, three times, and warns when none of the pages
+the lab cites appears in the results. The warning is about search ranking, not about a broken link: look at what Learn
+ranks first, and open those pages. If a ranked page is relevant, the lab was missing it: cite it (lab 32 gained the
+Microsoft 365 Agents SDK page, which also states that the client library supports only the standard harness, and the
+mobile and custom app page; lab 10 gained the page that explains the reaction and comment drill-down). Only when the cited
+pages are the right ones and a broad search simply favors other pages, add the lab to `tools/lab-accuracy/drift-baseline.json`
+with a reason and set `verifiedAt`. Do not add a lab to the baseline to turn the job green.
+
 ## What changed in this repository to make it green
 
 Verified on this computer by running the previously failing step with the portal's packages installed and no capture-tool

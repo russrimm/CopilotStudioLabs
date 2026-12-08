@@ -88,7 +88,7 @@ By the end of this lab, you will be able to:
 
 ## ✅ Prerequisites
 
-1. **A published Copilot Studio agent** — in an environment you have admin or maker access to
+1. **A published Copilot Studio agent that uses the standard harness** — in an environment you have admin or maker access to. The Copilot Studio client library does not yet officially support agents on the Microsoft Copilot harness. See [Integrate with Copilot Studio](https://learn.microsoft.com/microsoft-365/agents-sdk/integrate-with-mcs).
 2. **An Entra ID tenant** where you can create (or request) an app registration — your work tenant typically works
 3. **Node.js 24+** and **npm** installed locally
 4. **A modern browser** (Edge, Chrome, Firefox)
@@ -1177,6 +1177,8 @@ This lab gives you a working foundation. Here's what to add for production:
 
 - [Copilot Studio Client SDK on npm](https://www.npmjs.com/package/@microsoft/agents-copilotstudio-client)
 - [Integrate web or native apps with Microsoft 365 Agents SDK](https://learn.microsoft.com/microsoft-copilot-studio/publication-integrate-web-or-native-app-m365-agents-sdk)
+- [Integrate with Copilot Studio (Microsoft 365 Agents SDK)](https://learn.microsoft.com/microsoft-365/agents-sdk/integrate-with-mcs) - the client library samples and the standard-harness note
+- [Publish an agent to mobile or custom apps](https://learn.microsoft.com/microsoft-copilot-studio/publication-connect-bot-to-custom-application) - the web embed code and Direct Line, if you cannot use the SDK
 - [Configure user authentication in Copilot Studio](https://learn.microsoft.com/microsoft-copilot-studio/configuration-end-user-authentication)
 - [MSAL.js for browsers](https://learn.microsoft.com/entra/identity-platform/msal-overview)
 - [Power Platform API authentication](https://learn.microsoft.com/power-platform/admin/programmability-authentication-v2)

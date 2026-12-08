@@ -26,7 +26,7 @@ Analytics exports help you move from anecdotal feedback to evidence-based priori
 
 ## Prerequisites
 
-- Access to the **Monitor** page (formerly **Analytics**) for a **published** standard-harness agent with conversations in a supported channel, plus the **Bot Transcript Viewer** security role required to view and download drill-down transcripts. Test-pane activity does not appear in Monitor. See [Drill-down lists for questions, themes, and user reactions](https://learn.microsoft.com/microsoft-copilot-studio/analytics-drill-down-lists) and [Analyze agent performance](https://learn.microsoft.com/microsoft-copilot-studio/analytics-overview).
+- Access to the **Monitor** page (formerly **Analytics**) for a **published** standard-harness agent with conversations in a supported channel, plus the **Bot Transcript Viewer** security role required to view and download drill-down transcripts. Test-pane activity does not appear in Monitor. See [Drill-down lists for questions, themes, and user reactions](https://learn.microsoft.com/microsoft-copilot-studio/analytics-drill-down-lists), [Explore user questions, session, and feedback data](https://learn.microsoft.com/microsoft-copilot-studio/analytics-questions-sessions), and [Analyze agent performance](https://learn.microsoft.com/microsoft-copilot-studio/analytics-overview).
 - Enough recent interaction volume within the **28-day** transcript retention window to analyze patterns.
 - A spreadsheet or BI tool for filtering and grouping `.csv` exports.
 - A team backlog where actions can be tracked.
