@@ -202,8 +202,25 @@ servers for the broken cases (wrong title, no headers, open API, a leaking error
 is down), and checks the exit codes. What could not be verified: the workflow on a GitHub runner, and the `container` job (no Docker on
 this PC; it reports without failing the run until it has been green a few times).
 
+## Verification of the whole branch
+
+| Check | Result |
+|-------|--------|
+| `node --check` on every JS and MJS file touched | clean |
+| `python validate_labs.py` | PASS |
+| New and changed tests | `captured-memo` 4/4, `http-compression` 8/8, `labs-list` 6/6, `ci-workflow` 8/8, `smoke-portal` 6/6 |
+| Full portal suite, Playwright installed, 4 test files at a time (this PC was at 100 percent CPU from many sessions) | 2392 tests, 2343 passed, 3 skipped, 46 failed in 52.8 minutes |
+| Those 46 failures | all in 19 files that start a server or a browser and wait 15 to 60 seconds for it: every file passed when run alone (17 on the first run, `capture-keep-browser` and `container-readiness` on the third); none touches code changed here |
+
+The deck and document gates (`check-deck-design`, `check-lab-document`, `validate-office`) were not run: nothing that feeds them changed.
+
 ## What is left
 
 The rows marked Left in the long list, and the two owner actions (rotate the secret; turn on Dependabot alerts and code
 scanning). Rows 7 and 12 need files that three other sessions are changing now; the exact change is a small stamp
 function called from `exporter.js` and `deliverable.js`, and can be done after those sessions merge.
+
+Also left, found while measuring: the first lab build of a session still takes 6 to 12 seconds for a small lab (file reads and
+the Learn client dominate; no single hot spot as clear as the picture reads), a lab of every catalog topic (200 modules) runs
+out of memory in the 384 MB export worker for PDF and ZIP (a realistic 40-module lab exports fine in every format), and the
+portal suite has not run on a Linux runner since 17 November (see `docs/ci.md`).
