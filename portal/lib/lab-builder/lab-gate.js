@@ -28,6 +28,7 @@ import { readinessFindings } from "./lab-gate-readiness.js";
 import { getFeature } from "./catalog.js";
 import { waitNotFlaggedMessage } from "./wait-notes.js";
 import { scenarioDataFindings } from "./scenario-gate.js";
+import { teachReadinessFindings } from "./teach-gate.js";
 
 export const GATE_VERSION = 1;
 
@@ -271,7 +272,7 @@ function sentenceFor(grade, totals) {
   if (totals.gaps) bits.push(`${totals.gaps} gap${totals.gaps === 1 ? "" : "s"} to fix`);
   if (totals.pendingPictures) bits.push(`${totals.pendingPictures} picture${totals.pendingPictures === 1 ? "" : "s"} still to capture`);
   if (totals.polish - (totals.pendingPictureFindings || 0) > 0) bits.push(`${totals.polish - totals.pendingPictureFindings} polish item${totals.polish - totals.pendingPictureFindings === 1 ? "" : "s"}`);
-  if (totals.notes) bits.push(`${totals.unverifiedLines + totals.notConfirmedLines} flagged as not confirmed`);
+  if (totals.unverifiedLines + totals.notConfirmedLines) bits.push(`${totals.unverifiedLines + totals.notConfirmedLines} flagged as not confirmed`);
   return bits.length ? `${GRADES[grade]}: ${bits.join(", ")}.` : `${GRADES[grade]}: nothing found.`;
 }
 
@@ -403,6 +404,9 @@ export function scanLabMarkdown(markdown, options = {}) {
 
   // Scenario data (training readiness, risk 5): a module naming a source it cannot use, and a question no module can answer.
   findings.push(...scenarioDataFindings({ markdown, manifest, ids, modules: stepModules, isGenerated }));
+
+  // Teach readiness (training readiness, risk 8): an old lab, curated steps, a wrong source link, a quote from the other harness.
+  findings.push(...teachReadinessFindings({ markdown, manifest, ids, modules: stepModules, isGenerated, labDir, now: options.now ? new Date(options.now) : undefined }));
 
   const count = (severity) => findings.filter((f) => f.severity === severity).reduce((sum, f) => sum + f.count, 0);
   const gapModules = new Set(findings.filter((f) => f.severity === "gap" && f.module).map((f) => f.module)).size;

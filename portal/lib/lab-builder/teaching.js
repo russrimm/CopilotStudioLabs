@@ -21,6 +21,7 @@ import {
   selectRelevantLearnSource,
 } from "./learn-citations.js";
 import { pickSourceText, scenarioSampleLines } from "./scenario-kinds.js";
+import { sourceFitsModule } from "./source-fit.js";
 
 const CAUTION = /\b(?:can't|cannot|can not|must|requires?|required|only|unavailable|isn't|aren't|not available|don't|doesn't|won't|might|may not|limits?)\b/i;
 
@@ -84,6 +85,7 @@ function safeMarkdownUrl(url) {
 }
 
 function moduleLearnSources(feature, grounding, u) {
+  // A developer page for code, or the other harness's article, is never a troubleshooting link for this module (source-fit.js).
   return dedupeLearnSources(
     [
       ...(grounding?.sources || []),
@@ -91,7 +93,7 @@ function moduleLearnSources(feature, grounding, u) {
       ...(feature?.verifiedAgainst ? [{ title: feature.verifiedAgainst, url: feature.verifiedAgainst }] : []),
     ],
     { scrub: u.scrub },
-  );
+  ).filter((source) => sourceFitsModule(source, feature));
 }
 
 function learnReferenceLink(sources, contextText, u) {
