@@ -34,7 +34,7 @@ test("the Cleanup section is a table with a row for each kind of object the lab 
   const { markdown } = await generateLab({ industry: "retail", features: ["create-agent", "knowledge-sharepoint", "agent-flows", "authentication", "publish-agent"], includeCore: false }, OPTS);
   const cleanup = markdown.slice(markdown.indexOf("\n## Cleanup\n"), markdown.indexOf("\n## Glossary"));
   assert.match(cleanup, /\| What you created \| Name it like this \| Where to delete it \| Do not delete \|/);
-  assert.match(cleanup, /\| Your agent \| .+ - your marker \| On the Copilot Studio \*\*Agents\*\* page, select the agent, open the three dots next to \*\*Settings\*\*, select \*\*Delete\*\*, enter the agent's name, and select \*\*Delete agent\*\*\./);
+  assert.match(cleanup, /\| Your agent \| .+ - your marker \| Delete it from the Copilot Studio \*\*Agents\*\* page: select the agent, open the three dots next to \*\*Settings\*\*, select \*\*Delete\*\*, enter the agent's name, and select \*\*Delete agent\*\*\./);
   assert.match(cleanup, /\| Any extra file you add to the shared library \|/);
   assert.match(cleanup, /\| Flows and workflows you build \| Flow name - your marker \|/);
   assert.match(cleanup, /\| A Microsoft Entra app registration \| App registration name - your marker \|/);
@@ -69,8 +69,8 @@ test("the delete path and the naming path follow the harness, and a lab for both
 
   const both = plan(["create-agent", "mc-create-agent"], { harness: null, harnesses: ["standard", "microsoft-copilot"], harnessParts: { order: ["standard", "microsoft-copilot"] } });
   const bothText = cleanupRows(both)[0][2];
-  assert.match(bothText, /In the Standard part: .*next to \*\*Settings\*\*/);
-  assert.match(bothText, /In the Microsoft Copilot part: .*confirm in the \*\*Delete agent\*\* dialog/);
+  assert.match(bothText, /Delete it from the Copilot Studio \*\*Agents\*\* page: in the Standard part, .*next to \*\*Settings\*\*/);
+  assert.match(bothText, /; in the Microsoft Copilot part, .*confirm in the \*\*Delete agent\*\* dialog/);
 });
 
 test("an agent name too long for the Standard limit with a marker is called out", () => {
@@ -143,11 +143,11 @@ test("a real lab for each harness, and for both, shows the right naming and dele
 
   const both = await generateLab({ industry: "retail", harnessMode: "both", products: ["copilot-studio"], features: ["create-agent", "mc-create-agent"], includeCore: false }, OPTS);
   const cleanup = both.markdown.slice(both.markdown.indexOf("\n## Cleanup\n"));
-  assert.match(cleanup, /In the Standard part: .*next to \*\*Settings\*\*/);
-  assert.match(cleanup, /In the Microsoft Copilot part: .*Delete agent\*\* dialog/);
+  assert.match(cleanup, /in the Standard part, .*next to \*\*Settings\*\*/);
+  assert.match(cleanup, /in the Microsoft Copilot part, .*Delete agent\*\* dialog/);
   assert.match(both.markdown, /In the Standard harness an agent name can have up to 42 characters/);
   const guide = renderFacilitatorGuideMarkdown({ markdown: both.markdown, manifest: both.manifest });
-  assert.match(guide, /In the Standard part: .*In the Microsoft Copilot part:/s);
+  assert.match(guide, /in the Standard part, .*in the Microsoft Copilot part, /s);
 });
 
 test("the walkthrough for a lab built before the markers says so, and a lab that is not an agent lab has none", async () => {

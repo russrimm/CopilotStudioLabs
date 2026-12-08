@@ -125,7 +125,7 @@ export function buildCollisionWalkthrough({ manifest = null, markdown = "" } = {
       ifNot: "A learner who is unsure leaves it as it is and tells you. Never delete something that does not carry a marker or that you did not create.",
     },
     {
-      doThis: `After class the administrator opens the Copilot Studio Agents page and enters each learner's marker in the search box ([Manage agents from the Agents page](${AGENTS_PAGE_URL})). The list shows the agents whose names contain the text, so a short marker also lists other agents: delete only the names that end with a roster marker. **To delete one:** ${deleteAgent}`,
+      doThis: `After class the administrator opens the Copilot Studio Agents page and enters each learner's marker in the search box ([Manage agents from the Agents page](${AGENTS_PAGE_URL})). The list shows the agents whose names contain the text, so a short marker also lists other agents: delete only the names that end with a roster marker. ${deleteAgent}`,
       expect: "No agent that ends with a roster marker is left, and every agent without one is untouched.",
       ifNot: `A deletion can fail when other components, such as agents or workflows, depend on the agent: remove the agent from those components and try again. A Conditional Access policy can also block the deletion of an agent, and an agent in a managed solution cannot be deleted. To remove many agents, an administrator with the Global, AI, or Power Platform administrator role can use the delete operation of the Power Platform API ([Delete agents programmatically](${ADMIN_DELETE_URL})).`,
     },

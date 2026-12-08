@@ -37,8 +37,10 @@ export const MARKER_WORDS = "your marker";
 export const MARKER_BLOCK_START = "**Your marker.**";
 export const hasMarkerBlock = (markdown) => String(markdown || "").includes(MARKER_BLOCK_START);
 
-const STANDARD_DELETE = "On the Copilot Studio **Agents** page, select the agent, open the three dots next to **Settings**, select **Delete**, enter the agent's name, and select **Delete agent**";
-const MICROSOFT_COPILOT_DELETE = "On the Copilot Studio **Agents** page, open the three dots next to the agent's name, select **Delete**, and confirm in the **Delete agent** dialog";
+// Each delete path reads "short form: how", so a slide can use the part before the first colon (lab-deck-lab.js).
+const AGENTS_PAGE_LEAD = "Delete it from the Copilot Studio **Agents** page";
+const STANDARD_DELETE = "select the agent, open the three dots next to **Settings**, select **Delete**, enter the agent's name, and select **Delete agent**";
+const MICROSOFT_COPILOT_DELETE = "open the three dots next to the agent's name, select **Delete**, and confirm in the **Delete agent** dialog";
 const CONNECTIONS_AND_FLOWS = "Delete the connections and flows you created for testing, and revoke any test credentials you shared";
 
 const harnessOf = (feature, plan) => {
@@ -72,7 +74,8 @@ const OBJECTS = [
       if (harness === "customer-conversation") return `Name your agent ${name}, with your own marker instead of ${MARKER_EXAMPLE}.`;
       return `Once the agent exists, open its **Overview** page, select **Edit** in the **Details** section, enter ${name} (use your own marker instead of ${MARKER_EXAMPLE}), and select **Save**. An agent name can have up to ${AGENT_NAME_LIMIT_STANDARD} characters and cannot include angle brackets.`;
     },
-    where: { standard: STANDARD_DELETE, "microsoft-copilot": MICROSOFT_COPILOT_DELETE, default: "On the Copilot Studio **Agents** page, delete the agent" },
+    where: { standard: STANDARD_DELETE, "microsoft-copilot": MICROSOFT_COPILOT_DELETE },
+    whereLead: AGENTS_PAGE_LEAD,
     keep: "Any agent whose name does not end with your marker, including the trainer's demo agent. An agent that belongs to a managed solution cannot be deleted, and a deletion fails while other components use the agent.",
   },
   {
@@ -128,7 +131,7 @@ const OBJECTS = [
     modules: ["knowledge-sharepoint"],
     name: () => `File name - ${MARKER_WORDS}`,
     moduleLine: null,
-    where: { default: "The shared SharePoint library: delete only the files whose names end with your marker" },
+    where: { default: "Delete from the shared SharePoint library: only the files whose names end with your marker" },
     keep: "The trainer's sample set, and any file without your marker.",
   },
   {
@@ -137,7 +140,7 @@ const OBJECTS = [
     modules: ["knowledge-dataverse"],
     name: () => `Record name - ${MARKER_WORDS}`,
     moduleLine: null,
-    where: { default: "The shared table: delete only the rows you added, which carry your marker" },
+    where: { default: "Delete from the shared table: only the rows you added, which carry your marker" },
     keep: "The table itself, its columns, and every row without your marker.",
   },
   {
@@ -189,10 +192,15 @@ export function deletePlaces(object, plan) {
   const list = harnessList(plan);
   const bothHarnesses = list.includes("standard") && list.includes("microsoft-copilot");
   let text;
-  if (bothHarnesses && object.where.standard && object.where["microsoft-copilot"]) {
-    text = `In the Standard part: ${object.where.standard.replace(/^On /, "on ")}. In the Microsoft Copilot part: ${object.where["microsoft-copilot"].replace(/^On /, "on ")}`;
+  if (object.whereLead) {
+    if (bothHarnesses && object.where.standard && object.where["microsoft-copilot"]) {
+      text = `${object.whereLead}: in the Standard part, ${object.where.standard}; in the Microsoft Copilot part, ${object.where["microsoft-copilot"]}`;
+    } else {
+      const how = object.where[plan?.harness] || (includesStandard(plan) ? object.where.standard : object.where["microsoft-copilot"]);
+      text = how ? `${object.whereLead}: ${how}` : object.whereLead;
+    }
   } else {
-    text = object.where[plan?.harness] || object.where.default || object.where.standard;
+    text = object.where[plan?.harness] || object.where.default;
   }
   return /[.!?]$/.test(text) ? text : `${text}.`;
 }
