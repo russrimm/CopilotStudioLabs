@@ -367,7 +367,6 @@ test("start over, editing a lab, and a build in progress or finished each stay w
 
     await toStep(page, 5);
     await page.evaluate(() => {
-      document.getElementById("lb-use-learn").checked = false;
       document.getElementById("lb-use-llm").checked = false;
     });
     const editing = await page.evaluate(inspectContainers);

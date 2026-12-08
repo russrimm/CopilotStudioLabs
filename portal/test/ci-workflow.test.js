@@ -61,6 +61,7 @@ test("the portal's test suite has its own job, with the isolation settings the s
   assert.ok(job, "a portal-tests job exists");
   assert.match(job, /timeout-minutes: 4\d|timeout-minutes: [5-9]\d/, "the suite gets more time than a quick check");
   assert.match(job, /LAB_BUILDER_LINK_CHECK: "off"/, "a lab build makes no live link checks");
+  assert.match(job, /LAB_BUILDER_LEARN: "off"/, "a lab build makes no live Microsoft Learn lookups");
   assert.match(job, /--import \.\/test\/setup-isolate-user-products\.mjs/, "each test process gets its own user data files");
   assert.match(job, /--test-timeout=\d+/, "a stuck test ends instead of hanging the job");
   assert.match(job, /grep -L -E '[^']*"playwright"[^']*' test\/\*\.test\.js/, "the files that need Playwright are left to the browser job, chosen by what they import");

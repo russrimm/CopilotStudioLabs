@@ -136,7 +136,7 @@ test("the step pills and buttons stay sticky at the top of the wizard stage and 
 });
 
 test("wizard inputs disable browser form autocomplete restoration across soft reloads", () => {
-  for (const id of ["lb-topic-search", "lb-topic-filter", "lb-time", "lb-agent-name", "lb-title", "lb-use-learn", "lb-use-llm"]) {
+  for (const id of ["lb-topic-search", "lb-topic-filter", "lb-time", "lb-agent-name", "lb-title", "lb-use-llm"]) {
     assert.match(builderPanel, new RegExp(`id="${id}"[^>]*autocomplete="off"`), `${id} should have autocomplete="off"`);
   }
   assert.match(wizard, /name="lb-product"[^>]*autocomplete="off"/);

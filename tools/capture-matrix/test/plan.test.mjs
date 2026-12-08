@@ -89,7 +89,7 @@ test("a combination turns into the request the wizard sends, with the harness an
   assert.equal(gen.level, 100);
   assert.deepEqual(gen.features, ["create-agent", "agent-instructions"]);
   assert.equal(gen.captureScreenshots, false);
-  assert.equal(gen.useLearnMcp, false, "no Learn grounding unless asked: a build is quick and the same every time");
+  assert.equal("useLearnMcp" in gen, false, "Learn lookups are always on in the portal, so the request does not mention them");
   assert.equal(gen.useLlm, false);
   assert.equal(gen.includeCore, false);
   assert.equal(labTitle("Matrix test", std), gen.title);

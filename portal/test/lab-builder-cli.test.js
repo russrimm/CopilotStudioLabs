@@ -20,6 +20,7 @@ function runCli(args, extraEnv = {}) {
     env: {
       ...process.env,
       LAB_BUILDER_LINK_CHECK: "off",
+      LAB_BUILDER_LEARN: "off",
       ...extraEnv,
     },
   });
@@ -62,7 +63,6 @@ test("CLI offline build supports --products, --departments, --roles, and non-Cop
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lab-builder-cli-test-"));
   try {
     const out = runCli([
-      "--no-learn",
       "--no-llm",
       "--products",
       "ai-foundry",

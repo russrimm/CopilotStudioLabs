@@ -64,7 +64,7 @@ test("the list carries chips, validation, and saved selections, and tolerates le
     assert.deepEqual(m.validation, { status: "passed", passed: 20, failed: 0, checkedAt: "2026-11-01T10:00:01.000Z" });
     assert.deepEqual(m.selections.features, ["a", "b"]);
     assert.equal(m.selections.customTitle, "Mine");
-    assert.equal(m.selections.useLearnMcp, false);
+    assert.equal(m.selections.useLearnMcp, true, "a lab recorded with Learn off re-opens with it on");
     assert.equal(o.selections, null);
     assert.equal(o.validation, null);
     assert.equal(o.vertical, null);

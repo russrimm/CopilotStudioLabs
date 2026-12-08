@@ -192,9 +192,8 @@ test("a default lab for one product builds in six clicks, with every default vis
     assert.equal(await visible("#lb-customize-card"), false, "the brand card stays closed until it is asked for");
     assert.equal(await visible("#lb-sharepoint-site-prompt"), false);
 
-    // Learn and the language model are off for the test: a setting for determinism, not a step in the walk-through.
+    // The language model is off for the test: a setting for determinism, not a step in the walk-through.
     await page.evaluate(() => {
-      document.getElementById("lb-use-learn").checked = false;
       document.getElementById("lb-use-llm").checked = false;
     });
 

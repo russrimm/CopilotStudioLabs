@@ -96,7 +96,7 @@ function createWizardVm({ withGenerate = false } = {}) {
       const el = {
         id,
         value: id === "lb-extra-checks" || id === "lb-extra-quizzes" ? "0" : "",
-        checked: id === "lb-use-learn",
+        checked: id === "lb-use-llm",
         disabled: false,
         hidden:
           id === "lb-start-over" ||

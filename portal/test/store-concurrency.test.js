@@ -338,7 +338,7 @@ test("Retry-After is read as seconds or as an HTTP date, and the retry delay is 
   assert.equal(retryDelayMs(1, 120000, () => 0.9), 10000, "a long wait is capped at ten seconds");
 });
 
-test("a 429 with Retry-After is retried once after that wait; a 400 is not retried; two failures stop at two attempts", { timeout: 30000 }, async (t) => {
+test("a 429 with Retry-After is retried once after that wait; a 400 is not retried; failures stop at three attempts, or the number in LAB_BUILDER_LEARN_ATTEMPTS", { timeout: 30000 }, async (t) => {
   let initializeAnswers = 0;
   const learn = await startLearn(t, {
     initialize: ({ id, res, send }) => {
@@ -360,7 +360,12 @@ test("a 429 with Retry-After is retried once after that wait; a 400 is not retri
 
   const down = await startLearn(t, { initialize: ({ res, send }) => send(res, "down", { status: 503, headers: { "retry-after": "0" } }) });
   assert.equal((await down.session()).ok, false);
-  assert.equal(down.hits.initialize, 2, "at most two attempts");
+  assert.equal(down.hits.initialize, 3, "at most three attempts");
+
+  withEnv(t, "LAB_BUILDER_LEARN_ATTEMPTS", "2");
+  const downAgain = await startLearn(t, { initialize: ({ res, send }) => send(res, "down", { status: 503, headers: { "retry-after": "0" } }) });
+  assert.equal((await downAgain.session()).ok, false);
+  assert.equal(downAgain.hits.initialize, 2, "the operator can ask for fewer tries");
 });
 
 test("the Learn cache holds at most LAB_BUILDER_LEARN_CACHE_MAX entries and drops the oldest first", { timeout: 30000 }, async (t) => {

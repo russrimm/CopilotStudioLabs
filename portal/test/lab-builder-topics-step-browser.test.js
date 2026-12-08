@@ -833,7 +833,6 @@ test("Build sends exactly the topics that are selected, and the same request as 
     await page.waitForSelector("#lb-pane-5", { state: "visible" });
     await page.waitForSelector("#lb-preview .lb-outline-group");
     await page.evaluate(() => {
-      document.getElementById("lb-use-learn").checked = false;
       document.getElementById("lb-use-llm").checked = false;
     });
     await page.click("#lb-generate-btn");

@@ -352,7 +352,6 @@ test("a lab built without screenshots says where to take them, and shows a note 
     answer.mode = "none";
     await refresh(page);
     await page.evaluate(() => {
-      document.getElementById("lb-use-learn").checked = false;
       document.getElementById("lb-use-llm").checked = false;
     });
     const posted = page.waitForRequest((req) => req.url().endsWith("/api/lab-builder/generate") && req.method() === "POST");

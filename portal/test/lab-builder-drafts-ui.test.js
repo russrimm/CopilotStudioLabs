@@ -267,7 +267,6 @@ async function richState(h, { step = 3 } = {}) {
     lbSetFormValue("lb-agent-name", "Contoso Assistant");
     lbSetFormValue("lb-sharepoint-site-name", "Contoso Team");
     lbSetFormValue("lb-sharepoint-site-url", "https://contoso.sharepoint.com/sites/team");
-    lbSetFormValue("lb-use-learn", false);
     lbSetFormValue("lb-use-llm", false);
     lbSetFormValue("lb-include-knowledge-check", true);
   `);
@@ -314,7 +313,7 @@ test("a rich wizard state survives Save and finish later and Resume exactly", as
   assert.equal(page.state("labBuilder.picked === null"), false);
   assert.equal(page.byId("lb-title").value, "Contoso support lab");
   assert.equal(page.byId("lb-sharepoint-site-url").value, "https://contoso.sharepoint.com/sites/team");
-  assert.equal(page.byId("lb-use-learn").checked, false);
+  assert.equal(page.byId("lb-use-llm").checked, false);
   assert.equal(page.byId("lb-include-knowledge-check").checked, true);
   assert.equal(page.state("labBuilder.brand.overrides.companyName"), "Contoso");
   assert.equal(page.state("lbDraft.activeId"), saved[0].id, "the draft stays and is the one open now");
@@ -1098,7 +1097,7 @@ test("work started while the unsaved-work banner is open keeps the offered work 
   await page.until(() => drafts.store.list("local").drafts.length === 1 && page.byId("lb-unsaved-banner").hidden, "the offered work to be kept");
   const kept = drafts.store.list("local").drafts[0];
   assert.match(kept.name, /^Recovered work, today at .+$/);
-  assert.deepEqual(drafts.store.get("local", kept.id).content.selections, { ...offered.selections, ai: { enabled: false, model: null, scope: ["lab", "training", "labday"] } }, "the older work is saved as it was, with AI writing off");
+  assert.deepEqual(drafts.store.get("local", kept.id).content.selections, { ...offered.selections, useLearnMcp: true, ai: { enabled: false, model: null, scope: ["lab", "training", "labday"] } }, "the older work is saved as it was, with AI writing off and Learn lookups on");
   assert.equal(drafts.store.getUnsaved("local"), null, "the autosave slot was cleared");
   assert.equal(page.state("lbDraft.bannerOpen"), false);
   assert.equal(page.state("lbDraft.rescueFailed"), false);
@@ -1313,7 +1312,7 @@ test("a draft keeps 'Both, one after another' and its order through Save and fin
   assert.equal(saved[0].harnessMode, "both", "the Saved drafts list knows");
   assert.deepEqual(saved[0].harnesses, ["microsoft-copilot", "standard"]);
   const onDisk = JSON.parse(readFileSync(join(drafts.folder, `${saved[0].id}.json`), "utf8"));
-  assert.equal(onDisk.schemaVersion, 5);
+  assert.equal(onDisk.schemaVersion, 6);
   assert.equal(onDisk.content.selections.harnessMode, "both");
 
   const page = await makePage(t, drafts);
