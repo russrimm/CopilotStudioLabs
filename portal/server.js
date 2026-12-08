@@ -9,7 +9,7 @@ import { existsSync, createReadStream, mkdirSync, readdirSync, readFileSync, rmS
 import { tmpdir } from "os";
 import multer from "multer";
 import { basename, dirname, extname, join, resolve } from "path";
-import { discoverLabs, getLabContent, isValidLabId } from "./lib/labs.js";
+import { discoverLabs, getLabContent, isValidLabId, listLabs, refreshLabs } from "./lib/labs.js";
 import { validateLab, validateAllLabs, validateGeneratedLab } from "./lib/validator.js";
 import { scanLabDirectory } from "./lib/lab-builder/lab-gate.js";
 import { createStepValidationService, JobConflictError } from "./lib/step-validator/index.js";
@@ -1696,11 +1696,10 @@ app.get("/api/lab-builder/generated/:labId/assets/*extra", (_req, res) =>
 app.get("/api/generated-labs/:labId/assets/*extra", (_req, res) =>
   res.status(400).json({ error: "Invalid asset" }),
 );
-/** GET /api/labs — List all available labs with metadata */
-app.get("/api/labs", (_req, res) => {
+/** GET /api/labs — List all available labs with metadata (answered from a short-lived list that is refreshed without blocking the server; see lib/labs.js) */
+app.get("/api/labs", async (_req, res) => {
   try {
-    const labs = discoverLabs();
-    res.json({ labs });
+    res.json({ labs: await listLabs() });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2715,6 +2714,8 @@ const server = app.listen(PORT, HOST, () => {
   console.log("");
   // Read the labs into the list cache a lab at a time, so the first visit does not stall the portal.
   void warmGeneratedLabList(GENERATED_LABS_DIR);
+  // The built-in labs list is read the same way (asynchronously), so the first page load finds it ready.
+  refreshLabs().catch(() => {});
 });
 
 // Connection limits, set on purpose (Node's defaults are 60 s for headers, 300 s for a whole request, 5 s of keep-alive).

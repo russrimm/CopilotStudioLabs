@@ -136,7 +136,21 @@ real server's headers).
 
 ### 4. A lab list that never blocks
 
-_Pending._
+Change: `portal/lib/labs.js` has an asynchronous scan (`listLabs`, `refreshLabs`) that returns exactly the same entries as the
+old blocking one (a test compares them for the 40 real labs and for odd folders), reads files in between other requests, and
+keeps its answer for 30 seconds (`PORTAL_LABS_CACHE_MS`; `0` scans every time). An older answer is returned at once while a new
+scan runs in the background, and the server reads the list once at start so the first page load finds it ready.
+`discoverLabs()` (still used by the validator, the email route and the step checker) answers from the same cache.
+
+Measured with a 15 ms `/healthz` probe running while `/api/labs` was called (three rounds each, `main` and this branch):
+
+| What | Before | After |
+|------|--------|-------|
+| `GET /api/labs` | 216 to 955 ms warm (1.3 s and 7.1 s on the first runs) | 2 to 11 ms |
+| Slowest `/healthz` answer while it ran | 237 to 975 ms (it waited for the whole scan) | 4 to 68 ms |
+
+Every page load calls `/api/labs`, so on the deployed portal (half a processor) one visitor's page load no longer stalls
+everyone else's request, a build's progress poll, or the platform's health probe. Tests: `portal/test/labs-list.test.js`.
 
 ### 5. A smoke test for a running portal
 
