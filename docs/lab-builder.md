@@ -4095,6 +4095,71 @@ run of the lab as a learner, and `rehearsal-stale` (polish) when the record is o
 hand-written lab under `labs/`, never get these two findings. Until a rehearsal is recorded, every generated lab
 grades **Almost ready** at best.
 
+#### Rebuild flagged labs in bulk
+
+A lab keeps the text it was built with, so after a generator fix every older lab still shows the problem the fix solved
+(credits and licensing text, the per-learner marker, scenario data, wait lines, the right source). The lab gate flags those
+labs, and `tools/lab-builder/rebuild-labs.mjs` (`npm run rebuild-labs`) writes them again from the choices recorded in their
+manifests, with the current generator. It reads and writes the generated-labs folder directly; it never calls a portal route
+(they are rate limited and need a signed-in person), never starts the Local Capture Companion, and can run while the portal is up.
+Code: `portal/lib/lab-builder/lab-rebuild.js` (flagging, the request, the checks, the report), `lab-rebuild-swap.js` (backup and
+swap), `tools/lab-builder/lib/lab-file-checks.mjs` (Office, deck and document checks); tests: `portal/test/lab-rebuild.test.js`
+and `lab-rebuild-cli.test.js`.
+
+*Which labs are flagged.* A lab is flagged when the gate shows any `gap`, or any finding whose rule a rebuild fixes
+(`REBUILD_FIXES` in `lab-rebuild.js`, with the reason for each): `shared-agent-name`, `wait-not-flagged`, `stale-build`,
+`harness-quote-mismatch`, `wrong-source-link`, `scenario-source-mismatch`, `question-unanswerable`, `credits-not-mentioned`,
+`trial-publish-claim`, `connector-id`, and `run-on-substeps`. `not-rehearsed` and `catalog-steps-share` never flag a lab by
+themselves: only a person's rehearsal clears the first, and the second is a note about steps that are curated by nature. The
+flagging gate sees only the lab's own pictures (an empty picture library), so the same labs are flagged on any computer.
+
+*What a rebuild keeps.* The lab is rebuilt from `manifest.request` through `selectionsFromManifest`, the function the wizard's
+**Edit selections** uses, and the request is the one the wizard sends (`requestFromSelections`). The lab keeps its **id**
+(`generateLab` takes `labDirName`, so links already shared keep working and no id map is needed), its title (a title the
+generator would now write differently is passed as a custom title), agent name, SharePoint site, harness, level, target
+minutes, excluded topics and sub-topics, module order, differences, knowledge check, PowerPoint theme, notes, brand profile
+with its overrides (copied from the old manifest as saved, so a profile that was deleted since still leaves the lab's own
+copy), and the Microsoft Learn setting it was built with (`--learn on|off` overrides it). A lab written with AI is skipped
+(a rebuild spends AI prompts and changes the wording); `--include-ai` rebuilds it with the recorded model and parts, and only
+works when AI writing is on in the portal's settings. A lab that cannot be rebuilt (no recorded choices, a topic the catalog no
+longer has, a Learn blocker that needs a person, a build error, a timeout) is left exactly as it was and listed with the reason.
+
+*Two phases and a backup.* Phase A rebuilds each lab, one at a time, into a work folder (`--out`, never inside the labs folder)
+and checks it against the old lab. Phase B swaps the accepted labs into the labs folder one at a time. A rebuilt lab is
+**accepted** only when it built; the gate shows no gap and no finding rule the old lab did not have (a note and `not-rehearsed`
+do not count); its module list is the old one, or the old one with modules the generator dropped (reported); it shows at least as
+many real pictures as the old lab; its brand profile and title are unchanged; and the Office package check (strict), the
+deck design check (strict) and the lab document check find no more problems than they find in the old lab (a problem both
+share, such as a synthetic picture, never blocks). The old lab's own real pictures are carried into the rebuilt lab under the same
+picture name, together with their saved checks; the shared library fills every other slot by name, as for any new lab. A
+copied library picture with no recorded harness raises `harness-not-recorded`, which the current generator raises for every new
+lab, so it is allowed for as many pictures as the rebuilt lab newly holds and listed in the report. Before anything in the labs
+folder changes, the whole folder is copied to `--backup-dir` and proven by file count, size and a hash of every path and size;
+without a verified backup (or an explicit `--no-backup`) the tool refuses to write. The swap renames the old lab aside and the
+new one into place (a reader sees one whole lab or the other), then moves the old lab to `<backup>/replaced/<time>/<id>`
+after a verified copy. **Nothing is deleted.** A lab that someone edited after Phase A is not swapped.
+
+```bash
+# 1. Dry run (the default): which labs are flagged, and why. Writes nothing.
+node tools/lab-builder/rebuild-labs.mjs --root <generated-labs folder>
+# 2. Trial: build and check into a work folder. The labs folder is only read.
+node tools/lab-builder/rebuild-labs.mjs --root <folder> --out <work folder>
+# 3. Apply what the trial accepted (verified backup first), or do 1 to 3 in one run
+node tools/lab-builder/rebuild-labs.mjs --root <folder> --out <work folder> --apply --backup-dir <new backup folder>
+node tools/lab-builder/rebuild-labs.mjs --root <folder> --in-place --backup-dir <new backup folder>
+# Roll back: all labs, or only some
+node tools/lab-builder/rebuild-labs.mjs --root <folder> --restore --backup-dir <backup folder> --lab <id,id>
+```
+
+Other options: `--lab <ids|all|flagged>`, `--data-dir` (the portal's data folder, so brand profiles, added products and topics are
+the ones the portal sees; default: `portal/data` next to the labs folder), `--force`, `--max-minutes`, `--lab-timeout-min`,
+`--pause-ms`, `--report-dir`, `--skip-file-checks`, and `--json`. Builds run one at a time. Ctrl+C once finishes the lab in
+progress and writes the report; twice stops the build. Running the same command again continues: labs already accepted or
+rebuilt (the new manifest holds a `rebuild` record with the time and the old id, and no personal data) are skipped unless
+`--force`. The report (`rebuild-report.md` and `.json`) lists, per lab, the rules before and after, the grade before and
+after, the pictures before and after, the outcome and the reason, and the totals; it is written next to the work folder, never
+into the repository. After a run, check the whole folder with `npm run lab-gate -- <generated-labs folder>`.
+
 #### Rehearsal record (has anyone run this lab?)
 
 Everything above checks the lab's text. The portal does not run the steps in a tenant (see

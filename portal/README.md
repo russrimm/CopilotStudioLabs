@@ -58,6 +58,16 @@ node tools/lab-builder/visual-qa.mjs path/to/deck.pptx --out ./visual-qa        
 node tools/lab-builder/regenerate-decks.mjs --lab all --root ../generated-labs --out ./regenerated-decks   # refresh stored decks into a new folder and run the structural gate
 ```
 
+#### Rebuild older generated labs
+
+Labs built before a generator fix keep the old text, and the lab gate flags them. `tools/lab-builder/rebuild-labs.mjs` rebuilds the flagged labs in the generated-labs folder from the choices saved in their manifests, keeps every lab's id, and keeps the old lab until the new one is proven better. It lists first and writes nothing without a verified backup (see [`docs/lab-builder.md`](../docs/lab-builder.md), "Rebuild flagged labs in bulk"). Run from the repository root:
+
+```bash
+npm run rebuild-labs -- --root ../generated-labs                                   # dry run: which labs are flagged, and why
+npm run rebuild-labs -- --root ../generated-labs --out ./rebuild-work              # trial: build and check; the labs are only read
+npm run rebuild-labs -- --root ../generated-labs --in-place --backup-dir ./backup  # back up, rebuild, swap the accepted labs in
+```
+
 ### Docker deployment
 
 ```bash

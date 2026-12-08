@@ -12,6 +12,7 @@
     "refresh-topics": "node tools/lab-builder/refresh-topics.mjs",
     "validate:office": "node tools/lab-builder/validate-office.mjs",
     "lab-gate": "node tools/lab-builder/lab-gate.mjs",
+    "rebuild-labs": "node tools/lab-builder/rebuild-labs.mjs",
     "export-topics": "node tools/lab-builder/export-topics.mjs",
     "export-prerequisites": "node tools/lab-builder/export-prerequisites.mjs",
     "export-admin-guide": "node tools/lab-builder/export-admin-guide.mjs",
