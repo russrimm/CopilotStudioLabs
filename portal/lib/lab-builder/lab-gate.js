@@ -24,6 +24,8 @@ import { scopeProblem } from "./topic-scope.js";
 import { RUN_ON_SUB_STEPS } from "./sub-steps.js";
 import { findConnectorIds } from "./connector-names.js";
 import { rehearsalFindings } from "./rehearsal.js";
+import { getFeature } from "./catalog.js";
+import { waitNotFlaggedMessage } from "./wait-notes.js";
 
 export const GATE_VERSION = 1;
 
@@ -209,6 +211,8 @@ function reviewModule(module, context) {
     if (bullets.length && bullets.every((line) => TEMPLATE_TROUBLESHOOTING.some((pattern) => pattern.test(line.replace(/^\s*-\s+/, ""))))) {
       add("generic-troubleshooting", "polish", 1, `${where}: troubleshooting has only the generic tips, nothing specific to this module.`, "Add the module's own known problems and fixes.");
     }
+    const unflagged = waitNotFlaggedMessage({ where, feature: context.featureOf(module), lines });
+    if (unflagged) add("wait-not-flagged", "polish", 1, unflagged.message, unflagged.fix);
   }
 
   // The quiz answers sit inside <details>, so the quiz and pictures read the module as written.
@@ -325,6 +329,11 @@ export function scanLabMarkdown(markdown, options = {}) {
       if (!ids.length) return true;
       const index = stepModules.indexOf(module);
       return String(ids[index] ?? "").startsWith("mc-");
+    },
+    // The catalog topic a module was built from (ids line up with the headings in order); null for a hand-written lab.
+    featureOf: (module) => {
+      const id = ids[stepModules.indexOf(module)];
+      return id ? getFeature(id) || null : null;
     },
   };
 

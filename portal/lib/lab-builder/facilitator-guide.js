@@ -1011,7 +1011,7 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
     `Open the workshop PowerPoint deck (\`.pptx\`) in PowerPoint Presenter View to verify speaker notes, live-demo talking points, and Knowledge Check rationales on your secondary monitor.`,
   ];
 
-  const extras = buildGuideExtras({ markdown, manifest, labId });
+  const extras = buildGuideExtras({ markdown, manifest, labId, modules: modulePlaybooks });
 
   return {
     schemaVersion: FACILITATOR_GUIDE_SCHEMA_VERSION,

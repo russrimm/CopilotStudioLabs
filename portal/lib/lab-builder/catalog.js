@@ -17,6 +17,7 @@ import { getBuiltInProducts, getProductGroups, harnessProduct, productOf, valida
 import { getDifferences, validateDifferences } from "./differences.js";
 import { validateScreenshotSlots } from "./slots.js";
 import { getDynamicFeature, resolveLearnedTopicId } from "./topic-store.js";
+import { validateWaits } from "./wait-notes.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CATALOG_PATH = path.join(__dirname, "features.json");
 
@@ -479,6 +480,7 @@ export function validateCatalog(raw, { now = Date.now() } = {}) {
 
   validateVendorSources(features, vendorHosts, problems);
   validateHarnesses(features, harnesses, problems);
+  problems.push(...validateWaits(features, { now }));
 
   // The concept layer describes the shipped catalog, so a parsed fixture is not held to it.
   if (!raw) {
