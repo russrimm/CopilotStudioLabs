@@ -239,6 +239,9 @@ export function mergeScenarioItems(lists, { sourceLimit, questionLimit }) {
 // ── What a module can use ───────────────────────────────────────────────────
 
 const FILES = Object.freeze({ primary: "documents", connects: ["documents", "website"], uploads: ["table"] });
+// Agent Builder takes Word, PowerPoint, PDF, text, and Excel files, but not CSV (Learn: Add knowledge sources to an agent in Agent Builder,
+// "File types and size limits", read 2026-12-08), so a table cannot be handed over as a file there.
+const AGENT_BUILDER_FILES = Object.freeze({ primary: "documents", connects: ["documents", "website"], uploads: [] });
 const TOOL = Object.freeze({ primary: "web-service", connects: ["web-service"], uploads: [] });
 
 /**
@@ -252,6 +255,7 @@ const MODULE_ROLES = Object.freeze({
   "knowledge-dataverse": { primary: "table", connects: ["table"], uploads: [] },
   "mc-knowledge": FILES,
   "cc-knowledge": FILES,
+  "dca-agent-builder-knowledge": AGENT_BUILDER_FILES,
   "connector-tools": TOOL,
   "custom-connectors": TOOL,
   "mcp-servers": TOOL,

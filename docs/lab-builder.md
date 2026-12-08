@@ -974,14 +974,14 @@ each product and `portal/lib/lab-builder/products.js` exposes the lookup, valida
 | `learnHubUrl`, `learnRoots` | The Microsoft Learn hub and URL prefixes the product's topic discovery starts from and is limited to. |
 | `levels` | The levels (100, 200, 300) the product has curated topics for. Each must have at least one feature. |
 | `hasHarnesses` | True only when a harness belongs to the product. |
-| `agentNoun`, `labPrerequisites`, `licenseNote` | Quoted into generated labs, so state only what Learn states and mark the rest "Not confirmed in Microsoft Learn." |
+| `agentNoun`, `labPrerequisites`, `licenseNote` | Quoted into generated labs, so state only what Learn states and mark the rest "Not confirmed in Microsoft Learn." A `labPrerequisites` entry is a string, or `{ "text": "...", "categories": ["<catalog category>"] }` to be quoted only when a module in one of those catalog categories is in the lab (the Agents Toolkit line is listed only for a lab that has an Agents Toolkit module). `labPrerequisitesFor` in `products.js` applies it. |
 
 The products, and what each covers:
 
 | Id | Product | Grounded on |
 |---|---|---|
 | `copilot-studio` | Microsoft Copilot Studio (Standard, Microsoft Copilot, and Customer Conversation harnesses) | `/microsoft-copilot-studio/` |
-| `m365-copilot-agent-builder` | Agent Builder and declarative agents for Microsoft 365 Copilot (Agent Builder; Microsoft 365 Agents Toolkit; plugins as actions; sharing, org catalog, and admin governance) | `/microsoft-365/copilot/extensibility/`, `/microsoftteams/platform/toolkit/`, `/microsoft-agent-365/admin/`, `/microsoft-365/admin/manage/agent-registry` |
+| `m365-copilot-agent-builder` | Agent Builder and declarative agents for Microsoft 365 Copilot (Agent Builder; Microsoft 365 Agents Toolkit; plugins as actions; sharing, org catalog, and admin governance) | `/plugins/` (Learn moved the Microsoft 365 Copilot extensibility articles there in late 2026; the older `/microsoft-365/copilot/extensibility/` address redirects, and a few pages such as the Work IQ and API references still live there), `/microsoftteams/platform/toolkit/`, `/microsoft-agent-365/admin/`, `/microsoft-365/admin/manage/agent-registry` |
 | `sharepoint-ai` | SharePoint AI features (Copilot in SharePoint, agents with SharePoint content, document processing, SharePoint Advanced Management) | `/sharepoint/`, `/microsoft-365/documentprocessing/` |
 | `ai-foundry` | Microsoft Foundry, formerly Azure AI Foundry (Foundry projects and hub-based projects) | `/azure/foundry/`, `/azure/foundry-classic/` |
 | `m365-copilot-hub` | Microsoft 365 Copilot hub and Copilot controls in the Microsoft 365 admin center | `/copilot/implement/`, `/microsoft-365/admin/` |
@@ -1763,7 +1763,8 @@ against the module, and renders the best match as the module's **Do this** list.
 Selection is the hard part, not extraction. One Learn article routinely carries
 several unrelated procedures — `knowledge-add-sharepoint` has six — so a
 candidate must clear a confidence threshold and two structural gates before it is
-used:
+used (a page that has no single procedure can still be read as several adjacent sections merged into one; that merge is refused when it
+is far longer than the curated list, because a page of independent how-tos is not one walkthrough):
 
 - **Label coverage.** It has to reproduce a share of the curated steps' bolded UI
   labels. The curated wording is not trusted, but it is a fair statement of which
@@ -4439,7 +4440,7 @@ Code: `portal/lib/lab-builder/day-plan.js` (called from `guide-extras.js`); test
 
 In a shared environment every learner follows the same text, so they build agents with the same name, edit each other's files or
 rows, and leave objects nobody can attribute. The research is in [training-readiness-top-10.md](training-readiness-top-10.md), item 9.
-This applies to Copilot Studio agent labs only (the other deliverable modes keep their own cleanup list).
+This applies to Copilot Studio agent labs and to Agent Builder labs (the other deliverable modes keep their own cleanup list).
 
 - **A marker for every learner.** Step-by-Step opens with "Your marker": the learner's initials, or a number from the trainer (add a
   digit when two learners share initials), added after a dash to the name of every agent, flow, or connection they create, for example
@@ -4475,6 +4476,33 @@ This applies to Copilot Studio agent labs only (the other deliverable modes keep
   allows duplicates, which is not product documentation), and the agent name limit in the Microsoft Copilot harness. The research's
   30-character figure comes from the capture companion's practice agents, not from Learn. The marker makes every name different, so the
   lab works either way, and the learner text states only the Standard limit.
+
+#### Agent Builder labs (readiness for a lab about Agent Builder in Microsoft 365 Copilot)
+
+The readiness content above was written for Copilot Studio. A lab that teaches Agent Builder has its own, in
+`portal/lib/lab-builder/agent-builder-readiness.js`, read from Microsoft Learn on 2026-12-08 (the pages are named in `AB_LEARN`):
+
+- **Administrator items** replace the Copilot Studio ones: agents are available to every attendee (**Agents**, **Settings**, **User
+  access** in the Microsoft 365 admin center), org-wide sharing (**Sharing**), the service address `*.api.powerplatform.com`, the
+  pay-as-you-go billing policy for SharePoint files (only if attendees have no Microsoft 365 Copilot license), the **Allow web search
+  in Copilot** policy when the lab adds a public website, supported and unprotected sample files, Restricted SharePoint Search, and a
+  second account without site access when a check needs one. An Agent Builder module no longer asks for a Power Platform data policy, the
+  SharePoint connector, Dataverse search, or Teams custom app upload (that is for sideloading from the Agents Toolkit, and an
+  Agents Toolkit module still gets it).
+- **Walkthroughs**: licensing (what each source needs: web search, instructions, code interpreter, and image generator work in Copilot
+  Chat; SharePoint data, embedded files, and Copilot connectors need a license or pay-as-you-go; email, people, and Teams need a full
+  license), and the knowledge canary (a source can show **Preparing**, be blocked by Restricted SharePoint Search, or hold an unsupported
+  file).
+- **The verification file** is plain text (`...-knowledge-canary.txt`): Agent Builder reads Word, PowerPoint, PDF, text, and Excel files,
+  not Markdown or CSV, so the Copilot Studio file would be ignored. The scenario data for the knowledge module is one Word file for the
+  SharePoint source; a table or a live service the lab cannot hand out is dropped, with the questions that need it.
+- **Marker and cleanup table**: the agent **Name** takes up to 30 characters, so the marker block says so and the cleanup row says where an
+  agent is deleted: **All agents** (or **New agent**, then **View all agents**), the **More** ellipses, **Delete**. Deleting is permanent and
+  any owner can do it, so the cleanup table says never to delete an agent shared with you as an owner. The facilitator guide has its own
+  collision walkthrough.
+- The readiness sheet leaves out the Copilot Studio tenant script row for a lab that is only about Agent Builder.
+
+Tests: `portal/test/lab-builder-agent-builder.test.js`.
 
 ---
 

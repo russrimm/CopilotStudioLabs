@@ -35,3 +35,11 @@ test("a lab with one question left after the data check has no mostly blank slid
   assert.match(checks, /The whole lab\nAsk the published agent /, "the lab's own check shares the last Check your work slide instead of standing alone");
   assert.doesNotMatch(deck.slides.map((s) => s.allText).join("\n"), /End-to-end test: ask the published agent/, "the one question is not shown a second time on a slide of its own");
 });
+
+test("the Before you start slide keeps the licensing and role lines out of its scenario data card", async () => {
+  const { deck } = await wholeLabDeck({ features: ["dca-agent-builder-first-agent", "dca-agent-builder-knowledge"], products: ["m365-copilot-agent-builder"], industry: "energy-resources" });
+  const slide = slideText(deck, /What you need before you start/);
+  const card = slide.slice(slide.indexOf("Scenario data you will need")).split("Licensing and permissions")[0];
+  assert.match(card, /SharePoint library of safety procedures/);
+  assert.doesNotMatch(card, /License \(Declarative agents\)|Role\./, "a bold label such as Licensing and permissions ends the scenario data list");
+});

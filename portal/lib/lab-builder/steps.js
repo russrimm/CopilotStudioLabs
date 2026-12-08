@@ -187,7 +187,8 @@ function inlineClean(text, docUrl) {
         const absolute = absolutize(href, docUrl);
         return absolute ? `[${label}](${absolute})` : label;
       })
-      .replace(/<[^>]*>/g, " "),
+      // HTML tags go, but a placeholder such as `.../sites/<site-name>/...` inside a code span is the page's own text and stays.
+      .replace(/(`[^`]*`)|<[^>]*>/g, (match, code) => code || " "),
   )
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001F\u007F]/g, " ")
@@ -821,6 +822,9 @@ export function deriveSteps(markdown, feature, docUrl, { threshold = DEFAULT_THR
         .filter(Boolean);
       if (steps.length < MIN_STEPS) continue;
       if (catalogSteps.length && steps.length < minComplete) continue;
+      // Several independent how-tos on one page (add knowledge two ways, scope a connector, share, switch a role, download a package) are not one
+      // walkthrough, and merging them gave a learner 15 steps to do in order. A merged list far longer than the curated one is that case.
+      if (catalogSteps.length && steps.length > Math.max(catalogSteps.length + 3, Math.ceil(catalogSteps.length * 1.5))) continue;
       return { ok: true, steps, heading: candidate.procedure.heading, score: candidate.score };
     }
     return null;

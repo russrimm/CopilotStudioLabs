@@ -22,6 +22,7 @@ import { combinedHarnessOrder, harnessShortName, harnessTitle, isCombinedHarness
 import { DEFAULT_PRODUCT, productOf, productsPhrase } from "./products.js";
 import { featureRequiresSharepointSite, resolveSharepointSite } from "./sharepoint-site.js";
 import { readinessAdminItems } from "./readiness-content.js";
+import { isAgentBuilderModule } from "./agent-builder-readiness.js";
 
 function normalizeModules(input = {}) {
   if (Array.isArray(input.features) && input.features.length) {
@@ -238,6 +239,8 @@ export function buildAdminPrerequisites(input = {}) {
   const sharePointConnectorNote = sharepointSite.configured
     ? ` Target SharePoint site: ${sharepointSite.markdownLink}.`
     : "";
+  // An agent built in Agent Builder reads SharePoint with the user's own permissions: Learn names no Power Platform connector or data policy for it
+  // (agent-builder-readiness.js has its items), so only the other modules ask for the connector.
   addConnector(
     {
       id: "sharepoint",
@@ -258,7 +261,7 @@ export function buildAdminPrerequisites(input = {}) {
           }
         : {}),
     },
-    sharePointMods,
+    sharePointMods.filter((m) => !isAgentBuilderModule(m)),
   );
 
   const m365CollabMods = matchModules(
@@ -1087,7 +1090,8 @@ export function buildAdminPrerequisites(input = {}) {
     modules,
     (m) =>
       usesHarness("microsoft-copilot") ||
-      m.product === "m365-copilot-agent-builder" ||
+      // Custom app upload is for sideloading from the Agents Toolkit; an agent built in Agent Builder does not need it.
+      (m.product === "m365-copilot-agent-builder" && !isAgentBuilderModule(m)) ||
       m.product === "m365-copilot-hub" ||
       hasId(null, m, [
         "channel-teams",
@@ -1142,6 +1146,7 @@ export function buildAdminPrerequisites(input = {}) {
       : sharepointSite.hasName
       ? ` Target SharePoint site: ${sharepointSite.markdownLink}.`
       : "";
+    const agentBuilderOnlySite = !needsSam && sharePointMods.every(isAgentBuilderModule);
     addItem(
       tenantAndCloud,
       {
@@ -1156,8 +1161,16 @@ export function buildAdminPrerequisites(input = {}) {
         details:
           (needsSam
             ? "Assign the SharePoint Administrator role and confirm SharePoint Advanced Management (included with M365 Copilot licensing or SAM add-on) is active for oversharing reports, Restricted Content Discovery, and site lifecycle policies."
+            : agentBuilderOnlySite
+            ? "Provide a non-production SharePoint site with the sample documents, where every attendee has at least read access: an agent built in Agent Builder uses only the content its user can open, so an attendee cannot add a file they cannot read."
             : "Provide a non-production SharePoint site with sample document libraries where learners hold Site Owner (for creating agents/columns/flows) or Member read access (for testing security-trimmed citations).") +
           sharePointTargetDetail,
+        ...(agentBuilderOnlySite
+          ? {
+              customerText:
+                "Provide a non-production SharePoint site with the sample documents, where every attendee has at least read access. An agent built in Agent Builder uses only the content its user can open, so an attendee cannot add a file they cannot read.",
+            }
+          : {}),
         ...(sharepointSite.configured
           ? {
               portalUrl: sharepointSite.url || null,

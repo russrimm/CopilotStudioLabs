@@ -58,9 +58,9 @@
       ],
       "learnQueries": ["Declarative agents for Microsoft 365 Copilot overview", "Agent Builder overview", "Choose between Agent Builder and Copilot Studio"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-declarative-agent",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copilot-studio-experience"
+        "https://learn.microsoft.com/plugins/overview-declarative-agent",
+        "https://learn.microsoft.com/plugins/agent-builder",
+        "https://learn.microsoft.com/plugins/copilot-studio-experience"
       ],
       "screenshots": [
         {
@@ -73,7 +73,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-declarative-agent",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/overview-declarative-agent",
       "prereqs": [],
       "relatedLabs": []
     },
@@ -107,8 +107,8 @@
       ],
       "learnQueries": ["Set up your development environment for your plugin", "Agent capabilities and licensing models", "Microsoft 365 Copilot extensibility prerequisites"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder"
+        "https://learn.microsoft.com/plugins/prerequisites",
+        "https://learn.microsoft.com/plugins/agent-builder"
       ],
       "screenshots": [
         {
@@ -121,7 +121,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/prerequisites",
       "prereqs": [],
       "relatedLabs": []
     },
@@ -156,9 +156,9 @@
       ],
       "learnQueries": ["Build agents in Agent Builder", "Agent Builder overview Microsoft 365 Copilot"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-declarative-agent"
+        "https://learn.microsoft.com/plugins/agent-builder-build-agents",
+        "https://learn.microsoft.com/plugins/agent-builder",
+        "https://learn.microsoft.com/plugins/overview-declarative-agent"
       ],
       "screenshots": [
         {
@@ -186,7 +186,7 @@
         }
       ],
       "lastVerified": "2026-11-27",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/agent-builder-build-agents",
       "prereqs": [],
       "relatedLabs": []
     },
@@ -219,8 +219,8 @@
       ],
       "learnQueries": ["Agent Builder templates", "Design agent icons Agent Builder", "Set the default response mode Agent Builder"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-templates-overview"
+        "https://learn.microsoft.com/plugins/agent-builder-build-agents",
+        "https://learn.microsoft.com/plugins/agent-templates-overview"
       ],
       "screenshots": [
         {
@@ -241,7 +241,7 @@
         }
       ],
       "lastVerified": "2026-11-27",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-templates-overview",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/agent-templates-overview",
       "prereqs": ["dca-agent-builder-first-agent"],
       "relatedLabs": []
     },
@@ -257,7 +257,7 @@
         "The guidance applies to agents built in Agent Builder or with Agents Toolkit. The Instructions limit is 8,000 characters. Microsoft 365 Copilot periodically moves to newer models automatically, so expect some behavior change and be ready to adjust instructions.",
         "Main components are purpose, general guidelines (directions, tone, restrictions), and skills; add step-by-step instructions, error handling, examples, and nonstandard terms when relevant. Skills are a separate component: refer to them at a high level instead of copying their steps into the instructions.",
         "Do not store instructions in SharePoint documents or other knowledge sources to work around the limit; Learn warns this is subject to cross-prompt injection (XPIA) classifiers and weakens governance.",
-        "To discourage the model from using its built-in knowledge, Learn recommends setting discourage_model_knowledge to true in the special_instructions object of the agent manifest."
+        "To keep answers grounded in your knowledge sources, name them in the instructions and turn on **Only use specified sources** on the **Configure** tab. Learn says that setting prioritizes your sources and does not block the model's general knowledge. The discourage_model_knowledge manifest property that the instructions article recommends is for developers who edit the agent manifest, not for Agent Builder."
       ],
       "steps": [
         "Write down the agent's goal, the workflows users follow, and any business logic.",
@@ -277,8 +277,8 @@
       ],
       "learnQueries": ["Write effective instructions for declarative agents", "declarative agent instructions best practices"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-instructions",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents"
+        "https://learn.microsoft.com/plugins/declarative-agent-instructions",
+        "https://learn.microsoft.com/plugins/agent-builder-build-agents"
       ],
       "screenshots": [
         {
@@ -299,7 +299,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-instructions",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/declarative-agent-instructions",
       "prereqs": ["dca-agent-builder-first-agent"],
       "relatedLabs": []
     },
@@ -334,9 +334,9 @@
       ],
       "learnQueries": ["Add knowledge sources to an agent in Agent Builder", "Agent Builder SharePoint knowledge limits"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites"
+        "https://learn.microsoft.com/plugins/agent-builder-add-knowledge",
+        "https://learn.microsoft.com/plugins/agent-builder",
+        "https://learn.microsoft.com/plugins/prerequisites"
       ],
       "screenshots": [
         {
@@ -364,7 +364,7 @@
         }
       ],
       "lastVerified": "2026-11-27",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/agent-builder-add-knowledge",
       "prereqs": ["dca-agent-builder-first-agent"],
       "relatedLabs": []
     },
@@ -398,9 +398,9 @@
       ],
       "learnQueries": ["Add the code interpreter capability to your agent", "Agent Builder capabilities code interpreter image generator"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/code-interpreter",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-add-capabilities"
+        "https://learn.microsoft.com/plugins/agent-builder-build-agents",
+        "https://learn.microsoft.com/plugins/code-interpreter",
+        "https://learn.microsoft.com/plugins/build-declarative-agents-add-capabilities"
       ],
       "screenshots": [
         {
@@ -420,7 +420,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/code-interpreter",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/code-interpreter",
       "prereqs": ["dca-agent-builder-first-agent"],
       "relatedLabs": []
     },
@@ -454,9 +454,9 @@
       ],
       "learnQueries": ["Add skills to your declarative agent in Agent Builder", "Skills in declarative agents"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-skills",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-skills",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copilot-studio-experience"
+        "https://learn.microsoft.com/plugins/agent-builder-add-skills",
+        "https://learn.microsoft.com/plugins/declarative-agent-skills",
+        "https://learn.microsoft.com/plugins/copilot-studio-experience"
       ],
       "screenshots": [
         {
@@ -476,7 +476,7 @@
         }
       ],
       "lastVerified": "2026-11-27",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-skills",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/agent-builder-add-skills",
       "prereqs": ["dca-agent-builder-first-agent"],
       "relatedLabs": []
     },
@@ -508,11 +508,11 @@
       ],
       "learnQueries": ["Create declarative agents by using Microsoft 365 Agents Toolkit and TypeSpec", "declarative agent schema 1.9 manifest"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-typespec",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents",
+        "https://learn.microsoft.com/plugins/build-declarative-agents-typespec",
+        "https://learn.microsoft.com/plugins/build-declarative-agents",
         "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-manifest-1.9",
         "https://learn.microsoft.com/microsoftteams/platform/toolkit/overview-agents-toolkit",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites"
+        "https://learn.microsoft.com/plugins/prerequisites"
       ],
       "screenshots": [
         {
@@ -540,7 +540,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-typespec",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/build-declarative-agents-typespec",
       "prereqs": ["dca-licensing-and-environment"],
       "relatedLabs": []
     },
@@ -575,10 +575,10 @@
       ],
       "learnQueries": ["Create declarative agents by using Microsoft 365 Agents Toolkit and JSON", "Add capabilities and custom actions to a declarative agent Agents Toolkit"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-add-capabilities",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/code-interpreter",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites"
+        "https://learn.microsoft.com/plugins/build-declarative-agents",
+        "https://learn.microsoft.com/plugins/build-declarative-agents-add-capabilities",
+        "https://learn.microsoft.com/plugins/code-interpreter",
+        "https://learn.microsoft.com/plugins/prerequisites"
       ],
       "screenshots": [
         {
@@ -606,7 +606,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-add-capabilities",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/build-declarative-agents-add-capabilities",
       "prereqs": ["dca-licensing-and-environment"],
       "relatedLabs": []
     },
@@ -638,9 +638,9 @@
       ],
       "learnQueries": ["Create declarative agents by using Microsoft 365 Agents Toolkit and TypeSpec add capabilities", "Add knowledge sources to your declarative agent"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-typespec",
+        "https://learn.microsoft.com/plugins/build-declarative-agents-typespec",
         "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-manifest-1.9",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites"
+        "https://learn.microsoft.com/plugins/prerequisites"
       ],
       "screenshots": [
         {
@@ -660,7 +660,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-typespec",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/build-declarative-agents-typespec",
       "prereqs": ["dca-toolkit-typespec-agent"],
       "relatedLabs": []
     },
@@ -693,9 +693,9 @@
       ],
       "learnQueries": ["Build API plugins with TypeSpec for Microsoft 365 Copilot", "MCP and API plugins for declarative agents"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-api-plugins-typespec",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-plugins",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/debugging-agents-vscode"
+        "https://learn.microsoft.com/plugins/build-api-plugins-typespec",
+        "https://learn.microsoft.com/plugins/overview-plugins",
+        "https://learn.microsoft.com/plugins/debugging-agents-vscode"
       ],
       "screenshots": [
         {
@@ -722,7 +722,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-api-plugins-typespec",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/build-api-plugins-typespec",
       "prereqs": ["dca-toolkit-typespec-agent"],
       "relatedLabs": []
     },
@@ -755,9 +755,9 @@
       ],
       "learnQueries": ["Build a plugin for a declarative agent from an MCP server", "Configure authentication for MCP and API plugins in agents"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-mcp-plugins",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/plugin-authentication",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-plugins"
+        "https://learn.microsoft.com/plugins/build-mcp-plugins",
+        "https://learn.microsoft.com/plugins/plugin-authentication",
+        "https://learn.microsoft.com/plugins/overview-plugins"
       ],
       "screenshots": [
         {
@@ -777,7 +777,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-mcp-plugins",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/build-mcp-plugins",
       "prereqs": ["dca-toolkit-api-plugin-typespec"],
       "relatedLabs": []
     },
@@ -799,7 +799,7 @@
         "In **Add a name, group, or email**, enter people or groups and set **Can edit** or **Can chat** on the **Add people** panel.",
         "Leave **Send notification** selected to email the new users, then select **Add**. Copy the chat link from the confirmation, or use **Copy chat link**.",
         "To change access later, open **Share**, use the role dropdown next to a user, and choose **Can edit**, **Can chat**, or **Remove**.",
-        "If your admin policy allows it, turn on **Org-wide sharing for chat access**; other users in the tenant then see the agent in the Agent Store.",
+        "If your admin policy allows it, turn on **Org-wide sharing for chat access** to make the agent available to everyone in your tenant for chat. Publishing to the Agent Store is a separate path that needs admin approval.",
         "Select the **More** ellipses (**...**) > **About this agent** and set **Short description** (required, 80 characters), **Creator website**, **Privacy statement**, and **Terms of use** (valid HTTPS URLs).",
         "To change a shared agent, open **All agents**, select the ellipses next to it, choose **Edit**, make changes, and select **Update** in the top right. Reshare it if it uses SharePoint files or folders.",
         "To keep a copy outside the tenant UI, select the ellipses next to an agent in **View all agents** and choose **Download .zip file**; embedded files cannot be included."
@@ -810,8 +810,8 @@
       ],
       "learnQueries": ["Share and manage agents built in Agent Builder", "Agent Builder share agent roles Can edit Can chat"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder"
+        "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents",
+        "https://learn.microsoft.com/plugins/agent-builder"
       ],
       "screenshots": [
         {
@@ -838,7 +838,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents",
       "prereqs": ["dca-agent-builder-first-agent"],
       "relatedLabs": []
     },
@@ -870,8 +870,8 @@
       ],
       "learnQueries": ["Submit agents from Agent Builder to your org catalog", "Agent Builder Submit to your org catalog Built by your org"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-submit-to-org-catalog",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents"
+        "https://learn.microsoft.com/plugins/agent-builder-submit-to-org-catalog",
+        "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents"
       ],
       "screenshots": [
         {
@@ -891,7 +891,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-submit-to-org-catalog",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/agent-builder-submit-to-org-catalog",
       "prereqs": ["dca-agent-builder-share-agent"],
       "relatedLabs": []
     },
@@ -922,10 +922,10 @@
       ],
       "learnQueries": ["Agent Builder known limitations", "Responsible AI validation checks declarative agents", "Share and manage agents troubleshooting"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/rai-validation",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge"
+        "https://learn.microsoft.com/plugins/agent-builder",
+        "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents",
+        "https://learn.microsoft.com/plugins/responsible-ai-validation",
+        "https://learn.microsoft.com/plugins/agent-builder-add-knowledge"
       ],
       "screenshots": [
         {
@@ -937,7 +937,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/agent-builder",
       "prereqs": ["dca-agent-builder-first-agent"],
       "relatedLabs": []
     },
@@ -970,8 +970,8 @@
       ],
       "learnQueries": ["Use developer mode to test and debug agents in Microsoft 365 Agents Toolkit", "Copilot Chat -developer on"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/debugging-agents-vscode",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites"
+        "https://learn.microsoft.com/plugins/debugging-agents-vscode",
+        "https://learn.microsoft.com/plugins/prerequisites"
       ],
       "screenshots": [
         {
@@ -991,7 +991,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/debugging-agents-vscode",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/debugging-agents-vscode",
       "prereqs": ["dca-toolkit-typespec-agent"],
       "relatedLabs": []
     },
@@ -1023,8 +1023,8 @@
       ],
       "learnQueries": ["Choose between Agent Builder and Copilot Studio", "Copy an agent from Agent Builder to Copilot Studio"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copy-agent-to-copilot-studio",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copilot-studio-experience"
+        "https://learn.microsoft.com/plugins/copy-agent-to-copilot-studio",
+        "https://learn.microsoft.com/plugins/copilot-studio-experience"
       ],
       "screenshots": [
         {
@@ -1043,7 +1043,7 @@
         }
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copy-agent-to-copilot-studio",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/copy-agent-to-copilot-studio",
       "prereqs": ["dca-agent-builder-first-agent"],
       "relatedLabs": []
     },
@@ -1077,7 +1077,7 @@
       "learnQueries": ["Agent settings in Microsoft 365 admin center", "Agent Builder org-wide sharing admin control"],
       "docUrls": [
         "https://learn.microsoft.com/microsoft-agent-365/admin/agent-settings",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents"
+        "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents"
       ],
       "screenshots": [
         {

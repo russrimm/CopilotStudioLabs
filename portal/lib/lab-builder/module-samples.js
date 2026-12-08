@@ -16,6 +16,7 @@ import { featureRequiresSharepointSite, resolveSharepointSite } from "./sharepoi
 import { stripEmbeddedHtml } from "./html-fragments.js";
 import { fitFileName } from "../export-names.js";
 import { canaryForLab, isCanaryModule } from "./knowledge-canary.js";
+import { agentBuilderCanaryForLab, isAgentBuilderKnowledgeModule } from "./agent-builder-readiness.js";
 import { scenarioSampleFilesFor } from "./scenario-samples.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -279,12 +280,17 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
   const domainSlug = slugToken(profile.industryId !== "default" ? profile.industryId : profile.agentName, "enterprise");
   const terms = profile.terms || ["request", "policy", "owner", "SLA"];
   const entities = profile.entities || ["RequestId", "Department", "Priority", "ApprovalAmount"];
-  const questions = profile.sampleQuestions || [
+  // What the lab promises is what its modules can answer (scenario-kinds.js): the lab's recorded scenario data, when it has any, replaces
+  // the profile's lists, so a starter file never offers a prompt for a table or a live service the lab does not supply.
+  const recorded = manifest.scenarioData?.version ? manifest.scenarioData : null;
+  const recordedQuestions = (recorded?.questions || []).map((q) => q.text).filter(Boolean);
+  const recordedSources = (recorded?.sources || []).map((s) => s.text).filter(Boolean);
+  const questions = (recordedQuestions.length ? recordedQuestions : profile.sampleQuestions) || [
     "What is the policy for expedited approval?",
     "Look up the status of request REQ-1042.",
     "Route this exception to an approver.",
   ];
-  const sources = profile.knowledgeSources || ["Operations Policy Library", "Standard Operating Procedures"];
+  const sources = (recordedSources.length ? recordedSources : profile.knowledgeSources) || ["Operations Policy Library", "Standard Operating Procedures"];
   const actions = profile.sampleActions || ["look up a record", "create a follow-up request", "notify an approver"];
 
   const files = [];
@@ -305,7 +311,8 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
           if ([...kept, token].join("-").length > room) break;
           kept.push(token);
         }
-        out = kept.length ? `${kept.join("-")}-${rest}` : out;
+        // When no part of the domain prefix fits, the prefix goes and the part that says what the file is stays ("knowledge-canary.txt", not "energy-resources.txt").
+        out = kept.length ? `${kept.join("-")}-${rest}` : rest;
       }
       if (out.length > maxFileName) out = fitFileName(out, maxFileName);
     }
@@ -358,10 +365,12 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
   // The sample files for the sources this module uses (scenario-kinds.js): the lab text and the prerequisites name them, and
   // they replace the generic handbook and records that a knowledge module would otherwise get.
   const scenarioFiles = scenarioSampleFilesFor(manifest.scenarioData, id);
+  // Agent Builder reads Word, PowerPoint, PDF, text, and Excel files, not Markdown or CSV, so its fallback handbook is plain text and it gets no CSV.
+  const agentBuilderKnowledge = isAgentBuilderKnowledgeModule({ id });
 
   if (isKnowledge && !scenarioFiles.length) {
     addFile(
-      `${domainSlug}-policy-handbook.md`,
+      `${domainSlug}-policy-handbook.${agentBuilderKnowledge ? "txt" : "md"}`,
       "Sample policy and standard operating procedure document to upload as a knowledge file or to a SharePoint test library.",
       [
         `# ${profile.agentName} — Policy & Standard Operating Procedures`,
@@ -398,7 +407,7 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
       ].join("\n"),
     );
 
-    addFile(
+    if (!agentBuilderKnowledge) addFile(
       `${domainSlug}-reference-records.csv`,
       "Sample structured records CSV for SharePoint list import, metadata column testing, Dataverse table seeding, or search indexing.",
       toCsv(
@@ -419,6 +428,9 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
   // A module that hands out the lab's own scenario files still gets it.
   if (isKnowledge && isCanaryModule(id)) {
     const canary = canaryForLab(manifest);
+    addFile(`${domainSlug}-${canary.filenameSuffix}`, canary.description, canary.content);
+  } else if (agentBuilderKnowledge) {
+    const canary = agentBuilderCanaryForLab(manifest);
     addFile(`${domainSlug}-${canary.filenameSuffix}`, canary.description, canary.content);
   }
 

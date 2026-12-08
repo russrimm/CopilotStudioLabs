@@ -5,7 +5,8 @@
  * which agent was theirs, two learners could overwrite each other's files or rows, and the end-of-class cleanup was one generic
  * sentence. The lab now gives each learner a marker (their initials, or a number the trainer gives them), tells them to add it to
  * every object they create, and ends with a table of each kind of object the lab's modules create: what to name it, where to delete
- * it, and what must not be deleted. The administrator cleans up by the marker. Only Copilot Studio agent labs are changed.
+ * it, and what must not be deleted. The administrator cleans up by the marker. Only Copilot Studio agent labs and Agent Builder labs
+ * are changed (the Agent Builder objects and delete path are below; the Learn pages are named beside them).
  *
  * The capture companion uses the same idea for its practice agents (a fixed prefix and a short code, and a report of what it
  * created and how to delete it, tools/screenshot-capture/practice.mjs); it is read here for the idea and never edited.
@@ -28,8 +29,11 @@
  */
 
 import { DELIVERABLE_MODES, describeDeliverable } from "./deliverable.js";
+import { isAgentBuilderModule } from "./agent-builder-readiness.js";
 
 export const AGENT_NAME_LIMIT_STANDARD = 42;
+/** Agent Builder: the Name field on the Configure tab takes up to 30 characters (Learn: Build agents in Agent Builder, read 2026-12-08). */
+export const AGENT_NAME_LIMIT_AGENT_BUILDER = 30;
 export const MARKER_EXAMPLE = "AB";
 /** The marker as the lab names it in a pattern, so every name reads the same. */
 export const MARKER_WORDS = "your marker";
@@ -174,12 +178,66 @@ const OBJECTS = [
 
 const isAgentLab = (plan) => describeDeliverable(plan).mode === DELIVERABLE_MODES.COPILOT_STUDIO_AGENT;
 
-/** The kinds of object this lab's modules create, in the order the lab teaches them (Copilot Studio agent labs only). */
+// ── Agent Builder ───────────────────────────────────────────────────────────
+// Confirmed on Learn (read 2026-12-08, plugins/agent-builder-share-manage-agents and plugins/agent-builder-build-agents):
+//   Delete: select All agents in the left pane (or New agent, then View all agents), select the More ellipses next to the agent, and
+//     select Delete. Deleting is permanent, and the agent is no longer available to other owners or to the users it was shared with.
+//   The My agents list shows only agents you own or have Can edit access to; any owner can delete an agent.
+//   The agent Name field takes up to 30 characters. An uploaded file is removed with the X next to it and Remove.
+const AGENT_BUILDER_DELETE =
+  "Delete it from the Agents area of Microsoft 365 Copilot: select **All agents** in the left pane (or select **New agent**, then **View all agents**), select the **More** ellipses (...) next to the agent, and select **Delete**. Deleting an agent is permanent";
+
+const AGENT_BUILDER_OBJECTS = [
+  {
+    id: "agent",
+    label: "Your agent",
+    always: true,
+    modules: ["dca-agent-builder-first-agent", "dca-agent-builder-templates-icon-mode"],
+    name: (base) => `${base} - ${MARKER_WORDS}`,
+    moduleLine: (base) =>
+      `On the **Configure** tab, set the **Name** to **${base} - ${MARKER_EXAMPLE}** (use your own marker instead of ${MARKER_EXAMPLE}) before you select **Create**. A name can have up to ${AGENT_NAME_LIMIT_AGENT_BUILDER} characters, so keep the whole name, marker included, within that.`,
+    where: { default: AGENT_BUILDER_DELETE },
+    keep: "Any agent whose name does not end with your marker, including the trainer's demo agent and any agent a classmate shared with you as an owner (**Can edit**): any owner can delete an agent, and deleting it is permanent.",
+  },
+  {
+    id: "sharing",
+    label: "Sharing you set up",
+    modules: ["dca-agent-builder-share-agent", "dca-agent-builder-share-and-catalog"],
+    name: () => "No marker needed: sharing belongs to your agent",
+    moduleLine: null,
+    where: {
+      default:
+        "Deleting your agent ends everyone's access to it. If you keep the agent, open **Share** and select **Remove** next to each person you added, and turn off **Org-wide sharing for chat access** if you turned it on",
+    },
+    keep: "The sharing of an agent that is not yours.",
+  },
+  {
+    id: "knowledge-files",
+    label: "Files you add as knowledge",
+    modules: ["dca-agent-builder-knowledge"],
+    name: () => `File name - ${MARKER_WORDS}`,
+    moduleLine: null,
+    where: {
+      default:
+        "Remove a file you uploaded to your agent with the X next to it under **Uploaded files** and select **Remove**; in a shared SharePoint library, delete only the files whose names end with your marker",
+    },
+    keep: "The trainer's sample set, and any file without your marker.",
+  },
+];
+
+/** A lab whose modules are about Agent Builder (and is not a Copilot Studio agent lab, which has its own objects). */
+export const isAgentBuilderLab = (plan) =>
+  !isAgentLab(plan) && Boolean(plan?.features?.some((f) => !f.prerequisite && isAgentBuilderModule(f)));
+
+const objectListFor = (plan) => (isAgentLab(plan) ? OBJECTS : isAgentBuilderLab(plan) ? AGENT_BUILDER_OBJECTS : []);
+
+/** The kinds of object this lab's modules create, in the order the lab teaches them (Copilot Studio agent labs and Agent Builder labs). */
 export function learnerObjectsFor(plan) {
-  if (!plan?.features || !isAgentLab(plan)) return [];
+  const list = objectListFor(plan);
+  if (!plan?.features || !list.length) return [];
   const ids = new Set(plan.features.filter((f) => !f.prerequisite).map((f) => f.id));
   const categories = new Set(plan.features.filter((f) => !f.prerequisite).map((f) => f.category));
-  return OBJECTS.filter((object) => object.always || object.modules.some((id) => ids.has(id)) || (object.categories || []).some((c) => categories.has(c)));
+  return list.filter((object) => object.always || object.modules.some((id) => ids.has(id)) || (object.categories || []).some((c) => categories.has(c)));
 }
 
 const rawName = (plan) => String(plan?.profile?.agentName || "Agent").trim();
@@ -205,17 +263,27 @@ export function deletePlaces(object, plan) {
   return /[.!?]$/.test(text) ? text : `${text}.`;
 }
 
-/** True when the whole agent name, with a four character marker, would pass the Standard harness limit. */
+/** True when the whole agent name, with a four character marker, would pass the name limit (Agent Builder: 30, Standard harness: 42). */
 export function agentNameTooLong(plan) {
+  if (isAgentBuilderLab(plan)) return `${rawName(plan)} - ${MARKER_EXAMPLE}12`.length > AGENT_NAME_LIMIT_AGENT_BUILDER;
   return includesStandard(plan) && `${rawName(plan)} - ${MARKER_EXAMPLE}12`.length > AGENT_NAME_LIMIT_STANDARD;
 }
 
-/** The block that opens Step-by-Step: the marker and the naming rule. Empty for a lab that is not a Copilot Studio agent lab. */
+/** The block that opens Step-by-Step: the marker and the naming rule. Empty for a lab that is not an agent lab. */
 export function markerLines(plan) {
   const objects = learnerObjectsFor(plan);
   if (!objects.length) return [];
   const base = baseName(plan);
-  const shared = objects.some((o) => o.id === "sharepoint-files" || o.id === "table-rows") ? " In a shared library or table, add new files or rows and leave the trainer's sample set alone." : "";
+  const shared = objects.some((o) => o.id === "sharepoint-files" || o.id === "table-rows" || o.id === "knowledge-files") ? " In a shared library or table, add new files or rows and leave the trainer's sample set alone." : "";
+  if (isAgentBuilderLab(plan)) {
+    const limit = ` In Agent Builder an agent name can have up to ${AGENT_NAME_LIMIT_AGENT_BUILDER} characters, so keep the whole name, marker included, within that.${agentNameTooLong(plan) ? ` **${base}** is long: shorten it so the name with your marker still fits.` : ""}`;
+    return [
+      `${MARKER_BLOCK_START} Several people may build this lab in the same tenant, and the agents you share with each other appear side by side, so the name of every agent you create carries a marker that tells yours from everyone else's. Your marker is your initials, or the number your trainer gives you (add a digit if two people share initials). Add it after a dash to the name of your agent: for example, **${base} - ${MARKER_EXAMPLE}**.`,
+      "",
+      `Never edit or delete anything that does not carry your marker. In a shared library, add new files and leave the trainer's sample set alone.${limit}`,
+      "",
+    ];
+  }
   const limit = includesStandard(plan)
     ? ` In the Standard harness an agent name can have up to ${AGENT_NAME_LIMIT_STANDARD} characters, so keep the whole name, marker included, within that.${agentNameTooLong(plan) ? ` **${base}** is long: shorten it so the name with your marker still fits.` : ""}`
     : " Keep the whole name short, marker included.";
@@ -230,7 +298,7 @@ export function markerLines(plan) {
 /** The lines a module that creates a named object adds after its steps. Empty for any other module. */
 export function markerModuleLines(feature, plan) {
   if (!feature || feature.prerequisite || !learnerObjectsFor(plan).length) return [];
-  const object = OBJECTS.find((o) => o.moduleLine && o.modules.includes(feature.id));
+  const object = objectListFor(plan).find((o) => o.moduleLine && o.modules.includes(feature.id));
   if (!object) return [];
   return ["", `**Name it with your marker.** ${object.moduleLine(baseName(plan), feature, plan)}`];
 }
@@ -256,7 +324,9 @@ export function cleanupTableLines(plan) {
   return [
     "## Cleanup",
     "",
-    "Nothing in this lab needs to stay running. Work down the table and delete only what carries your marker (or, for something with no name, only what you created for this lab). If you shared your agent through a test channel, remove it from that channel first. If you are not sure that something is yours, leave it and tell your trainer.",
+    isAgentBuilderLab(plan)
+      ? "Nothing in this lab needs to stay running. Work down the table and delete only what carries your marker (or, for something with no name, only what you created for this lab). If you shared your agent with others, remove their access first or delete the agent, which ends everyone's access. If you are not sure that something is yours, leave it and tell your trainer."
+      : "Nothing in this lab needs to stay running. Work down the table and delete only what carries your marker (or, for something with no name, only what you created for this lab). If you shared your agent through a test channel, remove it from that channel first. If you are not sure that something is yours, leave it and tell your trainer.",
     "",
     "| What you created | Name it like this | Where to delete it | Do not delete |",
     "| --- | --- | --- | --- |",

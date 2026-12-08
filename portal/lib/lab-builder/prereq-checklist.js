@@ -794,7 +794,7 @@ export function buildPrerequisitesChecklist({ manifest = {}, markdown = "", bran
         item = {
           role: "sharepoint-admin",
           title: "A SharePoint test site",
-          text: "Provide a non-production SharePoint site with sample document libraries where attendees are Site Owners (to create agents, columns, and flows) or Members (to test security-trimmed citations).",
+          text: entry.customerText || "Provide a non-production SharePoint site with sample document libraries where attendees are Site Owners (to create agents, columns, and flows) or Members (to test security-trimmed citations).",
           why: "Agents ground their answers in this site's documents.",
           order: 6,
         };
@@ -917,7 +917,8 @@ export function buildPrerequisitesChecklist({ manifest = {}, markdown = "", bran
     const { text: bare, learn } = pullLearnLink(body);
     const split = splitConfirm(bare);
     if (kind === "role") {
-      if (adminIds.has("alm-and-security-roles")) continue;
+      // The environment-maker role is a Power Platform role. For an agent built in Agent Builder, the User access item says who may use agents.
+      if (adminIds.has("alm-and-security-roles") || adminIds.has("agent-builder-agent-access")) continue;
       addItem("attendees", {
         role: "power-platform-admin",
         title: "Permission to create agents",

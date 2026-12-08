@@ -31,7 +31,7 @@ import { planLabFolder, planModuleNames } from "../export-names.js";
 import { buildPdfFromLabMarkdown } from "./pdf-builder.js";
 import { parseTopicMarkdownStructure } from "./pptx-builder.js";
 import { closeLead } from "./sub-steps.js";
-import { DEFAULT_PRODUCT, productName, productOf, productsPhrase } from "./products.js";
+import { DEFAULT_PRODUCT, productHasHarnesses, productName, productOf, productsPhrase } from "./products.js";
 import { parseMinutes } from "./qa.js";
 import { isUnreviewedText } from "./teaching.js";
 import {
@@ -872,7 +872,10 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
       manifest?.options?.harness ||
       null;
   const harnessObj = harnessId ? getHarnesses().find((h) => h.id === harnessId) : null;
-  const harnessLabel = combinedOrder.length
+  // Only Copilot Studio has harnesses, so a lab about another product names none ("Standard" would be wrong for Agent Builder).
+  const harnessLabel = !rawProducts.some((id) => productHasHarnesses(id))
+    ? ""
+    : combinedOrder.length
     ? `Both, one after another: ${combinedOrder.map((id) => harnessTitle(id)).join(", then ")}`
     : harnessObj
       ? harnessObj.name
@@ -1102,7 +1105,7 @@ export function renderFacilitatorGuideMarkdown(modelOrContext, options = {}) {
     "| Workshop Attribute | Details |",
     "| --- | --- |",
     `| **Workshop Title** | ${escapeMarkdownTableCell(model.title)} |`,
-    `| **Products & Harness** | ${escapeMarkdownTableCell(`${model.productsLabel} (${model.harnessLabel})`)} |`,
+    `| **${model.harnessLabel ? "Products & Harness" : "Products"}** | ${escapeMarkdownTableCell(`${model.productsLabel}${model.harnessLabel ? ` (${model.harnessLabel})` : ""}`)} |`,
     `| **Target Solution / Agent** | ${escapeMarkdownTableCell(model.agentName)} |`,
     `| **Module Count** | ${model.modules.length} module${model.modules.length === 1 ? "" : "s"} |`,
     `| **Pre-Lab Training Session (Deliver First)** | ${model.preLab.totalMinutes} minutes: the foundations decks, then the training for each topic. No lab steps. |`,
@@ -1632,7 +1635,7 @@ export function renderFacilitatorGuideHtml(modelOrContext, options = {}) {
       <div>
         <div class="hero-kicker">${escapeHtml(companyName)} &middot; ${escapeHtml(tagline)}</div>
         <h1>${escapeHtml(model.title)} — Facilitator Guide</h1>
-        <div class="module-meta">${escapeHtml(model.productsLabel)} (${escapeHtml(model.harnessLabel)}) &middot; ${model.modules.length} Modules &middot; Training first: ${model.preLab.totalMinutes} min &middot; Hands-on: ${model.pacing.totalWorkshopMinutes} min (includes ${model.pacing.preFlightBufferMinutes} min pre-flight)</div>${coverSubtitle ? `\n        <div class="module-meta"><em>${escapeHtml(coverSubtitle)}</em></div>` : ""}
+        <div class="module-meta">${escapeHtml(model.productsLabel)}${model.harnessLabel ? ` (${escapeHtml(model.harnessLabel)})` : ""} &middot; ${model.modules.length} Modules &middot; Training first: ${model.preLab.totalMinutes} min &middot; Hands-on: ${model.pacing.totalWorkshopMinutes} min (includes ${model.pacing.preFlightBufferMinutes} min pre-flight)</div>${coverSubtitle ? `\n        <div class="module-meta"><em>${escapeHtml(coverSubtitle)}</em></div>` : ""}
       </div>
       <div class="toolbar">
         <button type="button" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Toggle Theme</button>

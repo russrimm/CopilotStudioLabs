@@ -14,6 +14,7 @@
 
 import { buildPrerequisitesChecklist, checklistPlainText } from "./prereq-checklist.js";
 import { READINESS_CONFIRMED_ON } from "./readiness-content.js";
+import { AGENT_BUILDER_PRODUCT } from "./agent-builder-readiness.js";
 
 export const READINESS_SHEET_SCHEMA_VERSION = 1;
 export const READINESS_SHEET_TITLE = "Readiness sheet";
@@ -122,6 +123,38 @@ const HINTS = {
     pass: "The second account is refused by the site and gets no content from the agent.",
     fix: "Create the account, or correct the site's permissions.",
   },
+  "agent-builder-agent-access": {
+    pass: "An attendee test account can open New agent in Microsoft 365 Copilot, and User access includes the attendees.",
+    fix: "Add the attendees to User access under Agents, Settings, then ask them to sign out and in.",
+  },
+  "agent-builder-service-address": {
+    pass: "From a network like the workshop's, a test agent described in Agent Builder fills in its Configure tab.",
+    fix: "Ask the network team to allow *.api.powerplatform.com over HTTPS.",
+  },
+  "agent-builder-payg-billing": {
+    pass: "An attendee test account creates an agent, adds a SharePoint file as knowledge, and gets an answer from it.",
+    fix: "Connect the billing policy to the SharePoint agents service, and add the attendee to the policy's security group.",
+  },
+  "agent-builder-org-sharing": {
+    pass: "The Org-wide sharing for chat access toggle behaves the way the lab expects for an attendee test account.",
+    fix: "Change the Sharing setting under Agents, Settings, or tell attendees to use the direct-sharing steps only.",
+  },
+  "agent-builder-web-search-policy": {
+    pass: "A public website added as knowledge returns an answer for an attendee test account.",
+    fix: "Leave the Allow web search in Copilot policy unset or enabled, or skip the public website step.",
+  },
+  "agent-builder-sample-files": {
+    pass: "Every sample file is a Word, PowerPoint, PDF, text, or Excel file that opens without a password.",
+    fix: "Replace Markdown, CSV, and protected files with supported, unprotected copies.",
+  },
+  "agent-builder-restricted-sharepoint-search": {
+    pass: "Restricted SharePoint Search is off, or the workshop site is on its allowed list.",
+    fix: "Turn it off for the tenant, or add the workshop site to the allowed list.",
+  },
+  "agent-builder-second-account": {
+    pass: "The second account is refused by the site and gets no content from the agent.",
+    fix: "Create the account, or correct the site's permissions.",
+  },
 };
 
 const SECTION_PASS = {
@@ -197,21 +230,25 @@ export function buildReadinessSheet(input = {}) {
     learn: null,
   };
   sections.push({ id: "local", title: "Check from a learner's computer", rows: [local] });
-  // The tenant checks (layer 2) read only what Learn confirms; the rest of the sheet stays manual.
-  n += 1;
-  const tenant = {
-    n,
-    adminId: "tenant-readiness-check",
-    title: "Run the tenant check for an attendee test account",
-    who: "Administrator",
-    where: `Run: ${TENANT_CHECK_COMMAND}`,
-    pass: "The license line prints PASS (a Copilot Studio user license and no viral trial) and, if attendees rely on pay-as-you-go billing, the authors-group line prints PASS.",
-    fix: "Do what each FIX line says. Every NOT RUN line in its output is a row of this sheet to check by hand.",
-    optional: true,
-    condition: "Only if you can get a Microsoft Graph access token with the permissions the tool names",
-    learn: null,
-  };
-  sections.push({ id: "tenant", title: "Check the tenant by script (optional)", rows: [tenant] });
+  // The tenant checks (layer 2) read only what Learn confirms: the Copilot Studio user license, the viral trial, and the authors group.
+  // A lab that is only about Agent Builder has nothing for them to read, so the row is left out there.
+  const labProducts = Array.isArray(input.manifest?.products) && input.manifest.products.length ? input.manifest.products : input.manifest?.product ? [input.manifest.product] : [];
+  if (!(labProducts.length && labProducts.every((id) => id === AGENT_BUILDER_PRODUCT))) {
+    n += 1;
+    const tenant = {
+      n,
+      adminId: "tenant-readiness-check",
+      title: "Run the tenant check for an attendee test account",
+      who: "Administrator",
+      where: `Run: ${TENANT_CHECK_COMMAND}`,
+      pass: "The license line prints PASS (a Copilot Studio user license and no viral trial) and, if attendees rely on pay-as-you-go billing, the authors-group line prints PASS.",
+      fix: "Do what each FIX line says. Every NOT RUN line in its output is a row of this sheet to check by hand.",
+      optional: true,
+      condition: "Only if you can get a Microsoft Graph access token with the permissions the tool names",
+      learn: null,
+    };
+    sections.push({ id: "tenant", title: "Check the tenant by script (optional)", rows: [tenant] });
+  }
 
   const itemCount = n;
   const optionalCount = sections.reduce((sum, s) => sum + s.rows.filter((r) => r.optional).length, 0);

@@ -19,7 +19,7 @@
 const CS_PRODUCTS = "Microsoft Copilot Studio, Power Platform, Microsoft 365";
 
 import { getHarnesses } from "./catalog.js";
-import { DEFAULT_PRODUCT, getProduct, joinNames, productName, productOf, productsPhrase } from "./products.js";
+import { DEFAULT_PRODUCT, getProduct, joinNames, labPrerequisitesFor, productName, productOf, productsPhrase } from "./products.js";
 import { getConcepts } from "./concepts.js";
 import { buildDifferenceBlocks, buildHarnessPairPointers } from "./differences.js";
 import { SHARED_NOTE, harnessTitle } from "./harness-parts.js";
@@ -402,13 +402,17 @@ function prerequisitesSection(plan) {
       "A Power Platform environment where you are at least an Environment Maker.",
     );
   }
-  for (const id of ids.filter((pid) => pid !== DEFAULT_PRODUCT)) items.push(...(getProduct(id)?.labPrerequisites || []));
+  for (const id of ids.filter((pid) => pid !== DEFAULT_PRODUCT)) items.push(...labPrerequisitesFor(getProduct(id), plan.features));
   if (plan.harnessParts) {
     items.push(
       `Two practice agents, one for each harness this lab covers (${plan.harnessParts.order.map((id) => harnessTitle(id)).join(" and ")}). Each harness part has you create its own agent, so the two do not share settings.`,
     );
   }
-  items.push("A modern browser signed in with the account that owns that environment.");
+  items.push(
+    ids.includes(DEFAULT_PRODUCT)
+      ? "A modern browser signed in with the account that owns that environment."
+      : "A modern browser signed in with the work account you will build and test with.",
+  );
 
   const spSite = sharepointSiteForPlan(plan);
   if (spSite) {

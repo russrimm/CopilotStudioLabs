@@ -205,18 +205,18 @@
       ],
       "terms": ["declarative-agent", "agent-builder", "agents-toolkit", "instructions", "knowledge", "orchestration", "connector", "environment", "harness", "dataverse", "m365-copilot"],
       "learn": [
-        { "title": "Declarative agents for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-declarative-agent" },
-        { "title": "Choose between Agent Builder and Copilot Studio to build your agent", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copilot-studio-experience" },
-        { "title": "Compare declarative and custom engine agents", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agents-overview" }
+        { "title": "Declarative agents for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/plugins/overview-declarative-agent" },
+        { "title": "Choose between Agent Builder and Copilot Studio to build your agent", "url": "https://learn.microsoft.com/plugins/copilot-studio-experience" },
+        { "title": "Compare declarative and custom engine agents", "url": "https://learn.microsoft.com/plugins/agents-overview" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-declarative-agent",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copilot-studio-experience",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copy-agent-to-copilot-studio",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agents-overview",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/choose-plugin-development-tools",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-architecture"
+        "https://learn.microsoft.com/plugins/overview-declarative-agent",
+        "https://learn.microsoft.com/plugins/agent-builder",
+        "https://learn.microsoft.com/plugins/copilot-studio-experience",
+        "https://learn.microsoft.com/plugins/copy-agent-to-copilot-studio",
+        "https://learn.microsoft.com/plugins/agents-overview",
+        "https://learn.microsoft.com/plugins/choose-plugin-development-tools",
+        "https://learn.microsoft.com/plugins/declarative-agent-architecture"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -1098,12 +1098,12 @@
         "Do not expect the copy to follow later changes to the original."
       ],
       "learn": [
-        { "title": "Copy an agent from Agent Builder to Copilot Studio", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copy-agent-to-copilot-studio" },
-        { "title": "Choose between Agent Builder and Copilot Studio to build your agent", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copilot-studio-experience" }
+        { "title": "Copy an agent from Agent Builder to Copilot Studio", "url": "https://learn.microsoft.com/plugins/copy-agent-to-copilot-studio" },
+        { "title": "Choose between Agent Builder and Copilot Studio to build your agent", "url": "https://learn.microsoft.com/plugins/copilot-studio-experience" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copy-agent-to-copilot-studio",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copilot-studio-experience"
+        "https://learn.microsoft.com/plugins/copy-agent-to-copilot-studio",
+        "https://learn.microsoft.com/plugins/copilot-studio-experience"
       ]
     },
     "m365h-control-web-search": {

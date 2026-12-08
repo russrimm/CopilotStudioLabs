@@ -287,7 +287,7 @@ export function renderAdministratorSetupGuideDocxBuffer(model, { branding } = {}
       );
       body.push(
         para(
-          run(`Read on Microsoft Learn (${READINESS_CONFIRMED_ON}): `, { bold: true, size: 19 }) +
+          run(`Read on Microsoft Learn (${walkthrough.confirmedOn || READINESS_CONFIRMED_ON}): `, { bold: true, size: 19 }) +
             walkthrough.sources.map((s) => inline(`[${s.label}](${s.url})`, { size: 19 })).join(run("; ", { size: 19 })),
           { keepLines: true, before: 0, after: 80 },
         ),
