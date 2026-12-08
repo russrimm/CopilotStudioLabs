@@ -44,6 +44,8 @@ import { resolveTopicTrainingDigest } from "./topic-training.js";
 import { TRAINING_ZIP_FOLDER, buildTrainingPlan } from "./training-plan.js";
 import { buildCompleteDeck } from "./training-slides.js";
 import { SHARED_PART, harnessTitle, isCombinedHarnessMode, labHarnesses, partLabel } from "./harness-parts.js";
+import { buildGuideExtras, rehearsalFirstPageLine } from "./guide-extras.js";
+import { renderSectionsHtml, renderSectionsMarkdown } from "./guide-sections.js";
 import {
   ensureReadableColor,
   getBrandFont,
@@ -1009,6 +1011,8 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
     `Open the workshop PowerPoint deck (\`.pptx\`) in PowerPoint Presenter View to verify speaker notes, live-demo talking points, and Knowledge Check rationales on your secondary monitor.`,
   ];
 
+  const extras = buildGuideExtras({ markdown, manifest, labId });
+
   return {
     schemaVersion: FACILITATOR_GUIDE_SCHEMA_VERSION,
     generatedAt: new Date().toISOString(),
@@ -1029,9 +1033,11 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
     ...(manifest?.aiWriting ? { aiWriting: { lines: aiNoteLines(manifest.aiWriting) } } : {}),
     pacing,
     preLab,
+    rehearsal: extras.rehearsal,
+    extraSections: { pacing: extras.pacing, readiness: extras.readiness },
     readinessRunbook: {
       leadTimeHours: 24,
-      twentyFourHourChecklist,
+      twentyFourHourChecklist: [...twentyFourHourChecklist, ...extras.checklist],
       adminReadiness,
       sharepointReadiness,
       sampleFilesInventory,
@@ -1052,6 +1058,7 @@ export function renderFacilitatorGuideMarkdown(modelOrContext, options = {}) {
     "",
     `> **Instructor-Only Delivery Manual:** This guide contains workshop pacing, T-24h tenant readiness checks, live-demo scripts, fast learner rescue steps, and the complete Knowledge Check Answer Key & rationales. Do not distribute directly to learners if running graded or blind knowledge checks.`,
     "",
+    ...(model.rehearsal ? [rehearsalFirstPageLine(model.rehearsal), ""] : []),
     "## 1. Workshop Overview & Run-of-Show Pacing",
     "",
     "| Workshop Attribute | Details |",
@@ -1104,6 +1111,8 @@ export function renderFacilitatorGuideMarkdown(modelOrContext, options = {}) {
       `| ${escapeMarkdownTableCell(row.clockWindow)} | **${escapeMarkdownTableCell(row.stepLabel)}** | ${escapeMarkdownTableCell(row.title)} | ${escapeMarkdownTableCell(row.levelLabel)} | ${row.targetMinutes} min | ${escapeMarkdownTableCell(row.splitLabel)} | ${escapeMarkdownTableCell(row.notes)} |`,
     );
   }
+
+  lines.push(...renderSectionsMarkdown(model.extraSections?.pacing));
 
   lines.push(
     "",
@@ -1164,6 +1173,8 @@ export function renderFacilitatorGuideMarkdown(modelOrContext, options = {}) {
       `| **${escapeMarkdownTableCell(`${inv.stepLabel} — ${inv.title}`)}** | \`${escapeMarkdownTableCell(inv.folderPath)}\` | ${escapeMarkdownTableCell(fileList)} |`,
     );
   }
+
+  lines.push(...renderSectionsMarkdown(model.extraSections?.readiness));
 
   lines.push(
     "",
@@ -1590,7 +1601,7 @@ export function renderFacilitatorGuideHtml(modelOrContext, options = {}) {
     <div class="callout">
       <strong>Learner Handout Knowledge Check Status:</strong> ${escapeHtml(model.learnerKnowledgeCheckStatusText)}
     </div>
-
+${model.rehearsal ? `\n    <div class="callout">\n      <strong>Rehearsal record:</strong> ${escapeHtml(`${model.rehearsal.line}. ${model.rehearsal.detail}`)}\n    </div>\n` : ""}
     <h2>1. Workshop Overview &amp; Run-of-Show Pacing</h2>
     <h3>Pre-Lab Training Session (Deliver First)</h3>
     <p>Deliver the training before anyone opens the lab guide. It takes about ${model.preLab.totalMinutes} minutes, it is for people who are new to this, and it has no lab steps. Use <code>${escapeHtml(model.preLab.completeDeck)}</code> to deliver it in one sitting, or the one-topic decks one at a time (all are in the <code>${escapeHtml(model.preLab.deckFolder)}</code> folder of the lab package). The hands-on times below come after it.</p>
@@ -1613,6 +1624,7 @@ export function renderFacilitatorGuideHtml(modelOrContext, options = {}) {
         ${pacingRowsHtml}
       </tbody>
     </table>
+    ${renderSectionsHtml(model.extraSections?.pacing)}
 
     <h2>2. Pre-Delivery Tenant, Licensing &amp; Environment Readiness Runbook (T-24h)</h2>
     <ul class="checklist">
@@ -1630,6 +1642,7 @@ export function renderFacilitatorGuideHtml(modelOrContext, options = {}) {
       <thead><tr><th>Module</th><th>Folder</th><th>Starter Assets</th></tr></thead>
       <tbody>${sampleFilesRowsHtml}</tbody>
     </table>
+    ${renderSectionsHtml(model.extraSections?.readiness)}
 
     <h2>3. Per-Module Facilitator Playbook</h2>
     ${modulesHtml}

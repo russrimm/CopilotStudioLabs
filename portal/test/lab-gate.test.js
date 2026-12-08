@@ -160,11 +160,14 @@ test("the validate route returns the lab health with the structural report", () 
   fs.mkdirSync(path.join(dir, "assets"));
   fs.writeFileSync(path.join(dir, "assets", "build-tab.png"), PNG);
   fs.writeFileSync(path.join(dir, "index.md"), lab([GOOD]));
-  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ title: "Demo", modules: [{ id: "create-agent" }] }));
+  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ title: "Demo", modules: [{ id: "create-agent" }], rehearsal: { date: new Date().toLocaleDateString("en-CA"), counts: { total: 2, pass: 2, partial: 0, limitation: 0, notRun: 0 } } }));
   const { status, body } = validateGeneratedLab(root, "demo-lab");
   assert.equal(status, 200);
   assert.equal(body.health.grade, "ready");
   assert.equal(scanLabDirectory(dir).lab, "demo-lab");
+  // The same lab with no rehearsal on record is only almost ready: nobody has run it as a learner.
+  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ title: "Demo", modules: [{ id: "create-agent" }] }));
+  assert.equal(validateGeneratedLab(root, "demo-lab").body.health.grade, "almost");
   fs.rmSync(root, { recursive: true, force: true });
 });
 

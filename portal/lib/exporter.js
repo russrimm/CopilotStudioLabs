@@ -844,6 +844,8 @@ function listLabFiles(labDir) {
         // Per-topic documents are rendered per requested format and branding; the pre-lab training decks go in their own
         // top-level folder. Neither is copied from its name on disk.
         if (relDir === "topics" || relDir === "training") continue;
+        // The rehearsal notes are the trainer's own (they may name people) and are never part of a learner package.
+        if (relDir === "rehearsal") continue;
         walk(fullPath);
         continue;
       }

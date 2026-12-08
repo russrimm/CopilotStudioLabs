@@ -4086,6 +4086,55 @@ npm run lab-gate -- labs/12-content-moderation-responsible-ai --all
 Fix what it finds in the generator or the catalog, not by editing single labs: a pattern that shows up in
 many labs (for example cut-off steps) is a generator bug.
 
+The gate also reads the lab's rehearsal record when it scans a generated lab from its folder (see
+[Rehearsal record](#rehearsal-record-has-anyone-run-this-lab)): `not-rehearsed` (polish) when no one has recorded a
+run of the lab as a learner, and `rehearsal-stale` (polish) when the record is older than the lab's `verifiedAt`
+(or `generatedAt` when links were not checked) or older than 14 days. A lab scanned while it is being built, and a
+hand-written lab under `labs/`, never get these two findings. Until a rehearsal is recorded, every generated lab
+grades **Almost ready** at best.
+
+#### Rehearsal record (has anyone run this lab?)
+
+Everything above checks the lab's text. The portal does not run the steps in a tenant (see
+[step-level validation](step-validation.md): live execution is not implemented), so nothing can say whether a step
+works on a real screen. The rehearsal record is the human complement: one person runs the lab as a learner, in a clean
+browser profile, with a non-admin attendee test account in the class environment, and marks every step.
+
+*Statuses.* The words follow the validation records of the reference labs: **PASS**, **PARTIAL**, **NOT RUN**
+(`NOT-RUN` in the files), and **LIMITATION**. PARTIAL and LIMITATION both count as **fix** in the one-line summary;
+a blank row counts as NOT RUN. These words describe a person's run. They are not the PASS and NOT-RUN of the lab
+document's Validation summary, which only says that a step was read from Microsoft Learn and its pictures were captured.
+
+*Commands* (nothing is fetched, no tenant is touched):
+
+```bash
+node tools/lab-builder/rehearsal.mjs --lab <id|folder> --init      # writes rehearsal/rehearsal.json and rehearsal/rehearsal-sheet.md
+node tools/lab-builder/rehearsal.mjs --lab <id|folder> --record    # totals the filled file into manifest.json
+node tools/lab-builder/rehearsal.mjs --lab <id|folder> --record --counts pass=40,partial=2,limitation=1,not-run=3   # from a paper sheet
+node tools/lab-builder/rehearsal.mjs --lab <id|folder> --status
+```
+
+*What is written where.* `--init` creates a `rehearsal/` folder inside the lab folder with one row for every numbered
+step and every final test question (the rows of `index.md`'s **Do this** lists and its **End-to-end test** list), and
+never overwrites a file someone has filled in unless `--force` is given. The Status, Minutes, and Note columns of the
+sheet (or the `status`, `minutes`, and `note` fields of `rehearsal.json`) are the working copy. `--record` saves only
+`{ date, counts: { total, pass, partial, limitation, notRun } }` under `rehearsal` in `manifest.json`, never a name
+or a note, because the manifest travels with the lab. The `rehearsal/` folder is skipped by every export, and the
+learner copy of the manifest drops the record.
+
+*Where it shows.* The first page of the facilitator guide prints **Rehearsed on DATE: N pass, N fix, N not run** or
+**NOT REHEARSED**. Section 2 of the guide has **Rehearse the Lab One Week Before (the Rehearsal Record)**: why a
+rehearsal matters, this lab's own row counts and planned minutes, what to do with each status, and a seven-step
+walkthrough (clean profile, run every step, stopwatch the waits, ask each final question, clean up, send the fix list,
+repeat the fix rows one day before). Two lines are added to the T-24h checklist.
+
+*The 14 days* in `rehearsal-stale` is a policy default (`REHEARSAL_STALE_DAYS` in `rehearsal.js`), not a Microsoft or
+research figure.
+
+*Not built yet* (deferred on purpose): a portal screen for the sheet and a sixth **Finish your lab** step,
+"Rehearse in a clean account". Code: `portal/lib/lab-builder/rehearsal.js`, `guide-extras.js`, `guide-sections.js`;
+tests: `portal/test/rehearsal.test.js`.
+
 ---
 
 ## PowerPoint theme
