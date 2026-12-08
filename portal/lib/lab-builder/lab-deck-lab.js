@@ -32,6 +32,19 @@ function sectionsOf(md) {
 }
 const bulletsOf = (lines) => lines.map((l) => l.match(/^\s*[-*+]\s+(?:\[[ xX]\]\s+)?(.+)$/)).filter(Boolean).map((m) => m[1].trim());
 const tableOf = (lines) => lines.filter((l) => /^\s*\|/.test(l) && !/^\s*\|?\s*:?-{3,}/.test(l)).map((l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()));
+// The cleanup list of a lab: bullets, or the rows of a cleanup table (What you created | Name it like this | Where to delete it | Do not delete).
+// A table row becomes "what: short form of where"; a delete path is written "short form: how", and the slide keeps the short form.
+const cleanupOf = (lines) => {
+  const bullets = bulletsOf(lines);
+  if (bullets.length) return bullets;
+  const cells = (l) => l.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, "|").trim());
+  const isRow = (l) => /^\s*\|/.test(l);
+  const rows = lines.filter((l) => isRow(l) && !/^\s*\|?\s*:?-{3,}/.test(l)).slice(1).map(cells);
+  const lastRow = lines.map(isRow).lastIndexOf(true);
+  // A sentence after the table (keep the sample documents) is part of the cleanup, as it was when the cleanup was a list.
+  const after = lastRow < 0 ? [] : lines.slice(lastRow + 1).map((l) => l.trim()).filter((l) => l && !/^[#>|]/.test(l));
+  return [...rows.filter((r) => r[0] && r[2]).map((r) => `**${r[0]}:** ${r[2].split(": ")[0].replace(/[.]$/, "")}`), ...after];
+};
 const labeled = (lines, label) => {
   const re = new RegExp(`^\\*\\*${label}[.:]?\\*\\*\\s*(.+)$`, "i");
   for (const l of lines) {
@@ -90,7 +103,7 @@ function readLab(introMd, postMd, labTitle) {
     success: slideMarkdown(labeled(scenario, "Measure of success")),
     validation: bulletsOf(post.get("validation / success criteria")?.lines || []),
     e2e: after(post.get("validation / success criteria")?.lines || [], "End-to-end test"),
-    cleanup: bulletsOf(post.get("cleanup")?.lines || []),
+    cleanup: cleanupOf(post.get("cleanup")?.lines || []),
     glossary: bulletsOf(post.get("glossary")?.lines || []),
     related: bulletsOf(post.get("where to go next")?.lines || []).filter((b) => /^`?labs\//.test(b)),
     complete: slideMarkdown((post.get("lab complete")?.lines || []).filter((l) => l.trim()).slice(0, 2).join(" ")),
@@ -337,7 +350,7 @@ function drawValidation(deck, lab, seen) {
     const rows = Math.ceil(page.length / 2);
     const rowH = Math.floor((avail - GAP * (rows - 1)) / rows);
     return page.map((gr, i) => ({
-      name: "Check Your Work Card", heading: gr.step, headingColorHex: style.do, x: cols[i % 2].x, cx: cols[i % 2].cx, y: 0, cy: rowH, maxBodyPt: rows === 1 ? 22 : 17, stripeHex: style.do, fillHex: B.blendHex(style.do, "FFFFFF", 0.94), borderHex: B.blendHex(style.do, "FFFFFF", 0.75),
+      name: "Check Your Work Card", heading: /^checks$/i.test(gr.step) ? "The whole lab" : gr.step, headingColorHex: style.do, x: cols[i % 2].x, cx: cols[i % 2].cx, y: 0, cy: rowH, maxBodyPt: rows === 1 ? 22 : 17, stripeHex: style.do, fillHex: B.blendHex(style.do, "FFFFFF", 0.94), borderHex: B.blendHex(style.do, "FFFFFF", 0.75),
       paragraphs: gr.checks.map((c) => para(c, { sizePt: 14, bulletChar: "☐", bulletColorHex: style.do, spaceAfterPt: 8 })),
     }));
   };
@@ -349,17 +362,25 @@ function drawValidation(deck, lab, seen) {
     pages.push(groups.slice(i, i + take));
     i += take;
   }
+  // A lone group on the last page (for example the lab's own checks) leaves that slide mostly blank: the page before gives it one.
+  const lastPage = pages[pages.length - 1];
+  const prevPage = pages[pages.length - 2];
+  if (lastPage && lastPage.length === 1 && prevPage && prevPage.length > 2) lastPage.unshift(prevPage.pop());
   let offset = 0;
   pages.forEach((page, pi) => {
-    const first = page[0].step;
-    const last = page[page.length - 1].step;
+    // The lab's own checks (no step label) are not a module: they never take a module number or end a module range.
+    const labChecks = (g) => /^checks$/i.test(g.step);
+    const modules = page.filter((g) => !labChecks(g));
+    const first = (modules[0] || page[0]).step;
+    const last = (modules[modules.length - 1] || page[page.length - 1]).step;
     // "Step 3" when the label starts that way, otherwise "module 3" by position: a long module name never goes into the title.
     const short = (label, n) => { const m = /^(Step|Module|Part|Lab)\s+\d+/i.exec(label); return m ? m[0] : `module ${n}`; };
     const a = short(first, offset + 1);
-    const b = short(last, offset + page.length);
-    offset += page.length;
+    const b = short(last, offset + modules.length);
+    offset += modules.length;
     const rangeText = first === last ? a : `${a} to ${b}`;
-    const checkTitle = /^checks$/i.test(first) ? "Check your work: confirm the lab end to end" : `Check your work: confirm ${rangeText}`;
+    const withLab = modules.length && modules.length < page.length;
+    const checkTitle = !modules.length ? "Check your work: confirm the lab end to end" : `Check your work: confirm ${rangeText}${withLab ? " and the lab end to end" : ""}`;
     const slide = newSlide(deck, lab.labTitle, "Check your work", 2, "Validation", uniqueTitle(checkTitle, seen, `part ${pi + 1}`), style);
     const T = slide.top;
     if (page.length === 1) {
@@ -386,6 +407,8 @@ function drawValidation(deck, lab, seen) {
 
 function drawEndToEnd(deck, lab, seen) {
   if (!lab.e2e.length) return;
+  // One question that the Check your work slide already shows would make a second, mostly blank slide: the checks say it.
+  if (lab.e2e.length === 1 && lab.validation.some((v) => P(v).includes(P(lab.e2e[0])))) return;
   const style = labStyle(deck);
   const slide = newSlide(deck, lab.labTitle, "End-to-end test", 2, "Test", uniqueTitle("End-to-end test: ask the published agent", seen), style);
   const specs = lab.e2e.map((q, i) => ({ name: "End To End Card", x: MARGIN, cx: CONTENT_W, stripeHex: i % 2 ? style.emphasis : style.brand, paragraphs: [para(q, { prefix: `${i + 1}  `, prefixColorHex: style.primary, sizePt: 15, spaceAfterPt: 0 })] }));

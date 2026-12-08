@@ -845,8 +845,10 @@ test("a module whose search finds nothing keeps curated citations and says so", 
  */
 const CROSS_PRODUCT_RESULTS = [
   {
+    // The Standard harness article for create-agent. The Microsoft Copilot harness article under agents-experience/ describes
+    // another harness, so a Standard module never cites it (source-fit.js, training readiness risk 8).
     title: "Create and delete agents in Microsoft Copilot Studio",
-    url: "https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/build-new-agent",
+    url: "https://learn.microsoft.com/microsoft-copilot-studio/authoring-first-bot",
     content:
       "Select Create in the navigation pane, then select New agent to start building. Describe the agent you want in natural language, review the generated name and instructions, then select Create to provision it.",
   },
@@ -893,7 +895,7 @@ test("an off-product search result is never cited", async () => {
   }
 
   // And the page that actually answers the module ranks first.
-  assert.equal(cited[0], "https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/build-new-agent");
+  assert.equal(cited[0], "https://learn.microsoft.com/microsoft-copilot-studio/authoring-first-bot");
   assert.equal(result.learnVerified, true);
   assert.equal(result.relevance.kept, 1);
   assert.equal(result.relevance.droppedAsIrrelevant.length, 3);
@@ -939,7 +941,7 @@ test("the From the docs quote comes from the best source, not the first long one
     },
     {
       title: "Create and delete agents in Microsoft Copilot Studio",
-      url: "https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/build-new-agent",
+      url: "https://learn.microsoft.com/microsoft-copilot-studio/authoring-first-bot",
       content: `Select Create, then New agent, and describe the agent you want to create in natural language. ${filler}`,
     },
   ];
@@ -959,7 +961,7 @@ test("the From the docs quote comes from the best source, not the first long one
   const quote = result.markdown.split("\n").find((line) => line.includes("**From the docs:**"));
   assert.ok(quote, "the module should carry a pull quote");
   assert.ok(
-    quote.includes("agents-experience/build-new-agent"),
+    quote.includes("authoring-first-bot"),
     `the quote should attribute the best source, got: ${quote}`,
   );
   assert.ok(!quote.includes("billing-licensing"));

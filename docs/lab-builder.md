@@ -4322,6 +4322,12 @@ This applies to Copilot Studio agent labs only (the other deliverable modes keep
   delete) with a row for each kind of object the lab's modules create: the agent, topics, extra files in the shared library, rows in the
   shared table, flows, connections and tools, an app registration, a solution, a gateway, a virtual network, and where the agent was
   published. A lab for both harnesses gets both delete paths in the agent row.
+- **Lab deck.** The whole-lab deck's cleanup slide reads the cleanup table too (`lab-deck-lab.js`, `cleanupOf`): each row becomes "what:
+  short form of where", the short form being the part of a delete path before its first colon ("Delete it from the Copilot Studio Agents
+  page: select the agent, ..." keeps the first part), and the sentence after the table stays. The same change keeps a Check your work
+  slide from standing alone with one card: the page before gives the lab's own checks a place (the card is headed "The whole lab"), and
+  a single end-to-end question that the checks already show gets no slide of its own. That second rule is the deck side of risk 5: when
+  the data check leaves one question, the lab ends with one question, not three. Tests: `portal/test/lab-deck-readiness.test.js`.
 - **Gate rule** `shared-agent-name` (`learner-marker-gate.js`, polish): an agent lab that has a module that creates an agent but no
   "Your marker" paragraph. Every lab built before this change carries it until it is rebuilt.
 - **Facilitator guide.** A generated walkthrough, "Keep learners from colliding, and clean up after class": a roster to fill in before
