@@ -122,7 +122,12 @@ test("a rebuild that must use Learn is accepted only if it did, read as many mod
   assert.equal(off.accepted, false);
   assert.match(off.reasons[0], /not built with Microsoft Learn lookups on/);
   const fewer = check(manifest({ modules: [{ id: "a", steps: { source: "catalog-fallback", reason: "fetch-failed" } }, { id: "b", steps: { source: "catalog-fallback" } }] }));
-  assert.match(fewer.reasons.join(" "), /Fewer modules were read from a live Microsoft Learn page \(0 instead of 1\)/);
+  assert.match(fewer.reasons.join(" "), /Fewer modules were read from, or checked against, a live Microsoft Learn page \(0 instead of 1\)/);
+  // Verified curated steps for a conceptual page, confirmed live on that build, count as checked: an older reader's mashup of two procedures is not better.
+  const verified = check(manifest({ modules: [{ id: "a", steps: { source: "catalog-fallback", reason: "conceptual-page-curated", canonicalVerified: true } }, { id: "b", steps: { source: "catalog-fallback", reason: "not-derivable" } }] }));
+  assert.equal(verified.accepted, true, verified.reasons.join(" "));
+  assert.match(verified.differences.join(" "), /verified curated steps for a conceptual page: 0 before, 1 now/);
+  assert.equal(check(manifest({ modules: [{ id: "a", steps: { source: "catalog-fallback", reason: "conceptual-page-curated", canonicalVerified: false } }, { id: "b", steps: { source: "catalog-fallback" } }] })).accepted, false, "unconfirmed curated steps do not count");
   assert.match(check(manifest({ deliverable: { agentName: "Other" } })).reasons.join(" "), /agent name changed from "Orbit" to "Other"/);
   assert.match(check(manifest({ labHarness: { id: "microsoft-copilot" } })).reasons.join(" "), /harness changed/);
   assert.match(check(manifest({ level: 200 })).reasons.join(" "), /level changed/);

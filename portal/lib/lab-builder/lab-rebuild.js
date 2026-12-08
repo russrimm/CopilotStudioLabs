@@ -330,9 +330,11 @@ export function evaluateRebuild({ before, after, oldModuleIds = [], newModuleIds
     const was = learnReading(oldManifest);
     const now = learnReading(newManifest);
     if (!now.on) reasons.push("The rebuilt lab was not built with Microsoft Learn lookups on, or its manifest does not say so.");
-    if (now.readFromLearn < was.readFromLearn) reasons.push(`Fewer modules were read from a live Microsoft Learn page (${now.readFromLearn} instead of ${was.readFromLearn}).`);
+    // A module whose page is conceptual keeps verified curated steps (checked against the page that build confirmed live), which is as good as
+    // steps read from it, and better than steps an older reader pieced together from two procedures; it counts here.
+    if (now.checkedAgainstLearn < was.checkedAgainstLearn) reasons.push(`Fewer modules were read from, or checked against, a live Microsoft Learn page (${now.checkedAgainstLearn} instead of ${was.checkedAgainstLearn}).`);
     reasons.push(...identityChanges(oldManifest, newManifest));
-    if (now.readFromLearn !== was.readFromLearn) differences.push(`Modules whose steps were read from a live Microsoft Learn page: ${was.readFromLearn} before, ${now.readFromLearn} now, of ${now.modules}.`);
+    if (now.readFromLearn !== was.readFromLearn || now.verifiedCurated !== was.verifiedCurated) differences.push(`Modules whose steps were read from a live Microsoft Learn page: ${was.readFromLearn} before, ${now.readFromLearn} now, of ${now.modules}${now.verifiedCurated !== was.verifiedCurated ? `; verified curated steps for a conceptual page: ${was.verifiedCurated} before, ${now.verifiedCurated} now` : ""}.`);
   }
 
   if (checksBefore || checksAfter) {
@@ -366,16 +368,20 @@ const moduleIdsOf = (manifest) => (Array.isArray(manifest?.modules) ? manifest.m
 
 /**
  * How a lab was built with respect to Microsoft Learn, from its manifest: whether lookups were on and connected, how many modules had
- * their steps read from a live Learn page (or written from one and verified), how many cite a live search, and which modules did not
- * come from a page, with the recorded reason.
+ * their steps read from a live Learn page (or written from one and verified), how many use verified curated steps because their page
+ * was confirmed live but is conceptual, how many cite a live search, and which modules did not come from a page, with the recorded reason.
  */
 export function learnReading(manifest) {
   const modules = Array.isArray(manifest?.modules) ? manifest.modules : [];
   const fromPage = (m) => m?.steps?.source === "doc-derived" || m?.steps?.source === "llm-verified";
+  const verifiedCurated = modules.filter((m) => !fromPage(m) && m?.steps?.reason === "conceptual-page-curated" && m?.steps?.canonicalVerified === true).length;
   return {
     on: manifest?.options?.useLearnMcp === true && manifest?.grounding?.connected === true,
     modules: modules.length,
     readFromLearn: modules.filter(fromPage).length,
+    verifiedCurated,
+    // Steps read from a live page, or curated steps checked against a page that was confirmed live on that build.
+    checkedAgainstLearn: modules.filter(fromPage).length + verifiedCurated,
     citedFromSearch: modules.filter((m) => m?.learnVerified === true).length,
     citedFromCatalog: Array.isArray(manifest?.grounding?.citedFromCatalog) ? manifest.grounding.citedFromCatalog.length : 0,
     notRead: modules.filter((m) => !fromPage(m)).map((m) => ({ id: m.id, name: m.name, reason: m.steps?.reason || null })),

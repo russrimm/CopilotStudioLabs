@@ -4196,7 +4196,9 @@ selects every such lab (also one an earlier rebuild wrote with lookups off, whic
 with AI is still skipped and listed) and rebuilds it with the lookups on. Every build here uses them, so `--learn` only accepts `on`; an
 offline trial needs `LAB_BUILDER_LEARN=off`, and a run that changes the labs folder (`--in-place`) refuses that variable. A rebuilt lab is
 accepted only if, on top of the rules above, its manifest says it was built with Learn on and connected, at least as many of its modules
-had their steps read from a live Learn page as in the old lab, and its deck theme, agent name, harness and level are unchanged. The report
+were read from, or checked against, a live Learn page as in the old lab (steps read from the page, or verified curated steps for a page that
+that build confirmed live but is conceptual, which is better than steps an older reader pieced together from two procedures), and its deck
+theme, agent name, harness and level are unchanged. The report
 adds, per lab, `Learn (modules read)` (for example *off to on; 0 to 6 of 8*), and in the summary the labs recording Learn on and the
 modules read from Learn versus curated, before and after, for the whole folder.
 
