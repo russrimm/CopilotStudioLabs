@@ -13,6 +13,7 @@
  *                                                                                swap the labs a trial accepted into the labs folder
  *   node tools/lab-builder/rebuild-labs.mjs --in-place --backup-dir <folder>     back up, build, check, and swap in one run
  *   node tools/lab-builder/rebuild-labs.mjs --restore --backup-dir <folder>      put labs back from a backup (all, or --lab <id,id>)
+ *   node tools/lab-builder/rebuild-labs.mjs --backup-only --backup-dir <folder>  only copy the labs folder to <folder> and verify the copy
  *
  * Options
  *   --root <folder>        the generated labs folder (default: LAB_BUILDER_OUTPUT_DIR, then PORTAL_STORAGE_ROOT, then <repo>/generated-labs)
@@ -149,6 +150,18 @@ if (restore) {
   console.log(`Restored ${result.restored.length} lab(s) from ${backupDir}. The labs they replaced are in ${replacedDir}.`);
   for (const item of result.failed) console.error(`Not restored: ${item.id}: ${item.why}`);
   process.exit(result.failed.length ? 1 : 0);
+}
+
+// ── Back up only ──────────────────────────────────────────────────────────────────────────────
+if (flag("--backup-only")) {
+  if (!backupDir) fail("--backup-only needs --backup-dir <folder>.");
+  try {
+    const made = swap.createBackup({ root, backupDir, log: say });
+    console.log(`Backup ${made.created ? "made" : "reused"} and verified: ${backupDir}\n  ${made.entries} entries, ${made.files} files, ${made.bytes} bytes.\nRestore everything exactly as it was:\n  ${swap.restoreCommand({ backupDir, root })}`);
+  } catch (err) {
+    fail(`Backup failed: ${err.message}`);
+  }
+  process.exit(0);
 }
 
 // ── Look at the labs ─────────────────────────────────────────────────────────────────────────
