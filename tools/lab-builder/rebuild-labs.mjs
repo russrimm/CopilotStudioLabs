@@ -40,6 +40,8 @@
  *   --throttle-waits <s,s,s>  seconds to wait before building a lab again when Learn was unreachable or throttling (default 120,300,600).
  *                          A lab is never accepted on curated fallbacks because Learn had a bad minute: it is built again, then reported.
  *   --max-failures-in-a-row <n>  stop the run when this many labs in a row could not be built because Learn was unreachable (default 3)
+ *   --accept-learn-topic-gaps  go on when the only modules without a procedure on their Learn page are topics found only on Learn (no reviewed
+ *                          steps exist for them): the lab labels each as unverified and the report lists them. Any other module still needs a person.
  *   --report-dir <folder>  where rebuild-report.json and rebuild-report.md go (default: the work folder)
  *   --skip-file-checks     skip the Office, deck and document checks
  *   --json                 print the report as JSON
@@ -262,6 +264,7 @@ if (mode !== "apply") {
       learnConcurrency,
       throttleWaitsMs,
       maxConsecutiveTransient: maxFailuresInARow,
+      acceptLearnTopicGaps: flag("--accept-learn-topic-gaps"),
       checkLink: learnLookupsEnabled() ? rebuild.politeLinkChecker({ gapMs: linkGapMs }) : undefined,
       signal: abort.signal,
     },

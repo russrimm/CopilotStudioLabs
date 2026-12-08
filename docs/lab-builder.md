@@ -4200,6 +4200,12 @@ had their steps read from a live Learn page as in the old lab, and its deck them
 adds, per lab, `Learn (modules read)` (for example *off to on; 0 to 6 of 8*), and in the summary the labs recording Learn on and the
 modules read from Learn versus curated, before and after, for the whole folder.
 
+`--accept-learn-topic-gaps` covers one case that a person would otherwise have to decide for every such lab: a topic found only on Microsoft Learn
+(not in the reviewed catalog, so it has no reviewed steps) whose Learn page has no procedure, for example a short overview page. The generator
+still stops and asks. With the flag, the tool answers *go on* when every module in the block is such a topic, and lists them in the report
+(`acceptedGaps`); the lab labels each one as unverified and points to the Learn article. A module of the reviewed catalog in the same block
+still needs a person.
+
 *A long run is polite to Microsoft Learn.* Builds run one lab at a time with one module read at a time (`--learn-concurrency`, default 1),
 the Learn client keeps `--learn-gap-ms` (default 300) between requests, and link checks to Microsoft hosts run one at a time with
 `--link-gap-ms` (default 400) between them; one link answer is shared by every lab in the run. When Learn is unreachable, or a page cannot
@@ -4341,7 +4347,9 @@ in [training-readiness-top-10.md](training-readiness-top-10.md), item 5 and work
 - **Gate rules** (both `gap`): `scenario-source-mismatch` (a module's scenario line names a source of a kind it cannot connect) and
   `question-unanswerable` (a promised question that no module's data answers). They read `manifest.scenarioData` and, for a lab built
   before it was recorded, match the lab's text against the shipped profiles. A lab with no data module and a hand-written lab are not
-  graded by them.
+    graded by them. A module that adds data names only a source of a kind it can connect (`pickSourceText` in `scenario-kinds.js`); when the
+    scenario has none, it says neutral wording instead (a connector in a scenario with no live service says *the live service your trainer
+    names*), so a Foundry-led lab with a connector module no longer names a document library or a table there.
 - **Facilitator guide.** A generated walkthrough, "Check that the lab can pass its own final test", has the lab's own question map
   (question, what it needs, module, source or file, status) and the five steps for the rehearsal: list the questions, name the module
   and source for each, add the source or cut the question, read each scenario line, and arrange the second account for any

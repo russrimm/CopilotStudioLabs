@@ -514,23 +514,39 @@ export async function rebuildOne({ root, outDir, facts, before, flagged, options
       if (!deps.authorizeAi) return finish("failed", "AI writing is not available to this tool.");
       writer = await deps.authorizeAi(prepared.selections.ai);
     }
-    const result = await generate(
-      { ...prepared.request, captureScreenshots: false },
-      {
-        outputRoot: workRoot,
-        labDirName: facts.id,
-        useLearnMcp: prepared.useLearnMcp,
-        useLlm: prepared.request.useLlm,
-        captureScreenshots: false,
-        decisions: {},
-        decisionSource: "bulk-rebuild",
-        signal: controller.signal,
-        maxConcurrency: options.learnConcurrency || 2,
-        ...(options.checkLink ? { checkLink: options.checkLink } : {}),
-        ai: writer,
-        onProgress: options.onProgress,
-      },
-    );
+    const build = (decisions) =>
+      generate(
+        { ...prepared.request, captureScreenshots: false },
+        {
+          outputRoot: workRoot,
+          labDirName: facts.id,
+          useLearnMcp: prepared.useLearnMcp,
+          useLlm: prepared.request.useLlm,
+          captureScreenshots: false,
+          decisions,
+          decisionSource: "bulk-rebuild",
+          signal: controller.signal,
+          maxConcurrency: options.learnConcurrency || 2,
+          ...(options.checkLink ? { checkLink: options.checkLink } : {}),
+          ai: writer,
+          onProgress: options.onProgress,
+        },
+      );
+    let result = await build({});
+    // A topic found only on Microsoft Learn has no reviewed steps to fall back to. When its page has no procedure at all, the build asks
+    // whether to go on with the pointer step the lab labels as unverified. With --accept-learn-topic-gaps the tool says yes for exactly that
+    // case (every module in the block is such a topic) and lists them; any other module in the block still needs a person.
+    if (options.acceptLearnTopicGaps && result.status === "blocked" && (result.blockers || []).length) {
+      const blockers = result.blockers;
+      const only = blockers.every((b) => b.code === "steps-not-derived" && (b.detail?.modules || []).length > 0 && b.detail.modules.every((m) => /^learn-/.test(String(m.id))));
+      if (only) {
+        const names = blockers.flatMap((b) => b.detail.modules.map((m) => m.name));
+        result = await build({ "steps-not-derived": "proceed-catalog" });
+        entry.acceptedGaps = names;
+        entry.differences.push(`No procedure on the Microsoft Learn page of ${names.join(", ")} (a Learn-only topic): the lab labels each as unverified.`);
+        entry.notes.push(`Microsoft Learn has a page for ${names.join(", ")} but no procedure on it, and the topic has no reviewed steps. The lab labels each one as unverified and points to the Learn article; their steps are not read from Learn.`);
+      }
+    }
     if (result.status !== "complete") {
       const needs = (result.blockers || []).map((b) => b.title || b.code).join("; ");
       // Microsoft Learn being unreachable, or a page that could not be read, is waited out and tried again; the lab is never built on

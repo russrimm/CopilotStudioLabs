@@ -273,6 +273,40 @@ test("a lab built while Learn was throttling whose references fell back to curat
   });
 });
 
+test("a Learn-only topic whose page has no procedure is accepted with --accept-learn-topic-gaps, and only then; any other module still needs a person", async () => {
+  await withLearnOn(async () => {
+    const root = copyRoot();
+    const plan = rebuild.planRebuild({ root, which: "learn-off" }).labs.filter((row) => row.id === lab.a);
+    const real = learnGenerate({ read: 2 });
+    const blockedOn = (modules) => ({ status: "blocked", blockers: [{ code: "steps-not-derived", title: "Some modules' steps could not be read from the documentation", detail: { modules } }] });
+    const decisionsSeen = [];
+    const generateFor = (modules) => async (request, options) => {
+      decisionsSeen.push(options.decisions);
+      return options.decisions["steps-not-derived"] === "proceed-catalog" ? real.generate(request, options) : blockedOn(modules);
+    };
+    const topic = [{ id: "learn-ai-builder-use-model", name: "Use your AI model", reason: "not-derivable" }];
+
+    const without = await rebuild.buildPhase({ root, outDir: folder("gap-out-1"), plan, deps: { generate: generateFor(topic) }, options: { pauseMs: 0 } });
+    assert.equal(without.state.labs[lab.a].outcome, "failed", "off by default");
+    assert.deepEqual(decisionsSeen, [{}]);
+
+    decisionsSeen.length = 0;
+    const withFlag = await rebuild.buildPhase({ root, outDir: folder("gap-out-2"), plan, deps: { generate: generateFor(topic) }, options: { pauseMs: 0, acceptLearnTopicGaps: true } });
+    const entry = withFlag.state.labs[lab.a];
+    assert.equal(entry.outcome, "accepted", entry.why.join(" "));
+    assert.deepEqual(entry.acceptedGaps, ["Use your AI model"]);
+    assert.match(entry.notes.join(" "), /page for Use your AI model but no procedure on it, and the topic has no reviewed steps/);
+    assert.deepEqual(decisionsSeen, [{}, { "steps-not-derived": "proceed-catalog" }]);
+
+    // A module of the reviewed catalog in the same block is a different matter: it still needs a person.
+    decisionsSeen.length = 0;
+    const mixed = [...topic, { id: "connector-tools", name: "Connector tools", reason: "not-derivable" }];
+    const stuck = await rebuild.buildPhase({ root, outDir: folder("gap-out-3"), plan, deps: { generate: generateFor(mixed) }, options: { pauseMs: 0, acceptLearnTopicGaps: true } });
+    assert.equal(stuck.state.labs[lab.a].outcome, "failed");
+    assert.deepEqual(decisionsSeen, [{}], "no second build");
+  });
+});
+
 test("an interrupted wait stops the run and leaves the lab for the next run", async () => {
   await withLearnOn(async () => {
     const root = copyRoot();
