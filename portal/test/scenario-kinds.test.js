@@ -133,7 +133,7 @@ test("a rebuilt Energy and Resources Standard lab names a document source in Ste
   const step = (n) => markdown.split(new RegExp(`^### Step ${n} - `, "m"))[1].split(/^### Step /m)[0];
   const five = step(5);
   const six = step(6);
-  assert.match(five, /\*\*In your scenario\.\*\* Put the sample file `safety-procedures-site-records\.docx` in a SharePoint library of safety procedures and site records/);
+  assert.match(five, /\*\*In your scenario\.\*\* Use the sample file `safety-procedures-site-records\.docx` in a SharePoint library of safety procedures and site records\. Your trainer adds it to the shared library once, so do not upload another copy/);
   assert.match(five, /\*\*Sample data\.\*\* Use `safety-procedures-site-records\.docx`/);
   assert.match(six, /\*\*In your scenario\.\*\* Upload the sample file `sites-outages-field-reports\.csv`/);
   assert.match(six, /should say: The last three outages on feeder 8 are OUT-2230/);

@@ -49,6 +49,7 @@ import { scopeProblem } from "./topic-scope.js";
 import { stepLeadSentence, stepToMarkdown } from "./sub-steps.js";
 import { waitHeadsUpLines } from "./wait-notes.js";
 import { scenarioDataBullets } from "./scenario-kinds.js";
+import { markerLines, markerModuleLines } from "./learner-marker.js";
 import {
   featureRequiresSharepointSite,
   labRequiresSharepointSite,
@@ -968,6 +969,7 @@ function featureSection(feature, plan, grounding, shots, enrichment, stepsRecord
     "",
     onceScenarioNote(`**In your scenario.** ${scrubForbidden(applied)}`, echo, stepNum),
     ...onceSampleInput(sampleInputBlock(feature, plan, stepNum - 1, TEACH), echo, stepNum),
+    ...markerModuleLines(feature, plan),
     ...screenshotBlock(shots),
     ...differenceLines,
     "",
@@ -1333,6 +1335,7 @@ export function composeLab(
     "",
     ...differencesNote,
     ...harnessPartsNote(plan),
+    ...markerLines(plan),
   ];
 
   const echo = plan.harnessParts ? { samples: new Map(), scenarios: new Map(), bullets: new Map() } : null;

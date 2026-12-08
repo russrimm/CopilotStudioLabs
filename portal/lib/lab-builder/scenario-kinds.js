@@ -502,7 +502,7 @@ export function scenarioModuleNote(plan, feature, { name, audience, entityList, 
   if (id === "knowledge-sharepoint") {
     const doc = docs[0];
     if (!doc) return null;
-    return finish(`Put the sample file ${code(doc.file)} in ${lowerFirst(doc.text)}, then add that site or library to ${name} as knowledge so answers about ${entityList} cite it${ask(q)}`);
+    return finish(`Use the sample file ${code(doc.file)} in ${lowerFirst(doc.text)}. Your trainer adds it to the shared library once, so do not upload another copy; if you work alone, add it to your own library. Then add that site or library to ${name} as knowledge so answers about ${entityList} cite it${ask(q)}`);
   }
   // A document an earlier module already added is not uploaded a second time.
   const newDocs = docs.filter((s) => s.via[0].module === id);

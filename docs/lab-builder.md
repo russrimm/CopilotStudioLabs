@@ -4266,6 +4266,41 @@ never read from a live page. The research behind this is in [training-readiness-
   (with a flag on a developer or other-harness page), and a table of the preview modules to name in the opening. Code:
   `lab-freshness.js`, `source-fit.js`, `teach-gate.js`, `teach-walkthrough.js`; tests: `portal/test/teach-readiness.test.js`.
 
+#### Learners who collide, and what they leave behind (training readiness, risk 9)
+
+In a shared environment every learner follows the same text, so they build agents with the same name, edit each other's files or
+rows, and leave objects nobody can attribute. The research is in [training-readiness-top-10.md](training-readiness-top-10.md), item 9.
+This applies to Copilot Studio agent labs only (the other deliverable modes keep their own cleanup list).
+
+- **A marker for every learner.** Step-by-Step opens with "Your marker": the learner's initials, or a number from the trainer (add a
+  digit when two learners share initials), added after a dash to the name of every agent, flow, or connection they create, for example
+  `Field Operations Assistant - AB`. The module that creates the agent adds the naming click path for the lab's harness: Standard is
+  the **Overview** page, **Edit** in **Details**, enter the name, **Save**; Microsoft Copilot is the name field before the first save.
+  A module that creates a flow, a connection, an app registration, or a solution adds one naming line. The sample-file note of the
+  SharePoint knowledge module says the trainer adds the file to the shared library once, so learners do not upload another copy.
+- **A cleanup table.** The Cleanup section is a four-column table (What you created; Name it like this; Where to delete it; Do not
+  delete) with a row for each kind of object the lab's modules create: the agent, topics, extra files in the shared library, rows in the
+  shared table, flows, connections and tools, an app registration, a solution, a gateway, a virtual network, and where the agent was
+  published. A lab for both harnesses gets both delete paths in the agent row.
+- **Gate rule** `shared-agent-name` (`learner-marker-gate.js`, polish): an agent lab that has a module that creates an agent but no
+  "Your marker" paragraph. Every lab built before this change carries it until it is rebuilt.
+- **Facilitator guide.** A generated walkthrough, "Keep learners from colliding, and clean up after class": a roster to fill in before
+  class, a table of what each learner creates and where it is deleted, and six steps (give out markers, say the rule, add and never edit
+  in shared places, the learners' own cleanup in the last 10 minutes, the administrator's cleanup by marker, and the objects that are not
+  agents). Code: `learner-marker.js`, `collision-walkthrough.js`; tests: `portal/test/learner-marker.test.js`.
+- **Confirmed on Learn (read 2026-12-07).** A Standard agent name can have up to 42 characters and cannot include angle brackets, and
+  the Standard rename and delete paths ([Create and delete agents](https://learn.microsoft.com/microsoft-copilot-studio/authoring-first-bot));
+  the Microsoft Copilot harness takes the name in the name field before the first save, and deletes from the three dots next to the agent
+  on the Agents page, which also has a search box that lists the agents whose names contain the text you enter, and a deletion can fail
+  while other components depend on the agent ([Manage agents from the Agents page](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/agents-page));
+  an administrator with the Global, AI, or Power Platform administrator role can delete agents with the Power Platform API
+  ([Delete agents programmatically](https://learn.microsoft.com/microsoft-copilot-studio/admin-api-delete)); a trial environment expires
+  after 30 days and its agents are deleted ([Work with Power Platform environments](https://learn.microsoft.com/microsoft-copilot-studio/environments-first-run-experience)).
+- **Not confirmed on Learn.** Whether Copilot Studio rejects a second agent with the same name (only a Microsoft Q&A answer says it
+  allows duplicates, which is not product documentation), and the agent name limit in the Microsoft Copilot harness. The research's
+  30-character figure comes from the capture companion's practice agents, not from Learn. The marker makes every name different, so the
+  lab works either way, and the learner text states only the Standard limit.
+
 ---
 
 ## PowerPoint theme
