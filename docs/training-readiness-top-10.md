@@ -25,6 +25,25 @@ Score is likelihood times derail impact, each from 1 to 5. Ties are broken by ho
 
 Programmatic effort: S is about a day, M is two to four days, L is more than a week.
 
+## Status (2026-12-08): all 10 risks have a fix on main
+
+Built by three parallel tracks and merged to `main`. Each fix has generated lab or guide content, a walkthrough, and (where the lab data can decide it) a lab gate rule. Existing generated labs keep their old text until they are rebuilt, so the gate flags them.
+
+| # | Risk | Status | Where it lives |
+|---|---|---|---|
+| 1 | Credits missing or used up | Done | `readiness-content.js`, admin guide and checklist item, credit budget and T-24h lines, gate rule `credits-not-mentioned` |
+| 2 | Cannot create or publish | Done | same module; trial text fixed; authors group, publish setting, viral trial items; gate rule `trial-publish-claim` |
+| 3 | Trainer meets the lab in the room | Done (version 1) | `rehearsal.js`, `tools/lab-builder/rehearsal.mjs`, first-page line, gate rules `not-rehearsed`, `rehearsal-stale`; portal screen deferred |
+| 4 | Knowledge source Ready but silent | Done | `knowledge-canary.js`, canary sample file, walkthrough |
+| 5 | Lab cannot pass its own final test | Done | `scenario-kinds.js`, `scenario-samples.js`, gate rules `scenario-source-mismatch`, `question-unanswerable` |
+| 6 | Tenant policy blocks a tool, connector, or channel | Done (tenant side stays manual) | `readiness-policy.js`, lead-time rule, probe step, walkthrough |
+| 7 | Waits with no warning | Done | `wait-notes.js`, catalog `waits` field, heads-up lines, guide section, gate rule `wait-not-flagged` |
+| 8 | Lab text no longer matches the product | Done | `teach-gate.js`, `source-fit.js`, `lab-freshness.js`, four gate rules, root-cause fix for wrong-source links |
+| 9 | Learners collide or leave a mess | Done | `learner-marker.js`, marker block, cleanup table, gate rule `shared-agent-name` |
+| 10 | Day longer than the room's attention | Done | `day-plan.js`, breaks, long-day warning, cut list |
+
+The class readiness check (the shared building block) is in: layer 0 the readiness sheet, layer 1 `npm run class-readiness`, layer 2 `npm run tenant-readiness` for the two Graph reads Learn confirms. See `docs/class-readiness.md`.
+
 ## How this was assessed
 
 **Order of evidence.** (a) What the portal's own data and gates already flag. (b) What actually went wrong in the owner's own validated reference labs (read by file name only: `START-HERE.txt`, `_source\PLAYBOOK.md`, `validation-lab1.json`, `validation-lab2.json`, described here in my own words). (c) Real generated labs read end to end as a trainer would. (d) Product behavior confirmed on Microsoft Learn.
