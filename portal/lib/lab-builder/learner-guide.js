@@ -79,6 +79,8 @@ export function learnerSafeManifest(manifest) {
   if (!manifest || typeof manifest !== "object") return manifest;
   const copy = { ...manifest };
   delete copy.adminPrerequisites;
+  // The rehearsal record is for the trainer; a learner copy of the manifest does not carry it.
+  delete copy.rehearsal;
   // Text saved by an older build may carry a connector's internal name; the learner copy shows the display name.
   for (const key of Object.keys(copy)) copy[key] = rewriteConnectorValue({ [key]: copy[key] })[key];
   // A lab saved before the product was renamed carries the earlier name; the copy a learner receives shows the current one.

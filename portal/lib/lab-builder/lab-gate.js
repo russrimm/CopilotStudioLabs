@@ -23,6 +23,7 @@ import { harnessGapMessage } from "../../../tools/screenshot-capture/harness.mjs
 import { scopeProblem } from "./topic-scope.js";
 import { RUN_ON_SUB_STEPS } from "./sub-steps.js";
 import { findConnectorIds } from "./connector-names.js";
+import { rehearsalFindings } from "./rehearsal.js";
 
 export const GATE_VERSION = 1;
 
@@ -384,6 +385,9 @@ export function scanLabMarkdown(markdown, options = {}) {
   // The lab's harness decides every picture of the lab: a lab built for one harness only ever shows that harness's pictures.
   const harness = labDir && isGenerated ? scanLabHarness(labDir, { capturedDir }) : null;
   if (harness) findings.push(...harnessFindings(harness.summary));
+
+  // Only a lab that was built and then read from its folder can have been rehearsed; a lab scanned at build time has not been yet.
+  if (labDir && isGenerated && manifest) findings.push(...rehearsalFindings(manifest, { now: options.now }));
 
   const count = (severity) => findings.filter((f) => f.severity === severity).reduce((sum, f) => sum + f.count, 0);
   const gapModules = new Set(findings.filter((f) => f.severity === "gap" && f.module).map((f) => f.module)).size;
