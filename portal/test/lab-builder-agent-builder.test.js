@@ -108,6 +108,8 @@ test("an Agent Builder lab hands out one Word file for its SharePoint source and
   assert.ok(data.questions.length >= 1 && data.questions.every((q) => q.answerable === true && q.kind === "documents"));
   assert.deepEqual(data.dropped.sources.map((s) => s.kind).sort(), ["table", "web-service"]);
   assert.doesNotMatch(markdown.slice(markdown.indexOf("## Prerequisites"), markdown.indexOf("## The Scenario")), /Dataverse|weather/i);
+  assert.doesNotMatch(markdown.slice(markdown.indexOf("## Prerequisites"), markdown.indexOf("## The Scenario")), /Copilot Studio|owns that environment/);
+  assert.match(markdown.slice(markdown.indexOf("## Prerequisites"), markdown.indexOf("## The Scenario")), /pay-as-you-go billing for Microsoft 365 Copilot Chat/);
 });
 
 test("the administrator and checklist documents for an Agent Builder lab name the Agent Builder settings, not Power Platform data policies or Teams custom app upload", async () => {

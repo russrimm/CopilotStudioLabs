@@ -408,7 +408,11 @@ function prerequisitesSection(plan) {
       `Two practice agents, one for each harness this lab covers (${plan.harnessParts.order.map((id) => harnessTitle(id)).join(" and ")}). Each harness part has you create its own agent, so the two do not share settings.`,
     );
   }
-  items.push("A modern browser signed in with the account that owns that environment.");
+  items.push(
+    ids.includes(DEFAULT_PRODUCT)
+      ? "A modern browser signed in with the account that owns that environment."
+      : "A modern browser signed in with the work account you will build and test with.",
+  );
 
   const spSite = sharepointSiteForPlan(plan);
   if (spSite) {
