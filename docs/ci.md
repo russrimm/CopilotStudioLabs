@@ -112,6 +112,8 @@ the same.
 | Browser tests: timeouts and connection refused | The port collision above | `free-port.mjs` |
 | `npm audit`: high severity in `minimatch` 7.4.0 to 11.0.7 | The lockfile held 11.0.5 (reached through `archiver`) although the override allowed 11.0.11 | Lockfile bumped to 11.0.11 |
 | `reference links`: 2 new drift warnings | See the next section | Lab text fixed |
+| `ai-wizard-browser`: Review step never shown (a 20 s timeout in a different test each run, always at 390 wide) | Loading a saved lab asked for the catalog twice (the page and the loader), and the later answer drew the page again and asked for a new recommendation, which replaced the loader's own; the wizard stayed on Topics. Needs a slow answer, so a busy runner shows it and a fast PC does not (reproduced by delaying the two requests) | One catalog request shared by every caller, and a recommendation request that a newer one replaced now waits for the newer one (`lab-builder-wizard.js`); `lab-builder-load-race-browser.test.js` fails without it |
+| `screenshot-center-pictures-browser`: "still a modal dialog" once in five runs | Not reproduced in six runs on one CPU. The test asked a locator that had found the old viewer dialog and evaluated after the panel replaced it, so it could read a dialog that was no longer in the page | The test waits for the redraw, then asks in the page itself |
 
 ### When `reference links` reports new drift
 
@@ -141,7 +143,9 @@ These are settings, not code, so they cannot be set from a branch:
 
 1. Settings, Code security: turn on Dependabot alerts (they are off) and, if you want, Dependabot security updates.
 2. Settings, Branches: once `validate`, `portal tests` and `tooling` have been green a few times, require them on `main`.
-   Do not require `reference links` (it depends on Microsoft Learn being up) or `browser tests` until it has been green a
-   few times and you remove its `continue-on-error` line.
+   Do not require `reference links` (it depends on Microsoft Learn being up) or `browser tests` yet.
+   `browser tests` has one rule: when it has been green three runs in a row on `main`, delete its `continue-on-error: true`
+   line in `.github/workflows/validate-content.yml` and the matching `continue-on-error` assertion in
+   `portal/test/ci-workflow.test.js` in the same change, then require it. Until then it reports without failing the run.
 3. Secret scanning shows one open alert (an Azure AD application secret in the history of `portal/.env.template`).
    Rotate that secret in Entra, then close the alert as revoked.
