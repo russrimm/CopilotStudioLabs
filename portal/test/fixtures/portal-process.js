@@ -68,7 +68,8 @@ export async function launchPortal(env = {}, { expectExit = false } = {}) {
     stdio: ["ignore", "pipe", "pipe"],
   });
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (output += chunk));
-  const exited = new Promise((done) => child.once("exit", (code) => done(code)));
+  // "close", not "exit": it comes after the output pipes are drained, so a server that refuses to start has said why by then.
+  const exited = new Promise((done) => child.once("close", (code) => done(code)));
   const stop = () => {
     child.kill();
     return Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
@@ -93,7 +94,14 @@ export async function launchPortal(env = {}, { expectExit = false } = {}) {
   }
   await new Promise((r) => setTimeout(r, 150));
   if (child.exitCode !== null) throw new Error(`server exited early (${child.exitCode}): ${output.slice(-800)}`);
-  return { base, port, output: () => output, stop };
+  // The server's log goes through a pipe that can be read after a request's answer arrives, so a test that looks for a line
+  // a request caused waits for it here instead of reading the output at once.
+  const waitForOutput = async (pattern, ms = 10000) => {
+    const deadline = Date.now() + ms;
+    while (!pattern.test(output) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 25));
+    return output;
+  };
+  return { base, port, output: () => output, waitForOutput, stop };
 }
 
 /**
