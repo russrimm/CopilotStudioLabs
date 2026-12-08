@@ -1173,7 +1173,7 @@ export function exportGeneratedLab(
         });
         const sampleFilePaths = [];
         for (const sample of sampleFiles) {
-          const brandedSampleContent = applyBrandingTokens(sample.content, branding);
+          const brandedSampleContent = Buffer.isBuffer(sample.content) ? sample.content : applyBrandingTokens(sample.content, branding);
           sampleFilePaths.push(
             zip.add(posix.join(labFolder, names.folder, "sample-files", sample.filename), brandedSampleContent, {
               ...moduleMeta,

@@ -13,11 +13,13 @@
         "A public product safety and compliance site",
         "A Dataverse table of assets, work orders, and downtime events"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "What is the lockout/tagout procedure for line 3?",
         "Show me open work orders for the packaging conveyor.",
         "Why did line 2 stop last night?"
       ],
+      "sampleQuestionSources": [0, 2, 2],
       "entities": ["asset tag", "work order number", "shift"],
       "terms": ["OEE", "downtime", "work order", "preventive maintenance", "line"],
       "kpi": "unplanned downtime minutes per line"
@@ -33,11 +35,13 @@
         "The public product catalog and support site",
         "A Dataverse table of orders, returns, and store inventory"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "What is our return policy for opened electronics?",
         "Where is order 10428?",
         "Is the spring promotion still running this weekend?"
       ],
+      "sampleQuestionSources": [0, 2, 0],
       "entities": ["order number", "store number", "product SKU"],
       "terms": ["SKU", "return authorization", "promotion", "planogram", "shrink"],
       "kpi": "average handle time per customer question"
@@ -53,11 +57,13 @@
         "The public regulatory guidance site for your market",
         "A Dataverse table of clients, cases, and service requests"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "What documents do we need to add a beneficiary?",
         "What is the status of case CS-4471?",
         "What are the fees on the premium account tier?"
       ],
+      "sampleQuestionSources": [0, 2, 0],
       "entities": ["case number", "account type", "client id"],
       "terms": ["KYC", "case", "disclosure", "servicing request", "audit trail"],
       "kpi": "first-contact resolution rate"
@@ -73,11 +79,13 @@
         "A public clinical guidance site",
         "A Dataverse table of appointments, referrals, and coverage rules"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "What do patients need to bring to a first appointment?",
         "What is the referral process for cardiology?",
         "When is the next available follow-up slot?"
       ],
+      "sampleQuestionSources": [0, 0, 2],
       "entities": ["appointment id", "department", "referral type"],
       "terms": ["referral", "intake", "care plan", "coverage", "protocol"],
       "kpi": "coordinator time spent searching for answers"
@@ -93,11 +101,13 @@
         "A public weather or grid-status service",
         "A Dataverse table of sites, outages, and field reports"
       ],
+      "knowledgeSourceKinds": ["documents", "web-service", "table"],
       "sampleQuestions": [
         "What is the safe approach distance for substation 12?",
         "What is the weather at the Willow Creek site right now?",
         "Show me the last three outages for feeder 8."
       ],
+      "sampleQuestionSources": [0, 1, 2],
       "entities": ["site id", "feeder", "outage number"],
       "terms": ["outage", "feeder", "substation", "field report", "switching order"],
       "kpi": "truck rolls avoided per week"
@@ -113,11 +123,13 @@
         "The public course catalog and financial aid site",
         "A Dataverse table of students, enrollments, and advising cases"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "What is the deadline to drop a course without a W?",
         "What are the prerequisites for the data science certificate?",
         "How do I appeal a financial aid decision?"
       ],
+      "sampleQuestionSources": [0, 0, 0],
       "entities": ["course code", "term", "student id"],
       "terms": ["term", "prerequisite", "registrar", "advising hold", "financial aid"],
       "kpi": "advisor questions deflected per term"
@@ -133,11 +145,13 @@
         "The public donation and program information site",
         "A Dataverse table of volunteers, shifts, and donations"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "How do I sign up for a weekend shift?",
         "Is my donation tax deductible?",
         "What training do new volunteers need?"
       ],
+      "sampleQuestionSources": [0, 0, 0],
       "entities": ["program name", "shift date", "donor id"],
       "terms": ["program", "shift", "grant", "donor", "impact report"],
       "kpi": "staff hours returned to program delivery"
@@ -216,11 +230,13 @@
         "An Excel or Power BI report of the metrics leaders track",
         "A Dataverse table of strategic initiatives, owners, and status"
       ],
+      "knowledgeSourceKinds": ["documents", "table", "table"],
       "sampleQuestions": [
         "What changed in our key metrics since last month?",
         "Summarize the open risks for Thursday's leadership meeting.",
         "Which initiatives are behind plan, and who owns them?"
       ],
+      "sampleQuestionSources": [1, 0, 2],
       "entities": ["initiative", "metric", "meeting date"],
       "terms": ["briefing", "initiative", "metric", "decision", "risk"],
       "kpi": "hours spent preparing a decision briefing"
@@ -237,11 +253,13 @@
         "A public product or solutions website",
         "A Dataverse table of accounts, contacts, and opportunities"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "Give me a briefing on the Contoso account before my 2 p.m. call.",
         "Which open opportunities have no activity in the last 14 days?",
         "Draft a follow-up that answers the pricing question from this thread."
       ],
+      "sampleQuestionSources": [2, 2, 0],
       "entities": ["account", "opportunity", "stage"],
       "terms": ["account", "opportunity", "pipeline", "quote", "follow-up"],
       "kpi": "days from first meeting to follow-up sent"
@@ -258,11 +276,13 @@
         "A public website with product and solution pages",
         "A Dataverse table of campaigns, audiences, and results"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "Draft three subject lines for the spring launch email in our brand voice.",
         "What is the approved wording for our sustainability claim?",
         "Which campaigns reached the small-business audience last quarter?"
       ],
+      "sampleQuestionSources": [0, 0, 2],
       "entities": ["campaign", "audience", "asset"],
       "terms": ["campaign", "brand voice", "audience", "asset", "claim"],
       "kpi": "days from brief to approved content"
@@ -279,11 +299,13 @@
         "A public help center or support website",
         "A Dataverse table of cases, customers, and resolutions"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "How do I reset my password if I no longer have my old phone?",
         "What is the status of case 10482?",
         "Hand this conversation to an agent and include what the customer already tried."
       ],
+      "sampleQuestionSources": [0, 2, null],
       "entities": ["case number", "customer", "priority"],
       "terms": ["case", "escalation", "resolution", "knowledge article", "priority"],
       "kpi": "first-contact resolution rate"
@@ -300,11 +322,13 @@
         "A public regulatory or standards website",
         "A Dataverse table of matters, requests, and reviewers"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "What is our approved limitation of liability clause for a services agreement?",
         "Which policy covers retention of customer records?",
         "Open a review request for this vendor agreement and assign it to commercial legal."
       ],
+      "sampleQuestionSources": [0, 0, null],
       "entities": ["matter number", "contract", "clause"],
       "terms": ["clause", "matter", "policy", "citation", "review"],
       "kpi": "days to complete a first-pass contract review"
@@ -321,11 +345,13 @@
         "A public tax or accounting guidance website",
         "A Dataverse table of invoices, budget lines, and approvals"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "What is the approval limit for a purchase over 10,000?",
         "What is the status of invoice INV-2041?",
         "Which budget lines are over forecast this month?"
       ],
+      "sampleQuestionSources": [0, 2, 2],
       "entities": ["invoice number", "cost center", "period"],
       "terms": ["close", "invoice", "variance", "approval", "forecast"],
       "kpi": "business days to close the books"
@@ -342,11 +368,13 @@
         "An internal people-and-culture site",
         "A Dataverse table of onboarding tasks and requests"
       ],
+      "knowledgeSourceKinds": ["documents", "documents", "table"],
       "sampleQuestions": [
         "How many days of parental leave am I eligible for?",
         "What do I need to complete in my first week?",
         "Who do I contact to change my benefits election?"
       ],
+      "sampleQuestionSources": [0, 1, 0],
       "entities": ["employee", "request type", "start date"],
       "terms": ["onboarding", "leave", "benefits", "policy", "request"],
       "kpi": "HR tickets avoided per month"
@@ -363,11 +391,13 @@
         "A public vendor documentation site",
         "A Dataverse table of tickets, assets, and agent owners"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "How do I connect to the VPN from a personal laptop?",
         "Open a ticket for a new monitor and attach my asset tag.",
         "Which agents were created in the last 30 days, and who owns them?"
       ],
+      "sampleQuestionSources": [0, null, 2],
       "entities": ["ticket number", "asset tag", "owner"],
       "terms": ["ticket", "runbook", "access request", "governance", "owner"],
       "kpi": "mean time to resolve a ticket"
@@ -384,11 +414,13 @@
         "A public newsroom or corporate website",
         "A Dataverse table of the communications calendar and audiences"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "Draft a Teams post announcing the new travel policy for all employees.",
         "What did leadership say about the reorganization in last week's update?",
         "Which announcements are scheduled for the frontline audience this month?"
       ],
+      "sampleQuestionSources": [0, 0, 2],
       "entities": ["announcement", "audience", "channel"],
       "terms": ["announcement", "talking points", "audience", "channel", "tone"],
       "kpi": "hours to produce a multi-channel announcement"
@@ -405,11 +437,13 @@
         "A public supplier or partner portal",
         "A Dataverse table of requests, owners, and status"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "What are the steps to onboard a new supplier?",
         "Where is request 3307, and what is blocking it?",
         "Start a purchase request for 20 replacement badges."
       ],
+      "sampleQuestionSources": [0, 2, null],
       "entities": ["request number", "owner", "due date"],
       "terms": ["request", "process step", "handoff", "status", "backlog"],
       "kpi": "cycle time per request"
@@ -426,11 +460,13 @@
         "A public standards or regulatory guidance website",
         "A Dataverse table of facilities, metrics, and reporting periods"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "What were total energy use figures for the Denver site in the last reporting year?",
         "Which methodology do we use for supplier emissions estimates?",
         "Which facilities have not submitted data for this period?"
       ],
+      "sampleQuestionSources": [2, 0, 2],
       "entities": ["facility", "metric", "reporting period"],
       "terms": ["reporting period", "methodology", "emissions", "facility", "evidence"],
       "kpi": "days to assemble the annual sustainability report"
@@ -447,11 +483,13 @@
         "A public accessibility guidelines website",
         "A Dataverse table of accommodation requests and their status"
       ],
+      "knowledgeSourceKinds": ["documents", "website", "table"],
       "sampleQuestions": [
         "What contrast ratio do we need for body text?",
         "How do I request a screen reader license?",
         "Rewrite this paragraph in plain language."
       ],
+      "sampleQuestionSources": [0, 0, null],
       "entities": ["request", "content item", "accommodation"],
       "terms": ["screen reader", "contrast", "plain language", "accommodation", "alternative text"],
       "kpi": "days to fulfill an accommodation request"

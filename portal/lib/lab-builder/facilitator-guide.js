@@ -57,6 +57,7 @@ import {
   walkthroughMarkdown,
 } from "./readiness-content.js";
 import { CANARY_DESCRIPTION_PREFIX, canaryForLab } from "./knowledge-canary.js";
+import { buildReadinessSections } from "./readiness-walkthroughs.js";
 import {
   ensureReadableColor,
   getBrandFont,
@@ -1064,7 +1065,7 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
     pacing,
     preLab,
     rehearsal: extras.rehearsal,
-    extraSections: { pacing: extras.pacing, readiness: extras.readiness },
+    extraSections: { pacing: extras.pacing, readiness: [...extras.readiness, ...buildReadinessSections({ manifest, markdown })] },
     readinessRunbook: {
       leadTimeHours: 24,
       twentyFourHourChecklist: [...twentyFourHourChecklist, ...extras.checklist],

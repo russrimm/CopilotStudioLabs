@@ -48,6 +48,7 @@ import { estimateLabTrainingMinutes, formatTrainingDuration } from "./training-p
 import { scopeProblem } from "./topic-scope.js";
 import { stepLeadSentence, stepToMarkdown } from "./sub-steps.js";
 import { waitHeadsUpLines } from "./wait-notes.js";
+import { scenarioDataBullets } from "./scenario-kinds.js";
 import {
   featureRequiresSharepointSite,
   labRequiresSharepointSite,
@@ -469,7 +470,7 @@ function prerequisitesSection(plan) {
     "",
     "**Scenario data you will need**",
     "",
-    bullets(profile.knowledgeSources),
+    bullets(scenarioDataBullets(plan)),
     "",
     "You do not need production data. Sample documents and a handful of test records are enough to make every module work end to end.",
     ...licensingBlock(plan, TEACH),

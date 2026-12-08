@@ -451,8 +451,9 @@ test("per-module ZIP export creates titled module folders, scenario sample-files
       assert.match(nestedPdf.subarray(0, 12).toString("latin1"), /^%PDF-1\.4/);
     }
 
-    // Check capability-specific sample files across modules (SharePoint .md, OpenAPI .json, Adaptive Card .json, Evaluation .csv)
-    assert.ok(allPaths.some((p) => p.endsWith("-policy-handbook.md")), "Includes SharePoint knowledge handbook sample");
+    // Check capability-specific sample files across modules (SharePoint knowledge Word file, OpenAPI .json, Adaptive Card .json, Evaluation .csv)
+    // The knowledge module's Word sample (named after the lab's own source) replaces the generic handbook.
+    assert.ok(allPaths.some((p) => /\/sample-files\/[^/]*\.docx$/.test(p)), "Includes SharePoint knowledge Word sample");
     assert.ok(allPaths.some((p) => p.endsWith("-openapi-spec.json")), "Includes Custom Connector OpenAPI JSON sample");
     // Deep module folders may lose a filler word from a sample file name to stay inside the Windows path budget.
     assert.ok(allPaths.some((p) => /\/adaptive-card(-template)?\.json$/.test(p)), "Includes Adaptive Card JSON sample");

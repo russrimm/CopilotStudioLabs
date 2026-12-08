@@ -16,6 +16,7 @@ import { featureRequiresSharepointSite, resolveSharepointSite } from "./sharepoi
 import { stripEmbeddedHtml } from "./html-fragments.js";
 import { fitFileName } from "../export-names.js";
 import { canaryForLab, isCanaryModule } from "./knowledge-canary.js";
+import { scenarioSampleFilesFor } from "./scenario-samples.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROFILES = JSON.parse(readFileSync(join(__dirname, "scenario-profiles.json"), "utf8"));
@@ -354,7 +355,11 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
     category === "governance" ||
     /dlp|governance|alm-solutions|agent-inventory|agent-registry|dspm|rbac|vnet|sam-/i.test(id);
 
-  if (isKnowledge) {
+  // The sample files for the sources this module uses (scenario-kinds.js): the lab text and the prerequisites name them, and
+  // they replace the generic handbook and records that a knowledge module would otherwise get.
+  const scenarioFiles = scenarioSampleFilesFor(manifest.scenarioData, id);
+
+  if (isKnowledge && !scenarioFiles.length) {
     addFile(
       `${domainSlug}-policy-handbook.md`,
       "Sample policy and standard operating procedure document to upload as a knowledge file or to a SharePoint test library.",
@@ -408,12 +413,13 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
         ],
       ),
     );
+  }
 
-    // The knowledge canary (docs/class-readiness.md): one phrase that exists only in this file, to prove retrieval before class.
-    if (isCanaryModule(id)) {
-      const canary = canaryForLab(manifest);
-      addFile(`${domainSlug}-${canary.filenameSuffix}`, canary.description, canary.content);
-    }
+  // The knowledge canary (docs/class-readiness.md): one phrase that exists only in this file, to prove retrieval before class.
+  // A module that hands out the lab's own scenario files still gets it.
+  if (isKnowledge && isCanaryModule(id)) {
+    const canary = canaryForLab(manifest);
+    addFile(`${domainSlug}-${canary.filenameSuffix}`, canary.description, canary.content);
   }
 
   if (isDataOrPromptOrCode) {
@@ -760,6 +766,8 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
   const spSite = resolveSharepointSite(
     manifest?.sharepointSite || manifest?.request || manifest?.options || {},
   );
+  for (const file of scenarioFiles) files.push({ ...file, filename: sampleFileName(file.filename) });
+
   const showSpSite =
     spSite.configured && (isKnowledge || featureRequiresSharepointSite(catalogFeature) || featureRequiresSharepointSite(moduleInfo));
 

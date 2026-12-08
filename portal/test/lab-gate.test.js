@@ -197,3 +197,41 @@ test("a connector's internal name in the text is a gap, an unresolved one is pol
   const literal = withSteps("1. Select **Add**.\n2. Open the address `.../connections/shared_teams/{id}/details`.", '\n```json\n{ "connectorId": "shared_webcontents" }\n```\n');
   assert.deepEqual(scanLabMarkdown(literal, { moduleIds: ["connector-tools"] }).findings.filter((f) => f.code.startsWith("connector-")), [], "fenced code and literal addresses may keep the internal name");
 });
+
+test("a module whose scenario line names a source it cannot use is a gap, and a source it can use is not", () => {
+  const withScenario = (line) => lab([module("Step 1", "SharePoint knowledge", { steps: "1. Select **Add knowledge**.", extra: `\n**In your scenario.** ${line}\n\n![The Knowledge page](assets/knowledge.png)\n` })]);
+  const wrong = scanLabMarkdown(withScenario("Connect a public weather or grid-status service to **Field Operations Assistant** so answers are grounded."), { moduleIds: ["knowledge-sharepoint"] });
+  const gap = wrong.findings.find((f) => f.code === "scenario-source-mismatch");
+  assert.equal(gap?.severity, "gap");
+  assert.equal(gap.module, "Step 1");
+  assert.match(gap.message, /"A public weather or grid-status service" \(a live service\).*connects documents/);
+  assert.equal(wrong.grade, "not-ready", "the only module of this lab has a gap");
+
+  const fits = scanLabMarkdown(withScenario("Connect a SharePoint library of safety procedures and site records to **Field Operations Assistant**."), { moduleIds: ["knowledge-sharepoint"] });
+  assert.ok(!fits.findings.some((f) => f.code === "scenario-source-mismatch"));
+
+  const table = scanLabMarkdown(withScenario("Connect a Dataverse table of sites, outages, and field reports to **Field Operations Assistant**."), { moduleIds: ["knowledge-files-web"] });
+  assert.ok(table.findings.some((f) => f.code === "scenario-source-mismatch"), "a file-upload step cannot connect a Dataverse table");
+
+  const notDataStep = scanLabMarkdown(withScenario("Grounded in a public weather or grid-status service."), { moduleIds: ["publish-agent"] });
+  assert.ok(!notDataStep.findings.some((f) => f.code === "scenario-source-mismatch"), "a module that adds no data is not asked to use a source");
+});
+
+test("a final test question that no module's data can answer is a gap", () => {
+  const body = lab([GOOD]).replace("## Validation", '## The Scenario\n\n- "What is the weather at the Willow Creek site right now?"\n- "What is the safe approach distance for substation 12?"\n\n## Validation');
+  const blocked = scanLabMarkdown(body, { moduleIds: ["knowledge-sharepoint"] });
+  const gap = blocked.findings.find((f) => f.code === "question-unanswerable");
+  assert.equal(gap?.severity, "gap");
+  assert.equal(gap.count, 1);
+  assert.match(gap.message, /"What is the weather at the Willow Creek site right now\?" \(it needs a live service\)/);
+
+  assert.ok(!scanLabMarkdown(body, { moduleIds: ["knowledge-sharepoint", "connector-tools"] }).findings.some((f) => f.code === "question-unanswerable"), "a tool module answers the live-service question");
+  assert.ok(!scanLabMarkdown(body, { moduleIds: ["create-agent"] }).findings.some((f) => f.code === "question-unanswerable"), "a lab with no data module only has test prompts");
+  assert.ok(!scanLabMarkdown(body).findings.some((f) => f.code === "question-unanswerable"), "a hand-written lab is not graded here");
+
+  const recorded = scanLabMarkdown(lab([GOOD]), {
+    moduleIds: ["create-agent"],
+    manifest: { modules: [{ id: "create-agent" }], scenarioData: { version: 1, questions: [{ text: "Show me the last three outages for feeder 8.", kind: "table", answerable: false, modules: [] }] } },
+  });
+  assert.ok(recorded.findings.some((f) => f.code === "question-unanswerable" && /feeder 8/.test(f.message)), "the data the generator recorded is used when the lab has it");
+});
