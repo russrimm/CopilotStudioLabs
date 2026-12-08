@@ -83,6 +83,7 @@ function ledgerAppend(row) {
 }
 
 const { generateLab } = await lib("lab-builder/generator.js");
+const { learnLookupsEnabled } = await lib("lab-builder/learn-switch.js");
 const { createAi, localRequest } = await lib("ai/index.js");
 const { readAiConfig } = await lib("ai/config.js");
 const { createCopilotBackend } = await lib("ai/copilot-client.js");
@@ -239,7 +240,7 @@ try {
   result = await generateLab(request, {
     outputRoot: outRoot,
     write: true,
-    useLearnMcp: args["no-learn"] !== true,
+    useLearnMcp: learnLookupsEnabled(),
     useLlm: false,
     decisions: undefined,
     decisionSource: "cli-flag",

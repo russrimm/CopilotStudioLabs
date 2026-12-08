@@ -75,7 +75,6 @@ function lbDraftContent() {
       agentName: text("lb-agent-name"),
       sharepointSiteName: lbNormalizeSharepointSiteName(sp.rawName) || null,
       sharepointSiteUrl: (checkedUrl.valid ? checkedUrl.url : String(sp.rawUrl || "").trim()) || null,
-      useLearnMcp: document.getElementById("lb-use-learn")?.checked !== false,
       useLlm: document.getElementById("lb-use-llm")?.checked !== false,
       includeKnowledgeCheck: lbIncludeKnowledgeCheck(),
       deckTheme: lbDeckTheme(),

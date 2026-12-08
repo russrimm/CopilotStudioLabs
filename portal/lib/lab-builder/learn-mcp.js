@@ -14,7 +14,9 @@
  * Many people share one portal, so this client is also a good neighbor to
  * Microsoft Learn: at most LAB_BUILDER_LEARN_MAX_CONCURRENT requests are in
  * flight at once (default 6), identical lookups made at the same moment share
- * one request, a retry honors Retry-After, and the cache holds at most
+ * one request, a retry honors Retry-After (and a throttling answer makes every request in the process wait),
+ * LAB_BUILDER_LEARN_ATTEMPTS sets the tries per request (default 3), LAB_BUILDER_LEARN_MIN_GAP_MS keeps a minimum gap between
+ * request starts (default 0; the bulk rebuild tool sets it), and the cache holds at most
  * LAB_BUILDER_LEARN_CACHE_MAX entries (default 500).
  */
 
@@ -30,6 +32,20 @@ const DEFAULT_CACHE_MAX_ENTRIES = 500;
 const DEFAULT_MAX_CONCURRENT = 6;
 const RETRY_BASE_MS = 250;
 const MAX_RETRY_DELAY_MS = 10000;
+// Tries per request (the first and two retries). Overridable with LAB_BUILDER_LEARN_ATTEMPTS.
+const DEFAULT_ATTEMPTS = 3;
+// Pacing state shared by every request in this process (see paceRequest).
+let cooldownUntil = 0;
+let nextStartAt = 0;
+let throttleCount = 0;
+
+/**
+ * How many times Microsoft Learn has answered "slow down" (429 or 503) to this process, including answers a retry then got past.
+ * The bulk rebuild tool compares it before and after a lab: a lab built while Learn was throttling is built again later.
+ */
+export function learnThrottleCount() {
+  return throttleCount;
+}
 const cache = new Map();
 // One entry per cache key that has a network call under way, so identical misses at the same time share that one call.
 const flights = new Map();
@@ -217,15 +233,20 @@ export function retryDelayMs(attempt, retryAfterMs = Number.NaN, random = Math.r
 
 async function rpc(endpoint, sessionId, body, timeoutMs, signal) {
   let lastError;
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
+  const attempts = positiveIntEnv("LAB_BUILDER_LEARN_ATTEMPTS", DEFAULT_ATTEMPTS);
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
     if (signal?.aborted) throw abortError(signal.reason);
     try {
       return await rpcOnce(endpoint, sessionId, body, timeoutMs, signal);
     } catch (err) {
       lastError = err;
-      if (signal?.aborted || (!err.retryable && err.name !== "AbortError") || attempt === 2) throw err;
+      if (err.throttled && !signal?.aborted) throttleCount += 1;
+      if (signal?.aborted || (!err.retryable && err.name !== "AbortError") || attempt === attempts) throw err;
+      const delay = retryDelayMs(attempt, err.retryAfterMs);
+      // Learn said "slow down": every request in this process waits, not only the one that was told.
+      if (err.throttled) cooldownUntil = Math.max(cooldownUntil, Date.now() + delay);
       // The wait happens with no request slot held, so a server that says "later" does not stall other callers.
-      await wait(retryDelayMs(attempt, err.retryAfterMs), signal);
+      await wait(delay, signal);
     }
   }
   throw lastError;
@@ -234,10 +255,23 @@ async function rpc(endpoint, sessionId, body, timeoutMs, signal) {
 async function rpcOnce(endpoint, sessionId, body, timeoutMs, signal) {
   const release = await acquireRequestSlot(signal);
   try {
+    await paceRequest(signal);
     return await sendRpc(endpoint, sessionId, body, timeoutMs, signal);
   } finally {
     release();
   }
+}
+
+/**
+ * Be polite to Microsoft Learn: wait out a throttling cooldown (shared by every request in this process), and, when
+ * LAB_BUILDER_LEARN_MIN_GAP_MS is set (the bulk rebuild tool sets it), keep that much time between the starts of two requests.
+ */
+async function paceRequest(signal) {
+  const gap = positiveIntEnv("LAB_BUILDER_LEARN_MIN_GAP_MS", 0);
+  const now = Date.now();
+  const startAt = Math.max(now, cooldownUntil, gap ? nextStartAt : 0);
+  if (gap) nextStartAt = startAt + gap;
+  if (startAt > now) await wait(startAt - now, signal);
 }
 
 async function sendRpc(endpoint, sessionId, body, timeoutMs, signal) {
@@ -264,7 +298,11 @@ async function sendRpc(endpoint, sessionId, body, timeoutMs, signal) {
     if (!res.ok) {
       const error = new Error(`Learn MCP responded ${res.status}: ${text.slice(0, 200)}`);
       error.retryable = res.status === 429 || res.status >= 500;
-      if (res.status === 429 || res.status === 503) error.retryAfterMs = parseRetryAfterMs(res.headers.get("retry-after"));
+      if (res.status === 429 || res.status === 503) {
+        error.retryAfterMs = parseRetryAfterMs(res.headers.get("retry-after"));
+        error.throttled = true;
+      }
+      error.status = res.status;
       throw error;
     }
     return {

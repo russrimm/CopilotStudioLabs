@@ -214,12 +214,12 @@ export function labTitle(label, combo) {
 }
 
 /**
- * The body of `POST /api/lab-builder/generate`, the one the wizard sends (plus the choices a person would not change here: no Microsoft Learn
- * grounding and no AI rewording by default, so a build is quick and the same every time).
+ * The body of `POST /api/lab-builder/generate`, the one the wizard sends (plus the choices a person would not change here: no AI rewording
+ * by default, so a build is the same every time). Microsoft Learn lookups are always on in the portal, so the body does not mention them.
  * @param {object} combo
- * @param {{ids: string[], label: string, tenant?: object, grounding?: boolean}} options
+ * @param {{ids: string[], label: string, tenant?: object}} options
  */
-export function generateRequest(combo, { ids, label, tenant = {}, grounding = false }) {
+export function generateRequest(combo, { ids, label, tenant = {} }) {
   const body = {
     industry: combo.industry,
     roles: combo.roles,
@@ -229,7 +229,6 @@ export function generateRequest(combo, { ids, label, tenant = {}, grounding = fa
     excluded: [],
     includeCore: false,
     title: labTitle(label, combo),
-    useLearnMcp: grounding === true,
     useLlm: false,
     includeKnowledgeCheck: false,
     captureScreenshots: combo.captureOnBuild === true,

@@ -62,6 +62,7 @@ import { getConcepts } from "./lib/lab-builder/concepts.js";
 import { defaultDifferencesFor } from "./lib/lab-builder/differences.js";
 import { getProductGroups, getProducts, productOf } from "./lib/lab-builder/products.js";
 import { generateLab } from "./lib/lab-builder/generator.js";
+import { learnLookupsEnabled, learnSwitchNotice } from "./lib/lab-builder/learn-switch.js";
 import {
   ensurePortalStorageDirs,
   getScreenshotLibraryDiagnostics,
@@ -941,7 +942,9 @@ app.post("/api/lab-builder/generate", async (req, res) => {
     const aiVisitor = visitorKey(req);
     const result = await generateLab({ ...generateRequest, captureScreenshots: false }, {
       outputRoot: GENERATED_LABS_DIR,
-      useLearnMcp: body.useLearnMcp !== false,
+      // Learn lookups are always on: a request that says otherwise (an old page, an old saved draft, a hand-made call) is ignored.
+      // Only the operator's LAB_BUILDER_LEARN=off (see learn-switch.js) turns them off, for every build, never per request.
+      useLearnMcp: learnLookupsEnabled(),
       useLlm: body.useLlm !== false,
       captureScreenshots: false,
       captureMode: typeof body.captureMode === "string" ? body.captureMode : typeof body.screenshotMode === "string" ? body.screenshotMode : "auto",
@@ -2739,6 +2742,8 @@ const server = app.listen(PORT, HOST, () => {
     );
   }
   if (openMode.state === "open") console.warn(openMode.message);
+  const learnNotice = learnSwitchNotice();
+  if (learnNotice) console.warn(`[lab-builder] ${learnNotice}`);
   if (getTopicService().startAutoRefresh()) console.log("   Learn topic list: scheduled refresh is on");
   console.log("");
   // Read the labs into the list cache a lab at a time, so the first visit does not stall the portal.

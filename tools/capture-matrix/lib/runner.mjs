@@ -162,7 +162,7 @@ function emptyCombination(combo) {
  * @param {boolean} [opts.resume] skip combinations a previous run in this folder finished
  * @param {number|null} [opts.maxMinutes] stop cleanly after this long
  * @param {boolean} [opts.retakeFailed] queue each combination's failed slots once more and record whether they recover
- * @param {boolean} [opts.grounding] ground the labs in Microsoft Learn (off by default: quicker, and the same every time)
+ * @param {boolean} [opts.grounding] kept for old command lines: the portal always builds labs from Microsoft Learn
  * @param {AbortSignal} [opts.signal] aborts the run (Ctrl+C)
  * @param {(line: string) => void} [opts.log]
  * @param {{now: () => number, sleep: (ms: number, signal?: AbortSignal) => Promise<void>}} [opts.clock]
