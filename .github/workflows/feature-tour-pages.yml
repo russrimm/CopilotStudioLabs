@@ -41,6 +41,13 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: portal/package-lock.json
+
+      # The companion download test packs the portal's capture module, which needs the portal's packages.
+      - name: Install portal dependencies
+        working-directory: portal
+        run: npm ci
 
       # Refuses to publish when the committed shot list is stale or a feature
       # lacks a site entry, so the published site always matches the catalog.
