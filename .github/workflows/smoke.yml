@@ -1,0 +1,179 @@
+name: Smoke test
+
+# Starts the portal the way it runs in Azure and checks it with scripts/smoke-portal.mjs (see docs/smoke-test.md). Needs no secrets.
+#   local      the portal started with Node on the runner, open and then behind a stand-in for Container Apps sign-in
+#   container  the real portal/Dockerfile built and run, with sign-in required (reports; does not fail the run until proven)
+#   deployed   a portal that is already running, checked anonymously; started by hand with an address
+on:
+  pull_request:
+    paths:
+      - "portal/**"
+      - "scripts/smoke-portal.mjs"
+      - ".github/workflows/smoke.yml"
+  push:
+    branches: [main]
+    paths:
+      - "portal/**"
+      - "scripts/smoke-portal.mjs"
+      - ".github/workflows/smoke.yml"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Address of a running portal to check, for example https://<your-app>.azurecontainerapps.io (leave empty to run only the local and container jobs)"
+        required: false
+        default: ""
+      sign_in:
+        description: "require (a deployed portal must refuse an anonymous caller), open (it is meant to be open), or auto"
+        required: false
+        default: "require"
+      wait_seconds:
+        description: "How long to keep trying while a new revision starts"
+        required: false
+        default: "120"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local:
+    name: local
+    if: github.event_name != 'workflow_dispatch' || inputs.url == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: portal/package-lock.json
+
+      - name: Install portal packages
+        working-directory: portal
+        run: npm ci --omit=dev
+
+      # Open on this computer's loopback address, which is how you run it yourself.
+      - name: Start the portal (open, loopback)
+        working-directory: portal
+        shell: bash
+        env:
+          NODE_ENV: production
+          PORT: "3345"
+          HOST: "127.0.0.1"
+          PORTAL_AUTH_DISABLED: "true"
+          PORTAL_STORAGE_ROOT: ${{ runner.temp }}/portal-open
+          LAB_BUILDER_LINK_CHECK: "off"
+          CAPTURE_STARTUP_SCAN: "off"
+        run: |
+          nohup node server.js > "$RUNNER_TEMP/portal-open.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/portal-open.pid"
+
+      - name: Smoke test (open)
+        shell: bash
+        run: node scripts/smoke-portal.mjs http://127.0.0.1:3345 --wait 60
+
+      - name: Stop the open portal
+        if: always()
+        shell: bash
+        run: kill "$(cat "$RUNNER_TEMP/portal-open.pid")" 2>/dev/null || true
+
+      # The same server with the platform sign-in switched on, as Container Apps runs it: a stranger must be refused.
+      - name: Start the portal (sign-in required)
+        working-directory: portal
+        shell: bash
+        env:
+          NODE_ENV: production
+          PORT: "3346"
+          HOST: "127.0.0.1"
+          PORTAL_AUTH_MODE: container-apps
+          AZURE_TENANT_ID: "00000000-0000-4000-8000-000000000000"
+          PORTAL_STORAGE_ROOT: ${{ runner.temp }}/portal-signin
+          LAB_BUILDER_LINK_CHECK: "off"
+          CAPTURE_STARTUP_SCAN: "off"
+        run: |
+          nohup node server.js > "$RUNNER_TEMP/portal-signin.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/portal-signin.pid"
+
+      - name: Smoke test (sign-in required)
+        shell: bash
+        run: node scripts/smoke-portal.mjs http://127.0.0.1:3346 --sign-in require --wait 60
+
+      - name: Stop the portal
+        if: always()
+        shell: bash
+        run: kill "$(cat "$RUNNER_TEMP/portal-signin.pid")" 2>/dev/null || true
+
+      - name: Keep the portal logs
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: smoke-local-logs
+          path: |
+            ${{ runner.temp }}/portal-open.log
+            ${{ runner.temp }}/portal-signin.log
+          retention-days: 7
+
+  # The image that is deployed, built from the same Dockerfile. It has not run on GitHub before, so it reports without failing the run
+  # (continue-on-error); remove that line when it has been green a few times.
+  container:
+    name: container
+    if: github.event_name != 'workflow_dispatch' || inputs.url == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+
+      - name: Build the portal image
+        run: docker build -f portal/Dockerfile -t portal-smoke .
+
+      - name: Run the portal image (sign-in required)
+        shell: bash
+        run: |
+          docker run -d --name portal-smoke -p 3005:3005 \
+            -e PORTAL_AUTH_MODE=container-apps \
+            -e AZURE_TENANT_ID=00000000-0000-4000-8000-000000000000 \
+            -e LAB_BUILDER_LINK_CHECK=off \
+            -e CAPTURE_STARTUP_SCAN=off \
+            portal-smoke
+
+      - name: Smoke test the image
+        run: node scripts/smoke-portal.mjs http://127.0.0.1:3005 --sign-in require --wait 90
+
+      - name: Show the container log
+        if: failure()
+        run: docker logs portal-smoke
+
+  deployed:
+    name: deployed
+    if: github.event_name == 'workflow_dispatch' && inputs.url != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+
+      - name: Smoke test the deployed portal
+        env:
+          SMOKE_URL: ${{ inputs.url }}
+          SMOKE_SIGN_IN: ${{ inputs.sign_in }}
+          SMOKE_WAIT: ${{ inputs.wait_seconds }}
+        run: node scripts/smoke-portal.mjs "$SMOKE_URL" --sign-in "$SMOKE_SIGN_IN" --wait "$SMOKE_WAIT"

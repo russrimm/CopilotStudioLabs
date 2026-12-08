@@ -43,6 +43,14 @@ pull request, and weekly. Results appear under Security, Code scanning. It skips
 token is read-only and cannot upload results). If you ever switch on GitHub's "default setup" for code scanning, turn this
 workflow off first, or the same code is analyzed twice.
 
+## Smoke test
+
+`.github/workflows/smoke.yml` starts the portal on a runner the way Azure runs it and checks it with
+`scripts/smoke-portal.mjs`: once open on a loopback address, once with the Container Apps sign-in mode (a stranger must be
+refused), and once as the real `portal/Dockerfile` image (that job reports without failing the run until it has been green a
+few times). From the Actions tab you can also start it with an address to check a portal that is already deployed. See
+[`smoke-test.md`](smoke-test.md).
+
 ## Dependency updates
 
 `.github/dependabot.yml` now groups minor and patch updates, one pull request per folder and week, and leaves major
