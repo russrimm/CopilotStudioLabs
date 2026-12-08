@@ -394,7 +394,14 @@ function wantsCaptureScreenshots(opts, request) {
  * across processes, so two builds of the same title always get different folders. The new folder gets a `.building`
  * marker at once, so no reader (list, open, export) treats it as a lab until the build finishes.
  */
-function reserveUniqueDir(root, slug) {
+function reserveUniqueDir(root, slug, exactName = null) {
+  // A rebuild that must keep the old lab's id asks for that exact folder name; a folder that is already there is an error, never a new suffix.
+  if (exactName) {
+    const dir = path.join(root, exactName);
+    fs.mkdirSync(dir);
+    markBuilding(dir);
+    return dir;
+  }
   for (let n = 1; ; n += 1) {
     const dir = path.join(root, n === 1 ? slug : `${slug}-${n}`);
     try {
@@ -511,6 +518,8 @@ async function enrich(llm, plan, groundingByFeature, stepsByFeature, { onProgres
  * @param {object} [opts]
  * @param {string} [opts.outputRoot] where to write (default `generated-labs/`)
  * @param {boolean} [opts.write=true] set false for a dry-run preview
+ * @param {string} [opts.labDirName] write the lab to exactly this folder name (the bulk rebuild keeps a lab's id this way);
+ *   the folder must not exist yet. Without it the folder is named after the slug, with a number added when that name is taken.
  * @param {boolean} [opts.useLearnMcp=true]
  * @param {boolean} [opts.useLlm=true]
  * @param {true|string|string[]} [opts.synthesizeSteps] feature ids (or "all")
@@ -536,6 +545,9 @@ export async function generateLab(request, opts = {}) {
     decisionSource = "api",
   } = opts;
   const maxConcurrency = concurrency(opts.maxConcurrency || process.env.LAB_BUILDER_CONCURRENCY, 4);
+  if (opts.labDirName !== undefined && !/^[a-z0-9-]{1,100}$/i.test(String(opts.labDirName))) {
+    throw new Error("labDirName must be 1 to 100 letters, digits, or hyphens.");
+  }
   const decisions = normalizeDecisions(opts.decisions);
   const decisionLog = [];
   // Optional AI writing (portal/lib/ai): a writer the caller already authorized for this person and this model. Without one,
@@ -1578,7 +1590,7 @@ export async function generateLab(request, opts = {}) {
 
   // ── 5. Write ──────────────────────────────────────────────────────────────
   fs.mkdirSync(outputRoot, { recursive: true });
-  const outputDir = reserveUniqueDir(outputRoot, plan.slug);
+  const outputDir = reserveUniqueDir(outputRoot, plan.slug, opts.labDirName ?? null);
   try {
     const savedLabId = path.basename(outputDir);
     copyScreenshots(screenshots.copies, path.join(outputDir, "assets"));
