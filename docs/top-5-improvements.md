@@ -20,7 +20,7 @@ other sessions were also running tests, so absolute times are pessimistic; the r
 | E4 | Build and export | CPU profile of one 3-module build plus one ZIP export | 48 percent of all time was one native call, `open`, reached through `sha256OfFile` in `portal/lib/lab-builder/captured.js`. |
 | E5 | Build and export | Read counter around the same run | 474 image reads for 17 distinct pictures: every picture was read, validated and hashed 38 times in one export; 14.4 s of the 17.0 s spent reading files. |
 | E6 | Build and export | Timings through the portal | 3-module lab: build 6.5 s, ZIP export 24 s the first time and 2.8 s once the operating system had cached the files. 40-module lab: build 11.6 s, ZIP 16.0 s (11.4 MB). |
-| E7 | Page load | Headless Chromium, cold cache | 1.9 MB over the wire in 33 requests; 9.1 s to load on a 1.6 Mbps, 150 ms connection and 1.3 s on 20 Mbps. Nothing is compressed (no `Content-Encoding` on any response). |
+| E7 | Page load | Headless Chromium, cold cache | 1.67 MB over the wire in about 30 requests; 10.3 s to load on a 1.6 Mbps, 150 ms connection and 1.1 s on 20 Mbps. Nothing is compressed (no `Content-Encoding` on any response). |
 | E8 | Page load | Response sizes | `index.html` 401 KB, `lab-builder-wizard.js` 255 KB, `app.js` 210 KB, `/api/lab-builder/features` 236 KB, a 40-module build response 1.0 MB, a 200-module build response 5.2 MB, `mermaid.min.js` 3.3 MB (loaded only when a diagram is shown). |
 | E9 | Responsiveness | Timing `GET /api/labs` (called on every page load by `app.js`) | 1.3 s warm and 7.1 s cold, all on the one Node thread: `discoverLabs()` walks and stats every file under `labs/` synchronously. While it runs nothing else is answered, including `/healthz`. A repeat page load right after another one showed a first paint at 3.7 s instead of 0.7 s. |
 | E10 | Operations | Read `server.js`, `infra/`, `docs/` | Graceful shutdown, a build queue, an export worker pool, error masking, soft delete and health probes already exist. There is no scripted way to check a deployed revision: the checks (health, title, sign-in enforced, headers) are done by hand after each `azd deploy`. |
@@ -67,7 +67,7 @@ checkable.
 |-------|-------------|-------|--------------|
 | 1 | CI that actually runs | `.github/workflows/`, `.github/dependabot.yml`, `docs/ci.md` | A red gate on 40 of 40 runs means no change has been checked on a clean machine for weeks, and 19 pull requests cannot be judged. One ordering fix un-breaks it; splitting it makes it faster to read. |
 | 2 | One read per screenshot | `portal/lib/lab-builder/captured.js` | Removes about 85 percent of the time a ZIP export spends reading files, on every export and build. |
-| 3 | Compression and static caching | `portal/lib/http-compression.js`, `portal/server.js` | A first visit drops from about 1.9 MB to a fifth of that; every build response and the feature catalog shrink about 8 times. |
+| 3 | Compression and static caching | `portal/lib/http-compression.js`, `portal/server.js` | A first visit drops from 1.67 MB to 0.38 MB; every build response and the feature catalog shrink 7 to 11 times. |
 | 4 | A lab list that never blocks | `portal/lib/labs.js` | One page load no longer freezes every other request for 1 to 7 seconds. |
 | 5 | A smoke test for a running portal | `scripts/smoke-portal.mjs`, a workflow, `docs/smoke-test.md` | Turns the manual post-deploy checks (including "sign-in is really enforced") into one command. |
 
@@ -106,7 +106,33 @@ read again even at the same size, a very new or future-dated picture is never ke
 
 ### 3. Compression and static caching
 
-_Pending._
+Change: `portal/lib/http-compression.js` (no new package; it uses `node:zlib`) and three lines in `portal/server.js`.
+Text, JSON and script answers sent in one piece are compressed off the main thread (Brotli if the browser accepts it, gzip
+otherwise). The page, its scripts and styles are compressed once and kept in memory against the file's size and time, so a
+repeat visit costs one `stat` and a 304. Pictures, PDF, Word, PowerPoint and ZIP files, streams, range requests, HEAD
+answers and anything already encoded are left exactly as they were. The vendored diagram library and the theme sample
+pictures may now be kept by the browser for an hour; pages and scripts are still checked on every visit, as before.
+`PORTAL_COMPRESSION=off` turns it all off.
+
+Measured against a throwaway portal built from `main` and from this branch (bytes actually sent):
+
+| What | Before | After |
+|------|--------|-------|
+| `index.html` | 401 KB | 60 KB |
+| `app.js` | 210 KB | 45 KB |
+| `lab-builder-wizard.js` | 255 KB | 59 KB |
+| `screenshot-center.js` + `generated-labs.js` | 267 KB | 60 KB |
+| `GET /api/lab-builder/features` | 236 KB | 34 KB |
+| `vendor/mermaid.min.js` (loaded only when a diagram shows) | 3.3 MB | 778 KB |
+| First visit, everything the page loads (33 requests) | 1.67 MB | 0.38 MB |
+| First visit on a 1.6 Mbps, 150 ms connection | 10.3 s | 2.8 s |
+| First visit on a 20 Mbps, 40 ms connection | 1.09 s | 0.70 s |
+
+A 40-module build answers with 1.07 MB of JSON, which now travels as 103 KB (10.7 times smaller; a 200-module lab answers with 5.2 MB).
+The first request after the portal starts pays a one-time compression (about 0.3 to 0.6 s for the page, 1.5 s for the diagram
+library) and every later request is served from memory. Tests: `portal/test/http-compression.test.js` (negotiation, what is and
+is not compressed, 304 and HEAD and range behavior, escapes and hidden files fall through, a changed file is re-compressed, and the
+real server's headers).
 
 ### 4. A lab list that never blocks
 

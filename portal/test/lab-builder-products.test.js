@@ -774,10 +774,13 @@ test("sticky top navigation and right-anchored step footers stay synchronized ac
   const html = read("../public/index.html");
   const serverJs = read("../server.js");
 
-  // Static public assets set Cache-Control: no-cache so browsers validate fresh wizard JS/CSS on reload.
+  // Static public assets are checked with the server on every visit (Cache-Control: no-cache) so browsers validate fresh wizard JS/CSS on
+  // reload; only the vendored diagram library and the theme sample pictures may be kept for an hour (portal/test/http-compression.test.js
+  // checks the headers the running server sends).
+  assert.match(serverJs, /const publicCacheControl = \(urlPath\) => \(\/\^\\\/\(\?:vendor\|theme-previews\)\\\/\/\.test\(urlPath\) \? "public, max-age=3600" : "no-cache"\);/);
   assert.match(
     serverJs,
-    /express\.static\(resolve\(import\.meta\.dirname,\s*"public"\),\s*\{\s*setHeaders\(res\)\s*\{\s*res\.setHeader\("Cache-Control",\s*"no-cache"\);/,
+    /express\.static\(PUBLIC_DIR,\s*\{\s*setHeaders\(res, filePath\)\s*\{[\s\S]*?res\.setHeader\("Cache-Control", publicCacheControl\(relative\)\);/,
   );
 
   // Sticky bar exposes persistent Back + Next controls alongside Start over, and every pane ends in a footer with a prominent Next (or Build).
