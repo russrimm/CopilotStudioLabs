@@ -4181,7 +4181,7 @@ node tools/lab-builder/rebuild-labs.mjs --root <folder> --restore --backup-dir <
 node tools/lab-builder/rebuild-labs.mjs --root <folder> --backup-only --backup-dir <new backup folder>
 ```
 
-Other options: `--lab <ids|all|flagged>`, `--data-dir` (the portal's data folder, so brand profiles, added products and topics are
+Other options: `--lab <ids|all|flagged|learn-off>`, `--data-dir` (the portal's data folder, so brand profiles, added products and topics are
 the ones the portal sees; default: `portal/data` next to the labs folder), `--force`, `--max-minutes`, `--lab-timeout-min`,
 `--pause-ms`, `--report-dir`, `--skip-file-checks`, and `--json`. Builds run one at a time. Ctrl+C once finishes the lab in
 progress and writes the report; twice stops the build. Running the same command again continues: labs already accepted or
@@ -4189,6 +4189,25 @@ rebuilt (the new manifest holds a `rebuild` record with the time and the old id,
 `--force`. The report (`rebuild-report.md` and `.json`) lists, per lab, the rules before and after, the grade before and
 after, the pictures before and after, the outcome and the reason, and the totals; it is written next to the work folder, never
 into the repository. After a run, check the whole folder with `npm run lab-gate -- <generated-labs folder>`.
+
+*Labs built with Microsoft Learn off (`--lab learn-off`).* Labs built before Learn lookups became mandatory record
+`options.useLearnMcp: false`, so their steps are curated catalog steps, not steps read from a live Learn page. `--lab learn-off`
+selects every such lab (also one an earlier rebuild wrote with lookups off, which `--force` would otherwise be needed for; a lab written
+with AI is still skipped and listed) and rebuilds it with the lookups on. Every build here uses them, so `--learn` only accepts `on`; an
+offline trial needs `LAB_BUILDER_LEARN=off`, and a run that changes the labs folder (`--in-place`) refuses that variable. A rebuilt lab is
+accepted only if, on top of the rules above, its manifest says it was built with Learn on and connected, at least as many of its modules
+had their steps read from a live Learn page as in the old lab, and its deck theme, agent name, harness and level are unchanged. The report
+adds, per lab, `Learn (modules read)` (for example *off to on; 0 to 6 of 8*), and in the summary the labs recording Learn on and the
+modules read from Learn versus curated, before and after, for the whole folder.
+
+*A long run is polite to Microsoft Learn.* Builds run one lab at a time with one module read at a time (`--learn-concurrency`, default 1),
+the Learn client keeps `--learn-gap-ms` (default 300) between requests, and link checks to Microsoft hosts run one at a time with
+`--link-gap-ms` (default 400) between them; one link answer is shared by every lab in the run. When Learn is unreachable, or a page cannot
+be read (the `learn-mcp-unavailable` and `steps-fetch-failed` blockers), or Learn answered "slow down" during a build and a module cites
+curated links as a result, the lab is **not** accepted: the tool waits (`--throttle-waits`, default 120,300,600 seconds, Ctrl+C ends a wait),
+builds the lab again, and after the last wait reports it as failed with the old lab untouched. After `--max-failures-in-a-row` such labs (default 3)
+the run stops and says where; run the same command later to continue, because only accepted and applied labs are skipped.
+A module with no matching procedure on its page (`steps-not-derived`) is not a bad moment: that lab is reported at once as needing a person.
 
 #### Rehearsal record (has anyone run this lab?)
 
