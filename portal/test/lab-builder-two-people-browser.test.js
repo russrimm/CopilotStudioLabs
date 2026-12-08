@@ -1,6 +1,6 @@
 /**
  * Two people using the wizard at the same time, in two separate browser contexts (headless Chromium, throwaway profiles,
- * a throwaway portal on a port from 3131 to 3139): each has their own browser id, so each saves a draft, gets an autosave
+ * a throwaway portal on a port the operating system picks): each has their own browser id, so each saves a draft, gets an autosave
  * banner, and builds a lab without seeing the other's drafts or banner. A second test shows what a person is told while
  * their lab waits in line (and that Cancel works while waiting) and when someone else deleted the lab they have open.
  * Set CONCURRENCY_DEMO_DIR to a folder to also save screenshots of those messages in light and dark. The tests skip
@@ -11,10 +11,10 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { freePort } from "./fixtures/free-port.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
@@ -22,23 +22,6 @@ const PLAYWRIGHT = resolve(PORTAL_ROOT, "..", "tools", "screenshot-capture", "no
 const DEMO_DIR = process.env.CONCURRENCY_DEMO_DIR ? resolve(process.env.CONCURRENCY_DEMO_DIR) : "";
 const cleanups = [];
 const ctx = {};
-
-async function freePort() {
-  const probe = (port) =>
-    new Promise((resolvePort) => {
-      const server = createServer();
-      server.once("error", () => resolvePort(0));
-      server.listen(port, "127.0.0.1", () => {
-        const { port: bound } = server.address();
-        server.close(() => resolvePort(bound));
-      });
-    });
-  for (let port = 3131; port <= 3139; port += 1) {
-    const got = await probe(port);
-    if (got) return got;
-  }
-  return probe(0);
-}
 
 before(async () => {
   const root = mkdtempSync(join(tmpdir(), "lb-two-people-"));

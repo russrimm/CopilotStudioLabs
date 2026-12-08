@@ -13,12 +13,12 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { generateLab } from "../lib/lab-builder/generator.js";
+import { freePort } from "./fixtures/free-port.mjs";
 import { PILL_HOLDER_SELECTOR, PILL_REASONS, PILL_SELECTOR, measurePills, naturalPillWidth, showPillScenario, stretchPills } from "./fixtures/pill-scenario.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -34,23 +34,6 @@ function tmp(prefix) {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
-}
-
-/**
- * A free port from the range this work may use. The search starts at 3206 so it does not race the picture viewer's browser test
- * (screenshot-center-pictures-browser.test.js), which starts at 3201 and can run at the same time.
- */
-async function freePort() {
-  for (let offset = 0; offset < 9; offset += 1) {
-    const port = 3201 + ((5 + offset) % 9);
-    const free = await new Promise((resolveFree) => {
-      const probe = createServer();
-      probe.once("error", () => resolveFree(false));
-      probe.listen(port, "127.0.0.1", () => probe.close(() => resolveFree(true)));
-    });
-    if (free) return port;
-  }
-  throw new Error("no free port from 3201 to 3209");
 }
 
 before(async (t) => {

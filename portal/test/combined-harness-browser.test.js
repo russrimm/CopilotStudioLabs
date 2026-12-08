@@ -9,36 +9,16 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { freePort } from "./fixtures/free-port.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
 const PLAYWRIGHT = resolve(PORTAL_ROOT, "..", "tools", "screenshot-capture", "node_modules", "playwright", "index.mjs");
 const cleanups = [];
 const ctx = {};
-
-/** Browser tests share ports 3201-3209; this file starts at 3208 so it stays clear of the others. */
-function freePort() {
-  const probe = (port) =>
-    new Promise((resolvePort) => {
-      const server = createServer();
-      server.once("error", () => resolvePort(0));
-      server.listen(port, "127.0.0.1", () => {
-        const { port: bound } = server.address();
-        server.close(() => resolvePort(bound));
-      });
-    });
-  return (async () => {
-    for (const port of [3208, 3209, 3201, 3202, 3203, 3204, 3205, 3206, 3207]) {
-      const got = await probe(port);
-      if (got) return got;
-    }
-    return probe(0);
-  })();
-}
 
 before(async () => {
   const root = mkdtempSync(join(tmpdir(), "lb-both-harnesses-"));

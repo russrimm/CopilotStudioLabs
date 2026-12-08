@@ -2,17 +2,17 @@
  * The real portal with many people at once: lab builds wait in a fair line instead of failing, the page can ask where it
  * stands, a person who leaves the line frees their place, and limits count each visitor separately even when the ingress
  * shows every visitor from one address. The portal runs in a child process with throwaway folders, sign-in off, no
- * language model, and no Learn (useLearnMcp is false), on ports 3131 to 3139.
+ * language model, and no Learn (useLearnMcp is false), on a port the operating system picks.
  */
 
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./fixtures/free-port.mjs";
 
 const PORTAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cleanups = [];
@@ -27,23 +27,6 @@ after(() => {
     }
   }
 });
-
-async function freePort() {
-  const probe = (port) =>
-    new Promise((resolve) => {
-      const server = createServer();
-      server.once("error", () => resolve(0));
-      server.listen(port, "127.0.0.1", () => {
-        const { port: bound } = server.address();
-        server.close(() => resolve(bound));
-      });
-    });
-  for (let port = 3131; port <= 3139; port += 1) {
-    const got = await probe(port);
-    if (got) return got;
-  }
-  return probe(0);
-}
 
 async function startPortal(env) {
   const root = mkdtempSync(path.join(tmpdir(), "lb-queue-server-"));
