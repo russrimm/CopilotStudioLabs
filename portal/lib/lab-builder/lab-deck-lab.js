@@ -58,7 +58,8 @@ const after = (lines, label) => {
   if (i < 0) return [];
   const out = [];
   for (const l of lines.slice(i + 1)) {
-    if (/^\*\*/.test(l.trim()) && !/^\s*[-*+]/.test(l)) break;
+    // A bolded label such as "**Licensing and permissions**" ends the list; a list bullet is a marker followed by a space ("**" is not one).
+    if (/^\*\*/.test(l.trim()) && !/^\s*[-*+]\s/.test(l)) break;
     out.push(l);
   }
   return bulletsOf(out);
