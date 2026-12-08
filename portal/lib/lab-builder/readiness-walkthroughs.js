@@ -10,8 +10,9 @@
  */
 
 import { buildScenarioDataWalkthrough } from "./scenario-walkthrough.js";
+import { buildFreshnessWalkthrough } from "./teach-walkthrough.js";
 
-const WALKTHROUGH_BUILDERS = [buildScenarioDataWalkthrough];
+const WALKTHROUGH_BUILDERS = [buildScenarioDataWalkthrough, buildFreshnessWalkthrough];
 
 /** The walkthroughs for a lab. `ctx` is { manifest, markdown, labDir }. */
 export function buildReadinessWalkthroughs(ctx) {

@@ -58,6 +58,7 @@ import {
 } from "./readiness-content.js";
 import { CANARY_DESCRIPTION_PREFIX, canaryForLab } from "./knowledge-canary.js";
 import { buildReadinessSections } from "./readiness-walkthroughs.js";
+import { freshnessLine, labFreshness, readLearnState } from "./lab-freshness.js";
 import {
   ensureReadableColor,
   getBrandFont,
@@ -1075,6 +1076,8 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
       walkthroughs: readinessWalkthroughs(readinessInput),
       creditBudget: creditBudget(readinessInput),
     },
+    // When the lab was built, how many modules use curated steps, and when it was last checked against Microsoft Learn (lab-freshness.js).
+    freshnessLine: freshnessLine(labFreshness({ manifest, learnState: readLearnState(resolvedLabDir) })),
     modules: modulePlaybooks,
   };
 }
@@ -1092,6 +1095,7 @@ export function renderFacilitatorGuideMarkdown(modelOrContext, options = {}) {
     `> **Instructor-Only Delivery Manual:** This guide contains workshop pacing, T-24h tenant readiness checks, live-demo scripts, fast learner rescue steps, and the complete Knowledge Check Answer Key & rationales. Do not distribute directly to learners if running graded or blind knowledge checks.`,
     "",
     ...(model.rehearsal ? [rehearsalFirstPageLine(model.rehearsal), ""] : []),
+    ...(model.freshnessLine ? [`**Lab freshness:** ${model.freshnessLine}`, ""] : []),
     "## 1. Workshop Overview & Run-of-Show Pacing",
     "",
     "| Workshop Attribute | Details |",
@@ -1639,6 +1643,7 @@ export function renderFacilitatorGuideHtml(modelOrContext, options = {}) {
       <strong>Learner Handout Knowledge Check Status:</strong> ${escapeHtml(model.learnerKnowledgeCheckStatusText)}
     </div>
 ${model.rehearsal ? `\n    <div class="callout">\n      <strong>Rehearsal record:</strong> ${escapeHtml(`${model.rehearsal.line}. ${model.rehearsal.detail}`)}\n    </div>\n` : ""}
+${model.freshnessLine ? `    <div class="callout">\n      <strong>Lab freshness:</strong> ${escapeHtml(model.freshnessLine)}\n    </div>\n` : ""}
     <h2>1. Workshop Overview &amp; Run-of-Show Pacing</h2>
     <h3>Pre-Lab Training Session (Deliver First)</h3>
     <p>Deliver the training before anyone opens the lab guide. It takes about ${model.preLab.totalMinutes} minutes, it is for people who are new to this, and it has no lab steps. Use <code>${escapeHtml(model.preLab.completeDeck)}</code> to deliver it in one sitting, or the one-topic decks one at a time (all are in the <code>${escapeHtml(model.preLab.deckFolder)}</code> folder of the lab package). The hands-on times below come after it.</p>

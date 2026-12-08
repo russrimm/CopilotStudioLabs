@@ -29,6 +29,7 @@
  */
 
 import { tokens, overlap, coverage, clamp } from "./steps.js";
+import { sourceFitsModule } from "./source-fit.js";
 
 /**
  * Minimum score a search result must reach to be cited.
@@ -209,7 +210,9 @@ export function scoreResult(result, feature, prefixes = docPathPrefixes(feature)
   const excerptScore = coverage(featureTerms, tokens(result?.excerpt));
 
   const topical = clamp(0.6 * titleScore + 0.4 * excerptScore);
-  const affinity = pathAffinity(result?.url, prefixes);
+  // A developer page for code, or the other harness's article, is off-product for this module whatever its title says (source-fit.js).
+  const pathScore = pathAffinity(result?.url, prefixes);
+  const affinity = sourceFitsModule(result, feature) ? pathScore : Math.min(pathScore, 0.08);
   const penalty = kindPenalty(result?.url);
 
   return { score: clamp(topical * affinity), affinity, penalty, topical };

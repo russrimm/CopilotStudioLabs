@@ -4234,6 +4234,38 @@ in [training-readiness-top-10.md](training-readiness-top-10.md), item 5 and work
 Not confirmed (so the lab does not rely on it): which questions a live service answers. The lab only says a tool module can connect one;
 the trainer names the service.
 
+#### Teach readiness: is the lab still true? (training readiness, risk 8)
+
+A lab is a snapshot of Microsoft Learn on the day it was built, and about half of its modules use curated catalog steps that were
+never read from a live page. The research behind this is in [training-readiness-top-10.md](training-readiness-top-10.md), item 8 and
+"the next four", entry 1.
+
+- **The lab has no class date.** Nothing in a lab's data says when it will be taught, and adding a wizard field is a separate change,
+  so age is counted from the last Check against Microsoft Learn when there is one (`screenshots/learn-state.json`
+  `lastRevalidatedAt`, or `manifest.verifiedAt` from the link check) and from the build (`manifest.generatedAt`) when there is not.
+  The messages say so. The one gate rule that reads the clock takes `now` as an input (`scanLabMarkdown(markdown, { now })`).
+- **Gate rules** (`teach-gate.js`; the thresholds are the constants `STALE_POLISH_DAYS` = 14 and `STALE_GAP_DAYS` = 60 in
+  `lab-freshness.js`, a policy choice):
+  `stale-build` (polish after 14 days, a gap after 60), `catalog-steps-share` (a note: how many modules, and what percent, use
+  curated steps that were not read from a live Microsoft Learn page), `wrong-source-link` (a gap: a link to a developer page for code
+  in a module that is not about code, for example the Agent Framework page "Copilot Studio (programming-language-csharp)"), and
+  `harness-quote-mismatch` (a gap: a Standard lab that links or quotes an article of another harness, which lives under
+  `microsoft-copilot-studio/agents-experience/`). A lab that covers both harnesses and a module about code are exempt.
+- **The root cause of the wrong link** was in `relevance.js`: that Agent Framework page has `copilot-studio` in its path and
+  title, so it scored as on-product (0.27 in the live search for the create-agent module on 2026-12-07, above the 0.10 floor), and the
+  Customer Conversation article scored 0.45. `source-fit.js` now scores a developer page (a developer root such as
+  `agent-framework` or `dotnet`, or a `programming-language-` pivot) and the other harness's article as off-product for a module that
+  is not about code or not written for that harness (0.048 and 0.036 on the same search), and `teaching.js` never offers one as a
+  troubleshooting link. A module whose own curated pages are developer pages, or whose name says SDK, TypeSpec, or toolkit, may still
+  cite them. Existing labs keep their links until they are rebuilt.
+- **Facilitator guide.** A first-page line, "Lab freshness: Built DATE; N of M modules use curated steps (P percent), which were not
+  read from a live Microsoft Learn page; checked against Microsoft Learn DATE (or: not checked against Microsoft Learn since the
+  build). Re-check against Microsoft Learn within 7 days of class.", and a generated walkthrough, "Check the lab against the product
+  one week before class": Check now under Finish your lab (then Update this lab from Microsoft Learn if modules changed), the
+  Screenshot Center, a table of the curated-step modules to rehearse, a table of the Step 1 to 3 troubleshooting links to open
+  (with a flag on a developer or other-harness page), and a table of the preview modules to name in the opening. Code:
+  `lab-freshness.js`, `source-fit.js`, `teach-gate.js`, `teach-walkthrough.js`; tests: `portal/test/teach-readiness.test.js`.
+
 ---
 
 ## PowerPoint theme
