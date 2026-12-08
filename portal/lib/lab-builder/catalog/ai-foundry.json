@@ -384,6 +384,22 @@
       "category": "foundry-models",
       "level": 200,
       "minutes": 20,
+      "waits": [
+        {
+          "id": "quota-propagation",
+          "what": "the quota change taking effect",
+          "canStartEarly": true,
+          "lag": true,
+          "learn": {
+            "says": "After you edit a quota allocation or submit a request, allow up to 15 minutes for changes to propagate.",
+            "url": "https://learn.microsoft.com/azure/foundry/how-to/quota",
+            "checked": "2026-12-07",
+            "duration": "up to 15 minutes",
+            "minutes": 15,
+            "upTo": true
+          }
+        }
+      ],
       "availability": "ga",
       "summary": "Open the Quota pane in Microsoft Foundry, read token-per-minute allocations for your deployments, free up unused quota, and request an increase.",
       "whyItMatters": "Every model deployment draws on quota, and a deployment fails or throttles when quota runs out. Knowing where quota lives and who can change it turns a blocked deployment into a five-minute fix.",

@@ -4137,6 +4137,59 @@ research figure.
 "Rehearse in a clean account". Code: `portal/lib/lab-builder/rehearsal.js`, `guide-extras.js`, `guide-sections.js`;
 tests: `portal/test/rehearsal.test.js`.
 
+#### Steps that wait (expected waits)
+
+A step that sits for minutes with nothing to do is where a class loses the room and a time plan breaks. A catalog
+feature may carry an optional `waits` list (`features.json`, or `catalog/<product>.json`); the validator
+(`validateWaits` in `wait-notes.js`, called by `validateCatalog`) refuses a wait with no source. Each wait says what waits,
+whether the trainer can start it early, and where its timing came from:
+
+```json
+"waits": [{
+  "id": "evaluation-run",
+  "what": "the evaluation run",
+  "canStartEarly": true,
+  "learn": { "says": "An evaluation takes a few minutes to run.", "url": "https://learn.microsoft.com/...", "checked": "2026-12-07", "duration": "a few minutes" },
+  "observed": { "minutes": 13, "note": "an evaluation of five test cases" }
+}]
+```
+
+- `learn` is a sentence a Microsoft Learn page says, word for word, with its address, the day it was read, and the
+  words the lab uses for it (`duration`). It has `minutes` (and `upTo: true`) only when Learn gives a number.
+- `observed` is one run of the owner's reference labs. It is never a published figure, so every place that prints it adds
+  "observed in a reference run, not a published figure". A figure of this kind is the planning figure when there is one.
+- `beforeClass` (hours-long, so done before the class) and `lag` (the result shows up later on its own) are optional.
+- A wait under one minute is recorded but never flagged: a spinner is not worth a warning.
+
+*In the lab.* A module whose feature has a flagged wait gets a block quote under **Do this**, before the numbered steps:
+**This step can take about 13 minutes (the evaluation run).** It quotes Learn, labels any reference-run figure, and
+says what to do while it runs. A Learn wait with no number reads "a few minutes", never a digit Learn did not give.
+
+*In the facilitator guide.* **Steps That Wait (Plan for Them)** follows the pacing table: a table of every wait (module, what
+waits, how long, source, whether to start it early, what the room does meanwhile), the effect on the schedule, a
+**Start these early** checklist, and a six-step walkthrough (time each wait in the rehearsal, name a filler for waits over
+two minutes, start long things first, add the waits to the time plan, say the wait out loud, tell a wait from a failure).
+Waits that take hours (a Teams policy change, analytics data) are added to the T-24h checklist as **Do ahead**.
+*The schedule effect* is shown, not applied: the module minutes are fixed catalog figures that were not set with these
+waits in mind, so the guide adds up the waits that have a figure ("the hands-on window grows by about N minutes if nobody
+uses them"), says how many have only Learn's wording and are left out, and warns when one wait is at least half of its
+module. The decks and the lab's own time estimate are unchanged.
+
+*Lab gate.* `wait-not-flagged` (polish): a module whose catalog topic has a flagged wait but whose text has no "This step can
+take" line. It is decided from the lab's module ids and its text only; a Recap, a hand-written lab, and a topic the
+catalog does not know are skipped. Labs built before the field existed report it until they are rebuilt.
+
+*What is in the catalog today* (all read 2026-12-07; preview or GA is the feature's own `availability`): publishing
+(Learn: "Publishing can take a few minutes."), knowledge indexing (Learn: the time depends on the number, size, and
+type of files; one small uploaded file took about a minute in a reference run), evaluation runs (Learn, standard:
+"An evaluation takes a few minutes to run."; Microsoft Copilot harness, a preview page: "might take several minutes";
+about 13 minutes for five test cases in a reference run), analytics and Monitor data (Learn: up to an hour), a Teams app
+policy change (Learn: a few hours), Foundry quota changes (Learn: up to 15 minutes), and, from reference runs only,
+creating a Standard agent (about 45 seconds), generating a skill with AI (about 2 minutes), and a Preview answer that
+uses a tool (about a minute). Not confirmed on Learn and not in the catalog: how long a page takes to draw (20 to 40 seconds in
+the reference runs), and a publish time for the Microsoft Copilot harness. Code: `portal/lib/lab-builder/wait-notes.js`;
+tests: `portal/test/wait-notes.test.js`.
+
 ---
 
 ## PowerPoint theme

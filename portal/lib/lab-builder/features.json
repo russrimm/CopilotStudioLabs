@@ -116,6 +116,14 @@
       "category": "foundations",
       "level": 100,
       "minutes": 15,
+      "waits": [
+        {
+          "id": "agent-provisioning",
+          "what": "the agent being created",
+          "canStartEarly": false,
+          "observed": { "minutes": 0.75, "note": "creating a Standard agent" }
+        }
+      ],
       "core": true,
       "harness": [
         "standard"
@@ -377,6 +385,19 @@
       "category": "foundations",
       "level": 100,
       "minutes": 10,
+      "waits": [
+        {
+          "id": "publishing",
+          "what": "publishing the agent",
+          "canStartEarly": false,
+          "learn": {
+            "says": "Publishing can take a few minutes.",
+            "url": "https://learn.microsoft.com/microsoft-copilot-studio/publication-fundamentals-publish-channels",
+            "checked": "2026-12-07",
+            "duration": "a few minutes"
+          }
+        }
+      ],
       "core": true,
       "phase": "deploy",
       "harness": [
@@ -981,6 +1002,19 @@
       "category": "knowledge",
       "level": 100,
       "minutes": 20,
+      "waits": [
+        {
+          "id": "knowledge-indexing",
+          "what": "the SharePoint content being indexed",
+          "canStartEarly": true,
+          "learn": {
+            "says": "The amount of time it takes to index your items depends on the number of files, the size of the files, and type of files.",
+            "url": "https://learn.microsoft.com/microsoft-copilot-studio/knowledge-add-unstructured-data",
+            "checked": "2026-12-07",
+            "duration": "a while, depending on the files"
+          }
+        }
+      ],
       "core": true,
       "harness": [
         "standard"
@@ -1046,6 +1080,20 @@
       "category": "knowledge",
       "level": 100,
       "minutes": 15,
+      "waits": [
+        {
+          "id": "knowledge-indexing",
+          "what": "the uploaded file being indexed",
+          "canStartEarly": true,
+          "learn": {
+            "says": "The amount of time it takes to index your items depends on the number of files, the size of the files, and type of files.",
+            "url": "https://learn.microsoft.com/microsoft-copilot-studio/knowledge-add-unstructured-data",
+            "checked": "2026-12-07",
+            "duration": "a while, depending on the files"
+          },
+          "observed": { "minutes": 1, "note": "one small file uploaded directly" }
+        }
+      ],
       "harness": [
         "standard"
       ],
@@ -1638,6 +1686,14 @@
       "category": "tools",
       "level": 200,
       "minutes": 25,
+      "waits": [
+        {
+          "id": "skill-generation",
+          "what": "the skill being generated with AI",
+          "canStartEarly": false,
+          "observed": { "minutes": 2, "note": "generating one skill with AI" }
+        }
+      ],
       "harness": [
         "microsoft-copilot"
       ],
@@ -2917,6 +2973,23 @@
       "category": "analytics",
       "level": 200,
       "minutes": 20,
+      "waits": [
+        {
+          "id": "analytics-data-lag",
+          "what": "session data appearing on the analytics page",
+          "canStartEarly": true,
+          "beforeClass": true,
+          "lag": true,
+          "learn": {
+            "says": "It can take up to an hour after an analytics session ends before the related data appears on the analytics dashboard.",
+            "url": "https://learn.microsoft.com/microsoft-copilot-studio/analytics-overview",
+            "checked": "2026-12-07",
+            "duration": "up to an hour",
+            "minutes": 60,
+            "upTo": true
+          }
+        }
+      ],
       "harness": [
         "standard"
       ],
@@ -2975,6 +3048,19 @@
       "category": "analytics",
       "level": 200,
       "minutes": 30,
+      "waits": [
+        {
+          "id": "evaluation-run",
+          "what": "the evaluation run",
+          "canStartEarly": true,
+          "learn": {
+            "says": "An evaluation takes a few minutes to run.",
+            "url": "https://learn.microsoft.com/microsoft-copilot-studio/analytics-agent-evaluation-results",
+            "checked": "2026-12-07",
+            "duration": "a few minutes"
+          }
+        }
+      ],
       "core": true,
       "harness": [
         "standard"
@@ -3114,6 +3200,14 @@
       "category": "analytics",
       "level": 100,
       "minutes": 15,
+      "waits": [
+        {
+          "id": "preview-tool-answer",
+          "what": "a Preview answer that uses a tool",
+          "canStartEarly": false,
+          "observed": { "minutes": 1, "note": "an answer that used a tool" }
+        }
+      ],
       "core": true,
       "harness": [
         "microsoft-copilot"
@@ -3165,6 +3259,20 @@
       "category": "analytics",
       "level": 200,
       "minutes": 30,
+      "waits": [
+        {
+          "id": "evaluation-run",
+          "what": "the evaluation run",
+          "canStartEarly": true,
+          "learn": {
+            "says": "Depending on the number of conversations, this process might take several minutes.",
+            "url": "https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/analytics-agent-evaluation-results",
+            "checked": "2026-12-07",
+            "duration": "several minutes"
+          },
+          "observed": { "minutes": 13, "note": "an evaluation of five test cases" }
+        }
+      ],
       "harness": [
         "microsoft-copilot"
       ],
@@ -3764,6 +3872,21 @@
       "category": "channels",
       "level": 100,
       "minutes": 20,
+      "waits": [
+        {
+          "id": "teams-policy-change",
+          "what": "a Teams app policy change the administrator makes taking effect",
+          "canStartEarly": true,
+          "beforeClass": true,
+          "lag": true,
+          "learn": {
+            "says": "After you edit or assign a policy, it can take a few hours for changes to take effect.",
+            "url": "https://learn.microsoft.com/microsoftteams/teams-app-setup-policies",
+            "checked": "2026-12-07",
+            "duration": "a few hours"
+          }
+        }
+      ],
       "harness": [
         "standard"
       ],
@@ -4594,6 +4717,23 @@
       "category": "analytics",
       "level": 200,
       "minutes": 20,
+      "waits": [
+        {
+          "id": "analytics-data-lag",
+          "what": "session data appearing on the Monitor tab",
+          "canStartEarly": true,
+          "beforeClass": true,
+          "lag": true,
+          "learn": {
+            "says": "It can take up to an hour after the analytic session ends before the related data appears on the Monitor tab.",
+            "url": "https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/analytics-overview",
+            "checked": "2026-12-07",
+            "duration": "up to an hour",
+            "minutes": 60,
+            "upTo": true
+          }
+        }
+      ],
       "harness": [
         "microsoft-copilot"
       ],

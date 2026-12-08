@@ -47,6 +47,7 @@ import { subtopicPlaceholderStep } from "./topic-feature.js";
 import { estimateLabTrainingMinutes, formatTrainingDuration } from "./training-plan.js";
 import { scopeProblem } from "./topic-scope.js";
 import { stepLeadSentence, stepToMarkdown } from "./sub-steps.js";
+import { waitHeadsUpLines } from "./wait-notes.js";
 import {
   featureRequiresSharepointSite,
   labRequiresSharepointSite,
@@ -958,6 +959,7 @@ function featureSection(feature, plan, grounding, shots, enrichment, stepsRecord
     "**Do this**",
     ...stepProvenance(stepsRecord, feature),
     ...sharepointModuleCalloutLines(feature, plan),
+    ...waitHeadsUpLines(feature),
     "",
     steps.join("\n"),
     ...subtopicSections(feature, stepsRecord),

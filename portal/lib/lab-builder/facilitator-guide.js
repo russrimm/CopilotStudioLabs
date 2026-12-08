@@ -1033,7 +1033,7 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
     ...readinessT24Items(readinessInput),
   ];
 
-  const extras = buildGuideExtras({ markdown, manifest, labId });
+  const extras = buildGuideExtras({ markdown, manifest, labId, modules: modulePlaybooks });
 
   return {
     schemaVersion: FACILITATOR_GUIDE_SCHEMA_VERSION,
