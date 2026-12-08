@@ -32,7 +32,8 @@
     "capture-matrix:full": "node tools/capture-matrix/run.mjs --plan full",
     "capture-matrix:dry": "node tools/capture-matrix/run.mjs --plan quick --dry",
     "capture-matrix:test": "node --test \"tools/capture-matrix/test/*.test.mjs\"",
-    "verify:appreg": "node scripts/verify-app-reg.js"
+    "verify:appreg": "node scripts/verify-app-reg.js",
+    "smoke": "node scripts/smoke-portal.mjs"
   },
   "engines": {
     "node": ">=24.0.0"

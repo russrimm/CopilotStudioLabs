@@ -84,7 +84,7 @@ test("every network and audit check is its own job, so a failure there never hid
 });
 
 test("every job has a time limit, and a newer push replaces a run that is still going", () => {
-  for (const file of ["validate-content.yml", "codeql.yml"]) {
+  for (const file of ["validate-content.yml", "codeql.yml", "smoke.yml"]) {
     for (const [id, job] of Object.entries(jobsOf(read(file)))) {
       assert.match(job, /timeout-minutes: \d+/, `${file} job ${id} has a time limit`);
     }
@@ -99,9 +99,24 @@ test("every action in every workflow is pinned to a full commit, and the CI work
       assert.match(ref, /@[0-9a-f]{40}$/, `${file}: ${ref} is pinned by commit`);
     }
   }
-  for (const file of ["validate-content.yml", "codeql.yml"]) {
+  for (const file of ["validate-content.yml", "codeql.yml", "smoke.yml"]) {
     assert.match(read(file), /^permissions:\n {2}contents: read\n/m, `${file} sets read-only permissions at the top`);
   }
+});
+
+test("the smoke workflow needs no secret, checks a deployed portal only when asked with an address, and never puts an input in a shell line", () => {
+  const text = read("smoke.yml");
+  const smoke = jobsOf(text);
+  assert.ok(!/\$\{\{\s*secrets\./.test(text), "no secrets");
+  for (const id of ["local", "container", "deployed"]) assert.ok(smoke[id], `${id} is a job`);
+  assert.match(smoke.deployed, /if: github\.event_name == 'workflow_dispatch' && inputs\.url != ''/, "a deployed portal is checked only when someone gives its address");
+  assert.match(smoke.local, /if: github\.event_name != 'workflow_dispatch' \|\| inputs\.url == ''/);
+  assert.match(smoke.container, /continue-on-error: true/, "the image check reports without failing the run until it has proven itself");
+  assert.match(smoke.container, /docker build -f portal\/Dockerfile/);
+  assert.match(smoke.local, /--sign-in require/, "the portal with sign-in on is checked as locked");
+  const runLines = text.split("\n").filter((line) => /^\s+run: /.test(line) || /^\s{10,}(?!-)/.test(line)).join("\n");
+  assert.ok(!/\$\{\{\s*inputs\./.test(runLines.replace(/^\s*(SMOKE_\w+|if):.*$/gm, "")), "inputs reach the script through environment variables");
+  assert.match(smoke.deployed, /SMOKE_URL: \$\{\{ inputs\.url \}\}/);
 });
 
 test("the CodeQL workflow needs no secret, writes only security events, and skips Dependabot's read-only token", () => {

@@ -180,7 +180,27 @@ everyone else's request, a build's progress poll, or the platform's health probe
 
 ### 5. A smoke test for a running portal
 
-_Pending._
+Change: `scripts/smoke-portal.mjs` (no package; `npm run smoke -- <address>`) runs 11 read-only checks against a portal on this
+computer or a deployed one: it answers, storage is writable and the Blob copy is healthy, an anonymous caller is refused (or the
+portal says honestly that it is open), the administrator areas and the companion routes refuse a stranger, the page loads with the
+right title, security headers are set, answers are compressed, scripts revalidate with a 304, and errors do not leak a path or a
+stack. `--wait` rides out the one to two minutes a new revision needs. `.github/workflows/smoke.yml` runs it on a runner against the
+portal started with Node (open, then with Container Apps sign-in) and against the real `portal/Dockerfile` image, and can be started by
+hand with an address to check a deployed portal (anonymous, no secret). `docs/smoke-test.md` explains each check and what to do when it fails;
+the sign-in runbook points to it.
+
+| What | Before | After |
+|------|--------|-------|
+| Checking a revision after `azd deploy` | by hand: five `curl` commands from the runbook plus a look at the page title | `npm run smoke -- $fqdn --sign-in require --wait 120`, one exit code |
+| Would an open portal be noticed? | only if someone remembered to run the `curl` for `/api/labs` | yes: with `--sign-in require` the check fails with "open to anyone who has its address" |
+| Run against the open throwaway portal with `--sign-in require` | n/a | 3 failures (sign-in enforced, sign-in mode, administrator areas), exit 1 |
+| Run against the portal built from `main` (no compression) | n/a | 1 warning: "the page was sent without compression" |
+| Run against this branch's portal | n/a | all pass; sign-in reported as a warning because it is open on purpose |
+
+Tests: `portal/test/smoke-portal.test.js` starts the real portal twice (open, and behind the Container Apps sign-in mode) and uses stub
+servers for the broken cases (wrong title, no headers, open API, a leaking error, a redirect to the Microsoft sign-in page, a portal that
+is down), and checks the exit codes. What could not be verified: the workflow on a GitHub runner, and the `container` job (no Docker on
+this PC; it reports without failing the run until it has been green a few times).
 
 ## What is left
 

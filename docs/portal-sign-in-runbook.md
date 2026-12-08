@@ -145,6 +145,8 @@ The preview is read-only. Look for a new `Microsoft.App/containerApps/authConfig
 
 ## Step 5: verify (read-only commands)
 
+One command runs the checks below and a few more (security headers, compression, storage, errors that must not leak a path), anonymously and read-only: `node scripts/smoke-portal.mjs $fqdn --sign-in require --wait 120`. See [`smoke-test.md`](smoke-test.md). The individual commands follow, for when you want to see one answer yourself.
+
 ```powershell
 $fqdn = azd env get-value SERVICE_PORTAL_URI
 
