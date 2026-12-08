@@ -77,7 +77,33 @@ Each section is filled in when the improvement lands, with the before and after 
 
 ### 1. CI that actually runs
 
-_Pending._
+Change: `.github/workflows/validate-content.yml` installs the portal's packages before the first step that imports portal
+code, which is the one line that turns the run from red to checkable, and is split into six independent jobs (`validate`,
+`portal tests`, `browser tests`, `tooling`, `reference links`, `dependency audit`) with time limits, a cancel of superseded
+runs, one run per push instead of two, and the test log kept when a job fails. `.github/workflows/codeql.yml` adds code
+scanning for JavaScript, Python and the workflows themselves (no secrets). `.github/dependabot.yml` groups minor and patch
+updates so a week's updates are a handful of pull requests. `docs/ci.md` explains all of it and how to run each check here.
+`portal/test/ci-workflow.test.js` pins the install order, the job split, the time limits, the pinned actions and the CodeQL
+rules.
+
+| What | Before | After |
+|------|--------|-------|
+| Runs of the gate on `main` since 18 November | 40 of 40 failed (last green: 17 November) | not provable from here: nothing is pushed |
+| Checks that never ran in a failing run | 4 of 10 skipped (the portal tests and `npm audit`, the syntax checks, the accuracy tests, the link check) | all jobs are independent, so none is hidden by another |
+| The previously failing step, run here with the runner's conditions | 412 passed, 1 failed ("the companion download carries every new module") | 413 passed, 0 failed, 185 skipped |
+| Open Dependabot pull requests that CI cannot judge | 19 | grouped from now on; the open ones need `@dependabot rebase` |
+| Code scanning | none | CodeQL on push, pull request and weekly |
+
+A second finding on the way: a portal test file that needs Playwright fails instead of skipping when Playwright is not
+installed (its `before` hook calls `t.skip()`, which skips the hook, not the tests). `ai-wizard-browser.test.js` alone fails
+all 11 tests on a machine without Playwright, which is what a GitHub runner is. Fixing the install order alone would have
+turned the first real run of the portal suite red for that reason, so the 26 files that import Playwright run in their own
+`browser tests` job (Playwright and Chromium installed there, `continue-on-error` until it has been green a few times) and
+`portal tests` runs the rest. The files are chosen by what they import, so a new browser test needs no workflow edit.
+
+What could not be verified: the workflows themselves on a GitHub runner (the YAML parses, every action is pinned by commit,
+every shell block passes `bash -n`, and the previously failing step was run locally under the runner's conditions), and the
+portal suite on Linux, which has not run on a runner since 17 November. See `docs/ci.md`.
 
 ### 2. One read per screenshot
 
@@ -136,7 +162,21 @@ real server's headers).
 
 ### 4. A lab list that never blocks
 
-_Pending._
+Change: `portal/lib/labs.js` has an asynchronous scan (`listLabs`, `refreshLabs`) that returns exactly the same entries as the
+old blocking one (a test compares them for the 40 real labs and for odd folders), reads files in between other requests, and
+keeps its answer for 30 seconds (`PORTAL_LABS_CACHE_MS`; `0` scans every time). An older answer is returned at once while a new
+scan runs in the background, and the server reads the list once at start so the first page load finds it ready.
+`discoverLabs()` (still used by the validator, the email route and the step checker) answers from the same cache.
+
+Measured with a 15 ms `/healthz` probe running while `/api/labs` was called (three rounds each, `main` and this branch):
+
+| What | Before | After |
+|------|--------|-------|
+| `GET /api/labs` | 216 to 955 ms warm (1.3 s and 7.1 s on the first runs) | 2 to 11 ms |
+| Slowest `/healthz` answer while it ran | 237 to 975 ms (it waited for the whole scan) | 4 to 68 ms |
+
+Every page load calls `/api/labs`, so on the deployed portal (half a processor) one visitor's page load no longer stalls
+everyone else's request, a build's progress poll, or the platform's health probe. Tests: `portal/test/labs-list.test.js`.
 
 ### 5. A smoke test for a running portal
 

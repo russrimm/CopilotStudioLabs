@@ -1,0 +1,111 @@
+# Continuous integration
+
+What runs on GitHub when a change is pushed to `main` or a pull request is opened, how to read it, and how to run the
+same checks on this computer. None of it needs a secret.
+
+## Why this page exists
+
+Before this change the one CI workflow (`validate-content.yml`) was red on every run since 18 November 2026 (the merge that
+added the autonomous capture work, `d0ae39f`): 40 of the last 40 runs on `main`, and every Dependabot pull request. The
+last green run was 17 November. The workflow was one long job, and its "Validate feature tour" step ran a capture-tool test
+that imports portal code (`archiver`) before the step that installed the portal's packages. The step failed, so the
+portal's test suite, the syntax checks, the accuracy tool's tests, the reference link check and the `npm audit` never ran
+for three weeks. A red build that never changes tells nobody anything, so nothing was being checked on a clean machine.
+
+The fix is one line (install the portal's packages first). The rest of the change keeps it from happening again: the
+work is split into independent jobs, so one slow or red job never hides another, and a test
+(`portal/test/ci-workflow.test.js`) pins the order, the time limits and the split.
+
+## The jobs
+
+| Job | What it checks | Needs the network | Time limit |
+|-----|----------------|-------------------|------------|
+| `validate` | Lab structure and links (Python), the template setup, the offline lab builder, a generated lab against the Python lab checks, screenshot manifests, the feature tour and the capture tool's own tests | No | 20 minutes |
+| `portal tests` | The portal's test suite except the files that drive a browser, three test files at a time, with live link checks off and every test process given its own empty user-data files. The log is kept for 7 days when the job fails | No | 45 minutes |
+| `browser tests` | The portal's tests that open the portal in headless Chromium (wizard, Screenshot Center, contrast), two files at a time, after installing Playwright and Chromium. It reports but does not fail the run (`continue-on-error`) until it has been green a few times | No | 45 minutes |
+| `tooling` | `node --check` on the tools and the portal's server, and the accuracy tool's tests | No | 15 minutes |
+| `reference links` | Every link the labs cite. A broken Microsoft Learn link fails the job; a broken third-party link is only a warning | Yes | 15 minutes |
+| `dependency audit` | `npm audit --omit=dev --audit-level=high` for the packages the deployed portal ships | Yes | 10 minutes |
+
+A push to `main` and a pull request each start one run. A newer push to the same branch cancels a run that is still
+going. `workflow_dispatch` lets you start a run by hand from the Actions tab.
+
+Why the browser tests are a separate job: a portal test file that needs Playwright does not skip when Playwright is missing,
+it fails (its `before` hook calls `t.skip()`, which skips the hook, not the tests; the repository's own notes describe this).
+Run without Playwright, as a GitHub runner does, `ai-wizard-browser.test.js` alone fails all 11 of its tests. The two jobs
+choose their files by what a file imports (`screenshot-capture/node_modules` or `"playwright"`), 26 files at the time of
+writing, so a new browser test lands in the right job without anyone editing the workflow.
+
+## CodeQL
+
+`.github/workflows/codeql.yml` analyzes JavaScript, Python and the workflows themselves on every push to `main`, every
+pull request, and weekly. Results appear under Security, Code scanning. It skips Dependabot's own pull requests (their
+token is read-only and cannot upload results). If you ever switch on GitHub's "default setup" for code scanning, turn this
+workflow off first, or the same code is analyzed twice.
+
+## Dependency updates
+
+`.github/dependabot.yml` now groups minor and patch updates, one pull request per folder and week, and leaves major
+updates as their own pull requests. That turns a week of single-package pull requests into a handful, each judged by the
+same run. Existing Dependabot pull requests need a new run now that CI works: comment `@dependabot rebase` on each, or
+close the ones the grouped pull requests replace.
+
+## Run the same checks here
+
+From the repository root, with the portal's packages installed (`cd portal && npm ci`):
+
+```bash
+python -m unittest scripts/test_validate_labs.py && python validate_labs.py
+node setup.js --dry-run
+node tools/feature-tour/build.mjs --check
+node --test "tools/feature-tour/test/*.test.mjs"
+node --test "tools/screenshot-capture/test/*.test.mjs"   # skips the real-browser tests when Playwright is not installed
+```
+
+From `portal/` (the suite takes 10 to 40 minutes depending on how busy the computer is). On this computer Playwright is
+installed, so a plain run includes the browser tests:
+
+```bash
+LAB_BUILDER_LINK_CHECK=off node --import ./test/setup-isolate-user-products.mjs --test --test-concurrency=3 --test-timeout=900000 "test/*.test.js"
+```
+
+To run exactly what the `portal tests` job runs (no browser files), use the same file filter as the workflow:
+
+```bash
+files=$(grep -L -E 'screenshot-capture.{0,10}node_modules|"playwright"' test/*.test.js)
+LAB_BUILDER_LINK_CHECK=off node --import ./test/setup-isolate-user-products.mjs --test --test-concurrency=3 $files
+```
+
+On Windows PowerShell set `$env:LAB_BUILDER_LINK_CHECK = "off"` first. The `tooling` job's syntax step is the `node --check`
+list in `validate-content.yml`.
+
+## Tests that fail only under load
+
+A few timing-sensitive browser tests fail when the computer is busy and pass when run alone: `capture-share`,
+`concurrency-primitives`, `lab-builder-two-people-browser`, `screenshot-center-pills-browser`,
+`screenshot-center-pictures-browser`, `btn-primary-contrast-browser`, `capture-keep-browser`,
+`lab-builder-topics-step-browser` and `server-boot`. If one of them fails on GitHub, run that one file alone before
+treating it as a regression. A runner with four processors is far less loaded than a working PC, so this is expected to be rare.
+
+## What changed in this repository to make it green
+
+Verified on this computer by running the previously failing step with the portal's packages installed and no capture-tool
+packages, the same as the runner: 598 tests, 413 passed, 0 failed, 185 skipped (the browser tests). Before, the same step
+reported 412 passed and 1 failed (`the companion download carries every new module`).
+
+Not verified, and the honest limit: the workflow itself could not be run on a GitHub runner from here (nothing is pushed), and
+the portal's test suite has not run on a runner since 17 November. Three weeks of changes have landed since, and the suite is
+written for Windows first, so the first run after this is merged is the real proof. If `portal tests` or any other job that
+never ran before fails for a reason that is not in this list, fix that test (or mark it Windows-only with `skip:`), without
+changing the other jobs. `browser tests` is allowed to stay red for a while by design.
+
+## Owner actions in the repository settings
+
+These are settings, not code, so they cannot be set from a branch:
+
+1. Settings, Code security: turn on Dependabot alerts (they are off) and, if you want, Dependabot security updates.
+2. Settings, Branches: once `validate`, `portal tests` and `tooling` have been green a few times, require them on `main`.
+   Do not require `reference links` (it depends on Microsoft Learn being up) or `browser tests` until it has been green a
+   few times and you remove its `continue-on-error` line.
+3. Secret scanning shows one open alert (an Azure AD application secret in the history of `portal/.env.template`).
+   Rotate that secret in Entra, then close the alert as revoked.
