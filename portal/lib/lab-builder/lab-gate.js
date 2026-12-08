@@ -29,6 +29,7 @@ import { getFeature } from "./catalog.js";
 import { waitNotFlaggedMessage } from "./wait-notes.js";
 import { scenarioDataFindings } from "./scenario-gate.js";
 import { teachReadinessFindings } from "./teach-gate.js";
+import { learnerMarkerFindings } from "./learner-marker-gate.js";
 
 export const GATE_VERSION = 1;
 
@@ -407,6 +408,9 @@ export function scanLabMarkdown(markdown, options = {}) {
 
   // Teach readiness (training readiness, risk 8): an old lab, curated steps, a wrong source link, a quote from the other harness.
   findings.push(...teachReadinessFindings({ markdown, manifest, ids, modules: stepModules, isGenerated, labDir, now: options.now ? new Date(options.now) : undefined }));
+
+  // Learner collisions (training readiness, risk 9): an agent lab that gives learners no marker to add to the names they create.
+  findings.push(...learnerMarkerFindings({ markdown, manifest, ids, isGenerated }));
 
   const count = (severity) => findings.filter((f) => f.severity === severity).reduce((sum, f) => sum + f.count, 0);
   const gapModules = new Set(findings.filter((f) => f.severity === "gap" && f.module).map((f) => f.module)).size;

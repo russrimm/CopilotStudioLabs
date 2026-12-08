@@ -22,6 +22,7 @@ import {
 } from "./learn-citations.js";
 import { pickSourceText, scenarioSampleLines } from "./scenario-kinds.js";
 import { sourceFitsModule } from "./source-fit.js";
+import { cleanupTableLines } from "./learner-marker.js";
 
 const CAUTION = /\b(?:can't|cannot|can not|must|requires?|required|only|unavailable|isn't|aren't|not available|don't|doesn't|won't|might|may not|limits?)\b/i;
 
@@ -556,6 +557,8 @@ export function glossarySection(plan, u) {
 
 /** Cleanup that follows from the modules actually in the lab; nothing is deleted for the learner. */
 export function cleanupSection(plan, u) {
+  const markerTable = cleanupTableLines(plan);
+  if (markerTable) return markerTable;
   const has = (id) => plan.features.some((f) => f.id === id);
   const d = describeDeliverable(plan);
   const ids = plan.products?.length ? plan.products : ["copilot-studio"];
