@@ -236,11 +236,11 @@ export function carryPictures({ oldDir, newDir, labId, now = () => new Date() })
   const confirmations = readLabConfirmations(oldDir);
   for (const name of names) {
     if (!capturedImage(oldAssets, name)) continue;
+    if (capturedImage(newAssets, name)) continue;
     if (!used.has(name)) {
       result.skipped.push({ name, why: "the rebuilt lab does not use this picture name" });
       continue;
     }
-    if (capturedImage(newAssets, name)) continue;
     const bytes = fs.readFileSync(path.join(oldAssets, name));
     writeFileAtomic(path.join(newAssets, name), bytes);
     const sidecar = `${name.replace(/\.[^.]+$/, "")}.callouts.json`;

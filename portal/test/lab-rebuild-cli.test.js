@@ -84,6 +84,12 @@ test("writing into the labs folder is refused without a verified backup, and a b
 
 test("a trial run builds into the work folder only, and a later apply swaps the accepted lab in after a verified backup", () => {
   const before = treeStats(join(root, broken));
+  const standalone = join(folder("standalone-parent"), "backup");
+  const only = run("--root", root, "--backup-only", "--backup-dir", standalone);
+  assert.equal(only.status, 0, only.stderr);
+  assert.match(only.stdout, /Backup made and verified/);
+  assert.deepEqual(treeStats(join(standalone, "generated-labs", broken)), before);
+  assert.deepEqual(treeStats(join(root, broken)), before);
   const out = folder("trial-out");
   const trial = run("--root", root, "--out", out, "--learn", "off");
   assert.equal(trial.status, 0, trial.stderr);

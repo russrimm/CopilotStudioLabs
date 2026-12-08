@@ -4149,6 +4149,8 @@ node tools/lab-builder/rebuild-labs.mjs --root <folder> --out <work folder> --ap
 node tools/lab-builder/rebuild-labs.mjs --root <folder> --in-place --backup-dir <new backup folder>
 # Roll back: all labs, or only some
 node tools/lab-builder/rebuild-labs.mjs --root <folder> --restore --backup-dir <backup folder> --lab <id,id>
+# Only back up (copy the labs folder, then verify the copy)
+node tools/lab-builder/rebuild-labs.mjs --root <folder> --backup-only --backup-dir <new backup folder>
 ```
 
 Other options: `--lab <ids|all|flagged>`, `--data-dir` (the portal's data folder, so brand profiles, added products and topics are
