@@ -81,7 +81,28 @@ _Pending._
 
 ### 2. One read per screenshot
 
-_Pending._
+Change: `portal/lib/lab-builder/captured.js` keeps what it learns about a picture (is it a real screenshot, and its SHA-256)
+against the file's size, modified time and file id. A repeat question about the same picture costs one `stat` instead of
+a read, a decode and a hash. A file changed in the last 250 ms is never kept, so two quick writes that leave the same size
+and time can never serve a stale answer. Nothing else changed: the same functions return the same answers.
+
+Measured the same way before (`main`) and after, building a 3-module lab and exporting the all-formats ZIP twice, on a PC
+that was running a full test suite and two other sessions at the same time (so the wall times are pessimistic; the read
+counts are exact):
+
+| What | Before | After |
+|------|--------|-------|
+| Picture reads in one ZIP export (17 distinct pictures) | 474 | 53 |
+| All file reads in one ZIP export | 883 | 462 |
+| Time spent reading pictures | 15.4 s and 10.9 s (two runs) | 0.03 s and 0.9 s |
+| ZIP export, first run, wall time | 32.1 s and 46.5 s | 11.1 s and 8.9 s |
+| ZIP export, second run, wall time | 36.2 s and 26.8 s | 15.5 s and 5.8 s |
+
+The time was spent waiting for the operating system to open files (each open was about 30 ms here, which is typical of
+real-time virus scanning on a Windows PC), not on the processor, so the saving is largest on a Windows computer and
+smaller on the Linux container, where an open is cheap. On both, the repeated decode and hash work is gone.
+Tests: `portal/test/captured-memo.test.js` (a picture is read once however often it is asked about, a changed picture is
+read again even at the same size, a very new or future-dated picture is never kept).
 
 ### 3. Compression and static caching
 

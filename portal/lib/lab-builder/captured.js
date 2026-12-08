@@ -49,6 +49,34 @@ function asDirList(dir) {
   return (Array.isArray(dir) ? dir : [dir]).filter(Boolean);
 }
 
+// ── One read per picture ────────────────────────────────────────────────────
+// A lab build or an export asks about the same few pictures dozens of times (once for every slot, every format, every check).
+// Reading, decoding and hashing a picture each time was the single largest cost of a ZIP export: 474 reads of 17 files, 14 of
+// the 17 seconds spent on files. What is learned about a picture is kept against the file's size, modified time and file id, so a
+// changed file is always looked at again. A file changed less than RACY_MS ago is never kept, because two writes in the same
+// clock tick can leave the same size and time. (The change time is left out: on Windows even reading a file changes it.)
+const RACY_MS = 250;
+const MEMO_LIMIT = 4000;
+const verdicts = new Map();
+const digests = new Map();
+
+/** A signature that changes whenever a file's bytes can have changed, and whether the file is old enough to trust it. */
+function lookAt(file) {
+  const info = fs.statSync(file);
+  return { key: `${info.size}:${info.mtimeMs}:${info.ino}`, stable: Date.now() - info.mtimeMs >= RACY_MS, size: info.size };
+}
+
+function remember(memo, file, value) {
+  if (memo.size >= MEMO_LIMIT) memo.clear();
+  memo.set(file, value);
+}
+
+/** Forget everything learned about pictures (tests, and after a bulk change outside the portal). */
+export function forgetPictureMemo() {
+  verdicts.clear();
+  digests.clear();
+}
+
 /**
  * Whether `bytes` are a real screenshot of the type `ext` names: at least the minimum size, the right image format,
  * and not a placeholder picture. The size alone never proves it, because the generated placeholders weigh about 20 KB.
@@ -73,9 +101,20 @@ export function capturedImage(dir, filename, { harness = null } = {}) {
   for (const candidate of asDirList(dir)) {
     const file = path.join(candidate, name);
     try {
-      const bytes = fs.readFileSync(file);
-      if (!isRealScreenshotBytes(bytes, path.extname(name).toLowerCase())) continue;
-      return { file, size: bytes.length, dir: candidate, name };
+      const seen = lookAt(file);
+      const kept = verdicts.get(file);
+      let real;
+      let size = seen.size;
+      if (kept && seen.stable && kept.key === seen.key) {
+        real = kept.real;
+      } else {
+        const bytes = fs.readFileSync(file);
+        real = isRealScreenshotBytes(bytes, path.extname(name).toLowerCase());
+        size = bytes.length;
+        if (seen.stable) remember(verdicts, file, { key: seen.key, real });
+      }
+      if (!real) continue;
+      return { file, size, dir: candidate, name };
     } catch {
       // Try the next location.
     }
@@ -87,7 +126,12 @@ export function capturedImage(dir, filename, { harness = null } = {}) {
 
 const sha256OfFile = (file) => {
   try {
-    return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+    const seen = lookAt(file);
+    const kept = digests.get(file);
+    if (kept && seen.stable && kept.key === seen.key) return kept.digest;
+    const digest = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+    if (seen.stable) remember(digests, file, { key: seen.key, digest });
+    return digest;
   } catch {
     return null;
   }
