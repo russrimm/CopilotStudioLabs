@@ -41,6 +41,7 @@ const inline = {
   renderGeneratedLabFacilitatorPdf: exporter.renderGeneratedLabFacilitatorPdf,
   renderGeneratedLabAdminGuide: exporter.renderGeneratedLabAdminGuide,
   renderGeneratedLabPrerequisites: exporter.renderGeneratedLabPrerequisites,
+  renderGeneratedLabReadinessSheet: exporter.renderGeneratedLabReadinessSheet,
   readGeneratedLabTopicDocument,
   renderBuiltInLabPdf,
 };
