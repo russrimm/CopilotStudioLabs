@@ -28,18 +28,18 @@
       "askTheRoom": "What is one job on your team that a helper with the right instructions and documents could take on?",
       "sayOutLoud": "A declarative agent is a version of Copilot that you set up for one job. You give it instructions, point it at trusted content, and sometimes add actions. Copilot does the thinking, so the agent itself needs no hosting.",
       "learn": [
-        { "title": "Declarative agents for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-declarative-agent" },
-        { "title": "Agent Builder overview", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder" },
+        { "title": "Declarative agents for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/plugins/overview-declarative-agent" },
+        { "title": "Agent Builder overview", "url": "https://learn.microsoft.com/plugins/agent-builder" },
         { "title": "Microsoft 365 Agents Toolkit", "url": "https://learn.microsoft.com/microsoftteams/platform/toolkit/overview-agents-toolkit" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-declarative-agent",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agents-overview",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/copilot-studio-experience",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-architecture",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/choose-plugin-development-tools",
+        "https://learn.microsoft.com/plugins/overview-declarative-agent",
+        "https://learn.microsoft.com/plugins/agent-builder",
+        "https://learn.microsoft.com/plugins/agents-overview",
+        "https://learn.microsoft.com/plugins/copilot-studio-experience",
+        "https://learn.microsoft.com/plugins/declarative-agent-architecture",
+        "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents",
+        "https://learn.microsoft.com/plugins/choose-plugin-development-tools",
         "https://learn.microsoft.com/microsoftteams/platform/toolkit/overview-agents-toolkit"
       ],
       "verifiedOn": "2026-11-21",

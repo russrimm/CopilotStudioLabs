@@ -353,3 +353,40 @@ test("cautions are the page's own Important, Warning, and Limitations sentences,
   ]);
   assert.deepEqual(extractLearnCautions("", "https://learn.microsoft.com/x"), []);
 });
+
+test("a page of independent how-tos is not merged into one long walkthrough, and a short merge of adjacent sections still is", () => {
+  const feature = {
+    id: "fx",
+    name: "Add knowledge sources to an agent",
+    summary: "Add sources to an agent and verify they are used.",
+    steps: [
+      "In **Agent Builder**, select **New agent**, and then **Skip**.",
+      "In the **Knowledge** section, add sources with **Search**, **Enter URL**, **Browse**, or **Upload**.",
+      "Wait until sources no longer show **Preparing**.",
+      "On the **Try it** tab, ask a question answered by one source.",
+    ],
+  };
+  const section = (title, items) => `## ${title}\n\n${items.map((text, i) => `${i + 1}. ${text}`).join("\n")}\n`;
+  const independent = [
+    section("Add knowledge sources", ["In Microsoft 365 Copilot, choose the entry in the left pane.", "Pick a way to describe the agent in the chat box.", "Choose **Skip** when you want to fill in the fields yourself.", "Confirm the page opened."]),
+    section("Add knowledge on the Configure tab", ["Open the **Knowledge** section of the page.", "Choose **Search** to look for items.", "Pick **Enter URL** to paste a link.", "Review the list that appears."]),
+    section("Attach files from your device", ["Choose **Browse** to attach cloud files.", "Select **Upload** to add a file from your device.", "Review the file list.", "Confirm each file is listed."]),
+    section("Check the sources", ["Wait until a source no longer shows **Preparing**.", "Open the **Try it** tab.", "Ask a question that one source answers.", "Review the answer."]),
+  ].join("\n");
+  const refused = deriveSteps(independent, feature, "https://learn.microsoft.com/plugins/x");
+  assert.equal(refused.ok, false, "four separate how-tos are not one walkthrough, so the curated steps stay");
+
+  const adjacent = [
+    section("Add knowledge sources", ["In Agent Builder, select **New agent**.", "Select **Skip**.", "Open the **Knowledge** section."]),
+    section("Verify your knowledge sources", ["Wait until sources no longer show **Preparing**.", "Select the refresh button.", "On the **Try it** tab, ask a question."]),
+  ].join("\n");
+  const derived = deriveSteps(adjacent, feature, "https://learn.microsoft.com/plugins/x");
+  assert.equal(derived.ok, true);
+  assert.equal(derived.steps.length, 6);
+});
+
+test("a placeholder in angle brackets inside a code span is kept, and HTML tags are still removed", () => {
+  const step = cleanStep(["Enter a SharePoint link such as `.../sites/<site-name>/...` and press **Enter** <b>now</b>."], "https://learn.microsoft.com/plugins/x");
+  assert.match(step, /`\.\.\.\/sites\/<site-name>\/\.\.\.`/);
+  assert.doesNotMatch(step, /<\/?b>/);
+});

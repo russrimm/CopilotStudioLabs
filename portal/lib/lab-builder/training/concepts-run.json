@@ -1881,10 +1881,10 @@
       "dataNote": "The agent follows each person's own permissions and labels. Someone without access to a source gets answers without that content.",
       "terms": ["agent-builder", "permissions", "sensitivity-label"],
       "learn": [
-        { "title": "Share and manage agents built in Agent Builder", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents" }
+        { "title": "Share and manage agents built in Agent Builder", "url": "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents"
+        "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents"
       ]
     },
     "dca-agent-builder-share-and-catalog": {
@@ -1916,11 +1916,11 @@
       ],
       "terms": ["agent-builder", "publish"],
       "learn": [
-        { "title": "Submit agents from Agent Builder to your org catalog", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-submit-to-org-catalog" }
+        { "title": "Submit agents from Agent Builder to your org catalog", "url": "https://learn.microsoft.com/plugins/agent-builder-submit-to-org-catalog" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-submit-to-org-catalog",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents"
+        "https://learn.microsoft.com/plugins/agent-builder-submit-to-org-catalog",
+        "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents"
       ]
     },
     "dca-toolkit-developer-mode": {
@@ -1952,11 +1952,11 @@
       ],
       "terms": ["declarative-agent", "orchestration"],
       "learn": [
-        { "title": "Use developer mode to test and debug agents in Microsoft 365 Agents Toolkit", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/debugging-agents-vscode" }
+        { "title": "Use developer mode to test and debug agents in Microsoft 365 Agents Toolkit", "url": "https://learn.microsoft.com/plugins/debugging-agents-vscode" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/debugging-agents-vscode",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites"
+        "https://learn.microsoft.com/plugins/debugging-agents-vscode",
+        "https://learn.microsoft.com/plugins/prerequisites"
       ]
     },
     "dca-agent-builder-troubleshooting": {
@@ -1988,10 +1988,10 @@
       ],
       "terms": ["agent-builder", "sensitivity-label"],
       "learn": [
-        { "title": "Share and manage agents built in Agent Builder", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents" }
+        { "title": "Share and manage agents built in Agent Builder", "url": "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents"
+        "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents"
       ]
     },
     "dca-admin-agent-settings": {
@@ -2027,7 +2027,7 @@
       ],
       "verifiedAgainst": [
         "https://learn.microsoft.com/microsoft-agent-365/admin/agent-settings",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents"
+        "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents"
       ]
     },
     "dca-admin-agent-registry": {
@@ -2063,7 +2063,7 @@
       "verifiedAgainst": [
         "https://learn.microsoft.com/microsoft-agent-365/admin/agent-registry-overview",
         "https://learn.microsoft.com/microsoft-agent-365/admin/agent-settings",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents"
+        "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents"
       ]
     },
     "dca-licensing-and-environment": {
@@ -2094,10 +2094,10 @@
       ],
       "terms": ["m365-copilot", "copilot-credits", "usage-based-billing"],
       "learn": [
-        { "title": "Set up your development environment for your plugin", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites" }
+        { "title": "Set up your development environment for your plugin", "url": "https://learn.microsoft.com/plugins/prerequisites" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites"
+        "https://learn.microsoft.com/plugins/prerequisites"
       ]
     },
     "m365h-assign-copilot-licenses": {
@@ -2132,7 +2132,7 @@
       ],
       "verifiedAgainst": [
         "https://learn.microsoft.com/copilot/plan/copilot-license-options",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/prerequisites"
+        "https://learn.microsoft.com/plugins/prerequisites"
       ]
     },
     "m365h-measure-copilot-adoption": {
@@ -2517,10 +2517,10 @@
       ],
       "terms": ["agent-builder", "sharepoint", "permissions"],
       "learn": [
-        { "title": "Share and manage agents built in Agent Builder", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents" }
+        { "title": "Share and manage agents built in Agent Builder", "url": "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents"
+        "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents"
       ]
     },
     "spai-sam-overview-and-licensing": {

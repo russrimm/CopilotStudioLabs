@@ -15,6 +15,15 @@
 import { labHarnesses } from "./harness-parts.js";
 import { labRequiresSharepointSite } from "./sharepoint-site.js";
 import { canaryAdminCopy, canaryAdminItems, canaryForLab, canaryVerificationSteps, isCanaryModule, knowledgeWalkthrough } from "./knowledge-canary.js";
+import {
+  agentBuilderAdminCopy,
+  agentBuilderAdminItems,
+  agentBuilderCanaryVerificationSteps,
+  agentBuilderKnowledgeWalkthrough,
+  agentBuilderLicensingWalkthrough,
+  isAgentBuilderKnowledgeModule,
+  isAgentBuilderModule,
+} from "./agent-builder-readiness.js";
 import { policyAdminCopy, policyAdminItems, policyT24Items, policyWalkthrough } from "./readiness-policy.js";
 
 export const READINESS_CONFIRMED_ON = "2026-12-07";
@@ -140,8 +149,14 @@ export function describeReadiness({ products = [], harnesses = [], modules = [] 
   const publishModules = mods.filter(isPublishModule);
   // The knowledge canary applies to the Copilot Studio modules where a learner adds a file, a library, or a SharePoint site as knowledge.
   const canaryModules = hasCopilotStudio ? mods.filter(isCanaryModule) : [];
+  // Agent Builder has its own readiness content (agent-builder-readiness.js): its settings, files, and knowledge differ from Copilot Studio's.
+  const agentBuilderModules = mods.filter(isAgentBuilderModule);
+  const agentBuilderCanaryModules = agentBuilderModules.filter(isAgentBuilderKnowledgeModule);
   return {
     hasCopilotStudio,
+    hasAgentBuilder: agentBuilderModules.length > 0,
+    agentBuilderCanaryModules,
+    hasAgentBuilderCanary: agentBuilderCanaryModules.length > 0,
     microsoftCopilot,
     customerConversation,
     standard,
@@ -165,7 +180,8 @@ export function describeReadiness({ products = [], harnesses = [], modules = [] 
  */
 export function readinessAdminItems({ modules = [], harnessList = [], hasCopilotStudio = false, sharepointModules = [] } = {}) {
   const facts = describeReadiness({ products: hasCopilotStudio ? ["copilot-studio"] : [], harnesses: harnessList, modules });
-  if (!facts.hasCopilotStudio) return [];
+  const agentBuilder = agentBuilderAdminItems({ modules, sharepointModules });
+  if (!facts.hasCopilotStudio) return agentBuilder;
   const csMods = modules.filter((m) => m.product === "copilot-studio");
   const scope = csMods.length ? csMods : modules;
   const publishMods = facts.publishModules.length ? facts.publishModules : scope;
@@ -241,6 +257,7 @@ export function readinessAdminItems({ modules = [], harnessList = [], hasCopilot
   }
   out.push(...policyAdminItems({ facts, scope }));
   out.push(...canaryAdminItems({ facts, sharepointModules, modules }));
+  out.push(...agentBuilder);
   return out;
 }
 /** The customer-facing wording for those items, keyed by the same ids (prereq-checklist.js merges it into ADMIN_COPY). */
@@ -249,6 +266,7 @@ export function readinessAdminCopy() {
   return {
     ...policyAdminCopy(),
     ...canaryAdminCopy(),
+    ...agentBuilderAdminCopy(),
     "copilot-credits-class-environment": {
       section: "licenses",
       role: "power-platform-admin",
@@ -433,11 +451,15 @@ export function publishWalkthrough(facts) {
  */
 export function readinessWalkthroughs(input = {}) {
   const facts = describeReadiness(input);
-  if (!facts.hasCopilotStudio) return [];
-  const out = [creditsWalkthrough(facts)];
-  if (facts.hasPublish || facts.standardLicensing) out.push(publishWalkthrough(facts));
-  out.push(policyWalkthrough(facts, input));
-  if (facts.hasCanary) out.push(knowledgeWalkthrough(facts, input));
+  const out = [];
+  if (facts.hasAgentBuilder) out.push(agentBuilderLicensingWalkthrough());
+  if (facts.hasCopilotStudio) {
+    out.push(creditsWalkthrough(facts));
+    if (facts.hasPublish || facts.standardLicensing) out.push(publishWalkthrough(facts));
+    out.push(policyWalkthrough(facts, input));
+    if (facts.hasCanary) out.push(knowledgeWalkthrough(facts, input));
+  }
+  if (facts.hasAgentBuilderCanary) out.push(agentBuilderKnowledgeWalkthrough(input));
   return out;
 }
 
@@ -460,14 +482,26 @@ export function learnerCreditsNote(input = {}) {
 /** The canary lines for the SharePoint readiness block (empty when the lab has no canary module or no SharePoint site). */
 export function canarySharepointSteps(input = {}) {
   const facts = describeReadiness(input);
-  return facts.hasCanary && input.sharepoint ? canaryVerificationSteps({ sharepoint: true, canary: input.canary, canaryFile: input.canaryFile }) : [];
+  if (!input.sharepoint) return [];
+  return [
+    ...(facts.hasCanary ? canaryVerificationSteps({ sharepoint: true, canary: input.canary, canaryFile: input.canaryFile }) : []),
+    ...(facts.hasAgentBuilderCanary ? agentBuilderCanaryVerificationSteps({ sharepoint: true, canary: input.canary, canaryFile: input.canaryFile }) : []),
+  ];
 }
 
 /** Lines for the T-24h checklist. Plain text, no links, so every format reads them the same way. */
 export function readinessT24Items(input = {}) {
   const facts = describeReadiness(input);
-  if (!facts.hasCopilotStudio) return [];
   const items = [];
+  if (facts.hasAgentBuilder) {
+    items.push(
+      "Sign in with a non-admin attendee test account, select New agent in Microsoft 365 Copilot, describe a test agent, and add one sample file as knowledge. A license, billing-policy, or User access problem shows up here within minutes. If it fails, use the walkthrough in section 2.",
+    );
+  }
+  if (facts.hasAgentBuilderCanary && !input.sharepoint) {
+    items.push(...agentBuilderCanaryVerificationSteps({ sharepoint: false, canary: input.canary, canaryFile: input.canaryFile }));
+  }
+  if (!facts.hasCopilotStudio) return items;
   items.push(
     facts.creditsFromFirstBuild
       ? "Open Licensing, then Copilot Studio, in the Power Platform admin center (or ask the administrator to) and confirm the capacity summary shows Copilot Credits allocated to the workshop environment, and that the amount covers the Credit budget in section 1. Then send one Preview message with the attendee test account and note the credit estimate it shows."

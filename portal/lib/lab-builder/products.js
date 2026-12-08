@@ -93,6 +93,31 @@ export function productOf(feature) {
   return feature?.product || DEFAULT_PRODUCT;
 }
 
+/** The text of a `labPrerequisites` entry: a plain string, or an object with `text`. */
+function prerequisiteText(entry) {
+  const text = typeof entry === "string" ? entry : entry?.text;
+  return typeof text === "string" ? text.trim() : "";
+}
+
+/** An entry may name the catalog `categories` it applies to; when it does, the list must hold non-empty ids. */
+function validPrerequisiteScope(entry) {
+  return entry.categories === undefined || (Array.isArray(entry.categories) && entry.categories.length > 0 && entry.categories.every((c) => typeof c === "string" && c.trim()));
+}
+
+/**
+ * The product's lab prerequisites that apply to the modules in a lab.
+ *
+ * A plain string always applies. An entry with `categories` applies only when a module in one of those catalog
+ * categories is in the lab, so a lab about Agent Builder does not ask its learners to install the Agents Toolkit.
+ */
+export function labPrerequisitesFor(product, features = []) {
+  const categories = new Set(features.map((feature) => feature?.category));
+  return (product?.labPrerequisites || [])
+    .filter((entry) => typeof entry === "string" || !entry.categories?.length || entry.categories.some((category) => categories.has(category)))
+    .map(prerequisiteText)
+    .filter(Boolean);
+}
+
 export function productHasHarnesses(id) {
   return Boolean(getProduct(id)?.hasHarnesses);
 }
@@ -183,8 +208,10 @@ export function validateProducts({ products, features, harnesses = [], groups = 
       problems.push(`${label}: levels must be a non-empty subset of ${PRODUCT_LEVELS.join(", ")}`);
     }
     if (typeof p.hasHarnesses !== "boolean") problems.push(`${label}: hasHarnesses must be true or false`);
-    if (!Array.isArray(p.labPrerequisites) || !p.labPrerequisites.length || p.labPrerequisites.some((t) => typeof t !== "string" || !t.trim())) {
+    if (!Array.isArray(p.labPrerequisites) || !p.labPrerequisites.length || p.labPrerequisites.some((entry) => !prerequisiteText(entry))) {
       problems.push(`${label}: labPrerequisites must list at least one non-empty string`);
+    } else if (p.labPrerequisites.some((entry) => typeof entry !== "string" && !validPrerequisiteScope(entry))) {
+      problems.push(`${label}: a labPrerequisites entry with categories must list non-empty category ids`);
     }
     if (typeof p.licenseNote !== "string" || !p.licenseNote.trim()) problems.push(`${label}: needs a licenseNote`);
   });

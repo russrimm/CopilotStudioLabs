@@ -16,6 +16,7 @@
 
 import { getFeature } from "./catalog.js";
 import {
+  AGENT_NAME_LIMIT_AGENT_BUILDER,
   AGENT_NAME_LIMIT_STANDARD,
   MARKER_EXAMPLE,
   agentNameTooLong,
@@ -23,12 +24,15 @@ import {
   deletePlaces,
   escapeName,
   hasMarkerBlock,
+  isAgentBuilderLab,
   learnerObjectsFor,
 } from "./learner-marker.js";
 
 const AGENTS_PAGE_URL = "https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/agents-page";
 const ADMIN_DELETE_URL = "https://learn.microsoft.com/microsoft-copilot-studio/admin-api-delete";
 const TRIAL_ENVIRONMENT_URL = "https://learn.microsoft.com/microsoft-copilot-studio/environments-first-run-experience";
+const AGENT_BUILDER_SHARE_URL = "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents";
+const AGENT_BUILDER_BUILD_URL = "https://learn.microsoft.com/plugins/agent-builder-build-agents";
 
 const MARKER_LINE = /for example,\s+\*\*(.+?) - [A-Z0-9]{1,4}\*\*/;
 
@@ -59,12 +63,78 @@ function planFromLab(manifest, markdown) {
   };
 }
 
-/** @returns {object|null} a walkthrough (see readiness-walkthroughs.js), or null for a lab that is not a Copilot Studio agent lab */
+/** The walkthrough for an Agent Builder lab: agents are private to their creator, so the collisions are names and shared edits, not one shared environment. */
+function agentBuilderCollisionWalkthrough({ plan, objects, hasConvention }) {
+  const rawBase = plan.profile.agentName;
+  const base = escapeName(rawBase);
+  const fullName = `${rawBase} - ${MARKER_EXAMPLE}12`;
+  const roster = {
+    title: "Roster (copy this table and fill it in before class)",
+    headers: ["Learner", "Marker", "Agent name", "Cleaned up"],
+    rows: [
+      ["Alex Bell (example)", MARKER_EXAMPLE, `${base} - ${MARKER_EXAMPLE}`, "Yes"],
+      ["Sam Chen (example)", "SC", `${base} - SC`, "Not yet"],
+      ["Alex Brown (example: same initials as Alex Bell, so a digit is added)", `${MARKER_EXAMPLE}2`, `${base} - ${MARKER_EXAMPLE}2`, "Not yet"],
+    ],
+  };
+  const created = {
+    title: "What each learner creates, and where it is deleted",
+    headers: ["What they create", "Name pattern", "Where it is deleted", "Never delete"],
+    rows: cleanupRows(plan),
+  };
+  const intro = [
+    "A new agent in Agent Builder is private to the person who creates it, so learners do not overwrite each other by default. The collisions start when learners share agents with each other: the share list, the agents list, and the Agent Store show names side by side, and anyone added as an owner (Can edit) can edit or delete the agent. The lab gives each learner a marker (their initials, or a number you give them) to add to the name of their agent, and ends with a cleanup table. The tables below were generated from this lab's modules.",
+    ...(hasConvention
+      ? []
+      : ["This lab was built before the Agent Builder marker convention, so its text does not tell learners to add a marker and its cleanup is a short list. Rebuild the lab to get the marker block, the naming line in the first module, and the cleanup table, or give the rule yourself in your opening and use the tables below."]),
+    `Confirmed on Microsoft Learn (2026-12-08): the agent Name field takes up to ${AGENT_NAME_LIMIT_AGENT_BUILDER} characters ([Build agents in Agent Builder](${AGENT_BUILDER_BUILD_URL})); any owner can delete an agent, and deleting it is permanent ([Share and manage agents built in Agent Builder](${AGENT_BUILDER_SHARE_URL})).`,
+  ];
+  const steps = [
+    {
+      doThis: `Before class, give every learner a marker and write it in the roster above: their initials, or a number from you, with a digit added when two learners share initials. Then check the longest agent name: "${fullName}" is ${fullName.length} characters.`,
+      expect: `No two learners share a marker. Every full agent name fits the Agent Builder limit of ${AGENT_NAME_LIMIT_AGENT_BUILDER} characters.`,
+      ifNot: agentNameTooLong(plan)
+        ? `The agent name "${base}" is long: shorten it in the lab, or use a one-character marker, so the name with the marker fits in ${AGENT_NAME_LIMIT_AGENT_BUILDER} characters.`
+        : "Give the second learner a number instead of initials.",
+    },
+    {
+      doThis: "At the start of class, say the rule aloud and point to \"Your marker\" at the start of Step-by-Step: the name of your agent ends with your marker, and you never edit or delete anything that does not.",
+      expect: "Every learner can tell you their marker, and the first agent they create carries it.",
+      ifNot: "Write the markers on the board or the slide, and ask each learner to read their agent name back to you before they go on.",
+    },
+    {
+      doThis: "In the sharing module, have learners share with a partner, and watch the agent name in the share list. A learner added as an owner (Can edit) may open the partner's agent to look, but must not edit or delete it.",
+      expect: "Each learner edits only the agent whose name ends with their own marker.",
+      ifNot: "Ask the learner to open All agents and find the agent that ends with their marker. Deleting an agent is permanent, so stop the learner before any delete.",
+    },
+    {
+      doThis: "In the last 10 minutes, have every learner work down the Cleanup table at the end of the lab and tick their roster row when they are done.",
+      expect: "Each learner has deleted what carries their marker, and nothing without it.",
+      ifNot: "A learner who is unsure leaves it as it is and tells you. Never delete something that does not carry a marker or that you did not create.",
+    },
+    {
+      doThis: "After class, ask each learner to open All agents in the left pane and confirm no agent that ends with their marker is left.",
+      expect: "No agent that ends with a roster marker is left, and every agent without one is untouched.",
+      ifNot: `Only an owner can delete an agent. If the owner has left or cannot sign in, an administrator can assign a new owner ([Share and manage agents built in Agent Builder](${AGENT_BUILDER_SHARE_URL})), after which the new owner deletes it.`,
+    },
+  ];
+  return {
+    id: "learner-collisions",
+    title: "Keep learners from colliding, and clean up after class",
+    intro,
+    tables: [roster, created],
+    steps,
+    detect: `Ask a learner to read you the name of their agent in the first 10 minutes: a name with no marker means the rule did not land. Afterward, a learner who finds an agent that is not theirs, or a missing file in a shared library, is the first sign of a collision. ${objects.length > 1 ? `This lab creates ${objects.length} kinds of object (${objects.map((o) => o.label.toLowerCase()).join("; ")}), so the cleanup table has a row for each.` : ""}`.trim(),
+  };
+}
+
+/** @returns {object|null} a walkthrough (see readiness-walkthroughs.js), or null for a lab that is not an agent lab */
 export function buildCollisionWalkthrough({ manifest = null, markdown = "" } = {}) {
   if (!manifest) return null;
   const plan = planFromLab(manifest, markdown);
   const objects = learnerObjectsFor(plan);
   if (!objects.length) return null;
+  if (isAgentBuilderLab(plan)) return agentBuilderCollisionWalkthrough({ plan, objects, hasConvention: hasMarkerBlock(markdown) });
 
   const rawBase = plan.profile.agentName;
   const base = escapeName(rawBase);

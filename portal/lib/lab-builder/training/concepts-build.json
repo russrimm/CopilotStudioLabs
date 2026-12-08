@@ -3098,11 +3098,11 @@
       ],
       "terms": ["agent-builder", "agent", "declarative-agent", "m365-copilot", "instructions", "knowledge", "code-interpreter", "starter-prompt"],
       "learn": [
-        { "title": "Build agents in Agent Builder", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents" }
+        { "title": "Build agents in Agent Builder", "url": "https://learn.microsoft.com/plugins/agent-builder-build-agents" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-declarative-agent"
+        "https://learn.microsoft.com/plugins/agent-builder-build-agents",
+        "https://learn.microsoft.com/plugins/overview-declarative-agent"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -3162,12 +3162,12 @@
       ],
       "terms": ["agent-builder", "agent", "instructions", "starter-prompt", "ai-model", "m365-copilot"],
       "learn": [
-        { "title": "Agent Builder templates", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-templates-overview" },
-        { "title": "Build agents in Agent Builder", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents" }
+        { "title": "Agent Builder templates", "url": "https://learn.microsoft.com/plugins/agent-templates-overview" },
+        { "title": "Build agents in Agent Builder", "url": "https://learn.microsoft.com/plugins/agent-builder-build-agents" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-templates-overview",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents"
+        "https://learn.microsoft.com/plugins/agent-templates-overview",
+        "https://learn.microsoft.com/plugins/agent-builder-build-agents"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -3233,11 +3233,11 @@
       ],
       "terms": ["instructions", "agent", "declarative-agent", "ai-model", "m365-copilot", "knowledge", "tool"],
       "learn": [
-        { "title": "Write effective instructions for declarative agents", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-instructions" }
+        { "title": "Write effective instructions for declarative agents", "url": "https://learn.microsoft.com/plugins/declarative-agent-instructions" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-instructions",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents"
+        "https://learn.microsoft.com/plugins/declarative-agent-instructions",
+        "https://learn.microsoft.com/plugins/agent-builder-build-agents"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -3304,11 +3304,11 @@
       ],
       "terms": ["knowledge", "grounding", "sharepoint", "copilot-connector", "embedded-file", "sensitivity-label", "permissions", "agent-builder"],
       "learn": [
-        { "title": "Add knowledge sources to an agent in Agent Builder", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge" }
+        { "title": "Add knowledge sources to an agent in Agent Builder", "url": "https://learn.microsoft.com/plugins/agent-builder-add-knowledge" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents"
+        "https://learn.microsoft.com/plugins/agent-builder-add-knowledge",
+        "https://learn.microsoft.com/plugins/agent-builder-build-agents"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -3369,13 +3369,13 @@
       ],
       "terms": ["code-interpreter", "sandbox", "agent-builder", "m365-copilot", "copilot-chat", "generative-ai"],
       "learn": [
-        { "title": "Add the code interpreter capability to your agent", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/code-interpreter" },
-        { "title": "Build agents in Agent Builder", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents" }
+        { "title": "Add the code interpreter capability to your agent", "url": "https://learn.microsoft.com/plugins/code-interpreter" },
+        { "title": "Build agents in Agent Builder", "url": "https://learn.microsoft.com/plugins/agent-builder-build-agents" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/code-interpreter",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-add-capabilities"
+        "https://learn.microsoft.com/plugins/code-interpreter",
+        "https://learn.microsoft.com/plugins/agent-builder-build-agents",
+        "https://learn.microsoft.com/plugins/build-declarative-agents-add-capabilities"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -3443,12 +3443,12 @@
       ],
       "terms": ["skill", "agent-builder", "sandbox", "instructions", "sensitivity-label", "agent"],
       "learn": [
-        { "title": "Add skills to your declarative agent in Agent Builder", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-skills" },
-        { "title": "Skills in declarative agents", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-skills" }
+        { "title": "Add skills to your declarative agent in Agent Builder", "url": "https://learn.microsoft.com/plugins/agent-builder-add-skills" },
+        { "title": "Skills in declarative agents", "url": "https://learn.microsoft.com/plugins/declarative-agent-skills" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-skills",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/declarative-agent-skills"
+        "https://learn.microsoft.com/plugins/agent-builder-add-skills",
+        "https://learn.microsoft.com/plugins/declarative-agent-skills"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -3508,11 +3508,11 @@
       ],
       "terms": ["agents-toolkit", "typespec", "manifest", "declarative-agent", "m365-copilot", "copilot-chat"],
       "learn": [
-        { "title": "Create declarative agents by using Microsoft 365 Agents Toolkit and TypeSpec", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-typespec" }
+        { "title": "Create declarative agents by using Microsoft 365 Agents Toolkit and TypeSpec", "url": "https://learn.microsoft.com/plugins/build-declarative-agents-typespec" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-typespec",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents"
+        "https://learn.microsoft.com/plugins/build-declarative-agents-typespec",
+        "https://learn.microsoft.com/plugins/build-declarative-agents"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -3572,13 +3572,13 @@
       ],
       "terms": ["agents-toolkit", "manifest", "declarative-agent", "code-interpreter", "api-plugin"],
       "learn": [
-        { "title": "Tutorial: Create declarative agents by using Microsoft 365 Agents Toolkit and JSON", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents" },
-        { "title": "Add the code interpreter capability to your agent", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/code-interpreter" }
+        { "title": "Tutorial: Create declarative agents by using Microsoft 365 Agents Toolkit and JSON", "url": "https://learn.microsoft.com/plugins/build-declarative-agents" },
+        { "title": "Add the code interpreter capability to your agent", "url": "https://learn.microsoft.com/plugins/code-interpreter" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-add-capabilities",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/code-interpreter"
+        "https://learn.microsoft.com/plugins/build-declarative-agents",
+        "https://learn.microsoft.com/plugins/build-declarative-agents-add-capabilities",
+        "https://learn.microsoft.com/plugins/code-interpreter"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -3639,10 +3639,10 @@
       ],
       "terms": ["agents-toolkit", "typespec", "declarative-agent", "copilot-connector", "knowledge", "sharepoint", "permissions", "grounding"],
       "learn": [
-        { "title": "Create declarative agents by using Microsoft 365 Agents Toolkit and TypeSpec", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-typespec" }
+        { "title": "Create declarative agents by using Microsoft 365 Agents Toolkit and TypeSpec", "url": "https://learn.microsoft.com/plugins/build-declarative-agents-typespec" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-declarative-agents-typespec"
+        "https://learn.microsoft.com/plugins/build-declarative-agents-typespec"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -3709,12 +3709,12 @@
       ],
       "terms": ["api-plugin", "typespec", "agents-toolkit", "declarative-agent", "adaptive-card", "tool", "api"],
       "learn": [
-        { "title": "Build API plugins with TypeSpec for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-api-plugins-typespec" },
-        { "title": "MCP and API plugins for declarative agents", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-plugins" }
+        { "title": "Build API plugins with TypeSpec for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/plugins/build-api-plugins-typespec" },
+        { "title": "MCP and API plugins for declarative agents", "url": "https://learn.microsoft.com/plugins/overview-plugins" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-api-plugins-typespec",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-plugins"
+        "https://learn.microsoft.com/plugins/build-api-plugins-typespec",
+        "https://learn.microsoft.com/plugins/overview-plugins"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -3781,12 +3781,12 @@
       ],
       "terms": ["mcp", "agents-toolkit", "declarative-agent", "oauth", "manifest", "tool", "entra-id"],
       "learn": [
-        { "title": "Build a plugin for a declarative agent from an MCP server", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-mcp-plugins" },
-        { "title": "MCP and API plugins for declarative agents", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-plugins" }
+        { "title": "Build a plugin for a declarative agent from an MCP server", "url": "https://learn.microsoft.com/plugins/build-mcp-plugins" },
+        { "title": "MCP and API plugins for declarative agents", "url": "https://learn.microsoft.com/plugins/overview-plugins" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/build-mcp-plugins",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview-plugins"
+        "https://learn.microsoft.com/plugins/build-mcp-plugins",
+        "https://learn.microsoft.com/plugins/overview-plugins"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -4063,11 +4063,11 @@
       "terms": ["agent-builder", "sharepoint", "agent", "agent-365", "knowledge", "microsoft-copilot"],
       "learn": [
         { "title": "Upgrade agents in SharePoint and OneDrive", "url": "https://learn.microsoft.com/sharepoint/upgrade-sharepoint-agents" },
-        { "title": "Build agents in Agent Builder", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents" }
+        { "title": "Build agents in Agent Builder", "url": "https://learn.microsoft.com/plugins/agent-builder-build-agents" }
       ],
       "verifiedAgainst": [
         "https://learn.microsoft.com/sharepoint/upgrade-sharepoint-agents",
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents"
+        "https://learn.microsoft.com/plugins/agent-builder-build-agents"
       ],
       "verifiedOn": "2026-11-21"
     },
@@ -4134,10 +4134,10 @@
       ],
       "terms": ["sharepoint", "knowledge", "agent-builder", "grounding", "sensitivity-label", "permissions"],
       "learn": [
-        { "title": "Add knowledge sources to an agent in Agent Builder", "url": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge" }
+        { "title": "Add knowledge sources to an agent in Agent Builder", "url": "https://learn.microsoft.com/plugins/agent-builder-add-knowledge" }
       ],
       "verifiedAgainst": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge"
+        "https://learn.microsoft.com/plugins/agent-builder-add-knowledge"
       ],
       "verifiedOn": "2026-11-21"
     },

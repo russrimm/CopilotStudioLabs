@@ -47,7 +47,10 @@
       "agentNoun": "declarative agent",
       "labPrerequisites": [
         "Agent Builder: a Microsoft 365 Copilot license, or a tenant with pay-as-you-go billing enabled for Copilot Studio (agent capabilities vary by billing model).",
-        "Agents Toolkit: Visual Studio Code with the Microsoft 365 Agents Toolkit extension, and a tenant where an admin enabled the Upload custom apps toggle (Teams admin center > Teams apps > Setup policies > Global (Org-wide default)).",
+        {
+          "text": "Agents Toolkit: Visual Studio Code with the Microsoft 365 Agents Toolkit extension, and a tenant where an admin enabled the Upload custom apps toggle (Teams admin center > Teams apps > Setup policies > Global (Org-wide default)).",
+          "categories": ["dca-agents-toolkit", "dca-actions"]
+        },
         "Access to Microsoft 365 Copilot at https://m365.cloud.microsoft/chat. Government cloud support varies; see the declarative agents overview on Microsoft Learn."
       ],
       "licenseNote": "Access to Agent Builder and to agent capabilities depends on tenant licensing: Microsoft 365 Copilot licenses or usage-based (pay-as-you-go) billing consumed as Copilot Credits; some knowledge sources need a full Copilot license."

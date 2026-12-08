@@ -16,6 +16,7 @@ import { featureRequiresSharepointSite, resolveSharepointSite } from "./sharepoi
 import { stripEmbeddedHtml } from "./html-fragments.js";
 import { fitFileName } from "../export-names.js";
 import { canaryForLab, isCanaryModule } from "./knowledge-canary.js";
+import { agentBuilderCanaryForLab, isAgentBuilderKnowledgeModule } from "./agent-builder-readiness.js";
 import { scenarioSampleFilesFor } from "./scenario-samples.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -358,10 +359,12 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
   // The sample files for the sources this module uses (scenario-kinds.js): the lab text and the prerequisites name them, and
   // they replace the generic handbook and records that a knowledge module would otherwise get.
   const scenarioFiles = scenarioSampleFilesFor(manifest.scenarioData, id);
+  // Agent Builder reads Word, PowerPoint, PDF, text, and Excel files, not Markdown or CSV, so its fallback handbook is plain text and it gets no CSV.
+  const agentBuilderKnowledge = isAgentBuilderKnowledgeModule({ id });
 
   if (isKnowledge && !scenarioFiles.length) {
     addFile(
-      `${domainSlug}-policy-handbook.md`,
+      `${domainSlug}-policy-handbook.${agentBuilderKnowledge ? "txt" : "md"}`,
       "Sample policy and standard operating procedure document to upload as a knowledge file or to a SharePoint test library.",
       [
         `# ${profile.agentName} — Policy & Standard Operating Procedures`,
@@ -398,7 +401,7 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
       ].join("\n"),
     );
 
-    addFile(
+    if (!agentBuilderKnowledge) addFile(
       `${domainSlug}-reference-records.csv`,
       "Sample structured records CSV for SharePoint list import, metadata column testing, Dataverse table seeding, or search indexing.",
       toCsv(
@@ -419,6 +422,9 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
   // A module that hands out the lab's own scenario files still gets it.
   if (isKnowledge && isCanaryModule(id)) {
     const canary = canaryForLab(manifest);
+    addFile(`${domainSlug}-${canary.filenameSuffix}`, canary.description, canary.content);
+  } else if (agentBuilderKnowledge) {
+    const canary = agentBuilderCanaryForLab(manifest);
     addFile(`${domainSlug}-${canary.filenameSuffix}`, canary.description, canary.content);
   }
 

@@ -111,11 +111,11 @@
       ],
       "learnQueries": ["Build agents in Agent Builder", "Upgrade agents in SharePoint and OneDrive"],
       "docUrls": [
-        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents",
+        "https://learn.microsoft.com/plugins/agent-builder-build-agents",
         "https://learn.microsoft.com/sharepoint/upgrade-sharepoint-agents"
       ],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/agent-builder-build-agents",
       "prereqs": [],
       "relatedLabs": []
     },
@@ -167,9 +167,9 @@
         }
       ],
       "learnQueries": ["Share and manage agents built in Agent Builder", "Agent Builder org-wide sharing admin controls"],
-      "docUrls": ["https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents"],
+      "docUrls": ["https://learn.microsoft.com/plugins/agent-builder-share-manage-agents"],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents",
       "prereqs": ["spai-build-agent-sharepoint-content"],
       "relatedLabs": []
     },
@@ -266,9 +266,9 @@
         }
       ],
       "learnQueries": ["Add knowledge sources to an agent in Agent Builder", "SharePoint list knowledge source agent limits"],
-      "docUrls": ["https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge"],
+      "docUrls": ["https://learn.microsoft.com/plugins/agent-builder-add-knowledge"],
       "lastVerified": "2026-11-13",
-      "verifiedAgainst": "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge",
+      "verifiedAgainst": "https://learn.microsoft.com/plugins/agent-builder-add-knowledge",
       "prereqs": ["spai-build-agent-sharepoint-content"],
       "relatedLabs": []
     },
