@@ -577,7 +577,7 @@ export function walkthroughMarkdown(walkthrough, { headingLevel = 3, audience = 
   lines.push("", "**Detect it early.** " + walkthrough.detectEarly.map((d) => `${d.when}: ${d.what}`).join(" "), "");
   const sources = [...walkthrough.sources];
   if (audience === "facilitator" && walkthrough.id === "credits") sources.push(CREDIT_ESTIMATOR);
-  lines.push(`**Read on Microsoft Learn (${READINESS_CONFIRMED_ON}):** ${sources.map(link).join("; ")}.`, "");
+  lines.push(`**Read on Microsoft Learn (${walkthrough.confirmedOn || READINESS_CONFIRMED_ON}):** ${sources.map(link).join("; ")}.`, "");
   return lines;
 }
 
@@ -622,7 +622,7 @@ export function walkthroughHtml(walkthrough, { audience = "admin", headingTag = 
 ${walkthrough.steps.map((s) => `<tr><td>${s.n}</td><td>${escHtml(s.doThis)}</td><td>${escHtml(s.expect)}</td><td>${escHtml(s.ifNot)}</td></tr>`).join("\n")}
 </tbody></table>
 <p><strong>Detect it early.</strong> ${escHtml(walkthrough.detectEarly.map((d) => `${d.when}: ${d.what}`).join(" "))}</p>
-<p><strong>Read on Microsoft Learn (${READINESS_CONFIRMED_ON}):</strong> ${sourcesHtml(sources)}.</p>`;
+<p><strong>Read on Microsoft Learn (${walkthrough.confirmedOn || READINESS_CONFIRMED_ON}):</strong> ${sourcesHtml(sources)}.</p>`;
 }
 
 /** The credit budget as an HTML fragment. */

@@ -343,6 +343,7 @@ export function agentBuilderLicensingWalkthrough() {
   const L = AB_LEARN;
   return {
     id: "agent-builder-licensing",
+    confirmedOn: AGENT_BUILDER_CONFIRMED_ON,
     title: "A learner cannot create an agent, or the agent cannot use the knowledge",
     intro:
       "What an agent can use as knowledge depends on the attendee's license. Web search, instructions, code interpreter, and image generator work in Microsoft 365 Copilot Chat. SharePoint data, embedded files, and Copilot connectors need a Microsoft 365 Copilot license or pay-as-you-go billing (Copilot Credits). Email, people, and Teams data need a full Microsoft 365 Copilot license. Check this before class, per account.",
@@ -432,6 +433,7 @@ export function agentBuilderKnowledgeWalkthrough({ sharepoint = false, canary = 
   ]);
   return {
     id: "agent-builder-knowledge",
+    confirmedOn: AGENT_BUILDER_CONFIRMED_ON,
     title: "A knowledge source is added but the agent answers nothing",
     intro:
       "A source can be added without any visible error while the agent still cannot use it: it can be Preparing, blocked by Restricted SharePoint Search, an unsupported file, or outside the user's permissions. The canary is one sentence that exists only in the verification file. Ask for it after the knowledge is added, with a learner-like account, at least 24 hours before class and again 30 minutes before.",
