@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { generateLab } from "../lib/lab-builder/generator.js";
 import { assessLab } from "../lib/lab-builder/qa.js";
 import { getFeature, getFeatures, validateCatalog } from "../lib/lab-builder/catalog.js";
@@ -11,6 +14,7 @@ import { buildReadinessSheet } from "../lib/lab-builder/readiness-sheet.js";
 import { readinessWalkthroughs } from "../lib/lab-builder/readiness-content.js";
 import { buildModuleSampleFiles } from "../lib/lab-builder/module-samples.js";
 import { buildCollisionWalkthrough } from "../lib/lab-builder/collision-walkthrough.js";
+import { renderGeneratedLabFacilitatorMarkdown } from "../lib/exporter.js";
 import { docPathPrefixes, rankResults } from "../lib/lab-builder/relevance.js";
 import { getBuiltInProducts, getProduct, labPrerequisitesFor, validateProducts } from "../lib/lab-builder/products.js";
 
@@ -171,4 +175,20 @@ test("an Agent Builder lab gives learners a marker and a cleanup table that name
   assert.ok(walkthrough, "the facilitator guide gets the collision walkthrough");
   assert.doesNotMatch(JSON.stringify(walkthrough), /Copilot Studio Agents page|Standard harness|Power Platform API|trial environment/);
   assert.match(JSON.stringify(walkthrough), /30 characters/);
+});
+
+test("the facilitator guide for an Agent Builder lab names no harness and carries the Agent Builder walkthroughs", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ab-guide-"));
+  try {
+    const built = await generateLab({ features: MAKER_FEATURES, products: [PRODUCT], industry: "energy-resources" }, { ...offline, write: true, outputRoot: root });
+    const guide = renderGeneratedLabFacilitatorMarkdown(root, built.manifest.slug, {}, {});
+    assert.equal(guide.status, 200);
+    assert.match(guide.markdown, /\| \*\*Products\*\* \| Agent Builder and declarative agents for Microsoft 365 Copilot \|/);
+    assert.doesNotMatch(guide.markdown, /\(Standard\)|Dataverse search|Copilot Studio authors|Power Platform admin/);
+    assert.match(guide.markdown, /A knowledge source is added but the agent answers nothing/);
+    assert.match(guide.markdown, /Keep learners from colliding, and clean up after class/);
+    assert.match(guide.markdown, /Rehearsal record:\*\* NOT REHEARSED/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

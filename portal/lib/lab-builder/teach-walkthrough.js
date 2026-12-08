@@ -101,7 +101,7 @@ export function buildFreshnessWalkthrough({ manifest = null, markdown = "", labD
       },
       {
         doThis: "Open the Screenshot Center.",
-        expect: "No outdated or pending pictures, and each picture shows the lab's harness.",
+        expect: "No outdated or pending pictures, and each picture shows the screen the lab teaches (the lab's harness, for a product that has harnesses).",
         ifNot: "Retake the pictures, or hide the module's picture and tell learners the screen may differ.",
       },
       {
@@ -111,7 +111,7 @@ export function buildFreshnessWalkthrough({ manifest = null, markdown = "", labD
       },
       {
         doThis: "Open every troubleshooting link in the second table.",
-        expect: "Each page is about the maker experience for the lab's harness.",
+        expect: "Each page is about the maker experience the lab teaches (the lab's harness, for a product that has harnesses).",
         ifNot: "Replace the link with the Microsoft Learn page cited under that step.",
       },
       {
