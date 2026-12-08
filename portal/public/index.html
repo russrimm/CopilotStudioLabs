@@ -2463,6 +2463,8 @@
     #lb-addprod-results .lb-scope-links li { margin: 2px 0; overflow-wrap: anywhere; }
     #lb-addprod-results .lb-scope-links a { color: var(--link-color); }
     #lb-addprod-results .lb-scope-covered { margin: 0; font-size: 13px; }
+    /* A button's height must not depend on the system font (the line height of Segoe UI and of Linux's fallback fonts differ by 2px). */
+    #lb-addprod-results .lb-scope-actions .btn { min-height: 32px; }
     #lb-addprod-results .lb-scope-options { display: grid; gap: 2px; margin: 10px 0 0; }
     #lb-addprod-results .lb-scope-option { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: start; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
     #lb-addprod-results .lb-scope-option:hover:not(.is-covered) { background: var(--surface-hover); }

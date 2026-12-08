@@ -5935,7 +5935,7 @@ export and import (routes and command line), the status line and the default fol
 (set `SC_DEMO_DIR` to also save screenshots). `portal/test/screenshot-center-pictures-browser.test.js` drives the thumbnails and the
 full-size viewer (size at 1440 and 390 wide, Enter, Space, and click, Fit to screen and Actual size, the arrow keys, focus, Open in a new tab,
 Keep this one in the viewer, and the Kept pictures viewer) in headless Chromium with four synthetic 1280 by 800 pictures on a throwaway server
-on a port from 3201 to 3209; the same behavior is also covered without a browser in `portal/test/screenshot-center-ui.test.js`. `portal/test/screenshot-center-browser.test.js` drives the Screenshot Center in headless Chromium against a
+on a port the operating system picks; the same behavior is also covered without a browser in `portal/test/screenshot-center-ui.test.js`. `portal/test/screenshot-center-browser.test.js` drives the Screenshot Center in headless Chromium against a
 throwaway server with fake data (it skips itself when Playwright or Chromium is missing; set `SC_DEMO_DIR` to also save
 screenshots of each step).
 Saved drafts have three test files. `portal/test/lab-builder-drafts.test.js` covers the store and the routes: create, list, read,

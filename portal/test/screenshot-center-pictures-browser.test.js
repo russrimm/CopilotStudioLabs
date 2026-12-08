@@ -12,13 +12,13 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { generateLab } from "../lib/lab-builder/generator.js";
 import { sha256Hex } from "../lib/capture/library-share.js";
+import { freePort } from "./fixtures/free-port.mjs";
 import { dialogPage, formPage, homePage, hubPage } from "./fixtures/block-pictures.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -32,19 +32,6 @@ function tmp(prefix) {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
-}
-
-/** The first free port from the range this work may use. */
-async function freePort() {
-  for (let port = 3201; port <= 3209; port += 1) {
-    const free = await new Promise((resolveFree) => {
-      const probe = createServer();
-      probe.once("error", () => resolveFree(false));
-      probe.listen(port, "127.0.0.1", () => probe.close(() => resolveFree(true)));
-    });
-    if (free) return port;
-  }
-  throw new Error("no free port from 3201 to 3209");
 }
 
 const record = (bytes) => ({

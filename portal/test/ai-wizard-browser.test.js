@@ -1,6 +1,6 @@
 /**
  * The AI writing control and its routes, in the real portal and a real browser (headless Chromium, a throwaway profile, a
- * throwaway port from 3201 to 3209, synthetic data only). The portal runs with AI off, exactly as it is deployed; the
+ * throwaway port the operating system picks, synthetic data only). The portal runs with AI off, exactly as it is deployed; the
  * browser's /api/ai answers are stubbed for the other states, so no model, no SDK and no account is ever involved.
  *
  * Checked: the three states (not possible here, off by the server, available with models), a layout at 1440 wide in the light
@@ -13,10 +13,10 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { freePort } from "./fixtures/free-port.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
@@ -47,19 +47,6 @@ function tmp(prefix) {
   return dir;
 }
 
-/** A free port from 3201 to 3209. The search starts at 3204 so it does not race the other browser tests (3201 and 3206). */
-async function freePort() {
-  for (let offset = 0; offset < 9; offset += 1) {
-    const port = 3201 + ((3 + offset) % 9);
-    const free = await new Promise((resolveFree) => {
-      const probe = createServer();
-      probe.once("error", () => resolveFree(false));
-      probe.listen(port, "127.0.0.1", () => probe.close(() => resolveFree(true)));
-    });
-    if (free) return port;
-  }
-  throw new Error("no free port from 3201 to 3209");
-}
 
 before(async (t) => {
   if (!existsSync(PLAYWRIGHT)) return t.skip("Playwright is not installed (tools/screenshot-capture: npm install).");
