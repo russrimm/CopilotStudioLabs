@@ -22,6 +22,10 @@ const LB_DEFAULT_PRODUCT = "copilot-studio";
 
 const labBuilder = {
   loaded: false,
+  // The catalog request that is in flight, so every caller waits for the same one (see lbLoadCatalog).
+  loading: null,
+  // The newest recommendation request, so a request that a newer one replaced can wait for it (see lbRefresh).
+  refreshRun: null,
   industries: [],
   roles: [],
   categories: [],
@@ -749,10 +753,20 @@ async function lbRecommend(extra = {}) {
   return data;
 }
 
-/** Recompute the recommendation for the current answers and the learner's own picks. */
-async function lbRefresh() {
+/**
+ * Recompute the recommendation for the current answers and the learner's own picks. A request that a newer one replaced
+ * resolves when the newer one has finished, so `await lbRefresh()` always means the recommendation on screen is current
+ * (loading a saved lab and then going to Review depends on that).
+ */
+function lbRefresh() {
   const token = Symbol("refresh");
   labBuilder.refreshToken = token;
+  const run = lbRefreshRun(token);
+  labBuilder.refreshRun = run;
+  return run;
+}
+
+async function lbRefreshRun(token) {
   if (!lbSelectedProductList().length) {
     labBuilder.pendingUncheckIds = [];
     labBuilder.rec = null;
@@ -767,7 +781,7 @@ async function lbRefresh() {
   if (labBuilder.picked) extra.selected = [...labBuilder.picked];
   try {
     const rec = await lbRecommend(extra);
-    if (labBuilder.refreshToken !== token) return;
+    if (labBuilder.refreshToken !== token) return labBuilder.refreshRun;
     labBuilder.rec = rec;
     // A selected topic the list no longer has is taken out and named; the server's recommendation already left it out.
     if (typeof lbMissingOnRec === "function") lbMissingOnRec(rec);
@@ -806,7 +820,7 @@ async function lbRefresh() {
       }
     }
   } catch (err) {
-    if (labBuilder.refreshToken !== token) return;
+    if (labBuilder.refreshToken !== token) return labBuilder.refreshRun;
     // A saved lab can name a sub-topic Microsoft Learn no longer lists. Drop what the server says is unknown and ask again.
     const stale = /Unknown sub-topic id\(s\): ([^.]*)\./.exec(String(err.message));
     if (stale) {
@@ -942,9 +956,17 @@ function lbRenderLevelNotice(restoredMessage) {
   }
 }
 
-async function lbLoadCatalog() {
+/** Load the catalog once. A caller that arrives while it loads waits for the same request, so the page is not drawn twice. */
+function lbLoadCatalog() {
   if (typeof lbGenBind === "function") lbGenBind();
-  if (labBuilder.loaded) return;
+  if (labBuilder.loaded) return Promise.resolve();
+  labBuilder.loading ||= lbFetchCatalog().finally(() => {
+    labBuilder.loading = null;
+  });
+  return labBuilder.loading;
+}
+
+async function lbFetchCatalog() {
   try {
     const res = await fetch("/api/lab-builder/features");
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Request failed (${res.status})`);
