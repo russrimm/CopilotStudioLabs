@@ -1,35 +1,55 @@
 version: 2
+# Minor and patch updates arrive as one grouped pull request per folder (a major update stays its own pull request), so a
+# week of updates is a handful of pull requests, each judged by the same CI run.
 updates:
   - package-ecosystem: npm
     directory: /portal
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      portal-minor-and-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: npm
     directory: /tools/lab-accuracy
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      lab-accuracy-minor-and-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: npm
     directory: /tools/lab-pdf
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      lab-pdf-minor-and-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: npm
     directory: /tools/screenshot-capture
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      screenshot-capture-minor-and-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: npm
     directory: /labs/32-embed-agent-web-sdk/sample
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      lab-32-sample-minor-and-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      actions-minor-and-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: docker
     directory: /portal
     schedule:

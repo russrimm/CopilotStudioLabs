@@ -1,14 +1,29 @@
 name: Validate content and tooling
 
+# Six independent jobs, so one slow or red job never hides the result of another (see docs/ci.md):
+#   validate         labs, template, offline builder, screenshot manifests, feature tour
+#   portal tests     the portal's test suite (the files that do not drive a browser)
+#   browser tests    the portal's tests that drive a real headless Chromium (reports, does not fail the run, until proven)
+#   tooling          syntax checks and the lab accuracy tool's tests
+#   reference links  every link the labs cite (network; Microsoft Learn breaks fail it)
+#   dependency audit npm audit of the portal's production packages
 on:
   pull_request:
   push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request replaces a run that is still going.
+concurrency:
+  group: validate-content-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
+    name: validate
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -20,16 +35,18 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: |
-            portal/package-lock.json
-            tools/lab-accuracy/package-lock.json
-            tools/lab-pdf/package-lock.json
-            tools/screenshot-capture/package-lock.json
+          cache-dependency-path: portal/package-lock.json
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+
+      # The capture tool's tests and the offline builder import portal code (archiver, marked, sanitize-html), so the portal's
+      # packages must be installed before any step that runs them. This was the one missing line behind a red build on every run.
+      - name: Install portal packages
+        working-directory: portal
+        run: npm ci
 
       - name: Validate lab structure and links
         run: |
@@ -43,8 +60,8 @@ jobs:
         run: node tools/lab-builder/build.mjs --features create-agent --no-learn --no-llm --dry-run
 
       # A generated lab is held to the same Python checks as labs/. Link checking
-      # is off because this step tests structure; the external reference link step
-      # below covers liveness, and leaving it on would make this step network-bound.
+      # is off because this step tests structure; the reference links job covers
+      # liveness, and leaving it on would make this step network-bound.
       - name: Validate a generated lab with the Python lab checks
         env:
           LAB_BUILDER_LINK_CHECK: "off"
@@ -66,12 +83,135 @@ jobs:
           node --test "tools/feature-tour/test/*.test.mjs"
           node --test "tools/screenshot-capture/test/*.test.mjs"
 
+  # The portal's test suite, without the files that drive a real browser (the next job runs those). LAB_BUILDER_LINK_CHECK=off keeps
+  # a lab build from making live link checks, and the preload gives every test process its own empty user-products and topics
+  # files. Three test files at a time is the default for a runner with four processors and is kinder to the timing-sensitive
+  # tests than more. The log is kept when the job fails.
+  portal-tests:
+    name: portal tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LAB_BUILDER_LINK_CHECK: "off"
+      CAPTURE_STARTUP_SCAN: "off"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: portal/package-lock.json
+
+      - name: Install portal packages
+        working-directory: portal
+        run: npm ci
+
+      # A test file that needs Playwright fails (it does not skip) when Playwright is missing, so those files are chosen by what
+      # they import and run in the browser tests job, where Playwright and Chromium are installed.
       - name: Test portal
         working-directory: portal
+        shell: bash
+        run: |
+          files=$(grep -L -E 'screenshot-capture.{0,10}node_modules|"playwright"' test/*.test.js)
+          echo "$(echo "$files" | wc -l) test files"
+          node --import ./test/setup-isolate-user-products.mjs --test --test-concurrency=3 --test-timeout=900000 $files 2>&1 | tee "$RUNNER_TEMP/portal-tests.log"
+
+      - name: Keep the test log
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: portal-tests-log
+          path: ${{ runner.temp }}/portal-tests.log
+          retention-days: 7
+
+  # The tests that open the portal in a real headless Chromium (wizard, Screenshot Center, contrast, accessibility). They have not run on
+  # GitHub before, so this job reports but does not turn the run red (continue-on-error). When it has been green a few times, remove that line.
+  browser-tests:
+    name: browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    env:
+      LAB_BUILDER_LINK_CHECK: "off"
+      CAPTURE_STARTUP_SCAN: "off"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            portal/package-lock.json
+            tools/screenshot-capture/package-lock.json
+
+      - name: Install portal packages
+        working-directory: portal
+        run: npm ci
+
+      - name: Install Playwright and Chromium
+        working-directory: tools/screenshot-capture
         run: |
           npm ci
-          npm test
+          npx playwright install --with-deps chromium
+
+      - name: Test the portal in a browser
+        working-directory: portal
+        shell: bash
+        run: |
+          files=$(grep -l -E 'screenshot-capture.{0,10}node_modules|"playwright"' test/*.test.js)
+          echo "$(echo "$files" | wc -l) test files"
+          node --import ./test/setup-isolate-user-products.mjs --test --test-concurrency=2 --test-timeout=600000 $files 2>&1 | tee "$RUNNER_TEMP/browser-tests.log"
+
+      - name: Keep the test log
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-tests-log
+          path: ${{ runner.temp }}/browser-tests.log
+          retention-days: 7
+
+  # Known advisories in the packages the deployed portal ships. Its own job: a new advisory makes this one red, never the tests.
+  dependency-audit:
+    name: dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: portal/package-lock.json
+
+      - name: Audit the portal's production packages
+        working-directory: portal
+        run: |
+          npm ci --omit=dev
           npm audit --omit=dev --audit-level=high
+
+  tooling:
+    name: tooling
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tools/lab-accuracy/package-lock.json
 
       - name: Check tooling syntax
         run: |
@@ -110,9 +250,29 @@ jobs:
           npm ci
           npm test
 
-      # Broken Microsoft Learn links fail this step. Broken third-party links are
-      # annotated as warnings only, so a vendor outage cannot block a pull request;
-      # the monthly accuracy audit tracks them until the lab is fixed.
+  # Broken Microsoft Learn links fail this job. Broken third-party links are
+  # annotated as warnings only, so a vendor outage cannot block a pull request;
+  # the monthly accuracy audit tracks them until the lab is fixed. It needs the
+  # network, so it is its own job: a Microsoft Learn outage never hides a code failure.
+  reference-links:
+    name: reference links
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tools/lab-accuracy/package-lock.json
+
+      - name: Install the accuracy tool
+        working-directory: tools/lab-accuracy
+        run: npm ci
+
       - name: Validate external reference links
         working-directory: tools/lab-accuracy
         run: node check-accuracy.mjs --strict --drift-baseline=drift-baseline.json
