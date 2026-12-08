@@ -13,6 +13,8 @@
  */
 
 import { labHarnesses } from "./harness-parts.js";
+import { labRequiresSharepointSite } from "./sharepoint-site.js";
+import { canaryAdminCopy, canaryAdminItems, canaryForLab, canaryVerificationSteps, isCanaryModule, knowledgeWalkthrough } from "./knowledge-canary.js";
 import { policyAdminCopy, policyAdminItems, policyT24Items, policyWalkthrough } from "./readiness-policy.js";
 
 export const READINESS_CONFIRMED_ON = "2026-12-07";
@@ -37,7 +39,13 @@ export function readinessInputFromLab({ manifest = {}, markdown = "" } = {}) {
       .filter((m) => !/^recap:\s+/i.test(m[2]))
       .map((m) => ({ id: "", name: m[2].trim(), label: `Step ${m[1]} - ${m[2].trim()}`, product: products[0] }));
   }
-  return { products, harnesses: labHarnesses(man), modules };
+  return {
+    products,
+    harnesses: labHarnesses(man),
+    modules,
+    sharepoint: labRequiresSharepointSite({ products, features: modules }),
+    canary: canaryForLab(man),
+  };
 }
 
 /** Microsoft Learn pages these claims rest on. Each was read on READINESS_CONFIRMED_ON. */
@@ -130,6 +138,8 @@ export function describeReadiness({ products = [], harnesses = [], modules = [] 
   // A lab with no recorded harness is a Standard lab, the way the rest of the builder reads it.
   const standard = list.length === 0 || list.includes("standard");
   const publishModules = mods.filter(isPublishModule);
+  // The knowledge canary applies to the Copilot Studio modules where a learner adds a file, a library, or a SharePoint site as knowledge.
+  const canaryModules = hasCopilotStudio ? mods.filter(isCanaryModule) : [];
   return {
     hasCopilotStudio,
     microsoftCopilot,
@@ -141,6 +151,8 @@ export function describeReadiness({ products = [], harnesses = [], modules = [] 
     creditsFromFirstBuild: hasCopilotStudio && (microsoftCopilot || customerConversation),
     publishModules,
     hasPublish: publishModules.length > 0,
+    canaryModules,
+    hasCanary: canaryModules.length > 0,
   };
 }
 
@@ -151,7 +163,7 @@ export function describeReadiness({ products = [], harnesses = [], modules = [] 
  *
  * @returns {Array<{ group: "environment"|"tenant", entry: object, mods: object[] }>} `entry` is an admin-prereqs item
  */
-export function readinessAdminItems({ modules = [], harnessList = [], hasCopilotStudio = false } = {}) {
+export function readinessAdminItems({ modules = [], harnessList = [], hasCopilotStudio = false, sharepointModules = [] } = {}) {
   const facts = describeReadiness({ products: hasCopilotStudio ? ["copilot-studio"] : [], harnesses: harnessList, modules });
   if (!facts.hasCopilotStudio) return [];
   const csMods = modules.filter((m) => m.product === "copilot-studio");
@@ -228,6 +240,7 @@ export function readinessAdminItems({ modules = [], harnessList = [], hasCopilot
     );
   }
   out.push(...policyAdminItems({ facts, scope }));
+  out.push(...canaryAdminItems({ facts, sharepointModules, modules }));
   return out;
 }
 /** The customer-facing wording for those items, keyed by the same ids (prereq-checklist.js merges it into ADMIN_COPY). */
@@ -235,6 +248,7 @@ export function readinessAdminCopy() {
   const L = READINESS_LEARN;
   return {
     ...policyAdminCopy(),
+    ...canaryAdminCopy(),
     "copilot-credits-class-environment": {
       section: "licenses",
       role: "power-platform-admin",
@@ -423,6 +437,7 @@ export function readinessWalkthroughs(input = {}) {
   const out = [creditsWalkthrough(facts)];
   if (facts.hasPublish || facts.standardLicensing) out.push(publishWalkthrough(facts));
   out.push(policyWalkthrough(facts, input));
+  if (facts.hasCanary) out.push(knowledgeWalkthrough(facts, input));
   return out;
 }
 
@@ -442,6 +457,12 @@ export function learnerCreditsNote(input = {}) {
   return "";
 }
 
+/** The canary lines for the SharePoint readiness block (empty when the lab has no canary module or no SharePoint site). */
+export function canarySharepointSteps(input = {}) {
+  const facts = describeReadiness(input);
+  return facts.hasCanary && input.sharepoint ? canaryVerificationSteps({ sharepoint: true, canary: input.canary, canaryFile: input.canaryFile }) : [];
+}
+
 /** Lines for the T-24h checklist. Plain text, no links, so every format reads them the same way. */
 export function readinessT24Items(input = {}) {
   const facts = describeReadiness(input);
@@ -458,6 +479,8 @@ export function readinessT24Items(input = {}) {
     );
   }
   items.push(...policyT24Items(facts, input));
+  // A lab with no SharePoint site has no SharePoint readiness block, so the canary checks go on this list instead.
+  if (facts.hasCanary && !input.sharepoint) items.push(...canaryVerificationSteps({ sharepoint: false, canary: input.canary, canaryFile: input.canaryFile }));
   return items;
 }
 

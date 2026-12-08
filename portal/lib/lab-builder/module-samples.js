@@ -15,6 +15,7 @@ import { learnerGuideMarkdown, isAdminAudienceTopic } from "./learner-guide.js";
 import { featureRequiresSharepointSite, resolveSharepointSite } from "./sharepoint-site.js";
 import { stripEmbeddedHtml } from "./html-fragments.js";
 import { fitFileName } from "../export-names.js";
+import { canaryForLab, isCanaryModule } from "./knowledge-canary.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROFILES = JSON.parse(readFileSync(join(__dirname, "scenario-profiles.json"), "utf8"));
@@ -407,6 +408,12 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
         ],
       ),
     );
+
+    // The knowledge canary (docs/class-readiness.md): one phrase that exists only in this file, to prove retrieval before class.
+    if (isCanaryModule(id)) {
+      const canary = canaryForLab(manifest);
+      addFile(`${domainSlug}-${canary.filenameSuffix}`, canary.description, canary.content);
+    }
   }
 
   if (isDataOrPromptOrCode) {

@@ -77,3 +77,28 @@ A data policy, a Conditional Access policy, or a Teams policy can block a tool, 
 - `microsoft-copilot-studio/admin-dlp-troubleshooting` (confirmed: the Channels tab shows violations; Download gives an Excel workbook with the sheets DLP violations and Blocked channels; with every channel blocked you cannot publish).
 - `microsoft-copilot-studio/security-conditional-access` (confirmed: a blocked token means agents do not start a conversation or respond; a blank chat or an agent-not-available message; the Entra sign-in log filters; you might also need to allow the IP addresses and ranges Copilot Studio uses).
 - `microsoftteams/teams-app-setup-policies` (confirmed: a few hours after an edit or assignment), `microsoftteams/platform/concepts/build-and-test/prepare-your-o365-tenant` (confirmed: up to 24 hours for custom app upload to be active), and `microsoftteams/teams-custom-app-policies-and-settings` (confirmed: an admin-uploaded app is available after a few hours; an agent installation link shared from Copilot Studio is treated as in preview and is governed by Let users interact with custom apps in preview).
+
+## Knowledge canary (item 4)
+
+A knowledge source can show Ready while the agent answers "I'm not sure how to help with that. Can you try rephrasing?" Indexing and permission trimming fail silently, so nothing in a checklist proves retrieval works. The canary is one file whose one phrase exists nowhere else in the workshop, and one question only that file can answer.
+
+| What | Where | Detail |
+|---|---|---|
+| Canary file | The `sample-files/` folder of each module that adds a file, a library, or a SharePoint site as knowledge (`knowledge-sharepoint`, `knowledge-files-web`, `knowledge-tuning`, `mc-knowledge`), as `<domain>-knowledge-canary.md`; its description in the module README and in the facilitator guide's sample-files inventory says what to ask | A short Markdown file with a phrase such as "Quartz Orchard 5369". The phrase comes from the lab's id only (never its title or customer name), so the ZIP, the facilitator guide, and the administrator guide always agree. The question is "What is the workshop verification code?". |
+| Knowledge walkthrough | Administrator setup guide, and facilitator guide section 2 | Seven rows for a SharePoint lab (Restricted SharePoint Search, protected and oversized files, the search-bar check and re-index, the canary question, a second account without access, Dataverse search, and plan B) and four rows when the lab has no SharePoint site. |
+| Facilitator checks | "Target SharePoint Site Readiness" checks for a SharePoint lab; the T-24h list otherwise | The six Learn-confirmed checks, the canary question with its phrase, and plan B (upload the same files directly to the agent). |
+| `restricted-sharepoint-search-off` | Both documents; SharePoint admin; SharePoint labs | Restricted SharePoint Search is off, or the workshop site is on its allowed list. |
+| `knowledge-sample-files-unprotected` | Both documents; Content owner | No encrypting sensitivity label, Double Key Encryption, or password; under 7 MB for SharePoint unless a Microsoft 365 Copilot license is in the same tenant (200 MB then); includes the verification file. |
+| `dataverse-search-for-knowledge` | Both documents; Power Platform admin | Dataverse search on, for uploaded files and SharePoint lists. |
+| `attendee-test-account-without-site-access` | Both documents; Workshop host; shown only when a module's own check says a user without access gets no content | A second test account that is not a member of the site. |
+
+**Lab gate.** No rule was added: whether a file is indexed cannot be decided from the lab's text.
+
+**Not confirmed on Learn, so not stated:** how long indexing takes (Learn says only that a recently uploaded file may not be indexed yet).
+
+### Learn pages read (2026-12-07)
+
+- `troubleshoot/power-platform/copilot-studio/knowledge/sharepoint-no-response` (confirmed: the no-answer message; only the top three search results are used; recently uploaded files may not be indexed; the unique-keyword search check and the Re-index site path; silent permission trimming; encrypting sensitivity labels, Double Key Encryption, and passwords can show Ready and return nothing; Restricted SharePoint Search blocks SharePoint knowledge unless the site is allowed; 7 MB and 200 MB limits; lists need Dataverse search and more than 35,000 rows degrade results; filters under Edit, Advanced settings).
+- `microsoft-copilot-studio/knowledge-add-file-upload` (confirmed: text and Markdown files are supported; files up to 512 MB; no encrypted files; Dataverse search required).
+- `microsoft-copilot-studio/knowledge-test` (confirmed: Ready, In progress for file upload and Dataverse sources, Unknown, Error).
+- `microsoft-copilot-studio/agents-experience/knowledge-add-existing-copilot` (confirmed for the Microsoft Copilot harness: the same source categories, file upload always available, a source blocked by the Knowledge sources for agents setting shows a cross icon, and test in Preview).

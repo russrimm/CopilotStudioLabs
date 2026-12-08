@@ -830,7 +830,7 @@ export function buildAdminPrerequisites(input = {}) {
   );
 
   // Licensing, credits, and publishing readiness (docs/training-readiness-top-10.md, items 1 and 2).
-  for (const { group, entry, mods } of readinessAdminItems({ modules, harnessList, hasCopilotStudio })) {
+  for (const { group, entry, mods } of readinessAdminItems({ modules, harnessList, hasCopilotStudio, sharepointModules: modules.filter((m) => featureRequiresSharepointSite(m)) })) {
     addItem(group === "tenant" ? tenantAndCloud : environmentSettings, entry, mods);
   }
 
