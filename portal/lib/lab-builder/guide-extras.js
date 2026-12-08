@@ -13,22 +13,33 @@
  */
 
 import { getFeature } from "./catalog.js";
+import { buildDayPlan, dayPlanSections } from "./day-plan.js";
 import { buildRehearsalSheet, rehearsalChecklist, rehearsalGuideSection, summarizeRehearsal } from "./rehearsal.js";
 import { buildWaitGuide } from "./wait-notes.js";
 
 /**
- * @param {{markdown: string, manifest: object, labId: string, modules?: object[], now?: Date}} input the lab as the guide reads it; `modules` are the guide's module playbook entries
+ * @param {{markdown: string, manifest: object, labId: string, modules?: object[], pacing?: object, preLab?: object, now?: Date}} input the lab as the guide reads it; `modules` are the guide's module playbook entries, `pacing` and `preLab` its schedule and pre-lab session
  */
-export function buildGuideExtras({ markdown, manifest, labId, modules = [], now = new Date() }) {
+export function buildGuideExtras({ markdown, manifest, labId, modules = [], pacing = null, preLab = null, now = new Date() }) {
   const rehearsal = summarizeRehearsal(manifest?.rehearsal, { verifiedAt: manifest?.verifiedAt, generatedAt: manifest?.generatedAt, now });
   const sheet = buildRehearsalSheet(null, { markdown, manifest, labId });
-  const waits = buildWaitGuide({ modules, featureOf: (id) => getFeature(id) });
+  const featureOf = (id) => getFeature(id);
+  const waits = buildWaitGuide({ modules, featureOf });
+  const waitMinutes = waits.rows.filter((r) => !r.wait.beforeClass && r.wait.planMinutes !== null).reduce((sum, r) => sum + r.wait.planMinutes, 0);
+  const dayPlan = buildDayPlan({
+    trainingRows: preLab?.rows || [],
+    preFlightMinutes: pacing?.preFlightBufferMinutes ?? 15,
+    modules,
+    featureOf,
+    waitMinutes,
+  });
   return {
     rehearsal,
     readiness: [rehearsalGuideSection({ sheet, summary: rehearsal, labId })],
-    pacing: [...(waits.section ? [waits.section] : [])],
+    pacing: [...dayPlanSections(dayPlan), ...(waits.section ? [waits.section] : [])],
     checklist: [...rehearsalChecklist(), ...waits.checklist],
     waits: waits.rows,
+    dayPlan,
   };
 }
 

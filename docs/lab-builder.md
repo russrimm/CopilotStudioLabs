@@ -4190,6 +4190,46 @@ uses a tool (about a minute). Not confirmed on Learn and not in the catalog: how
 the reference runs), and a publish time for the Microsoft Copilot harness. Code: `portal/lib/lab-builder/wait-notes.js`;
 tests: `portal/test/wait-notes.test.js`.
 
+#### The day plan: breaks, a long-day warning, and the cut list
+
+The facilitator guide used to add up the training and the hands-on time and stop there: the training block had no breaks,
+nothing said "this is a long day", and the trainer decided what to cut on the spot. **The Day Plan: Breaks and Length**
+(section 1, after the pacing table) lays out the whole day, training first and then the labs, in the order the guide
+already delivers it, in `portal/lib/lab-builder/day-plan.js`. It reads the guide's own numbers (the training minutes of
+each deck, the pre-flight, the hands-on minutes of each module), so its totals always match the two tables above it. No
+deck, slide, or training minute changes.
+
+- *Breaks.* A suggested break after every 65 minutes of continuous content (never when under 20 minutes are left), one
+  break at the change from training to labs, and one longer break (30 minutes) at the first break after 3 hours of content in a
+  day. Break positions count from the start of the day, across the training and the labs, so they can differ a little
+  from the hands-on table, which counts from the start of the labs.
+- *The long-day warning.* When training plus pre-flight plus hands-on time is over 5 hours, the guide says by how much, splits the
+  plan into days of at most 5 hours of content (at a deck or module boundary; each day has its own clock from 0:00), and says
+  how much of the cut list would make it fit one day. A shorter day says it fits.
+- *The cut list* ranks what to drop first, from fields the plan already has: (1) recaps, the deck and the module; (2) modules
+  that are not `core` and that no other module in the lab builds on (catalog `prereqs`), lowest level first, later before earlier,
+  the deck and the module; (3) the training deck of any other module, keeping the lab, then the foundations decks. Each row
+  shows what it saves and the running total. A **Do not cut** line lists the core modules and the modules others build on. The
+  order is a default the guide labels as one.
+- *The walkthrough* **Fit the Day to the Room**: add it all up, ask the customer for the hard end time of each day, put a break
+  every 65 minutes and a short hands-on task into the training block each hour, write the cut order down, confirm the end time
+  again the day before, say the end time and breaks at the start, compare the clock at every break and cut at the first break where
+  the class is more than 10 minutes behind, and how to run a catch-up.
+
+*Where the numbers come from.* Microsoft Learn's guidance for a different kind of workshop, the Fabric adoption roadmap
+maturity assessment ([Plan the format and timing](https://learn.microsoft.com/power-bi/guidance/fabric-adoption-roadmap-maturity-assessment),
+read 2026-12-07), says to include breaks because people lose focus faster in virtual meetings, splits a five to seven hour
+workshop into sessions of two or three hours, and says to include a break of at least 10 minutes in each three-hour session. That is
+the only Microsoft guidance on workshop length and breaks found; it supports the defaults but is not a rule for this class. The
+10-minute break is that minimum, and 65 minutes is the interval the hands-on schedule already used. The 30-minute longer
+break and the **5 hours of training plus hands-on time per day** are this portal's own policy defaults: no Microsoft or
+research source was found for either. They are `DAY_PLAN_DEFAULTS` in `day-plan.js`, and `buildDayPlan` takes `options` to change them for one lab.
+
+*Not built:* a lab gate note for a long session. The gate reads only the lab's text and manifest, and the training minutes
+exist only in the training plan, so the guide carries the warning instead.
+
+Code: `portal/lib/lab-builder/day-plan.js` (called from `guide-extras.js`); tests: `portal/test/day-plan.test.js`.
+
 ---
 
 ## PowerPoint theme
