@@ -265,7 +265,8 @@ test("the worker pool runs tasks off the main thread in order, reports a task's 
 });
 
 test("a task that never answers is stopped by the timeout and the next task still runs", async (t) => {
-  const pool = createWorkerPool({ file: TEST_WORKER, size: 1, timeoutMs: 60, idleMs: 0 });
+  // The next task's own timer starts when it is sent to the replacement worker, so the limit has to cover that worker starting up.
+  const pool = createWorkerPool({ file: TEST_WORKER, size: 1, timeoutMs: 500, idleMs: 0 });
   t.after(() => pool.close());
   const stuck = pool.run("hang");
   const next = pool.run("echo", ["ok"]);

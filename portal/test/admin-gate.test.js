@@ -314,7 +314,8 @@ describe("the administrator gate on a real server", () => {
     assert.match(failed.json.error, /^Something went wrong on the server\./);
     assert.doesNotMatch(failed.body, /AZURE_CLIENT_ID/);
     assert.match(failed.json.requestId, /^[0-9a-f]{8}$/);
-    assert.match(portal.output(), new RegExp(`\\[${failed.json.requestId}\\] GET /api/pp/environments answered 500: AZURE_CLIENT_ID and AZURE_TENANT_ID are required`));
+    const logged = new RegExp(`\\[${failed.json.requestId}\\] GET /api/pp/environments answered 500: AZURE_CLIENT_ID and AZURE_TENANT_ID are required`);
+    assert.match(await portal.waitForOutput(logged), logged);
 
     // A request from another computer's name for this one is not an administrator's.
     const rebound = await rawRequest(portal.base, "/api/provision/resources", { headers: { host: `127.0.0.1:${portal.port}`, "sec-fetch-site": "cross-site" } });
