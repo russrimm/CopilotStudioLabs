@@ -345,10 +345,12 @@ function drawValidation(deck, lab, seen) {
   const groups = groupChecks(lab.validation);
   if (!groups.length) return;
   const avail = BODY_BOTTOM - 1180000;
-  const gridSpecs = (page) => {
+  // `availPx` is the room under the title: the nominal one for working out how many steps fit a slide, and the real one (a title
+  // that wraps to two lines pushes the cards down) for drawing them, so the last row never runs into the footer.
+  const gridSpecs = (page, availPx = avail) => {
     const cols = columns(MARGIN, CONTENT_W, Math.min(2, page.length));
     const rows = Math.ceil(page.length / 2);
-    const rowH = Math.floor((avail - GAP * (rows - 1)) / rows);
+    const rowH = Math.floor((availPx - GAP * (rows - 1)) / rows);
     return page.map((gr, i) => ({
       name: "Check Your Work Card", heading: /^checks$/i.test(gr.step) ? "The whole lab" : gr.step, headingColorHex: style.do, x: cols[i % 2].x, cx: cols[i % 2].cx, y: 0, cy: rowH, maxBodyPt: rows === 1 ? 22 : 17, stripeHex: style.do, fillHex: B.blendHex(style.do, "FFFFFF", 0.94), borderHex: B.blendHex(style.do, "FFFFFF", 0.75),
       paragraphs: gr.checks.map((c) => para(c, { sizePt: 14, bulletChar: "☐", bulletColorHex: style.do, spaceAfterPt: 8 })),
@@ -388,7 +390,7 @@ function drawValidation(deck, lab, seen) {
       const rowSpecs = page[0].checks.map((c) => ({ name: "Check Your Work Card", x: MARGIN, cx: CONTENT_W, stripeHex: style.do, fillHex: B.blendHex(style.do, "FFFFFF", 0.94), borderHex: B.blendHex(style.do, "FFFFFF", 0.78), paragraphs: [para(c, { sizePt: 15, bulletChar: "☐", bulletColorHex: style.do, spaceAfterPt: 0 })] }));
       stackedCards(slide, rowSpecs, { y: T, avail: availH(slide), gap: 100000, maxPt: 20, spareCap: 0.3 });
     } else {
-      const specs = gridSpecs(page).map((s) => ({ ...s, y: T }));
+      const specs = gridSpecs(page, BODY_BOTTOM - T).map((s) => ({ ...s, y: T }));
       const rowH = specs[0].cy;
       specs.forEach((s, i) => { s.y = T + Math.floor(i / 2) * (rowH + GAP); });
       const pt = Math.min(...specs.map((s) => slide.cardBodyPt(s)));
