@@ -29,8 +29,15 @@ const uniqueByUrl = (links) => [...new Map(links.map((link) => [link.url.replace
 
 function linksOf(lines) {
   const out = [];
+  // The "How this differs" block compares the lab's harness with another on purpose, so everything inside it (including its Sources) is exempt.
+  let inDifferences = false;
   for (const line of lines) {
-    if (DIFFERENCE_LINE.test(line)) continue;
+    if (/^\s*<summary>\s*How this differs\b/i.test(line)) inDifferences = true;
+    if (/^\s*<\/details>/i.test(line)) {
+      inDifferences = false;
+      continue;
+    }
+    if (inDifferences || DIFFERENCE_LINE.test(line)) continue;
     for (const match of line.matchAll(LINK)) out.push({ label: match[1], url: match[2] });
   }
   return out;

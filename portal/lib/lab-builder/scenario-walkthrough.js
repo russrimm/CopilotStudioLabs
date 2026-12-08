@@ -47,9 +47,11 @@ export function buildScenarioDataWalkthrough({ manifest = null, markdown = "" } 
     ...(fromManifest
       ? []
       : ["This lab was built before the generator recorded which source answers which question, so the table is read from the lab's text and its sample-files folders have no files for these sources. Rebuild the lab to get them."]),
-    ...(blocked.length
-      ? [`${blocked.length} question${blocked.length === 1 ? " has" : "s have"} no source in this lab (marked in the table). Fix ${blocked.length === 1 ? "it" : "them"} with step 3 before class.`]
-      : ["Every question has a source in this lab. Still do steps 1 and 2 once: they take five minutes and catch a question that was edited after the build."]),
+    ...(data?.unmatched
+      ? [`No module in this lab can use any source of its scenario (${data.sources.map((s) => s.text.charAt(0).toLowerCase() + s.text.slice(1)).join("; ")}), so the questions are test prompts only and the lab promises no data. For real answers, add a module that connects one of these sources (SharePoint knowledge for documents, Dataverse knowledge for a table, File uploads and public websites for a site), or name a service your tool module connects and change the questions to match.`]
+      : blocked.length
+        ? [`${blocked.length} question${blocked.length === 1 ? " has" : "s have"} no source in this lab (marked in the table). Fix ${blocked.length === 1 ? "it" : "them"} with step 3 before class.`]
+        : ["Every question has a source in this lab. Still do steps 1 and 2 once: they take five minutes and catch a question that was edited after the build."]),
     ...(dropped.length
       ? [`The build left out ${dropped.length} question${dropped.length === 1 ? "" : "s"} because no module in this lab adds the data to answer ${dropped.length === 1 ? "it" : "them"}: ${dropped.map((q) => `"${q.text}"`).join("; ")}. Add the module that connects that source to bring ${dropped.length === 1 ? "it" : "them"} back.`]
       : []),

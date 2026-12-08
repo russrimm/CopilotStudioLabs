@@ -209,3 +209,54 @@ test("the facilitator guide opens with the freshness line and carries the one-we
   assert.match(html, /Lab freshness:<\/strong> Built \d{4}-\d{2}-\d{2}/);
   assert.match(html, /<h3>Walkthrough: Check the lab against the product one week before class<\/h3>/);
 });
+
+test("the How this differs block compares the harnesses on purpose, so its links are not a quote of the other harness", () => {
+  const block = `\n\n<details>\n<summary>How this differs on the Microsoft Copilot harness</summary>\n\n**Sources (checked 2026-11-12).**\n\n- [About agents powered by the Microsoft Copilot harness](${MC_OVERVIEW})\n\n</details>`;
+  const manifest = { request: { harness: "standard" }, modules: [{ id: "create-agent" }] };
+  const inBlock = scanLabMarkdown(lab(module("Step 1", "Create an agent", block)), { moduleIds: ["create-agent"], manifest });
+  assert.ok(!codes(inBlock).includes("harness-quote-mismatch"));
+  const afterBlock = scanLabMarkdown(lab(module("Step 1", "Create an agent", `${block}\n\n- See [About agents powered by the Microsoft Copilot harness](${MC_OVERVIEW}).`)), { moduleIds: ["create-agent"], manifest });
+  assert.ok(codes(afterBlock).includes("harness-quote-mismatch"), "a link after the block is still a quote of the other harness");
+});
+
+const FRESH_LABS = {
+  "a Standard lab of three modules": { industry: "retail", features: ["create-agent", "agent-instructions", "knowledge-sharepoint"], includeCore: false },
+  "a Standard level 200 lab whose tool module has no matching source": { industry: "manufacturing", products: ["copilot-studio"], harness: "standard", level: 200, features: ["generative-orchestration", "connector-tools"] },
+  "an Energy and Resources Standard lab of eight modules": {
+    industry: "energy-resources",
+    products: ["copilot-studio"],
+    harness: "standard",
+    features: ["create-agent", "agent-instructions", "knowledge-sharepoint", "knowledge-files-web", "topics", "test-agent", "publish-agent", "channel-teams"],
+  },
+  "a Microsoft Copilot harness lab": { industry: "retail", harness: "microsoft-copilot", products: ["copilot-studio"], features: ["mc-create-agent", "mc-publish-agent"], includeCore: false },
+};
+
+// A search that answers with a page of every harness, and a page about code, for every module.
+const LEARN_PAGES = [
+  ["Create and delete agents", "https://learn.microsoft.com/microsoft-copilot-studio/authoring-first-bot"],
+  ["About agents powered by the Microsoft Copilot harness", MC_OVERVIEW],
+  ["Create an agent (Customer Conversation)", "https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/build-new-agent-customer-conversation"],
+  ["Copilot Studio (programming-language-csharp)", AGENT_FRAMEWORK],
+  ["Publish an agent", "https://learn.microsoft.com/microsoft-copilot-studio/publication-fundamentals-publish-channels"],
+].map(([title, url]) => ({
+  title,
+  url,
+  content: "Select Create, then New agent, and describe the agent you want in natural language, review the generated name and instructions, then publish it to a channel and test the knowledge and tools you added.",
+}));
+let fakeLearnCount = 0;
+const fakeLearn = () => {
+  fakeLearnCount += 1;
+  return { ok: true, endpoint: `https://learn.teach-readiness-${fakeLearnCount}.test`, async call() { return { content: [{ type: "text", text: JSON.stringify(LEARN_PAGES) }] }; } };
+};
+
+for (const [name, request] of Object.entries(FRESH_LABS)) {
+  test(`${name} passes the lab gate with no gaps when it is freshly built, with Microsoft Learn off and with a Learn that answers with pages of every harness`, async () => {
+    const off = await generateLab({ ...request }, OPTS);
+    const learn = await generateLab({ ...request }, { ...OPTS, useLearnMcp: true, connect: async () => fakeLearn(), decisions: { "steps-not-derived": "proceed-catalog" } });
+    for (const [label, built] of [["Learn off", off], ["Learn on", learn]]) {
+      const result = scanLabMarkdown(built.markdown, { moduleIds: built.manifest.modules.map((m) => m.id), manifest: built.manifest });
+      const gaps = result.findings.filter((f) => f.severity === "gap").map((f) => `${f.code}: ${f.message}`);
+      assert.deepEqual(gaps, [], `${label}: a freshly built lab has no gaps`);
+    }
+  });
+}

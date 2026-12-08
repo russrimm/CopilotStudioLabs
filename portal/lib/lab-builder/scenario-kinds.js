@@ -319,19 +319,18 @@ export function planScenarioData(profile, features = []) {
     return { ...source, via, used: via.length > 0 };
   });
 
-  const answerable = (question) => {
-    if (mode === "prompts-only") return true;
+  const isAnswerable = (question) => {
     if (question.kind === "none" || question.kind === "unknown") return true;
     return Boolean(planned[question.sourceIndex]?.used);
   };
-  let keepQuestions = questions.filter(answerable);
-  let keepSources = mode === "data" ? planned.filter((source) => source.used) : planned;
-  // Nothing in this lab can answer any question: keep them all, so the gate reports it instead of the lab silently asking nothing.
-  const unmatched = mode === "data" && questions.length > 0 && !keepQuestions.length;
-  if (unmatched || !keepSources.length) {
-    keepQuestions = questions;
-    keepSources = planned;
-  }
+  // No module in this lab can use any source of the scenario (a tool module in a scenario whose sources are documents and tables), or none
+  // of its questions can be answered from what the modules add. The lab then has no data to promise: its questions are test prompts, as in
+  // a lab with no data module, and the facilitator guide says so. A lab built this way is never graded as asking what it cannot answer.
+  const unmatched = mode === "data" && (!planned.some((source) => source.used) || (questions.length > 0 && !questions.some(isAnswerable)));
+  const asPrompts = mode === "prompts-only" || unmatched;
+  const answerable = (question) => asPrompts || isAnswerable(question);
+  const keepQuestions = questions.filter(answerable);
+  const keepSources = asPrompts ? planned : planned.filter((source) => source.used);
 
   const names = new Set();
   const withFiles = keepSources.map((source) => {
@@ -355,7 +354,7 @@ export function planScenarioData(profile, features = []) {
       source: sourceAt(question.sourceIndex) < 0 ? null : sourceAt(question.sourceIndex),
       modules: via.map((v) => v.module),
       route: question.kind === "none" || question.kind === "unknown" ? question.kind : via.some((v) => v.route === "connect") ? "connect" : via.length ? "upload" : "unmatched",
-      answerable: mode === "prompts-only" ? null : ok,
+      answerable: asPrompts ? null : ok,
       answer: question.answer,
     };
   });
