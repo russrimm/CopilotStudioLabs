@@ -1006,6 +1006,7 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
   // Licensing, credits, and publishing readiness (docs/training-readiness-top-10.md, items 1 and 2).
   const readinessInput = {
     products: rawProducts,
+    connectorNames: adminReadiness.connectorNames,
     harnesses: combinedOrder.length ? combinedOrder : harnessId ? [harnessId] : [],
     modules: split.modules
       .filter((m) => !m.isRecap)

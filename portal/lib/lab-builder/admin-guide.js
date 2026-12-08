@@ -24,7 +24,9 @@ import {
 } from "./prereq-checklist.js";
 import { ADMIN_GUIDE_TITLE } from "./learner-guide.js";
 import { joinNames } from "./products.js";
+import { buildAdminPrerequisites } from "./admin-prereqs.js";
 import { readinessInputFromLab, readinessWalkthroughs, walkthroughMarkdown } from "./readiness-content.js";
+import { LEAD_TIME_ITEM_IDS, LEAD_TIME_NOTE } from "./readiness-policy.js";
 
 export const ADMIN_GUIDE_SCHEMA_VERSION = 1;
 export const ADMIN_GUIDE_BANNER = "For the administrator. Not part of the learner guides.";
@@ -249,7 +251,11 @@ export function buildAdministratorSetupGuide(input = {}) {
 
   const hasConfirm = items.some((item) => item.confirm);
   const hasConditions = items.some((item) => item.condition);
-  const walkthroughs = readinessWalkthroughs(readinessInputFromLab({ manifest: input.manifest, markdown: input.markdown }));
+  const adminModel = input.manifest?.adminPrerequisites || buildAdminPrerequisites({ manifest: input.manifest, markdown: input.markdown });
+  const walkthroughs = readinessWalkthroughs({
+    ...readinessInputFromLab({ manifest: input.manifest, markdown: input.markdown }),
+    connectorNames: (adminModel.connectors || []).map((c) => c.name),
+  });
   const notes = [intros.get("licenses"), intros.get("data")].filter(Boolean);
   const itemCount = items.length;
 
@@ -269,6 +275,7 @@ export function buildAdministratorSetupGuide(input = {}) {
   }
   if (hasConfirm) howToUse.push("Where an item says \"Not confirmed in Microsoft Learn\", check it in your own tenant before you rely on it: Microsoft Learn does not confirm it yet.");
   if (hasConditions) howToUse.push("Items marked \"Only if\" apply to some organizations. Skip them if they do not apply to you.");
+  if (items.some((item) => LEAD_TIME_ITEM_IDS.has(item.adminId))) howToUse.push(LEAD_TIME_NOTE);
   if (walkthroughs.length) howToUse.push(`The "${ADMIN_WALKTHROUGHS_TITLE}" section at the end has a table for each problem that most often stops a workshop: what to do, what you should see, and what to do if it does not match.`);
   howToUse.push("These settings are for administrators only. Attendees get their own guides, which do not list them.");
 

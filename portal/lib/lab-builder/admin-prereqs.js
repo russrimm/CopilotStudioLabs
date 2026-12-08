@@ -1104,7 +1104,7 @@ export function buildAdminPrerequisites(input = {}) {
       adminPath: "Microsoft 365 admin center > Copilot > Settings & Teams admin center > Teams apps > Setup policies",
       status: "Required",
       details:
-        "Assign Microsoft 365 Copilot licenses (where required by M365 Copilot or Agent Builder modules), allow declarative/custom agents in Copilot settings, and enable 'Upload custom apps' in Teams setup policies for learners.",
+        "Assign Microsoft 365 Copilot licenses (where required by M365 Copilot or Agent Builder modules), allow declarative/custom agents in Copilot settings, and enable 'Upload custom apps' in Teams setup policies for learners. Make the Teams changes at least 24 hours before the workshop: Learn says an edited setup policy can take a few hours to take effect, and custom app upload up to 24 hours to become active.",
     },
     m365CopilotMods,
   );
