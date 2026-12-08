@@ -106,11 +106,14 @@ test("a lab with no data module only has test prompts, so nothing is dropped and
   assert.deepEqual(data.sources.map((s) => s.file), [null, null, null]);
 });
 
-test("when no module can answer any question they are all kept so the gate can say so", () => {
-  const { data } = planScenarioData(getScenarioProfile("retail"), ids(["connector-tools"]));
+test("when no module can use any source of the scenario, the questions are kept as test prompts and promise no data", () => {
+  const { data, profileFields } = planScenarioData(getScenarioProfile("retail"), ids(["connector-tools"]));
   assert.equal(data.unmatched, true);
+  assert.equal(data.mode, "data");
   assert.equal(data.questions.length, 3);
-  assert.ok(data.questions.some((q) => q.answerable === false));
+  assert.ok(data.questions.every((q) => q.answerable === null), "nothing is graded as unanswerable");
+  assert.deepEqual(data.dropped, { sources: [], questions: [] });
+  assert.equal(profileFields.sampleQuestions.length, 3);
 });
 
 test("a module is given a source and a question of the kind it uses, never one picked by its position", () => {
@@ -215,4 +218,16 @@ test("a lab built before the data was recorded is read from its text, and its un
   const lab = readLabScenario({ markdown: text, manifest: { modules: [{ id: "knowledge-sharepoint" }, { id: "knowledge-files-web" }] } });
   assert.equal(lab.source, "markdown");
   assert.deepEqual(lab.promised.map((q) => [q.kind, q.answerable]), [["documents", true], ["web-service", false], ["table", false]]);
+});
+
+test("a freshly built lab whose only data module has no matching source asks test prompts, says so in the walkthrough, and is not graded as unanswerable", async () => {
+  const { markdown, manifest } = await generateLab({ industry: "manufacturing", products: ["copilot-studio"], harness: "standard", level: 200, features: ["generative-orchestration", "connector-tools"] }, { write: false, useLearnMcp: false, useLlm: false, checkLinks: false });
+  assert.equal(manifest.scenarioData.unmatched, true);
+  assert.ok(manifest.scenarioData.questions.length > 0 && manifest.scenarioData.questions.every((q) => q.answerable === null));
+  const result = scanLabMarkdown(markdown, { moduleIds: manifest.modules.map((m) => m.id), manifest });
+  assert.deepEqual(result.findings.filter((f) => /^(?:scenario-source-mismatch|question-unanswerable)$/.test(f.code)), []);
+  const guide = renderFacilitatorGuideMarkdown({ markdown, manifest });
+  const walkthrough = guide.slice(guide.indexOf("### Walkthrough: Check that the lab can pass its own final test"));
+  assert.match(walkthrough, /No module in this lab can use any source of its scenario .*so the questions are test prompts only and the lab promises no data/);
+  assert.doesNotMatch(walkthrough, /Every question has a source in this lab/);
 });

@@ -4211,7 +4211,9 @@ in [training-readiness-top-10.md](training-readiness-top-10.md), item 5 and work
   and the modules that use it, each question with the module and file that answer it, and what was left out. A question no module can
   answer is left out of the lab (and the facilitator guide lists it), and a source nothing uses is left out of the prerequisites. A lab
   with no data module at all (only instructions, testing, and publishing) has test prompts only: nothing is dropped and nothing is
-  promised. If no module can answer any question, all are kept so the gate reports it.
+  promised. If no module can use any source of the scenario (a tool module in a scenario whose sources are documents and tables), the
+  lab has no data to promise: its questions are kept as test prompts, as in a lab with no data module, nothing is graded as
+  unanswerable, and the facilitator guide says so (`unmatched` in `manifest.scenarioData`).
 - **The text.** The "In your scenario" and "Sample data" lines of a module that adds data name the source it connects or the sample
   file it uses, and give the answer to look for. "Scenario data you will need" (and so the content-owner items of the Prerequisites
   checklist) names each sample file and the step that hands it out.
@@ -4250,7 +4252,10 @@ never read from a live page. The research behind this is in [training-readiness-
   curated steps that were not read from a live Microsoft Learn page), `wrong-source-link` (a gap: a link to a developer page for code
   in a module that is not about code, for example the Agent Framework page "Copilot Studio (programming-language-csharp)"), and
   `harness-quote-mismatch` (a gap: a Standard lab that links or quotes an article of another harness, which lives under
-  `microsoft-copilot-studio/agents-experience/`). A lab that covers both harnesses and a module about code are exempt.
+  `microsoft-copilot-studio/agents-experience/`). A lab that covers both harnesses and a module about code are exempt, and so is
+  everything inside a module's "How this differs" block (its Sources and its limits name the other harness on purpose). A freshly
+  built Standard lab and a freshly built Microsoft Copilot lab pass the gate with no gaps, with Microsoft Learn off and with a Learn
+  that answers with pages of every harness (`portal/test/teach-readiness.test.js`).
 - **The root cause of the wrong link** was in `relevance.js`: that Agent Framework page has `copilot-studio` in its path and
   title, so it scored as on-product (0.27 in the live search for the create-agent module on 2026-12-07, above the 0.10 floor), and the
   Customer Conversation article scored 0.45. `source-fit.js` now scores a developer page (a developer root such as
