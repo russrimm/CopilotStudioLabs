@@ -45,6 +45,9 @@ const TASKS = {
       return summary;
     } catch (err) {
       out.destroy();
+      // The file is created asynchronously, so a stream that is destroyed at once may still create it a moment later. Remove the
+      // file only after the stream has closed, or an empty staging file stays behind for good.
+      if (!out.closed) await new Promise((resolveClosed) => out.once("close", resolveClosed));
       rmSync(file, { force: true });
       throw err;
     }

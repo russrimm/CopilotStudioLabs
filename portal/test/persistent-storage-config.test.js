@@ -1009,7 +1009,10 @@ test("RBAC 403 propagation failure during startup hydrateFromBlob() never crashe
     assert.ok(!JSON.stringify(health).includes(mockCloud.baseUrl));
     assert.equal(mockCloud.stats.deleteRequests, 0, "Must NEVER issue DELETE on 403 boot");
   } finally {
-    child.kill();
+    // SIGKILL, then wait for the exit. A polite stop (SIGTERM on Linux) lets the server run its shutdown work, which keeps listing the
+    // 403 container while part 2 below counts list requests; Windows ends the process at once, which is why this only failed on a runner.
+    child.kill("SIGKILL");
+    if (child.exitCode === null && child.signalCode === null) await new Promise((resolveExit) => child.once("exit", resolveExit));
   }
 
   // 2. Verify programmatic controller retry + post-propagation reconciliation safety guard.
