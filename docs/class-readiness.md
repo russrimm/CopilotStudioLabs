@@ -53,3 +53,27 @@ Each item has a role, the exact portal location, a way to check it, and a Learn 
 - Assign licenses: `microsoft-copilot-studio/requirements-licensing` (confirmed: Users, Active users, Manage product licenses; guests cannot access Copilot Studio; trial note).
 - Block self-service sign-ups: `microsoft-copilot-studio/admin-block-viral-signups` (confirmed).
 - Learn names the Microsoft Copilot harness "GitHub Copilot harness" on some pages. The generated text keeps the name the rest of the lab uses.
+
+## Tenant policy (item 6)
+
+A data policy, a Conditional Access policy, or a Teams policy can block a tool, a connector, or a channel, and nothing proves it until someone tries with a non-admin account. The fix is a lead time, two checklist items, and a probe.
+
+| What | Where | Detail |
+|---|---|---|
+| Lead-time rule | The "How to use" box of the Administrator setup guide and the Prerequisites checklist, shown when the lab has the Teams item, the Conditional Access item, or the probe | Make tenant, data policy, and Teams policy changes at least 24 hours before the workshop and do not change policies on the workshop day. |
+| Teams custom app item (`m365-copilot-and-teams-sideloading`) | Both documents | Now says to make the change at least 24 hours ahead, names the org-wide setting "Let users interact with custom apps in preview", and has a way to check. |
+| `conditional-access-copilot-studio` | Both documents; Identity admin; "Only if your tenant enforces this" | Check the Entra sign-in logs filtered on Application contains Copilot Studio and Conditional Access Failure. |
+| `attendee-policy-probe` | Both documents; Workshop host | Try each tool, connector, and channel with an account that has an attendee's licenses and roles but no administrator role, at least 24 hours before. |
+| Policy walkthrough | Administrator setup guide, and facilitator guide section 2 | Rows depend on the lab: the tool and connector row (it names the lab's own connectors), the Channels page row only with a publish module, the Teams settings and installation link rows only with a Teams module, and the chat row for Conditional Access. |
+| T-24h line | Facilitator guide | "Run the policy probe at least 24 hours before class..." with the lab's connectors and the modules that publish. |
+
+**Lab gate.** No rule was added: whether a tenant blocks a tool cannot be decided from the lab's text or manifest.
+
+**Not confirmed on Learn, so not stated:** how long a data policy change takes to apply, and any Conditional Access timing. Learn states a few hours for an edited Teams setup policy, a few hours for an admin-uploaded custom app, and up to 24 hours for custom app upload to become active.
+
+### Learn pages read (2026-12-07)
+
+- `microsoft-copilot-studio/agents-experience/add-tools-custom-agent` (confirmed: a tool that a data policy blocks is unavailable in the Add a tool dialog; a cross icon, or an info icon in some environments, explains why with a Blocked by policy message; this page is written for the Microsoft Copilot harness).
+- `microsoft-copilot-studio/admin-dlp-troubleshooting` (confirmed: the Channels tab shows violations; Download gives an Excel workbook with the sheets DLP violations and Blocked channels; with every channel blocked you cannot publish).
+- `microsoft-copilot-studio/security-conditional-access` (confirmed: a blocked token means agents do not start a conversation or respond; a blank chat or an agent-not-available message; the Entra sign-in log filters; you might also need to allow the IP addresses and ranges Copilot Studio uses).
+- `microsoftteams/teams-app-setup-policies` (confirmed: a few hours after an edit or assignment), `microsoftteams/platform/concepts/build-and-test/prepare-your-o365-tenant` (confirmed: up to 24 hours for custom app upload to be active), and `microsoftteams/teams-custom-app-policies-and-settings` (confirmed: an admin-uploaded app is available after a few hours; an agent installation link shared from Copilot Studio is treated as in preview and is governed by Let users interact with custom apps in preview).

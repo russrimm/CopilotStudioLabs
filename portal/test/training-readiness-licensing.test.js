@@ -197,9 +197,9 @@ const officeText = (buffer) =>
 test("the administrator guide carries the credits and publish walkthroughs in every format, and an AI hub lab carries none", () => {
   const { manifest, markdown } = labOf("std");
   const guide = buildAdministratorSetupGuide({ manifest, markdown, now: NOW });
-  assert.deepEqual(guide.walkthroughs.map((w) => w.id), ["credits", "publish"]);
+  assert.deepEqual(guide.walkthroughs.map((w) => w.id), ["credits", "publish", "policy"]);
   for (const walkthrough of guide.walkthroughs) {
-    assert.ok(walkthrough.steps.length >= 6);
+    assert.ok(walkthrough.steps.length >= 4);
     for (const step of walkthrough.steps) assert.ok(step.doThis && step.expect && step.ifNot, `row ${step.n} has what to do, what to expect, and what to do if not`);
     assert.ok(walkthrough.detectEarly.length === 3 && walkthrough.sources.every((s) => s.url.startsWith("https://learn.microsoft.com/")));
   }
@@ -226,13 +226,13 @@ test("the administrator guide carries the credits and publish walkthroughs in ev
 test("a Microsoft Copilot harness lab has only the walkthrough rows Learn describes for it", () => {
   const { manifest, markdown } = labOf("mc");
   const walkthroughs = buildAdministratorSetupGuide({ manifest, markdown, now: NOW }).walkthroughs;
-  assert.deepEqual(walkthroughs.map((w) => w.id), ["credits", "publish"]);
+  assert.deepEqual(walkthroughs.map((w) => w.id), ["credits", "publish", "policy"]);
   const publish = walkthroughs.find((w) => w.id === "publish");
   assert.equal(publish.steps.length, 3, "tenant licensing, maker role, and the publish test");
   assert.doesNotMatch(JSON.stringify(publish.steps), /authors security group|viral trial/);
   assert.match(publish.intro, /Learn describes the per-user license, authors group, and viral trial causes for the Standard harness/);
   assert.match(JSON.stringify(walkthroughs[0].steps[3]), /Preview/, "the trainer check is a Preview message");
-  assert.ok(readinessWalkthroughs({ products: ["copilot-studio"], harnesses: ["standard"], modules: [{ id: "create-agent", product: "copilot-studio" }] }).length === 2, "a Standard lab with no publish module still gets the licensing walkthrough");
+  assert.ok(readinessWalkthroughs({ products: ["copilot-studio"], harnesses: ["standard"], modules: [{ id: "create-agent", product: "copilot-studio" }] }).length === 3, "a Standard lab with no publish module still gets the licensing and policy walkthroughs");
   assert.ok(describeReadiness({ products: ["copilot-studio"], harnesses: ["customer-conversation"] }).creditsFromFirstBuild);
 });
 

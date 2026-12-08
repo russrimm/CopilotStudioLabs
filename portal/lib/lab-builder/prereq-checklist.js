@@ -22,6 +22,7 @@ import { isDefaultCompanyName } from "../product-name.js";
 import { DEFAULT_PRODUCT, getProduct, joinNames } from "./products.js";
 import { getIndustries, getRoles } from "../scenarios.js";
 import { readinessAdminCopy } from "./readiness-content.js";
+import { LEAD_TIME_ITEM_IDS, LEAD_TIME_NOTE, POLICY_LEARN } from "./readiness-policy.js";
 
 export const PREREQ_CHECKLIST_SCHEMA_VERSION = 1;
 
@@ -377,7 +378,8 @@ const ADMIN_COPY = {
   },
   "m365-copilot-and-teams-sideloading": {
     section: "tenant", role: "tenant-admin", order: 12, title: "Microsoft 365 Copilot licenses and custom app upload in Teams",
-    text: "Assign Microsoft 365 Copilot licenses where the workshop needs them, allow declarative and custom agents in Copilot settings, and turn on \"Upload custom apps\" in the Teams setup policies for attendees.",
+    text: "Assign Microsoft 365 Copilot licenses where the workshop needs them, allow declarative and custom agents in Copilot settings, and turn on \"Upload custom apps\" in the Teams setup policies for attendees. Make the Teams changes at least 24 hours before the workshop: Learn says an edited policy can take a few hours to take effect, and custom app upload up to 24 hours to become active.",
+    check: `In the Teams admin center, open Teams apps, then Setup policies, and confirm Upload custom apps is on in the policy attendees have (${learnLink(POLICY_LEARN.teamsSetupPolicies)}). If attendees open agents from an installation link shared from Copilot Studio, also open Teams apps, then Manage apps, then Org-wide app settings, and confirm Let users interact with custom apps in preview is on (${learnLink(POLICY_LEARN.teamsCustomApps)}). Note the time of the change, and check again after a few hours with an attendee test account (${learnLink(POLICY_LEARN.teamsPrepareTenant)}).`,
     why: "Attendees install and test their agents in Copilot and Teams.",
     learn: LEARN.teamsCustomApps,
   },
@@ -1074,6 +1076,7 @@ export function buildPrerequisitesChecklist({ manifest = {}, markdown = "", bran
 
   const howToUse = [];
   if (roles.length > 1) howToUse.push("Send each person only their part: the \"Who needs to be involved\" table lists the item numbers for each role.");
+  if (sectionList.some((s) => s.items.some((i) => LEAD_TIME_ITEM_IDS.has(i.adminId)))) howToUse.push(LEAD_TIME_NOTE);
   howToUse.push("Tick the box and write your name or the date in \"Done by / date\" when an item is ready.");
   if (hasConfirm) howToUse.push(`Where an item says \"${CONFIRM_WITH_MICROSOFT}\", ask them before the workshop: Microsoft Learn does not confirm it yet.`);
   if (hasConditions) howToUse.push("Items marked \"Only if\" apply to some organizations. Skip them if they do not apply to you.");

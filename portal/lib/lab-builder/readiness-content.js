@@ -13,6 +13,7 @@
  */
 
 import { labHarnesses } from "./harness-parts.js";
+import { policyAdminCopy, policyAdminItems, policyT24Items, policyWalkthrough } from "./readiness-policy.js";
 
 export const READINESS_CONFIRMED_ON = "2026-12-07";
 
@@ -226,13 +227,14 @@ export function readinessAdminItems({ modules = [], harnessList = [], hasCopilot
       },
     );
   }
+  out.push(...policyAdminItems({ facts, scope }));
   return out;
 }
-
 /** The customer-facing wording for those items, keyed by the same ids (prereq-checklist.js merges it into ADMIN_COPY). */
 export function readinessAdminCopy() {
   const L = READINESS_LEARN;
   return {
+    ...policyAdminCopy(),
     "copilot-credits-class-environment": {
       section: "licenses",
       role: "power-platform-admin",
@@ -420,6 +422,7 @@ export function readinessWalkthroughs(input = {}) {
   if (!facts.hasCopilotStudio) return [];
   const out = [creditsWalkthrough(facts)];
   if (facts.hasPublish || facts.standardLicensing) out.push(publishWalkthrough(facts));
+  out.push(policyWalkthrough(facts, input));
   return out;
 }
 
@@ -451,9 +454,10 @@ export function readinessT24Items(input = {}) {
   );
   if (facts.hasPublish) {
     items.push(
-      "Publish a blank agent with the attendee test account in the workshop environment. A license, authors group, or tenant-licensing problem shows up here within minutes. If it fails, use the walkthrough in section 2 and match the error text to its cause.",
+      "Publish a blank agent with the attendee test account in the workshop environment. A license, permission, or tenant-licensing problem shows up here within minutes. If it fails, use the walkthrough in section 2 and match the error text to its cause.",
     );
   }
+  items.push(...policyT24Items(facts, input));
   return items;
 }
 
