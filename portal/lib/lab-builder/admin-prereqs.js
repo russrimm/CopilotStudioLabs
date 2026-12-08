@@ -21,6 +21,7 @@ import { resolveConnector } from "./connector-names.js";
 import { combinedHarnessOrder, harnessShortName, harnessTitle, isCombinedHarnessMode } from "./harness-parts.js";
 import { DEFAULT_PRODUCT, productOf, productsPhrase } from "./products.js";
 import { featureRequiresSharepointSite, resolveSharepointSite } from "./sharepoint-site.js";
+import { readinessAdminItems } from "./readiness-content.js";
 
 function normalizeModules(input = {}) {
   if (Array.isArray(input.features) && input.features.length) {
@@ -824,8 +825,14 @@ export function buildAdminPrerequisites(input = {}) {
       details:
         "Allocate Prepaid Copilot Credits, Pay-As-You-Go billing, or AI Builder add-on credits to the target environment so prompt execution, custom models, and autonomous runs are not throttled.",
     },
-    aiCreditsMods,
+    // A Copilot Studio lab gets the workshop-environment credits item below instead, so credits are never listed twice.
+    hasCopilotStudio && !hasAiHub ? [] : aiCreditsMods,
   );
+
+  // Licensing, credits, and publishing readiness (docs/training-readiness-top-10.md, items 1 and 2).
+  for (const { group, entry, mods } of readinessAdminItems({ modules, harnessList, hasCopilotStudio })) {
+    addItem(group === "tenant" ? tenantAndCloud : environmentSettings, entry, mods);
+  }
 
   // AI hub (AI Builder) environment prerequisites. They replace the former "Check regional availability and environment
   // prerequisites" lab: this is administrator work, so it lives here, with the rest of the prerequisites, and only shows

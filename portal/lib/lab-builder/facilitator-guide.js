@@ -47,6 +47,15 @@ import { SHARED_PART, harnessTitle, isCombinedHarnessMode, labHarnesses, partLab
 import { buildGuideExtras, rehearsalFirstPageLine } from "./guide-extras.js";
 import { renderSectionsHtml, renderSectionsMarkdown } from "./guide-sections.js";
 import {
+  creditBudget,
+  creditBudgetHtml,
+  creditBudgetMarkdown,
+  readinessT24Items,
+  readinessWalkthroughs,
+  walkthroughHtml,
+  walkthroughMarkdown,
+} from "./readiness-content.js";
+import {
   ensureReadableColor,
   getBrandFont,
   normalizeHexColor6,
@@ -996,6 +1005,18 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
     files: m.sampleFiles,
   }));
 
+  // Licensing, credits, and publishing readiness (docs/training-readiness-top-10.md, items 1 and 2).
+  const readinessInput = {
+    products: rawProducts,
+    harnesses: combinedOrder.length ? combinedOrder : harnessId ? [harnessId] : [],
+    modules: split.modules
+      .filter((m) => !m.isRecap)
+      .map((m) => {
+        const meta = manifestModules.find((mm) => Number(mm.order) === Number(m.order)) || {};
+        return { id: m.id || meta.id || "", name: m.title, label: `${m.stepLabel} - ${m.title}`, product: meta.product || rawProducts[0] };
+      }),
+  };
+
   const twentyFourHourChecklist = [
     `Provision and test at least 2 non-production attendee accounts plus 1 clean instructor demo account in a dedicated InPrivate / Incognito browser profile.`,
     `Confirm the administrator has finished every item in the ${ADMIN_GUIDE_TITLE} and returned the signed-off Prerequisites checklist${
@@ -1009,6 +1030,7 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
       : `Confirm sandbox sample data and starter prompts open cleanly without external network blocks.`,
     `Distribute or stage the Complete Lab Package (\`.zip\`) so every attendee has local access to each module folder's \`sample-files/\` directory before class starts.`,
     `Open the workshop PowerPoint deck (\`.pptx\`) in PowerPoint Presenter View to verify speaker notes, live-demo talking points, and Knowledge Check rationales on your secondary monitor.`,
+    ...readinessT24Items(readinessInput),
   ];
 
   const extras = buildGuideExtras({ markdown, manifest, labId });
@@ -1041,6 +1063,8 @@ export function buildFacilitatorGuideModel(labDirOrContext, options = {}) {
       adminReadiness,
       sharepointReadiness,
       sampleFilesInventory,
+      walkthroughs: readinessWalkthroughs(readinessInput),
+      creditBudget: creditBudget(readinessInput),
     },
     modules: modulePlaybooks,
   };
@@ -1112,6 +1136,7 @@ export function renderFacilitatorGuideMarkdown(modelOrContext, options = {}) {
     );
   }
 
+  lines.push("", ...creditBudgetMarkdown(model.readinessRunbook.creditBudget));
   lines.push(...renderSectionsMarkdown(model.extraSections?.pacing));
 
   lines.push(
@@ -1174,6 +1199,9 @@ export function renderFacilitatorGuideMarkdown(modelOrContext, options = {}) {
     );
   }
 
+  for (const walkthrough of model.readinessRunbook.walkthroughs || []) {
+    lines.push("", ...walkthroughMarkdown(walkthrough, { headingLevel: 3, audience: "facilitator" }));
+  }
   lines.push(...renderSectionsMarkdown(model.extraSections?.readiness));
 
   lines.push(
@@ -1624,6 +1652,7 @@ ${model.rehearsal ? `\n    <div class="callout">\n      <strong>Rehearsal record
         ${pacingRowsHtml}
       </tbody>
     </table>
+    ${creditBudgetHtml(model.readinessRunbook.creditBudget)}
     ${renderSectionsHtml(model.extraSections?.pacing)}
 
     <h2>2. Pre-Delivery Tenant, Licensing &amp; Environment Readiness Runbook (T-24h)</h2>
@@ -1642,6 +1671,7 @@ ${model.rehearsal ? `\n    <div class="callout">\n      <strong>Rehearsal record
       <thead><tr><th>Module</th><th>Folder</th><th>Starter Assets</th></tr></thead>
       <tbody>${sampleFilesRowsHtml}</tbody>
     </table>
+    ${(model.readinessRunbook.walkthroughs || []).map((w) => walkthroughHtml(w, { audience: "facilitator" })).join("\n")}
     ${renderSectionsHtml(model.extraSections?.readiness)}
 
     <h2>3. Per-Module Facilitator Playbook</h2>

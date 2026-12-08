@@ -7,8 +7,9 @@
  */
 
 import { renderMarkdownToPdfBuffer } from "./pdf-builder.js";
-import { adminGuideItemParts } from "./admin-guide.js";
+import { adminGuideItemParts, ADMIN_WALKTHROUGHS_LEAD, ADMIN_WALKTHROUGHS_TITLE } from "./admin-guide.js";
 import { formatItemNumbers } from "./prereq-checklist.js";
+import { walkthroughMarkdown } from "./readiness-content.js";
 
 const cell = (text) => String(text ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
 
@@ -67,6 +68,11 @@ export function renderAdministratorSetupGuidePdfMarkdown(model) {
     lines.push("| | What to do | Done by / date |", "|---|---|---|");
     for (const item of section.items) lines.push(`| \u2610 | ${itemCell(item)} |  |`);
     lines.push("");
+  }
+
+  if (model.walkthroughs?.length) {
+    lines.push(`## ${ADMIN_WALKTHROUGHS_TITLE}`, "", ADMIN_WALKTHROUGHS_LEAD, "");
+    for (const walkthrough of model.walkthroughs) lines.push(...walkthroughMarkdown(walkthrough, { headingLevel: 3 }));
   }
 
   lines.push("## Confirm and return", "", model.confirm.line, "");

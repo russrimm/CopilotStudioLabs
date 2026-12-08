@@ -21,6 +21,7 @@ import { cleanText } from "./brand-theme.js";
 import { isDefaultCompanyName } from "../product-name.js";
 import { DEFAULT_PRODUCT, getProduct, joinNames } from "./products.js";
 import { getIndustries, getRoles } from "../scenarios.js";
+import { readinessAdminCopy } from "./readiness-content.js";
 
 export const PREREQ_CHECKLIST_SCHEMA_VERSION = 1;
 
@@ -398,6 +399,8 @@ const ADMIN_COPY = {
     why: "Foundry agents cannot be created or run without access and quota.",
     learn: LEARN.foundryRbac,
   },
+  // Licensing, credits, and publishing items (docs/training-readiness-top-10.md, items 1 and 2).
+  ...readinessAdminCopy(),
 };
 
 function vendorCopy(name, order, extra = "") {

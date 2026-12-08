@@ -10,8 +10,9 @@
 import { contrastRatio, ensureReadableColor, escapeHtmlText, getBrandFont, normalizeHexColor6 } from "./brand-theme.js";
 import { resolveLabDocStyle } from "./lab-document-style.js";
 import { isDefaultCompanyName } from "../product-name.js";
-import { adminGuideItemParts } from "./admin-guide.js";
+import { adminGuideItemParts, ADMIN_WALKTHROUGHS_LEAD, ADMIN_WALKTHROUGHS_TITLE } from "./admin-guide.js";
 import { checklistInlineSegments, checklistPlainText, formatItemNumbers } from "./prereq-checklist.js";
+import { walkthroughHtml } from "./readiness-content.js";
 
 const esc = escapeHtmlText;
 const DEFAULT_ACCENT = "#0f6cbd";
@@ -174,6 +175,9 @@ thead th { background: var(--tint); font-size: 13px; color: var(--ink); }
 .who-table .num-list { width: 20%; font-weight: 600; }
 .order-table .num-cell { width: 44px; font-weight: 700; }
 .muted { color: var(--muted); font-size: 13px; }
+.walkthroughs h3 { margin: 18px 0 6px; font-size: 17px; line-height: 1.3; color: var(--ink); break-after: avoid; page-break-after: avoid; }
+.walkthrough td:first-child, .walkthrough th:first-child { width: 44px; text-align: center; font-weight: 700; }
+.walkthrough td { font-size: 14px; }
 tr { break-inside: avoid; page-break-inside: avoid; }
 thead { display: table-header-group; }
 .item { display: grid; grid-template-columns: 40px 1fr 150px; gap: 0 12px; margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; break-inside: avoid; page-break-inside: avoid; }
@@ -249,6 +253,10 @@ ${model.roles.length ? `<section aria-labelledby="who-heading"><h2 id="who-headi
 ${whoRows}
 </tbody></table></section>` : ""}
 ${model.sections.map(sectionHtml).join("\n")}
+${model.walkthroughs?.length ? `<section class="walkthroughs" aria-labelledby="walkthroughs-heading"><h2 id="walkthroughs-heading">${esc(ADMIN_WALKTHROUGHS_TITLE)}</h2>
+<p class="intro">${esc(ADMIN_WALKTHROUGHS_LEAD)}</p>
+${model.walkthroughs.map((w) => walkthroughHtml(w)).join("\n")}
+</section>` : ""}
 <section class="confirm-block" aria-labelledby="confirm-heading"><h2 id="confirm-heading">Confirm and return</h2>
 <p>${esc(model.confirm.line)}</p>
 ${contactBits}
