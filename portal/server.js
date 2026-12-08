@@ -151,6 +151,7 @@ import { requireAuth, authConfigSummary, portalAuth, SIGN_IN_URL, SIGN_OUT_URL }
 import { createHostGuard, envFlag, evaluateOpenMode, parseAllowedHosts } from "./lib/open-guard.js";
 import { createGates } from "./lib/access.js";
 import { installServerErrorMask, sendServerError, serverErrorHandler } from "./lib/server-errors.js";
+import { compressResponses, serveCompressedStatic } from "./lib/http-compression.js";
 import { loadAgentChatConfig, saveAgentChatConfig } from "./lib/agent-chat.js";
 
 const app = express();
@@ -432,6 +433,8 @@ app.use((req, res, next) => {
 });
 // An unexpected failure answers with one plain sentence and a request id; the detail goes to the log (lib/server-errors.js).
 installServerErrorMask(app);
+// Text, JSON and script answers are sent compressed to a browser that accepts it (lib/http-compression.js; PORTAL_COMPRESSION=off turns it off).
+app.use(compressResponses());
 
 // A saved draft can list thousands of sub-topic ids, so its routes take a larger body than the rest of /api/lab-builder.
 // This parser must come first: the one below skips a request that is already parsed.
@@ -479,10 +482,17 @@ app.use("/uploads", (req, res) => {
   res.type(resolved.type);
   return res.sendFile(resolved.path);
 });
+// The page, scripts and styles are compressed once and kept; everything else (pictures, anything it does not handle) is express.static as before.
+// Pages and scripts have no version in their name, so they are always checked with the server (cheap: a 304). The vendored diagram library and the
+// theme sample pictures never change between releases, so a browser may keep them for an hour.
+const PUBLIC_DIR = resolve(import.meta.dirname, "public");
+const publicCacheControl = (urlPath) => (/^\/(?:vendor|theme-previews)\//.test(urlPath) ? "public, max-age=3600" : "no-cache");
+app.use(serveCompressedStatic(PUBLIC_DIR, { cacheControl: publicCacheControl }));
 app.use(
-  express.static(resolve(import.meta.dirname, "public"), {
-    setHeaders(res) {
-      res.setHeader("Cache-Control", "no-cache");
+  express.static(PUBLIC_DIR, {
+    setHeaders(res, filePath) {
+      const relative = filePath.slice(PUBLIC_DIR.length).replaceAll("\\", "/");
+      res.setHeader("Cache-Control", publicCacheControl(relative));
     },
   }),
 );
