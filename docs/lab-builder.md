@@ -4065,6 +4065,8 @@ the hand-written labs under `labs/`. Each finding has one of three severities:
 | `polish` | Works, but looks unfinished | Pictures that are still placeholders (`pending-picture`, checked against the lab's assets and the shared library), a module with no picture, a Check your work list that only says to follow the article, generic-only troubleshooting, obviously wrong quiz answers (`quiz-filler-answers`), a limit Learn states for the lab's own harness (`topic-harness-limit`), a step whose choices are one run-on sentence, "(a) ...; (b) ..." (`run-on-substeps`: rebuild the lab so each choice has its own lettered line), a title over 110 characters, a picture with no harness recorded (`harness-not-recorded`) |
 | `note` | An honest flag, expected on Learn-derived content | `[Unverified]` lines and passages marked "Not confirmed in Microsoft Learn" |
 
+The readiness rules `credits-not-mentioned` (a Microsoft Copilot harness lab whose Prerequisites never say Copilot Credits) and `trial-publish-claim` (a lab with a publish module that says a free trial is enough) are gaps too; they live in `lab-gate-readiness.js`. See [Class readiness](class-readiness.md).
+
 The grade is **Ready to teach** (nothing found), **Almost ready** (polish only), **Needs fixes**
 (gaps in fewer than half of the modules), or **Not ready** (gaps in half or more).
 

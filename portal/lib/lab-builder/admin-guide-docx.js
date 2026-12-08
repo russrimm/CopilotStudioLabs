@@ -10,8 +10,9 @@ import { buildZipBuffer, inspectImageDimensions, stripIllegalXmlChars } from "./
 import { contrastRatio, ensureReadableColor, getBrandFont, normalizeHexColor6 } from "./brand-theme.js";
 import { resolveLabDocStyle } from "./lab-document-style.js";
 import { PRODUCT_NAME, isDefaultCompanyName } from "../product-name.js";
-import { adminGuideItemParts } from "./admin-guide.js";
+import { adminGuideItemParts, ADMIN_WALKTHROUGHS_LEAD, ADMIN_WALKTHROUGHS_TITLE } from "./admin-guide.js";
 import { checklistInlineSegments, checklistPlainText, formatItemNumbers } from "./prereq-checklist.js";
+import { READINESS_CONFIRMED_ON } from "./readiness-content.js";
 
 const PAGE_W = 12240;
 const PAGE_H = 15840;
@@ -264,6 +265,34 @@ export function renderAdministratorSetupGuideDocxBuffer(model, { branding } = {}
       );
     }
     body.push(table(W, rows));
+  }
+
+  if (model.walkthroughs?.length) {
+    body.push(heading(ADMIN_WALKTHROUGHS_TITLE));
+    body.push(para(run(ADMIN_WALKTHROUGHS_LEAD, { color: MUTED, size: 20 }), { keepNext: true, before: 0, after: 100 }));
+    const wW = [620, 3700, 2400, CONTENT_W - 6720];
+    for (const walkthrough of model.walkthroughs) {
+      body.push(para(run(`Walkthrough: ${walkthrough.title}`, { bold: true, size: 24, color: INK }), { keepNext: true, before: 200, after: 60 }));
+      body.push(para(run(walkthrough.intro, { size: 20 }), { keepNext: true, before: 0, after: 80 }));
+      body.push(
+        table(wW, [
+          row([headCell(wW[0], "Row"), headCell(wW[1], "Do this"), headCell(wW[2], "Expect"), headCell(wW[3], "If it does not match")], { header: true }),
+          ...walkthrough.steps.map((s) =>
+            row([textCell(wW[0], String(s.n), { bold: true }), textCell(wW[1], s.doThis), textCell(wW[2], s.expect), textCell(wW[3], s.ifNot)]),
+          ),
+        ]),
+      );
+      body.push(
+        para(run("Detect it early. ", { bold: true, size: 19 }) + run(walkthrough.detectEarly.map((d) => `${d.when}: ${d.what}`).join(" "), { size: 19 }), { keepLines: true, before: 80, after: 40 }),
+      );
+      body.push(
+        para(
+          run(`Read on Microsoft Learn (${READINESS_CONFIRMED_ON}): `, { bold: true, size: 19 }) +
+            walkthrough.sources.map((s) => inline(`[${s.label}](${s.url})`, { size: 19 })).join(run("; ", { size: 19 })),
+          { keepLines: true, before: 0, after: 80 },
+        ),
+      );
+    }
   }
 
   body.push(heading("Confirm and return"));

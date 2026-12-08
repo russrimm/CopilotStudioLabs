@@ -10,7 +10,7 @@
  * ({ scrub, esc, lowerFirst, bullets }), passed in to avoid a circular import.
  */
 
-import { getFeature } from "./catalog.js";
+import { READINESS_LEARN, learnerCreditsNote } from "./readiness-content.js";
 import { getProduct } from "./products.js";
 import { DELIVERABLE_MODES, describeDeliverable } from "./deliverable.js";
 import {
@@ -570,14 +570,18 @@ export function cleanupSection(plan, u) {
 /** Licensing and permissions, tied to the modules that need them, with the catalog's own Learn page. */
 export function licensingBlock(plan, u) {
   const ids = plan.products?.length ? plan.products : ["copilot-studio"];
-  const billing = getFeature("usage-credits")?.docUrls?.[0];
+  const billing = READINESS_LEARN.licensing.url;
   const items = [];
   if (ids.includes("copilot-studio")) {
     items.push(
-      `**License.** You need a Copilot Studio license or trial in your tenant before you start. ${
-        billing ? `Check the current options in [Copilot Studio billing and licensing](${billing}).` : "Check the current options on Microsoft Learn."
-      }`,
+      `**License.** You need a Copilot Studio license or trial in your tenant before you start. A trial can create and test agents but cannot publish them, so a lab with publish steps needs a license or pay-as-you-go billing. Check the current options in [Copilot Studio billing and licensing](${billing}).`,
     );
+    const credits = learnerCreditsNote({
+      products: ids,
+      harnesses: plan.harnessParts?.order || (plan.harness ? [plan.harness] : []),
+      modules: plan.features || [],
+    });
+    if (credits) items.push(credits);
   }
   for (const id of ids.filter((pid) => pid !== "copilot-studio")) {
     const product = getProduct(id);

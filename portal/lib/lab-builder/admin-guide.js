@@ -24,9 +24,13 @@ import {
 } from "./prereq-checklist.js";
 import { ADMIN_GUIDE_TITLE } from "./learner-guide.js";
 import { joinNames } from "./products.js";
+import { readinessInputFromLab, readinessWalkthroughs, walkthroughMarkdown } from "./readiness-content.js";
 
 export const ADMIN_GUIDE_SCHEMA_VERSION = 1;
 export const ADMIN_GUIDE_BANNER = "For the administrator. Not part of the learner guides.";
+/** The heading and lead-in of the walkthroughs section, shared by every format. */
+export const ADMIN_WALKTHROUGHS_TITLE = "Walkthroughs: prove it works, and fix it fast";
+export const ADMIN_WALKTHROUGHS_LEAD = "Each table says what to do, what you should see, and what to do if it does not match. Run the test rows with a non-admin attendee test account, not your own administrator account.";
 
 /** The work order: earlier stages unblock later ones, so doing them in this order avoids rework. */
 export const ADMIN_STAGES = Object.freeze([
@@ -245,6 +249,7 @@ export function buildAdministratorSetupGuide(input = {}) {
 
   const hasConfirm = items.some((item) => item.confirm);
   const hasConditions = items.some((item) => item.condition);
+  const walkthroughs = readinessWalkthroughs(readinessInputFromLab({ manifest: input.manifest, markdown: input.markdown }));
   const notes = [intros.get("licenses"), intros.get("data")].filter(Boolean);
   const itemCount = items.length;
 
@@ -264,6 +269,7 @@ export function buildAdministratorSetupGuide(input = {}) {
   }
   if (hasConfirm) howToUse.push("Where an item says \"Not confirmed in Microsoft Learn\", check it in your own tenant before you rely on it: Microsoft Learn does not confirm it yet.");
   if (hasConditions) howToUse.push("Items marked \"Only if\" apply to some organizations. Skip them if they do not apply to you.");
+  if (walkthroughs.length) howToUse.push(`The "${ADMIN_WALKTHROUGHS_TITLE}" section at the end has a table for each problem that most often stops a workshop: what to do, what you should see, and what to do if it does not match.`);
   howToUse.push("These settings are for administrators only. Attendees get their own guides, which do not list them.");
 
   return {
@@ -282,6 +288,7 @@ export function buildAdministratorSetupGuide(input = {}) {
     stages,
     workOrder,
     sections,
+    walkthroughs,
     itemCount,
     contact: checklist.contact,
     footerText: checklist.footerText,
@@ -366,6 +373,11 @@ export function renderAdministratorSetupGuideMarkdown(model) {
       if (parts.confirm) lines.push(`  **${mdEscape(parts.confirm)}**`, "");
       lines.push("  *Done by / date:* ____________", "");
     }
+  }
+
+  if (model.walkthroughs?.length) {
+    lines.push(`## ${ADMIN_WALKTHROUGHS_TITLE}`, "", ADMIN_WALKTHROUGHS_LEAD, "");
+    for (const walkthrough of model.walkthroughs) lines.push(...walkthroughMarkdown(walkthrough, { headingLevel: 3 }));
   }
 
   lines.push("## Confirm and return", "", model.confirm.line, "", ...model.confirm.fields.map((f) => `- ${f}: ____________`), "");

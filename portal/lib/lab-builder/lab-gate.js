@@ -23,6 +23,7 @@ import { harnessGapMessage } from "../../../tools/screenshot-capture/harness.mjs
 import { scopeProblem } from "./topic-scope.js";
 import { RUN_ON_SUB_STEPS } from "./sub-steps.js";
 import { findConnectorIds } from "./connector-names.js";
+import { readinessFindings } from "./lab-gate-readiness.js";
 
 export const GATE_VERSION = 1;
 
@@ -329,6 +330,7 @@ export function scanLabMarkdown(markdown, options = {}) {
 
   const modules = stepModules.map((module) => reviewModule(module, context));
   const findings = modules.flatMap((module) => module.findings);
+  findings.push(...readinessFindings({ markdown, moduleIds: ids, moduleTitles: modules.map((m) => m.title), harnesses, isGenerated }));
 
   if (!modules.length) {
     findings.push({

@@ -395,7 +395,7 @@ function prerequisitesSection(plan) {
   const items = [];
   if (ids.includes(DEFAULT_PRODUCT)) {
     items.push(
-      "A Microsoft Copilot Studio environment you can create agents in (a [free trial](https://copilotstudio.microsoft.com/) is enough for everything here).",
+      "A Microsoft Copilot Studio environment you can create agents in. A free trial lets you create agents and test them in the test chat, but you cannot publish an agent with a trial, so a lab with publish steps needs a Copilot Studio license or pay-as-you-go billing ([Copilot Studio billing and licensing](https://learn.microsoft.com/microsoft-copilot-studio/billing-licensing)).",
       "A Power Platform environment where you are at least an Environment Maker.",
     );
   }
