@@ -139,6 +139,8 @@ test("the Agent Builder knowledge module gets a plain-text verification file and
   assert.match(canary.filename, /knowledge-canary\.txt$/);
   assert.ok(files.some((file) => /\.docx$/.test(file.filename)), "the scenario's Word file is handed out");
   assert.ok(!files.some((file) => /policy-handbook\.md$|reference-records\.csv$/.test(file.filename)), "Agent Builder reads Word, PowerPoint, PDF, text, and Excel files, not a Markdown handbook or a CSV");
+  const tight = buildModuleSampleFiles({ id: "dca-agent-builder-knowledge", name: "Ground an agent with knowledge sources", order: 3 }, { manifest, fileNameMax: 24 });
+  assert.ok(tight.some((file) => file.filename === "knowledge-canary.txt"), "a tight path budget keeps what the file is, not the industry prefix");
   const input = {
     products: [PRODUCT],
     sharepoint: true,

@@ -306,7 +306,8 @@ export function buildModuleSampleFiles(moduleInfo, options = {}) {
           if ([...kept, token].join("-").length > room) break;
           kept.push(token);
         }
-        out = kept.length ? `${kept.join("-")}-${rest}` : out;
+        // When no part of the domain prefix fits, the prefix goes and the part that says what the file is stays ("knowledge-canary.txt", not "energy-resources.txt").
+        out = kept.length ? `${kept.join("-")}-${rest}` : rest;
       }
       if (out.length > maxFileName) out = fitFileName(out, maxFileName);
     }
