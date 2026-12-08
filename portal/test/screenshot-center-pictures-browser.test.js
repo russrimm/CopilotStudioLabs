@@ -301,11 +301,13 @@ test("Keep this one inside the viewer removes the picture from the list and move
   await dialog.locator("[data-sc-pic-notice]", { hasText: "Kept. This picture is not flagged again." }).waitFor();
   assert.equal(await dialog.locator("#sc-lb-title").textContent(), "The AI models page", "it moved on");
   assert.equal(await dialog.locator("[data-sc-pic-position]").textContent(), "Picture 1 of 2");
-  assert.equal(await dialog.evaluate((el) => el.matches(":modal")), true, "still a modal dialog after the panel was drawn again");
+  // The list is drawn again with a new dialog (the old one is removed), so wait for that, then ask in the page itself: a locator
+  // that resolved the old dialog and then evaluated after it was replaced would see a dialog that is no longer in the document.
+  await panel.locator("[data-sc-wrong-picture]").nth(2).waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => document.querySelector("dialog[open].sc-lightbox")?.matches(":modal") === true), true, "still a modal dialog after the panel was drawn again");
   assert.equal(await focusedKey(page), "lb-keep", "focus stays on the button for the next picture");
   await page.waitForFunction(() => document.querySelector("dialog[open] .sc-pic-full")?.naturalWidth > 0);
   assert.equal((await viewerImage(page)).natural.join("x"), "1280x800");
-  await panel.locator("[data-sc-wrong-picture]").nth(2).waitFor({ state: "detached" });
   await page.keyboard.press("Escape");
   assert.equal(await panel.locator("[data-sc-wrong-picture]").count(), 2, "it left the list");
   assert.equal(await panel.locator('[data-sc-wrong-picture="library::ppai-ai-hub-menu.png"]').count(), 0);
