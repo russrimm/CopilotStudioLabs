@@ -250,8 +250,20 @@ arrow, Home, and End keys move among the tabs of the current area.
         one factual line, and what kind of product it is: **Curated and reviewed here** or **Not
         reviewed here**. Choosing a card of a picklist product adds it to your list (saved for next
         time, marked **Added by you**, its topics read from Microsoft Learn) and selects it in the
-        same click. **Filter products** narrows the cards as you type, and a line under it says how
-        many are selected. See [Products](#products) and [Add a product from Microsoft Learn](#add-a-product-from-microsoft-learn).
+        same click. **Every group starts collapsed.** Its heading is a button that shows the group's
+        name and how many products it holds, and, once you have chosen some of them, how many
+        (*Agents and Copilot (5) - 2 selected*); press it with the mouse, Enter, or Space to open or
+        close the group. **Expand all** and **Collapse all** above the groups do every group. What
+        you chose is never hidden behind a closed group: the products you chose are always listed
+        by name under *None selected yet.* (which then reads *2 products selected.*). **Filter
+        products** narrows the cards as you type, opens each group that has a match (showing only its
+        matches), leaves out a group with none, and gives you back the groups you had open when you
+        clear it; a line under it says how many cards are shown. The groups you open and close stay
+        as you left them when you move between steps with **Back** and **Next**, and start collapsed
+        again with a new lab (**Start over**). A group opens by itself, and only that group, when
+        a choice would otherwise be out of sight: a saved draft or an **Edit selections** lab that
+        includes one of its products, a topic chosen in the search, or a product just added from
+        the picklist or from Microsoft Learn. See [Products](#products), [Collapsed product groups](#collapsed-product-groups), and [Add a product from Microsoft Learn](#add-a-product-from-microsoft-learn).
 
       Use **Start over** in the wizard header (or **Start new lab** under
       *Previously generated labs*) at any time to clear your selections and start fresh.
@@ -5027,6 +5039,42 @@ picklist and some found by search.
 The closed **Add another Microsoft product from Microsoft Learn** panel under the cards now has one job: searching Microsoft
 Learn for a product that is not on the list (and the **Products you added** list, with Remove).
 
+### Collapsed product groups
+
+The 25 cards of the Product step are long to scroll, so each group heading is a disclosure and every group starts closed
+(`lab-builder-wizard.js`: `lbRenderProducts`, `lbProductGroupIsOpen`, `lbRevealProductGroups`; front end only, the catalog, the
+order of the products, and the lab output are unchanged). A heading is an `h4` that holds one `button` with `aria-expanded` and
+`aria-controls` (the panel of cards, `hidden` while closed), a chevron that turns (drawn with CSS borders, `aria-hidden`, and no
+transition when the person prefers reduced motion), and the text *Name (count)* with ` - N selected` added when the person chose some
+of its products, so a screen reader hears the same thing in the button's name. The button is 44 px tall and shows the same focus mark
+as the other controls. **Expand all** and **Collapse all** sit above the groups and announce the result in a live region (*All 6
+product groups are expanded.*). Without group data in the catalog the cards stay one list with no headings, as before.
+
+**Nothing a person chose is ever hidden.** The line under the Products heading says how many are selected, and the chosen products are
+listed there by name whatever is open, closed, or filtered out. A closed group says how many of its products are chosen in its header.
+
+**What opens by itself.** The open groups are kept in `labBuilder.productGroupsOpen` for the session of the wizard (not saved to the
+server or the device; a page reload starts collapsed), so Back and Next never change them. A group is opened for the person, and no
+other group is touched, when a choice would otherwise be out of sight:
+
+| Event | Result |
+|---|---|
+| A saved draft is resumed, or **Edit selections** opens a built lab, or the Use Case Builder starts a lab | The group of every selected product opens (`lbApplySavedSelections`, `lbPrefillFromUseCases`). A group the person had open stays open. |
+| **Use this topic** in the search chooses a product | Its group opens (`lbTsChoose`). |
+| A card of a picklist product, a search result, or **Undo** adds a product | The group the new product lands in opens (`lbProdAdd`): the picklist entry's group, or **Other products you added** for a product found by searching Microsoft Learn. |
+| **Start over** | Everything is collapsed again. |
+
+*Restore decision.* A restored choice opens its group, rather than staying collapsed with only a count, because after **Resume** or
+**Edit selections** the person expects to see their own choices where they left them; a count and a name list tell them a product is
+chosen but not where it is, and they would have to open each group to find out. Opening only the groups that hold a chosen product keeps
+the page short and never surprises the person with a choice that is out of sight. A restore only opens groups, it never closes one.
+
+**Filter.** While the filter has words in it every group with a match is open and shows only its matches, and a group with none is not
+drawn (as before). A person may close or open a matching group, or use Expand all and Collapse all, during the filter; that is kept
+only until the words change (`labBuilder.productFilterOpen`). Clearing the filter (or Esc) gives back the groups the person had open
+before it. Expand all with no filter also opens a group whose cards have not arrived yet (the picklist loads after the page), so
+nothing the person expanded appears folded a moment later.
+
 **Searching Learn.** A search shows one group per documentation hub, not one row per page (`product-scopes.js`). A group is
 named for the hub, lists its matching pages as links that open in a new tab, and offers the places the product's
 documentation could start as radio buttons, widest to narrowest. Choosing a scope means "use everything under it": topic
@@ -6109,6 +6157,13 @@ scripted `portal/test/fixtures/fake-learn-server.mjs` (the portal is started wit
 computer): a card for every product under its group, the filter, choosing a picklist card, the search with the portal's list and a live
 search, choosing a result and seeing it checked in Topics, Microsoft Learn unreachable, typing and the keyboard, and a draft saved with a
 search-chosen topic resuming. `portal/test/lab-builder-addprod-layout-browser.test.js` keeps Step 1 inside the page from 1440 to 360 wide.
+Step 1 starts with every group collapsed, so a browser test that has to choose a product first calls `expandAllProducts(page)` from
+`portal/test/fixtures/product-groups.mjs`, which presses **Expand all** the way a person does. The collapsing itself is tested in two
+files: `portal/test/lab-builder-product-group-disclosure.test.js` runs the real wizard script in a `node:vm` context (collapsed on load,
+the selected count on a collapsed header, a chosen product listed while its group is closed, the filter and clearing it, Expand all and
+Collapse all, and what opens a group), and `portal/test/lab-builder-product-group-disclosure-browser.test.js` does the same in headless
+Chromium with the mouse, Enter and Space, the focus mark, the chevron, reduced motion, Back and Next, the topic search, a resumed draft,
+and the layout from 1440 to 360 wide in the light and dark themes.
 `portal/test/lab-builder-containers-browser.test.js` keeps the Build a Lab tab to one frame: it counts the visible boxes in every
 step and state in headless Chromium (light and dark, 1440 and 360 wide) and checks that the status area shows one message at a time
 (it skips itself when Playwright or Chromium is missing). `portal/test/lab-builder-review-step-browser.test.js` keeps Review and

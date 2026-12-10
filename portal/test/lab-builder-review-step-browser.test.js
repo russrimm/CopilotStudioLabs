@@ -18,6 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { launchChromium, makeTmp, runCleanups, startPortal } from "./fixtures/headless-portal.js";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const REQUESTS_FILE = resolve(here, "fixtures", "review-step-requests.json");
@@ -93,7 +94,7 @@ async function openReview({ products = ["copilot-studio"], viewport = { width: 1
     return route.fulfill({ status: 400, json: { error: "stubbed: no lab is built in this test" } });
   });
   await page.goto(`${ctx.base}/#labbuilder`);
-  await page.waitForSelector("#lb-product-options input");
+  await expandAllProducts(page);
   await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   if (longName) {
     await page.evaluate((name) => {

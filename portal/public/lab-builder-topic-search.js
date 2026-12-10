@@ -284,6 +284,8 @@ function lbTsChoose(item) {
     }
   }
   labBuilder.selectedProducts.add(product.id);
+  // Its group opens, so the card the search just ticked is in view and not folded away.
+  if (typeof lbRevealProductGroups === "function") lbRevealProductGroups([product.id]);
   labBuilder.chosenSteps.add("product");
   labBuilder.chosenSteps.add("topics");
   const picks = new Set(labBuilder.picked || []);

@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { listHash } from "../lib/lab-builder/topic-snapshot.js";
 import { launchChromium, makeTmp, runCleanups, startPortal } from "./fixtures/headless-portal.js";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SHIPPED = resolve(here, "..", "lib", "lab-builder", "learn-topics.m365-copilot-agent-builder.snapshot.json");
@@ -75,7 +76,7 @@ async function openPage({ viewport = { width: 1440, height: 900 }, theme = "ligh
   const sent = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(`${ctx.base}/#labbuilder`);
-  await page.waitForSelector("#lb-product-options input");
+  await expandAllProducts(page);
   await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   return { context, page, errors, sent };
 }

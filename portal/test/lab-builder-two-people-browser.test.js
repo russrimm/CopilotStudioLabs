@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { freePort } from "./fixtures/free-port.mjs";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
@@ -105,7 +106,7 @@ async function person(name, { theme } = {}) {
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(`${ctx.base}/#labbuilder`);
-  await page.waitForSelector('input[name="lb-product"]');
+  await expandAllProducts(page);
   await page.waitForFunction(() => lbDraft.loaded);
   return { name, context, page, errors, api: (path, init) => page.evaluate(async ([p, i]) => {
     const res = await fetch(p, i);
@@ -125,6 +126,7 @@ const stepIs = (page, step) => page.waitForFunction((n) => labBuilder.step === n
 
 /** Product, Tailor it, Topics (the suggestion), the PowerPoint theme (as suggested), then Review and build: the wizard up to its last step. */
 async function driveToReview(page, { industry, title }) {
+  await expandAllProducts(page);
   await page.check('input[name="lb-product"][value="copilot-studio"]');
   await next(page, 1);
   await stepIs(page, 2);
@@ -170,7 +172,7 @@ test("two people at once: each saves a draft, gets their own autosave banner, an
   await ann.page.waitForSelector("#lb-unsaved-banner:not([hidden])");
   assert.match(await ann.page.textContent("#lb-unsaved-banner-text"), /^You have unsaved work from .+\. Resume or discard\.$/);
   await ben.page.reload();
-  await ben.page.waitForSelector('input[name="lb-product"]');
+  await expandAllProducts(ben.page);
   await ben.page.waitForFunction(() => lbDraft.loaded);
   assert.equal(await ben.page.isHidden("#lb-unsaved-banner"), true, "Ben is not offered Ann's unsaved work");
   await ann.page.click("#lb-unsaved-discard");
@@ -193,7 +195,7 @@ test("two people at once: each saves a draft, gets their own autosave banner, an
   // Each person's drafts: only their own, in the list, on a fresh load, and over the API.
   for (const [me, other, mine, theirs] of [[ann, ben, "Draft by Ann", "Draft by Ben"], [ben, ann, "Draft by Ben", "Draft by Ann"]]) {
     await me.page.reload();
-    await me.page.waitForSelector('input[name="lb-product"]');
+    await expandAllProducts(me.page);
     await me.page.waitForFunction(() => document.getElementById("lb-drafts-badge").textContent === "1");
     await me.page.click("#lb-drafts-details > summary");
     await me.page.waitForSelector("#lb-drafts-list .lb-gen-item");

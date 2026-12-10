@@ -21,6 +21,7 @@ import { generateLab } from "../lib/lab-builder/generator.js";
 import { freePort } from "./fixtures/free-port.mjs";
 import { PILL_REASONS, showPillScenario } from "./fixtures/pill-scenario.js";
 import { WCAG_NORMAL_TEXT, sweepContrast } from "./fixtures/contrast-sweep.js";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
@@ -137,7 +138,7 @@ async function openPage(width) {
   await cdp.send("DOM.enable");
   await cdp.send("CSS.enable");
   await page.goto(`${ctx.base}/#labbuilder`);
-  await page.waitForSelector("#lb-product-options input");
+  await expandAllProducts(page);
   await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
   return { context, page, cdp, errors, read: new Set() };
 }

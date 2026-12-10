@@ -20,6 +20,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 
 import { launchChromium, makeTmp, runCleanups, startPortal } from "./fixtures/headless-portal.js";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const cleanups = [];
 const ctx = {};
@@ -94,7 +95,7 @@ async function openTopics({ viewport = { width: 1440, height: 900 }, theme = "li
     return route.fulfill({ status: 400, json: { error: "stubbed: no lab is built in this test" } });
   });
   await page.goto(`${ctx.base}/#labbuilder`);
-  await page.waitForSelector("#lb-product-options input");
+  await expandAllProducts(page);
   await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   // The first-run banner belongs to a fresh install only; the page is the same without it.
   await page.waitForSelector("#rh-banner:not([hidden])", { timeout: 3000 }).catch(() => {});
