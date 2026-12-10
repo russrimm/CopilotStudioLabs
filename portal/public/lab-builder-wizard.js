@@ -35,6 +35,10 @@ const labBuilder = {
   picklist: [],
   picklistState: "idle",
   productFilter: "",
+  // Step 1: the product groups the person opened (a group not listed is closed), kept across Back and Next and re-renders.
+  // While the filter has words in it, a group the person opened or closed by hand is kept here instead, and cleared when the words change.
+  productGroupsOpen: new Set(),
+  productFilterOpen: new Map(),
   // Picklist products being added right now (by address), and products whose topics are being read from Microsoft Learn.
   pickBusy: new Set(),
   topicsReading: new Set(),
@@ -1193,6 +1197,76 @@ function lbProductCountText() {
   return count ? `${count} ${count === 1 ? "product" : "products"} selected.` : "None selected yet.";
 }
 
+/**
+ * The groups that have at least one card matching the filter, with those cards as `visible`. Only the groups with a heading can
+ * be opened and closed; without any group data the cards are one list with no headings.
+ */
+function lbVisibleProductGroups(cards, tokens) {
+  return lbProductGroupsOf(cards)
+    .map((group) => ({ ...group, visible: group.cards.filter((card) => lbProductCardMatches(card, tokens, group.name)) }))
+    .filter((group) => group.visible.length);
+}
+
+/**
+ * Whether a group's cards are shown. With words in the filter, every group that has a match is open unless the person closed it
+ * during this filter; with no filter, a group is open only when the person (or a restored, searched, or added choice) opened it.
+ */
+function lbProductGroupIsOpen(id) {
+  if (lbProductFilterTokens().length) return labBuilder.productFilterOpen.has(id) ? labBuilder.productFilterOpen.get(id) : true;
+  return labBuilder.productGroupsOpen.has(id);
+}
+
+function lbSetProductGroupOpen(id, open) {
+  if (lbProductFilterTokens().length) labBuilder.productFilterOpen.set(id, open);
+  else if (open) labBuilder.productGroupsOpen.add(id);
+  else labBuilder.productGroupsOpen.delete(id);
+}
+
+/**
+ * Open the group of every product in `ids`, so a choice that was restored from a draft or a saved lab, found by the topic search,
+ * or just added is in view. Groups the person opened or closed by hand are not touched otherwise.
+ */
+function lbRevealProductGroups(ids) {
+  const wanted = new Set(ids);
+  if (!wanted.size || !labBuilder.productGroups.length) return;
+  for (const group of lbProductGroupsOf(lbProductCards())) {
+    if (!group.name || !group.cards.some((card) => card.kind === "product" && wanted.has(card.key))) continue;
+    labBuilder.productGroupsOpen.add(group.id);
+    labBuilder.productFilterOpen.set(group.id, true);
+  }
+}
+
+/** Show a group's state on the page without drawing the list again, so the button keeps the focus and its chevron turns. */
+function lbSyncProductGroup(id) {
+  const button = document.getElementById(`lb-pg-title-${id}`);
+  const panel = document.getElementById(`lb-pg-panel-${id}`);
+  if (!button || !panel) return false;
+  const open = lbProductGroupIsOpen(id);
+  button.setAttribute("aria-expanded", String(open));
+  panel.hidden = !open;
+  return true;
+}
+
+function lbToggleProductGroup(id) {
+  lbSetProductGroupOpen(id, !lbProductGroupIsOpen(id));
+  if (!lbSyncProductGroup(id)) lbRenderProducts();
+}
+
+/**
+ * Expand all or Collapse all. With words in the filter it is every group that has a match; otherwise every group, including one
+ * whose cards have not arrived yet (the picklist may still be loading), so nothing the person expanded appears folded a moment later.
+ */
+function lbSetAllProductGroups(open) {
+  const cards = lbProductCards();
+  const tokens = lbProductFilterTokens();
+  const groups = (tokens.length ? lbVisibleProductGroups(cards, tokens) : lbProductGroupsOf(cards)).filter((group) => group.name);
+  groups.forEach((group) => lbSetProductGroupOpen(group.id, open));
+  lbRenderProducts();
+  const status = document.getElementById("lb-pgroups-status");
+  const listed = lbVisibleProductGroups(cards, tokens).filter((group) => group.name).length;
+  if (status && listed) status.textContent = `${listed === 1 ? "The product group is" : `All ${listed} product groups are`} ${open ? "expanded" : "collapsed"}.`;
+}
+
 function lbRenderProducts() {
   const el = document.getElementById("lb-product-options");
   if (!el) return;
@@ -1203,15 +1277,19 @@ function lbRenderProducts() {
   const cards = lbProductCards();
   const tokens = lbProductFilterTokens();
   let shown = 0;
-  const groups = lbProductGroupsOf(cards)
+  let headings = 0;
+  const groups = lbVisibleProductGroups(cards, tokens)
     .map((group) => {
-      const visible = group.cards.filter((card) => lbProductCardMatches(card, tokens, group.name));
+      const visible = group.visible;
       shown += visible.length;
-      if (!visible.length) return "";
       const html = visible.map((card) => (card.kind === "pick" ? lbPickCardHtml(card.entry) : lbProductCardHtml(card.product, manage))).join("");
       if (!group.name) return `<div class="lb-pcards">${html}</div>`;
-      const titleId = `lb-pg-title-${escapeHtml(group.id)}`;
-      return `<div class="lb-pgroup" role="group" aria-labelledby="${titleId}"><h4 class="lb-pgroup-title" id="${titleId}">${escapeHtml(group.name)}<span class="lb-pgroup-count"> (${visible.length})</span></h4><div class="lb-pcards">${html}</div></div>`;
+      headings += 1;
+      const id = escapeHtml(group.id);
+      const open = lbProductGroupIsOpen(group.id);
+      const chosen = visible.filter((card) => card.kind === "product" && labBuilder.selectedProducts.has(card.key)).length;
+      const chosenText = chosen ? `<span class="lb-pgroup-selected"> - ${chosen} selected</span>` : "";
+      return `<div class="lb-pgroup"><h4 class="lb-pgroup-title"><button type="button" class="lb-pgroup-toggle" id="lb-pg-title-${id}" aria-expanded="${open}" aria-controls="lb-pg-panel-${id}" data-pg-toggle="${id}" data-prod-focus="group:${id}"><span class="lb-pgroup-chevron" aria-hidden="true"></span><span class="lb-pgroup-name">${escapeHtml(group.name)}<span class="lb-pgroup-count"> (${visible.length})</span>${chosenText}</span></button></h4><div class="lb-pcards" id="lb-pg-panel-${id}"${open ? "" : " hidden"}>${html}</div></div>`;
     })
     .join("");
   const nothing = tokens.length && !shown ? `<p class="lb-pgroups-note">No product matches "${escapeHtml(labBuilder.productFilter.trim())}". Clear the filter to see all ${cards.length} products.</p>` : "";
@@ -1220,6 +1298,15 @@ function lbRenderProducts() {
   if (filterStatus) filterStatus.textContent = tokens.length ? `${shown} of ${cards.length} products shown.` : "";
   const count = document.getElementById("lb-product-count");
   if (count) count.textContent = lbProductCountText();
+  // What is chosen is always listed here by name, even when its group is closed.
+  const chosenList = document.getElementById("lb-product-chosen");
+  if (chosenList) {
+    const names = lbSelectedProductList().map((product) => `<li class="lb-product-chosen-item">${escapeHtml(product.name)}</li>`);
+    chosenList.innerHTML = names.join("");
+    chosenList.hidden = !names.length;
+  }
+  const tools = document.getElementById("lb-pgroups-tools");
+  if (tools) tools.hidden = !headings;
   el.querySelectorAll("input[type=checkbox]").forEach((input) => {
     input.addEventListener("change", () => {
       if (input.name === "lb-pick") {
@@ -1231,23 +1318,31 @@ function lbRenderProducts() {
   else if (focused) el.querySelector(`input[value="${CSS.escape(focused)}"]`)?.focus();
 }
 
-/** The filter above the cards narrows them as you type. */
+/** The filter above the cards narrows them as you type; a group's heading opens and closes it; Expand all and Collapse all do every group. */
 function lbBindProductFilter() {
   const input = document.getElementById("lb-product-filter");
   if (!input || input._lbFilterBound) return;
   input._lbFilterBound = true;
-  input.addEventListener("input", () => {
+  const filterChanged = () => {
     labBuilder.productFilter = input.value || "";
+    // Each new set of words opens the groups that match it; the person's own open and closed groups come back when the filter is cleared.
+    labBuilder.productFilterOpen = new Map();
     lbRenderProducts();
-  });
+  };
+  input.addEventListener("input", filterChanged);
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && input.value) {
       event.preventDefault();
       input.value = "";
-      labBuilder.productFilter = "";
-      lbRenderProducts();
+      filterChanged();
     }
   });
+  document.getElementById("lb-product-options")?.addEventListener("click", (event) => {
+    const toggle = event.target?.closest?.("[data-pg-toggle]");
+    if (toggle) lbToggleProductGroup(toggle.getAttribute("data-pg-toggle"));
+  });
+  document.getElementById("lb-pgroups-expand-all")?.addEventListener("click", () => lbSetAllProductGroups(true));
+  document.getElementById("lb-pgroups-collapse-all")?.addEventListener("click", () => lbSetAllProductGroups(false));
 }
 
 function lbToggleProduct(id, checked) {
@@ -4298,6 +4393,8 @@ function lbRenderAllSteps() {
 function lbResetAnswers() {
   if (typeof lbSearchReset === "function") lbSearchReset();
   labBuilder.selectedProducts = new Set();
+  labBuilder.productGroupsOpen = new Set();
+  labBuilder.productFilterOpen = new Map();
   labBuilder.industry = null;
   labBuilder.selectedRoles = new Set();
   labBuilder.chosenSteps = new Set();
@@ -4457,6 +4554,8 @@ function lbApplySavedSelections(saved, draft = null) {
   const dropped = { products: requestedProducts.filter((id) => !lbProduct(id)), industry: null, roles: [], harness: null };
   // A lab saved before products existed is a Copilot Studio lab. A draft whose products are all gone asks again.
   labBuilder.selectedProducts = new Set(savedProducts.length || draft ? savedProducts : [LB_DEFAULT_PRODUCT]);
+  // A restored choice is never folded away: the group of every restored product opens (the groups opened so far stay open).
+  lbRevealProductGroups(labBuilder.selectedProducts);
   labBuilder.industry = industryKnown ? saved.industry : null;
   if (saved.industry && !industryKnown) dropped.industry = saved.industry;
   labBuilder.selectedRoles = new Set(saved.roles.filter((id) => knownRoles.has(id)));
@@ -4559,6 +4658,7 @@ async function lbPrefillFromUseCases(plan) {
   lbStopEditing(true);
   lbResetAnswers();
   labBuilder.selectedProducts = new Set(products);
+  lbRevealProductGroups(labBuilder.selectedProducts);
   labBuilder.industry = labBuilder.industries.some((i) => i.id === plan.industry) ? plan.industry : null;
   labBuilder.selectedRoles = new Set((plan.departments || []).filter((id) => labBuilder.roles.some((r) => r.id === id)));
   labBuilder.level = [100, 200, 300].includes(plan.level) ? plan.level : 100;

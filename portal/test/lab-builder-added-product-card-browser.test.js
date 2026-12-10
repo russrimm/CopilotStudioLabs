@@ -20,6 +20,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { buildUserProduct, writeUserProducts } from "../lib/lab-builder/user-products.js";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
@@ -133,7 +134,7 @@ async function openWizard(base, viewport, theme) {
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(`${base}/#labbuilder`);
-  await page.waitForSelector("#lb-product-options input");
+  await expandAllProducts(page);
   await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   return { context, page, errors };
 }

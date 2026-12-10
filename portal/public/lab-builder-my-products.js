@@ -131,7 +131,11 @@ async function lbProdLoadPicklist() {
     lbProd.added = data.added || [];
     lbProd.loaded = true;
     labBuilder.picklist = lbProd.picklist;
-    if (!labBuilder.productGroups.length && Array.isArray(data.groups)) labBuilder.productGroups = data.groups;
+    if (!labBuilder.productGroups.length && Array.isArray(data.groups)) {
+      labBuilder.productGroups = data.groups;
+      // The groups only exist now, so a choice restored before this point gets its group opened here.
+      if (typeof lbRevealProductGroups === "function") lbRevealProductGroups(labBuilder.selectedProducts);
+    }
     labBuilder.picklistState = "ready";
     lbProdRender();
     lbRenderProducts();
@@ -252,6 +256,8 @@ async function lbProdAdd(root, name, { restore = false, select = true, cards = f
       labBuilder.selectedProducts.add(data.product.id);
       labBuilder.chosenSteps.add("product");
     }
+    // The product lands in its group (Other products you added, for one from Microsoft Learn): open it so the new card is in view.
+    if (typeof lbRevealProductGroups === "function") lbRevealProductGroups([data.product.id]);
     lbProductsChanged({ keepPicks: cards });
     await lbProdLoadPicklist();
     if (cards) {

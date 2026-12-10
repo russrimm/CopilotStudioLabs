@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { freePort } from "./fixtures/free-port.mjs";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
@@ -90,7 +91,7 @@ const setTheme = (page, theme) => page.evaluate((value) => document.documentElem
 /** Open the wizard on Tailor it with Copilot Studio chosen. */
 async function openTailor(page) {
   await page.goto(`${ctx.base}/#labbuilder`);
-  await page.waitForSelector("#lb-product-options input");
+  await expandAllProducts(page);
   await page.click('#lb-product-options label:has(input[value="copilot-studio"])');
   await page.click("#lb-pane-1 .lb-nav-next");
   await page.waitForSelector("#lb-pane-2", { state: "visible" });
@@ -194,7 +195,7 @@ test("a lab built with Both comes out in parts, and a draft keeps the choice and
     await page.waitForFunction(() => /^Saved\. You can pick this up later under Saved drafts\./.test(document.getElementById("lb-draft-status").textContent));
     assert.equal(draftFiles().length, 1);
     await page.reload();
-    await page.waitForSelector('input[name="lb-product"]');
+    await expandAllProducts(page);
     await page.waitForFunction(() => document.getElementById("lb-drafts-badge").textContent === "1");
     await page.click("#lb-drafts-details > summary");
     await page.waitForSelector("#lb-drafts-list .lb-gen-item");

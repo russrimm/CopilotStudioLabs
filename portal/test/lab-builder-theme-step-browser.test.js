@@ -17,6 +17,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
@@ -142,6 +143,7 @@ async function open(t, { width = 1440, height = 900, theme = "light" } = {}) {
 
 /** Choose Copilot Studio and walk to step 4 with the footer buttons, the way a person does. */
 async function toThemeStep(page) {
+  await expandAllProducts(page);
   await page.focus('#lb-product-options input[value="copilot-studio"]');
   await page.keyboard.press("Space");
   for (const from of [1, 2, 3]) {

@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { clientOwnerKey } from "../lib/concurrency/visitor.js";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
@@ -225,7 +226,7 @@ test("configure a partial lab, save and finish later, reload, resume, find every
   t.after(() => page.close());
 
   await page.goto(`${ctx.base}/#labbuilder`);
-  await page.waitForSelector('input[name="lb-product"]');
+  await expandAllProducts(page);
   await shot(page, "01-wizard-before-saving");
 
   // Steps 1 and 2: the product, then everything on Tailor it in one step.
@@ -330,7 +331,7 @@ test("configure a partial lab, save and finish later, reload, resume, find every
 
   // A refresh: the page starts empty, the draft is waiting under Saved drafts, and there is no unsaved-work banner.
   await page.reload();
-  await page.waitForSelector('input[name="lb-product"]');
+  await expandAllProducts(page);
   await page.waitForFunction(() => document.getElementById("lb-drafts-badge").textContent === "1");
   assert.equal(await page.evaluate(() => labBuilder.selectedProducts.size), 0, "the wizard starts empty");
   assert.equal(await page.isHidden("#lb-unsaved-banner"), true, "saving on purpose left nothing unsaved");
@@ -405,7 +406,7 @@ test("a refresh in the middle of a lab brings up one calm banner, and Resume put
   const page = await newBrowserPage({ viewport: { width: 1280, height: 900 } });
   t.after(() => page.close());
   await page.goto(`${ctx.base}/#labbuilder`);
-  await page.waitForSelector('input[name="lb-product"]');
+  await expandAllProducts(page);
   await page.waitForFunction(() => lbDraft.loaded);
   await page.check('input[name="lb-product"][value="sharepoint-ai"]');
   await next(page, 1);
@@ -416,7 +417,7 @@ test("a refresh in the middle of a lab brings up one calm banner, and Resume put
   assert.equal((await api("/api/lab-builder/drafts")).body.drafts.length, namedBefore, "it is not a named draft");
 
   await page.reload();
-  await page.waitForSelector('input[name="lb-product"]');
+  await expandAllProducts(page);
   await page.waitForSelector("#lb-unsaved-banner:not([hidden])");
   await shot(page, "07-unsaved-banner");
   assert.match(await page.textContent("#lb-unsaved-banner-text"), /^You have unsaved work from .+\. Resume or discard\.$/);

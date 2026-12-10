@@ -25,6 +25,7 @@ import { writeUserProducts } from "../lib/lab-builder/user-products.js";
 import { addedProduct, addedProductList } from "./fixtures/added-product-list.js";
 import { TENANT, principalHeaders } from "./fixtures/easy-auth.js";
 import { launchChromium, makeTmp, runCleanups, startPortal } from "./fixtures/headless-portal.js";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const cleanups = [];
 const ctx = {};
@@ -85,7 +86,7 @@ async function openWizard({ viewport = { width: 1440, height: 900 } } = {}) {
     if (url.pathname.startsWith("/api/") && response.status() >= 400) problems.push(`${response.status()} ${url.pathname}`);
   });
   await page.goto(`${ctx.base}/#labbuilder`);
-  await page.waitForSelector("#lb-product-options input");
+  await expandAllProducts(page);
   await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   // The topic list the cards count from arrives a moment after the cards themselves.
   await page.waitForFunction(() => labBuilder.learn && labBuilder.learn.products);

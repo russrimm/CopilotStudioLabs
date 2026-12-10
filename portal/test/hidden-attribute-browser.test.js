@@ -26,6 +26,7 @@ import { renderLabMarkdown, sanitizeLabHtml } from "../lib/markdown.js";
 import { renderGeneratedLabAdminGuide, renderGeneratedLabFacilitatorHtml, renderGeneratedLabPrerequisites } from "../lib/exporter.js";
 import { DEFAULTS, generate, readJson, writeSite } from "../../tools/feature-tour/lib/build.mjs";
 import { buildSampleLab, launchChromium, makeTmp, runCleanups, startPortal } from "./fixtures/headless-portal.js";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const cleanups = [];
 const tmp = makeTmp(cleanups);
@@ -212,7 +213,7 @@ test("the portal: every tab, the Lab Builder steps, the Use Case Builder, and a 
       const { context, page } = await openPage(width);
       try {
         await page.goto(`${ctx.portal.base}/`);
-        await page.waitForSelector("#lb-product-options input", { timeout: 30000 });
+        await expandAllProducts(page);
         await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
         const where = `portal ${theme} ${width}`;
         await assertAllHidden(page, `${where}, at load`);

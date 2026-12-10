@@ -16,6 +16,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
@@ -119,7 +120,7 @@ test("a default lab for one product builds in six clicks, with every default vis
   const visible = (selector) => page.locator(selector).isVisible();
   try {
     await page.goto(`${ctx.base}/#labbuilder`);
-    await page.waitForSelector("#lb-product-options input");
+    await expandAllProducts(page);
     await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
 
     // Five steps, named in plain words, whatever the product.

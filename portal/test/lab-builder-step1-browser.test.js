@@ -19,6 +19,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { startFakeLearn } from "./fixtures/fake-learn-server.mjs";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
@@ -154,6 +155,8 @@ async function openStep(t, { width = 1280, height = 900, theme = "light" } = {})
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(`${ctx.base}/#labbuilder`);
   await page.waitForFunction(() => document.querySelectorAll("#lb-product-options .lb-pcard").length >= 25, null, { timeout: 20000 });
+  // The groups start collapsed; these tests are about the cards, so they open every group first (lab-builder-product-group-disclosure-browser.test.js covers the collapsing).
+  await expandAllProducts(page);
   return { context, page, errors };
 }
 
@@ -239,7 +242,7 @@ test("choosing a picklist product from its card adds it, saves it as Added by yo
     assert.equal(await card.locator("input").isChecked(), true);
     assert.match(await card.innerText(), /Added by you/);
     assert.match(await card.innerText(), /Not reviewed here/);
-    assert.equal(await page.locator('#lb-product-options .lb-pgroup:has(.lb-pgroup-title:text("Power Platform")) label:has-text("Microsoft Power Automate")').count(), 1, "it stays in its group");
+    assert.equal(await page.locator('#lb-product-options .lb-pgroup:has(.lb-pgroup-title:has-text("Power Platform")) label:has-text("Microsoft Power Automate")').count(), 1, "it stays in its group");
     assert.equal((await cardNames(page)).length, 25, "still one card for every product");
     const saved = await api("/api/lab-builder/products/picklist");
     assert.deepEqual(saved.added.map((p) => [p.name, p.group]), [["Microsoft Power Automate", "power-platform"]], "saved for next time, in the picklist's group");

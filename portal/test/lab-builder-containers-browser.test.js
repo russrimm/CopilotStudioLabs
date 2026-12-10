@@ -16,6 +16,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { expandAllProducts } from "./fixtures/product-groups.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORTAL_ROOT = resolve(here, "..");
@@ -225,7 +226,7 @@ async function openPage(viewport, theme = "light") {
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(`${ctx.base}/#labbuilder`);
-  await page.waitForSelector("#lb-product-options input");
+  await expandAllProducts(page);
   await page.waitForFunction(() => document.querySelectorAll("#lb-steps li:not([hidden])").length === 5);
   return { context, page, errors };
 }
@@ -407,7 +408,7 @@ test("a resumed draft and an offer of unsaved work each show one message", async
 
     // A refresh in the middle of a lab offers the work back.
     await page.reload();
-    await page.waitForSelector("#lb-product-options input");
+    await expandAllProducts(page);
     await page.waitForSelector("#lb-unsaved-banner:not([hidden])");
     assertCalm(await page.evaluate(inspectContainers), "an offer of unsaved work");
     assert.deepEqual((await page.evaluate(inspectContainers)).status, ["lb-unsaved-banner"]);

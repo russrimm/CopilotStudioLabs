@@ -2260,11 +2260,27 @@
     .lb-pfilter-input { flex: 0 1 280px; min-width: 0; box-sizing: border-box; min-height: 36px; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
     .lb-pfilter-input:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; border-color: var(--accent); }
     .lb-pfilter-status { margin: 0; font-size: 13px; color: var(--text-muted); }
-    .lb-product-count { margin: 0 0 16px; font-size: 13px; line-height: 1.5; color: var(--text); }
-    .lb-pgroup + .lb-pgroup { margin-top: 24px; }
-    .lb-pgroup-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text); }
+    .lb-product-count { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: var(--text); }
+    .lb-product-chosen { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+    .lb-product-chosen[hidden] { display: none; }
+    .lb-product-chosen-item { max-width: 100%; padding: 2px 12px; border: 1px solid var(--accent); border-radius: 14px; background: var(--lb-card-checked-bg); font-size: 13px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+    .lb-pgroups-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+    .lb-pgroups-tools[hidden] { display: none; }
+    /* Each product group is a heading that holds one button: the button opens and closes the cards under it, and says how many of its products are chosen. */
+    .lb-pgroup { border-top: 1px solid var(--border); }
+    .lb-pgroup:last-of-type { border-bottom: 1px solid var(--border); }
+    .lb-pgroup-title { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text); }
+    .lb-pgroup-toggle { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 8px 4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .lb-pgroup-toggle:hover { background: var(--surface-hover); }
+    .lb-pgroup-toggle:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: -3px; }
+    .lb-pgroup-chevron { flex: 0 0 auto; width: 7px; height: 7px; margin: 0 2px; border-right: 2px solid var(--text-muted); border-bottom: 2px solid var(--text-muted); transform: rotate(-45deg); transition: transform var(--dur-fast) ease; }
+    .lb-pgroup-toggle[aria-expanded="true"] .lb-pgroup-chevron { transform: rotate(45deg); }
+    .lb-pgroup-name { min-width: 0; overflow-wrap: anywhere; }
     .lb-pgroup-count { font-weight: 400; color: var(--text-muted); }
+    .lb-pgroup-selected { font-weight: 600; color: var(--text); }
     .lb-pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+    .lb-pgroup > .lb-pcards { padding: 4px 0 20px; }
+    .lb-pcards[hidden] { display: none; }
     .lb-pcard { padding: 10px 12px; }
     .lb-pcard .lb-card-head { margin-bottom: 2px; }
     .lb-pcard .lb-card-title { font-size: 14px; }
@@ -6541,6 +6557,12 @@
                   <p id="lb-product-filter-status" class="lb-pfilter-status" role="status" aria-live="polite"></p>
                 </div>
                 <p id="lb-product-count" class="lb-product-count" role="status" aria-live="polite">None selected yet.</p>
+                <ul id="lb-product-chosen" class="lb-product-chosen" role="list" aria-label="Selected products" hidden></ul>
+                <div id="lb-pgroups-tools" class="lb-pgroups-tools" hidden>
+                  <button type="button" class="btn btn-sm" id="lb-pgroups-expand-all" aria-controls="lb-product-options">Expand all</button>
+                  <button type="button" class="btn btn-sm" id="lb-pgroups-collapse-all" aria-controls="lb-product-options">Collapse all</button>
+                  <span id="lb-pgroups-status" class="sr-only" role="status" aria-live="polite"></span>
+                </div>
                 <div id="lb-product-options" class="lb-pgroups">
                   <div class="scenario-empty">Loading products...</div>
                 </div>
