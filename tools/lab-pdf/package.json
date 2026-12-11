@@ -9,7 +9,7 @@
     "generate:lab": "node generate.js --lab"
   },
   "dependencies": {
-    "marked": "^18.4.0",
+    "marked": "^18.4.1",
     "playwright": "^1.65.2"
   },
   "engines": {
