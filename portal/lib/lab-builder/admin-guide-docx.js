@@ -13,7 +13,7 @@ import { PRODUCT_NAME, isDefaultCompanyName } from "../product-name.js";
 import { adminGuideItemParts, ADMIN_WALKTHROUGHS_LEAD, ADMIN_WALKTHROUGHS_TITLE } from "./admin-guide.js";
 import { checklistInlineSegments, checklistPlainText, formatItemNumbers } from "./prereq-checklist.js";
 import { READINESS_CONFIRMED_ON } from "./readiness-content.js";
-import { guideSubheadingStyles } from "./guide-docx-styles.js";
+import { fitGuideFooter, guideSubheadingStyles } from "./guide-docx-shared.js";
 
 const PAGE_W = 12240;
 const PAGE_H = 15840;
@@ -326,10 +326,7 @@ export function renderAdministratorSetupGuideDocxBuffer(model, { branding } = {}
   // ── Header and footer ─────────────────────────────────────────────────────
 
   const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-  const footerLeftRaw = [checklistPlainText(model.title), model.documentTitle, brand.footerText || model.footerText].filter(Boolean).join(" \u00b7 ");
-  const footerCut = footerLeftRaw.slice(0, 94);
-  const footerWordEnd = footerCut.lastIndexOf(" ");
-  const footerLeft = footerLeftRaw.length > 95 ? `${(footerWordEnd > 60 ? footerCut.slice(0, footerWordEnd) : footerCut).trim()}\u2026` : footerLeftRaw;
+  const footerLeft = fitGuideFooter({ title: checklistPlainText(model.title), documentTitle: model.documentTitle, extra: brand.footerText || model.footerText });
   const pageRun = (inner) => `<w:r><w:rPr><w:color w:val="${MUTED}"/><w:sz w:val="16"/><w:szCs w:val="16"/></w:rPr>${inner}</w:r>`;
   const footerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:ftr ${NS}>${para(

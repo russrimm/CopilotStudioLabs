@@ -478,6 +478,15 @@ test("the Word guide follows the lab document style: every heading level keeps w
   assert.match(document, /<w:pStyle w:val="Heading2"\/>/, "a walkthrough title is a real Heading 2");
 });
 
+test("the Word guide's footer names the document even when the lab title is long", () => {
+  const { manifest, markdown } = labOf("studio");
+  const title = "Energy & Resources: Build a Field Operations Assistant with Microsoft Copilot Studio on the Microsoft Copilot harness";
+  const guide = buildAdministratorSetupGuide({ manifest: { ...manifest, title }, markdown, now: NOW });
+  const footer = readZipStrict(renderAdministratorSetupGuideDocxBuffer(guide)).entries.get("word/footer1.xml").toString("utf8");
+  const text = [...footer.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]).join("").replace(/&amp;/g, "&");
+  assert.match(text, /^Energy & Resources: Build a Field Operations Assistant\u2026 \u00b7 Administrator setup guide(?:\s\u00b7 .+)?Page 1 of 1$/, text);
+});
+
 test("every format says the same thing, with no builder content, tenant identifier, or lab step", () => {
   const { built } = labOf("multi");
   const out = (format, opts = {}) => {

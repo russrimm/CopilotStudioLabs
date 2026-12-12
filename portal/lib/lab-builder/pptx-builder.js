@@ -2865,7 +2865,16 @@ class LabSlide extends SlideBuilder {
     const candidates = [meta.footerContext, meta.footerShort].filter(Boolean);
     const fit = candidates.find((c) => c.length <= limit);
     if (fit) this.meta.footerContext = fit;
-    else if (candidates.length) this.meta.footerContext = candidates[candidates.length - 1].split(" ").reduce((acc, w) => (`${acc} ${w}`.trim().length <= limit ? `${acc} ${w}`.trim() : acc), "");
+    else if (candidates.length) {
+      // A prefix, never a skip: the old fold kept adding later words that happened to fit, which read "with Microsoft Studio".
+      let words = "";
+      for (const word of candidates[candidates.length - 1].split(" ")) {
+        const next = `${words} ${word}`.trim();
+        if (next.length > limit) break;
+        words = next;
+      }
+      this.meta.footerContext = words;
+    }
   }
 
   buildStandardHeader() {

@@ -215,8 +215,13 @@ export function formatDeliverableName(baseAgentName, mode) {
   }
 }
 
-/** Build a crisp, product-accurate lab title. */
-export function buildDeliverableTitle({ mode, industryName, deliverableName, headline }) {
+/** Build a crisp, product-accurate lab title. An empty `headline` leaves the trailing "with ..." or "— ..." clause out. */
+export function buildDeliverableTitle(input) {
+  const title = composeDeliverableTitle(input);
+  return input.headline ? title : title.replace(/\s+(?:with|\u2014)\s*$/, "").replace(/\s{2,}/g, " ");
+}
+
+function composeDeliverableTitle({ mode, industryName, deliverableName, headline }) {
   const prefix = industryName || "Cross-industry";
   const art = articleFor(deliverableName);
   switch (mode) {

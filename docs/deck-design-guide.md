@@ -149,7 +149,7 @@ Measured on the reference decks, enforced on every generated deck. The numbers a
 | Titles | present, unique, not a slot label plus the topic, not the same stem on several slides |
 | Notes | present on every slide, at least 120 words (50 on the sources slide) |
 | Text | never cut with an ellipsis, never raw Markdown or link syntax, never under the size floor |
-| Chrome | a footer line on every slide and a slide number on every content slide |
+| Chrome | a footer line on every slide and a slide number on every content slide. A lab deck's footer names the lab and the step in full when that fits; when it does not, every slide, the cover included, shows the step alone ("Step 1 — Create an agent"), and a step longer than the line shows its first words in order, never a skip |
 | Palette | no more than seven strong hue families, one font set (plus at most one brand font) |
 
 ## The two gates

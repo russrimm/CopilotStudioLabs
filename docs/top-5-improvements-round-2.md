@@ -160,3 +160,33 @@ is not enough to write it honestly. Neighbors run: `lab-builder`, `lab-builder-l
 
 Labs to rebuild because of this change: only those that contain one of the nine modules above. The owner's 75 labs contain one
 (the all-product Sales and Customer Service lab, Step 4 "Add knowledge sources to your declarative agent", which has the curl steps).
+
+### 4. Lab titles and footers that fit
+
+Change: the title the portal writes on its own is now kept to the lab gate's 110 characters, with one shared limit
+(`MAX_LAB_TITLE_CHARS`, used by the planner and the gate). A title that fits is not touched (so a lab's folder name stays the
+same), and a title a person types is never cut. When it would be too long the headline tries, in order, the products' short
+names, the same with the harness in parentheses, "Copilot Studio and N more products", a count, and finally leaves the
+"with ..." part out (`fitLabTitle` in `module-names.js`, `buildDeliverableTitle` in `deliverable.js`). Three footers that cut the
+wrong thing were fixed on the way: the cover of a lab deck passed no short footer, so it dropped words from the end of "lab title,
+step" (and the old fold even skipped words); the Administrator setup guide and the Prerequisites checklist cut their footer
+after 95 characters, which lost the document's own name.
+
+| What | Before | After |
+|------|--------|-------|
+| Titles over 110 characters among the owner's 75 labs, planned again from each lab's own request | 9, from 111 to 255 characters | 8 of the 8 that can be planned again are 93 to 109 characters; the ninth (the Power Platform lab built on 24 November) cannot be planned again because the catalog no longer has its feature `ppai-check-region-and-prerequisites` |
+| The 255-character Foundry title | "...in Microsoft Foundry — Microsoft Copilot Studio, Agent Builder and declarative agents for Microsoft 365 Copilot, SharePoint AI features, Microsoft Foundry, and Power Platform AI hub (AI Builder)" | "...in Microsoft Foundry — 5 Microsoft AI products" (107) |
+| The four 117-character Microsoft Copilot harness titles | "...with Microsoft Copilot Studio on the Microsoft Copilot harness" | "...with Copilot Studio on the Microsoft Copilot harness" (107) |
+| Declarative agents title | "...for Microsoft 365 Copilot — Agent Builder and declarative agents for Microsoft 365 Copilot" (153) | "...for Microsoft 365 Copilot — Declarative agents" (109), or without the last part when the assistant's name is longer (92) |
+| Cover footer of a module deck, owner-length lab title | "Energy & Resources: Build a Field Operations Assistant with Microsoft Studio" (a word skipped) | "Step 1 — Create an agent", the same on all 16 slides |
+| Footer of the Administrator setup guide, same lab | "Energy & Resources: Build a Field Operations Assistant with Microsoft Copilot Studio on the…" (no document name) | "Energy & Resources: Build an Operations Workflow Assistant… · Administrator setup guide" |
+| Tests that fail without the change | n/a | `lab-title-fit.test.js` (4), the cover footer test in `pptx-title-fit.test.js`, the footer test in `admin-setup-guide.test.js` |
+
+Checked with real use: a throwaway portal built the harness, declarative and five-product labs with no title typed (106, 92 and 95
+characters; the first version of the fit left two of them at 111 and 113, which is why the parenthesis form and the last-resort form
+exist), exported them, and the checker passed the guides; the module deck went through the PowerPoint visual gate (PASS) and its
+cover was looked at. Neighbors run: 20 test files (324 tests, 323 passed, 1 skipped) and a second run of 5 files (90 tests): 0 failures.
+
+Labs to rebuild because of this change: none. The bulk rebuild keeps a lab's existing title on purpose (it sends the old title as a
+custom one), so the nine long titles do not shorten by themselves: use Rename in the portal's lab list for those (the id and folder
+stay the same, and the `long-title` finding goes away). The new fit applies to every lab built from now on.

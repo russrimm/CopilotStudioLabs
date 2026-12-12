@@ -106,7 +106,7 @@ Useful flags:
 | `--non-interactive` | Never prompt. Report blockers and exit 2 instead. |
 | `--dry-run` | Print the plan and exit without writing anything. |
 | `--out <dir>` | Write somewhere other than `generated-labs/`. |
-| `--title "<text>"` | Override the generated lab title. |
+| `--title "<text>"` | Override the generated lab title. Without it the portal writes the title (`Industry: Build a <name> with <modules or products>`) and keeps it within 110 characters, the lab gate's limit: when the full product names would run past it, it uses the products' short names, then "Copilot Studio and 2 more products", then a count, then leaves the "with ..." part out (a 255-character title from five full product names becomes about 105). A title that already fits is not changed, so a lab's folder name stays the same; a title you type is never cut, and a rebuild keeps an existing lab's title (rename a long one in the lab list). |
 | `--agent-name "<text>"` | Override the scenario agent name. |
 
 Exit codes:

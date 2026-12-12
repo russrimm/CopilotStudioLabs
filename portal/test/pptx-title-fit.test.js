@@ -184,6 +184,34 @@ test("the per-topic lab decks and the complete lab deck keep the kicker, badge, 
   assert.deepEqual(problems, []);
 });
 
+/** The text of the "Footer Context" shape on each slide of a deck. */
+function footerTexts(buffer) {
+  return readDeck(buffer).slides.map((slide) => {
+    const shape = /<p:sp>(?:(?!<\/p:sp>)[\s\S])*?name="Footer Context"[\s\S]*?<\/p:sp>/.exec(slide.xml);
+    return shape ? [...shape[0].matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join("").replace(/&amp;/g, "&") : null;
+  });
+}
+
+test("a lab deck's footer names the step in full on every slide, the cover included, and when even that is too long it keeps the first words in order", () => {
+  const lab = ctx.labs.owner;
+  const mod = splitGeneratedLabModules(lab.markdown, lab.manifest).modules[0];
+  const render = (title) => renderSingleTopicBuffers({ ...mod, title }, { labTitle: lab.manifest.title, manifest: lab.manifest, branding: {} }).pptxBuffer;
+
+  // The owner's 117-character lab title cannot share the line with the step, so every slide, the cover too, shows the step.
+  const short = `${mod.stepLabel} \u2014 ${mod.title}`;
+  const footers = footerTexts(render(mod.title));
+  assert.ok(footers.length > 5);
+  assert.deepEqual([...new Set(footers)], [short], "the cover no longer drops words from the lab title and the step");
+
+  // A step title longer than the line: the footer is the first words of it, in order, never a skip ("with Microsoft Studio").
+  const long = "Configure the agent details and the instructions for the Microsoft Copilot harness across every environment in the tenant today";
+  const longShort = `${mod.stepLabel} \u2014 ${long}`;
+  for (const footer of new Set(footerTexts(render(long)))) {
+    assert.ok(longShort.startsWith(footer), `"${footer}" is a prefix of the step`);
+    assert.ok(footer.length <= 76 && footer.length > 20, footer);
+  }
+});
+
 test("fitHeading steps down, then shortens at a word boundary, and always hands back the full text", () => {
   const steps = [30, 26, 24, 22].map((sizePt) => ({ sizePt, spacingPct: 95000 }));
   const args = { fontName: "Segoe UI Semibold", widthEmu: 10911840, maxHeightEmu: 980000, steps };
