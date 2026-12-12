@@ -218,3 +218,45 @@ changing them belongs with that deck's own tests and was left alone here. Neighb
 skipped), including the deck, export and Office-validity tests.
 
 Labs to rebuild because of this change: none. The overview deck is drawn when a lab is exported, so exporting again is enough.
+
+## What is left
+
+Rows of the long list that were not chosen, in the order to take them next:
+
+- The build's duplicate-paragraph warning (about 11 repeated "In your scenario" lines) counts structural labels as repeats, so every
+  build scores 98 with a warning. Teach the check to ignore structural labels.
+- The page has no top-level heading and the header tagline still says "Provisioning Portal".
+- The portal prints nothing per request, so a slow or failing request cannot be traced after the fact. A short request log would fix that.
+- Generic troubleshooting in about 60 labs, and Copilot Studio words (environment, connectors) in labs where they do not apply.
+- A lab with more than about 200 modules runs out of memory while exporting.
+- Re-verify the curated steps against Learn on a schedule.
+
+Smaller gaps seen while doing the five:
+
+- Learn-only gate: a numbered list of notices under a page title (Grounding with Bing Search) still passes as steps.
+- Lab Overview deck: 16 of the owner's 75 labs miss one rule by one slide (11 thin closing slides, 3 runs of three check slides, 2
+  very large labs). The closing slides are shared with the whole-lab deck, so they should change together with that deck's tests.
+- The Power Platform lab built on 24 November names a feature id (`ppai-check-region-and-prerequisites`) that is no longer in the
+  catalog, so it cannot be planned again or given a shorter title by a rebuild.
+
+Things only the owner can do:
+
+- Rename the nine long-title labs in the portal (the rebuild keeps titles on purpose).
+- Capture the pictures: 492 are still pending and 350 have no harness recorded, and both come from the owner's computer.
+- Ask Dependabot to rebase its open pull requests once this lands (`@dependabot rebase`); they were opened before the round 1 CI repair and
+  still fail CI.
+- Decide when to make the browser job required. It needs 3 green runs in a row on a real runner (see `ci.md`); this branch was never
+  pushed, so no runner has seen it.
+
+## Verification of the whole branch
+
+| Check | Result |
+|-------|--------|
+| `node --check` on every changed `.js` and `.mjs` file (25 files) | all pass |
+| `python validate_labs.py` | PASS |
+| `npm run lab-gate` (the 40 labs in the repo) | 23 ready, 17 almost, 0 gaps, 0 cut-off steps, 0 lines flagged as not confirmed |
+| `npm run feature-tour:check` | up to date (6 products, 200 features, 345 pictures) |
+| Tests: the 41 files that touch the changed code, or sit next to it, at concurrency 2 | 863 tests, 862 passed, 0 failed, 1 skipped |
+| The browser test behind fix 1, run 14 times in a row | 14 of 14 passed (it failed 6 of 10 runs before) |
+| Word guides through the owner's document checker | 28 of 29 files pass (25 of 29 before); the one left is the sample knowledge file, which is not a lab document |
+| Exported decks through the strict deck check and the PowerPoint visual gate | pass |
