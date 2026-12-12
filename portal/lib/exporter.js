@@ -1128,6 +1128,7 @@ export function exportGeneratedLab(
                 manifest: found.manifest || {},
                 branding: docBranding,
                 resolveImageBuffer: resolveImgBuffer,
+                overview: meta.group === "overview",
               }));
         }
         if (selectedFormats.includes("pdf")) {

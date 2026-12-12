@@ -31,7 +31,7 @@ const BRANDS = {
   wine: { primaryColor: "#7a1f5c", font: "georgia" },
 };
 const png = makeLogoPng(1280, 720, [40, 80, 140]);
-const ctx = { topics: [], whole: [] };
+const ctx = { topics: [], whole: [], overview: [] };
 
 before(async () => {
   for (const name of ["level100", "level200"]) {
@@ -43,11 +43,15 @@ before(async () => {
     }
     const buffer = renderMarkdownToPptxBuffer(lab.markdown, { title: lab.manifest.title, manifest: lab.manifest, resolveImageBuffer: () => png });
     ctx.whole.push({ lab: name, buffer, deck: readDeck(buffer) });
+    // The `00 - Overview` deck of an export, drawn the way the export draws it.
+    const overview = renderMarkdownToPptxBuffer(split.renderOverviewMarkdown(), { title: split.overview.title, manifest: lab.manifest, overview: true, resolveImageBuffer: () => png });
+    ctx.overview.push({ lab: name, order: "overview", buffer: overview, deck: readDeck(overview) });
+    ctx.generic = ctx.generic || renderMarkdownToPptxBuffer(split.renderOverviewMarkdown(), { title: split.overview.title, manifest: lab.manifest, resolveImageBuffer: () => png });
   }
   ctx.sampleLab = await generateLab({ ...SAMPLE_LABS.level100 }, offline);
 });
 
-const decks = () => [...ctx.topics, ...ctx.whole];
+const decks = () => [...ctx.topics, ...ctx.whole, ...ctx.overview];
 const label = (d) => `${d.lab}/${d.order ?? "whole-lab"}`;
 
 // A topic written the way the generated labs write one, for the checks that need exact input.
@@ -264,6 +268,29 @@ test("the lab's picture sits beside its steps with the figure caption in full, a
   assert.equal(picsOf(walk)[0].descr, "The Knowledge page with the policy library showing Ready.");
   assert.match(walk.allText, /Figure 3\.1\. The policy library is Ready\./);
   assert.match(walk.allText, /Open the agent and select Knowledge/);
+});
+
+// ── Notes ────────────────────────────────────────────────────────────────────
+
+test("the Lab Overview deck of an export is drawn like the whole-lab deck: it passes the standard, has no label titles, and ends in sources", () => {
+  const LABELS = ["overview", "learning objectives", "time estimate", "prerequisites", "the scenario", "solution architecture", "validation / success criteria", "cleanup", "glossary", "where to go next", "lab complete", "how this lab was built"];
+  assert.equal(ctx.overview.length, 2);
+  for (const d of ctx.overview) {
+    const report = scoreDeck(d.buffer, { family: "lab" });
+    assert.deepEqual(report.failures.map((f) => f.rule), [], `${d.lab}: ${report.score} of 100`);
+    assert.ok(report.score >= 95, `${d.lab}: ${report.score}`);
+    const titles = d.deck.slides.filter((s) => !s.first).map((s) => s.titleText);
+    assert.deepEqual(titles.filter((t) => LABELS.includes(t.toLowerCase().replace(/\s*\(\d+ of \d+\)$/, ""))), [], `${d.lab}: a heading of the document is not a slide title`);
+    assert.ok(d.deck.slides.length <= 16, `${d.lab}: ${d.deck.slides.length} slides`);
+    assert.match(d.deck.slides.at(-1).allText, /learn\.microsoft\.com|Microsoft Learn/i, "the last slide holds the sources");
+  }
+  // Markdown that is not asked for as an overview still takes the generic converter, which draws one slide per heading.
+  assert.ok(readDeck(ctx.generic).slides.length > ctx.overview[0].deck.slides.length);
+});
+
+test("a title never stops between a name and its number", () => {
+  assert.equal(claimOf("Author Operations Workflow Declarative Agent on the Microsoft 365 Copilot orchestrator, one grounded module at a time.", { maxWords: 11, maxChars: 62 }), "Author Operations Workflow Declarative Agent");
+  assert.equal(claimOf("Build a declarative agent for Microsoft 365 Copilot", { maxWords: 11, maxChars: 62 }), "Build a declarative agent for Microsoft 365 Copilot", "a title that fits is kept whole");
 });
 
 // ── Notes ────────────────────────────────────────────────────────────────────

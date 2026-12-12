@@ -190,3 +190,31 @@ cover was looked at. Neighbors run: 20 test files (324 tests, 323 passed, 1 skip
 Labs to rebuild because of this change: none. The bulk rebuild keeps a lab's existing title on purpose (it sends the old title as a
 custom one), so the nine long titles do not shorten by themselves: use Rename in the portal's lab list for those (the id and folder
 stay the same, and the `long-title` finding goes away). The new fit applies to every lab built from now on.
+
+### 5. A Lab Overview deck that meets the deck standard
+
+Change: `Lab Overview.pptx` (the first deck in every ZIP, in `00 - Overview/`) was the lab's own document run through the generic
+Markdown converter: one slide per heading, so "Solution Architecture" five times, "Overview" and "Cleanup" as titles, notes that were
+the document's own text, and slides that were mostly blank. The portal already draws a whole-lab deck to the owner's standard, with a
+cover, a why-it-matters slide with the plan table, an agenda, what you need, the scenario, the checks, the end-to-end test, cleanup, a
+glossary, a recap and sources, each with an action title and 150 to 220 words of notes. The overview now uses exactly those slides,
+read from the same sections of the lab and without the module slides (`renderLabOverviewToPptxBuffer` in `pptx-builder.js`, switched on
+by `overview: true` from the export in `exporter.js`). One title bug found on the way is fixed in `claimOf`: a title no longer stops
+between a name and its number ("...on the Microsoft" instead of "...on the Microsoft 365 Copilot orchestrator").
+
+| What | Before | After |
+|------|--------|-------|
+| `Lab Overview.pptx` of the exported Agent Builder lab (strict deck check, lab family) | 30 slides, 75 of 100, 8 failing rules (roles, unique titles, action titles, layout variety, fill, word band, notes, cut text) | 13 slides, 100 of 100, no failing rule, notes 150 to 193 words on every slide |
+| The same deck through the PowerPoint visual gate | not run before | PASS; the cover and slides were looked at |
+| Office validity of the new file (strict, Open XML SDK, real PowerPoint) | pass | pass |
+| The overview deck drawn from each of the owner's 75 labs, scored the same way | 0 of 75 pass; average 76.4; average 31.7 slides; lowest 72 | 59 of 75 pass; average 99.3; average 13.1 slides; lowest 91 |
+| Tests that fail without the change | n/a | 7 in `lab-deck-standard.test.js` (the overview decks now go through every check that file makes, and there are two new tests) |
+
+The 16 labs that still miss one rule miss it by one slide: 11 have one thin closing slide (a cleanup list or recap with little in it,
+which the rule for a mostly blank slide flags), 3 have three check slides in a row in a lab of about 20 slides, and the
+two largest labs (21 and 28 modules) have four in a row and a cover subtitle cut with an ellipsis, which comes from their 255-character
+titles and does not happen on a lab built with the new title fit. These closing slides are drawn by code the whole-lab deck shares, so
+changing them belongs with that deck's own tests and was left alone here. Neighbors run: 15 test files (182 tests, 181 passed, 1
+skipped), including the deck, export and Office-validity tests.
+
+Labs to rebuild because of this change: none. The overview deck is drawn when a lab is exported, so exporting again is enough.
