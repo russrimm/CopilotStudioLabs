@@ -72,7 +72,8 @@ export async function deriveSubtopicSteps(session, feature, { fetchPage = fetchD
       records.push(fallback("fetch-failed"));
       continue;
     }
-    const result = deriveSteps(page.markdown, subtopicToFeature(sub), sub.url);
+    // The sub-topic belongs to the topic's product: a Microsoft Foundry sub-topic is a developer topic like its parent.
+    const result = deriveSteps(page.markdown, { ...subtopicToFeature(sub), ...(feature.product ? { product: feature.product } : {}) }, sub.url);
     if (!result.ok) {
       records.push(fallback(result.reason));
       continue;

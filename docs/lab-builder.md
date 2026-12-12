@@ -1803,6 +1803,21 @@ healthcare build derived one; an eight-module sample derived three. The ratio
 moves whenever Microsoft edits a page, so the count the builder prints at the end
 of a run is the only number worth quoting.
 
+**A topic that exists only on Learn is held to a higher bar.** It has no curated steps or UI labels to
+check a pick against, so a candidate for it must score at least 0.50 (`LEARN_TOPIC_THRESHOLD`; a curated
+feature needs 0.34) and must pass two more gates in `steps.js`: it is not a section that explains
+("How does RAG work?", "Why publish?", an architecture or data-flow section), and a developer's commands
+and HTTP calls (curl, a bearer token, `pip install`, a `POST` URL) are not 40 percent or more of its steps
+unless the topic is for developers (Microsoft Foundry, or a name that says SDK, CLI, toolkit, code, API,
+and so on). A refused candidate lets the next section on the page be tried; when none passes, the module
+falls back to the single `[Unverified]` step that points at the article, which is the honest outcome and
+raises the usual `steps-not-derived` decision. Measured on a sample of 112 modules from Learn-only topics:
+72 read steps from the page before, 63 after; nine picks were refused (planning advice shown as clicks,
+a storage side topic under "Rate limits", a schema reference page, a Dataverse API call under "Add
+knowledge sources", three sections that explain); the three developer topics that remain are real ones.
+A numbered list of notices under a page title (for example the cost and compliance notes at the top of
+the Grounding with Bing Search page) is not caught yet.
+
 **No language model is involved** on this path. Every derived step is a cleaned
 substring of a page that was fetched, which is a structural guarantee that the
 builder cannot invent product UI — stronger than asking a model not to. It also

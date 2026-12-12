@@ -130,3 +130,33 @@ learner puts in a SharePoint library as agent knowledge, so it deliberately has 
 styles, and it is left alone rather than risk how an agent reads it. Run the checker on the guides, not on `sample-files/`.
 Neighbors run: `lab-document-style`, `lab-pdf`, `brand-profiles`, `html-fragments`, `office-export-validity`, the two
 training-readiness tests that open the guide, and the two guide test files: 136 tests, 0 failures.
+
+### 3. Learn-derived steps that are refused when they are the wrong section
+
+Change: a Learn-only topic (one with no curated steps behind it) used to be accepted at the same 0.34 confidence a curated
+feature needs, with nothing to check the pick against. Now it must score at least 0.50, must not be a section that explains
+("How does RAG work?", "Why publish?"), and must not be 40 percent or more developer commands and HTTP calls unless the topic is
+for developers (`steps.js`; sub-topics are judged the same way and inherit their topic's product, `subtopic-steps.js`). A refused
+section lets the next one on the page be tried; when none passes the module keeps the honest `[Unverified] Open the Microsoft
+Learn article` step and the build asks the usual `steps-not-derived` question. The curated features, which have their own steps
+and screen labels to check against, are unchanged.
+
+Measured on the same 112-module sample of Learn-only topics, built with Learn on before and after:
+
+| What | Before | After |
+|------|--------|-------|
+| Modules that took their steps from a Learn page | 72 | 63 |
+| Picks under 0.50 confidence | 6 (all six read wrong) | 0 |
+| Picks from a section that explains | 4 | 0 (one of them found a real procedure further down its page) |
+| Developer-command steps in a non-developer topic | 1 (curl and a bearer token under "Add knowledge sources to your declarative agent") | 0 |
+| Developer topics that kept their commands (Visual Studio Code toolkits, a one-command manifest edit) | 3 | 3 |
+| Tests that fail without the change | n/a | the new cases in `learn-step-derivation.test.js` (4 tests; before the change each refused case returned `ok: true`) |
+
+A case that is still not caught: a numbered list of notices under a page title (the cost and compliance notes at the top of the
+Grounding with Bing Search page, confidence 0.587). It needs a rule about what a step is, not about where it sits, and one example
+is not enough to write it honestly. Neighbors run: `lab-builder`, `lab-builder-learn-topics`, `lab-rebuild-learn`,
+`lab-screenshots-revalidate`, `lab-sub-steps`, `step-validator`, `subtopic-selection`, `admin-prereqs-and-module-export`,
+`lab-builder-differences`, `lab-builder-level-filter` (260 tests) and the derivation file (13 tests): 0 failures.
+
+Labs to rebuild because of this change: only those that contain one of the nine modules above. The owner's 75 labs contain one
+(the all-product Sales and Customer Service lab, Step 4 "Add knowledge sources to your declarative agent", which has the curl steps).
