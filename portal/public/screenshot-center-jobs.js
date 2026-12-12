@@ -122,6 +122,21 @@ function scIsConnected() {
   return Boolean(scState.status?.companion?.connected);
 }
 
+/** What the shared-library panel shows from the status (counts, kept pictures, where it is saved), as one comparable string. */
+function scLibrarySignature() {
+  return JSON.stringify(scState.status?.sharedLibrary ?? null);
+}
+
+/**
+ * Something outside the Screenshot Center changed what the shared library holds (a lab was deleted, so its pictures are kept):
+ * the next draw reads the status again, and a library panel that is on screen is drawn again once it arrives.
+ */
+function scForgetStatus() {
+  scState.statusAt = 0;
+  scState.ensureAt = 0;
+  if (typeof document !== "undefined" && document.querySelector("[data-sc-library-host]")) scRefreshLibraryNumbers();
+}
+
 function scLimits() {
   const limits = scState.status?.limits;
   return {

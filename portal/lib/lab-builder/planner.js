@@ -23,7 +23,7 @@ import {
   harnessShortName,
   partitionIntoHarnessParts,
 } from "./harness-parts.js";
-import { titleHeadline } from "./module-names.js";
+import { fitLabTitle, titleHeadline } from "./module-names.js";
 import { getIndustries, getRoles } from "../scenarios.js";
 import { countNewTopics, getNewTopics, getSubtopicIndex } from "./topic-store.js";
 import { UnknownTopicsError, describeUnknownTopics } from "./missing-topics.js";
@@ -867,16 +867,18 @@ export function planLab(request = {}) {
   const industryName = industry?.name || "Cross-industry";
   const titlePrefixLength = `${industryName}: Build a ${finalAgentName} with `.length;
   const harnessLabel = getHarnesses().find((h) => h.id === labHarness)?.name;
-  const productsTitle = `${productsPhrase(planProducts) || "Microsoft AI"}${labHarness && labHarness !== "standard" && harnessLabel ? ` on the ${harnessLabel}` : ""}`;
+  const harnessPhrase = labHarness && labHarness !== "standard" && harnessLabel ? ` on the ${harnessLabel}` : "";
+  const productsTitle = `${productsPhrase(planProducts) || "Microsoft AI"}${harnessPhrase}`;
   const headline = titleHeadline(focusNames, productsTitle, { prefixLength: titlePrefixLength });
+  const shortProductNames = getProducts().filter((p) => planProducts.includes(p.id)).map((p) => p.shortName || p.name);
   const title =
     request.title ||
-    buildDeliverableTitle({
-      mode: deliverableMode,
-      industryName,
-      deliverableName: finalAgentName,
+    fitLabTitle(
+      (text) => buildDeliverableTitle({ mode: deliverableMode, industryName, deliverableName: finalAgentName, headline: text }),
       headline,
-    });
+      shortProductNames,
+      { harnessPhrase, harnessLabel: harnessPhrase ? harnessLabel : "" },
+    );
 
   const categories = [...new Set(features.map((f) => f.category))];
   const includeKnowledgeCheck = request.includeKnowledgeCheck !== false;

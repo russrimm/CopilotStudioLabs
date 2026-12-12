@@ -30,6 +30,7 @@ import { waitNotFlaggedMessage } from "./wait-notes.js";
 import { scenarioDataFindings } from "./scenario-gate.js";
 import { teachReadinessFindings } from "./teach-gate.js";
 import { learnerMarkerFindings } from "./learner-marker-gate.js";
+import { MAX_LAB_TITLE_CHARS } from "./module-names.js";
 
 export const GATE_VERSION = 1;
 
@@ -40,7 +41,8 @@ export const GRADES = {
   "not-ready": "Not ready",
 };
 
-export const MAX_TITLE_LENGTH = 110;
+/** The same limit the portal keeps to when it writes a title itself (`fitLabTitle`), so a title it wrote is never flagged. */
+export const MAX_TITLE_LENGTH = MAX_LAB_TITLE_CHARS;
 
 /** Wording the real product no longer uses on the Microsoft Copilot harness (agent page tabs are Build, Preview, Evaluate, Monitor). */
 export const STALE_MICROSOFT_COPILOT_WORDING = [

@@ -31,6 +31,14 @@ import { SUB_STEP_NOTE, endSubStep, joinStep } from "./sub-steps.js";
 /** A derived step list is refused below this score. */
 export const DEFAULT_THRESHOLD = 0.34;
 
+/**
+ * A Learn-only topic (`feature.learnTopic`) has no curated steps to check a pick against, so a pick has to clear a higher bar than
+ * the 0.34 a curated feature needs. Read from Learn in a sample of 72 modules, every pick under 0.50 was the wrong section (planning
+ * advice shown as clicks, a storage side topic under "Rate limits", a schema reference page, a developer API call under "Add
+ * knowledge sources"); the next one up, 0.506, was a real procedure.
+ */
+export const LEARN_TOPIC_THRESHOLD = 0.5;
+
 /** Share of the curated step list's UI labels a candidate must reproduce. */
 const MIN_LABEL_COVERAGE = 0.34;
 
@@ -68,6 +76,16 @@ const CODE_TAB_RE =
   /\b(python|c#|csharp|\.net|javascript|typescript|java|azure cli|\bcli\b|rest api|bicep|terraform|arm template|powershell)\b/i;
 const UI_TAB_RE = /\b(portal|studio|foundry|admin|copilot|maker|web|ui)\b/i;
 const CODE_FEATURE_RE = /\b(sdk|cli|rest|code|typespec|powershell|bicep|api)\b/i;
+
+// Gates for a Learn-only topic, applied after scoring (see `learnTopicProblem`).
+/** A section that explains rather than instructs: its numbered list is a flow or a list of reasons, not clicks. */
+const CONCEPTUAL_HEADING_RE = /^(?:how\b.*\bworks?\b|why\b|what\s+(?:is|are)\b|overview\b|architecture\b|.*\bdata flow\b|concepts?\b|introduction\b)/i;
+/** A step that is a command or an HTTP call: not something a maker does in the portal. */
+const DEVELOPER_STEP_RE = /\b(?:curl|invoke-restmethod|pip install|npm (?:install|i)|dotnet (?:add|new|run)|az login|bearer token|access token)\b/i;
+const HTTP_CALL_RE = /\b(?:GET|POST|PUT|PATCH|DELETE)\s+(?:https?:\/\/|\/)/;
+/** A topic whose own name says it is for developers keeps its command-line and API steps. */
+const DEVELOPER_TOPIC_RE = /\b(?:sdk|cli|rest|api|code|typespec|powershell|bicep|toolkit|developer|python|c#|\.net|javascript|typescript|azd|yaml|terraform)\b/i;
+const MAX_DEVELOPER_SHARE = 0.4;
 const INLINE_ARTIFACT_RE = /^(?:!?\[!\[|!\[|:::image\b|:::(?:zone|row|column|moniker)\b|>|\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\])/i;
 
 function singular(word) {
@@ -784,6 +802,25 @@ function extractMultiSectionProcedures(markdown) {
 }
 
 /**
+ * Why a candidate for a Learn-only topic must not become the module's steps, or null. Only a Learn-only topic is judged here: a
+ * curated feature already has its own steps and UI labels to be checked against.
+ *
+ *   conceptual-section  the section explains ("How does RAG work?", "Why publish?"), so its numbered list is not a procedure
+ *   developer-steps     at least 40 percent of the steps are commands or HTTP calls (curl, a bearer token, pip install) and the
+ *                       topic is not a developer topic (Microsoft Foundry, or a name that says SDK, CLI, toolkit, code, and so on)
+ */
+function learnTopicProblem(feature, heading, steps) {
+  if (!feature.learnTopic) return null;
+  if (CONCEPTUAL_HEADING_RE.test(String(heading || "").trim())) return "conceptual-section";
+  const developerTopic = feature.product === "ai-foundry" || DEVELOPER_TOPIC_RE.test(`${feature.id || ""} ${feature.name || ""}`);
+  if (!developerTopic && steps.length) {
+    const developerSteps = steps.filter((step) => DEVELOPER_STEP_RE.test(step) || HTTP_CALL_RE.test(step)).length;
+    if (developerSteps / steps.length >= MAX_DEVELOPER_SHARE) return "developer-steps";
+  }
+  return null;
+}
+
+/**
  * Derive a step list for one feature from one fetched page.
  *
  * Selection is deliberately conservative. Falling back to curated steps costs
@@ -792,10 +829,14 @@ function extractMultiSectionProcedures(markdown) {
  * scoring alone cannot separate them — measured on real pages, a bad candidate
  * scored 0.623 and a good one 0.616, so no threshold sits between them.
  *
+ * A Learn-only topic has no curated steps to check against, so it also needs a higher score
+ * (`LEARN_TOPIC_THRESHOLD`) and passes `learnTopicProblem`.
+ *
  * @returns {{ok:true, steps:string[], heading:string, score:number}
  *          |{ok:false, reason:string, score:number, heading:string|null}}
  */
 export function deriveSteps(markdown, feature, docUrl, { threshold = DEFAULT_THRESHOLD } = {}) {
+  const floor = feature.learnTopic ? Math.max(threshold, LEARN_TOPIC_THRESHOLD) : threshold;
   const catalogSteps = feature.steps || [];
   const catalogLabels = labels(catalogSteps.join(" "));
   const minComplete =
@@ -808,7 +849,7 @@ export function deriveSteps(markdown, feature, docUrl, { threshold = DEFAULT_THR
       .map((procedure) => ({ procedure, score: scoreProcedure(procedure, feature, 0) }))
       .sort((a, b) => b.score - a.score);
     for (const candidate of multiCandidates) {
-      if (candidate.score < threshold) break;
+      if (candidate.score < floor) break;
       if (catalogLabels.size >= 2) {
         const labelCoverage = coverage(
           catalogLabels,
@@ -821,6 +862,7 @@ export function deriveSteps(markdown, feature, docUrl, { threshold = DEFAULT_THR
         .map((item) => cleanStep(item, docUrl))
         .filter(Boolean);
       if (steps.length < MIN_STEPS) continue;
+      if (learnTopicProblem(feature, candidate.procedure.heading, steps)) continue;
       if (catalogSteps.length && steps.length < minComplete) continue;
       // Several independent how-tos on one page (add knowledge two ways, scope a connector, share, switch a role, download a package) are not one
       // walkthrough, and merging them gave a learner 15 steps to do in order. A merged list far longer than the curated one is that case.
@@ -844,7 +886,7 @@ export function deriveSteps(markdown, feature, docUrl, { threshold = DEFAULT_THR
     .sort((a, b) => b.score - a.score);
 
   const best = ranked[0];
-  if (best.score < threshold) {
+  if (best.score < floor) {
     return (
       tryMultiSection() || {
         ok: false,
@@ -857,7 +899,7 @@ export function deriveSteps(markdown, feature, docUrl, { threshold = DEFAULT_THR
 
   let topFailure = null;
   for (const candidate of ranked) {
-    if (candidate.score < threshold) break;
+    if (candidate.score < floor) break;
     const candidateHeading = candidate.procedure.heading;
 
     // Gate 1 — does the candidate visit the screens this module is about?
@@ -887,6 +929,13 @@ export function deriveSteps(markdown, feature, docUrl, { threshold = DEFAULT_THR
     // multiple clicks into 4-8 concise steps where the catalog splits 6-11.
     if (catalogSteps.length && steps.length < minComplete) {
       if (!topFailure) topFailure = { ok: false, reason: "less-complete-than-catalog", score: candidate.score, heading: candidateHeading };
+      continue;
+    }
+
+    // Gate 3 — a Learn-only topic: not a section that explains, and not a developer's commands in a maker's lab.
+    const problem = learnTopicProblem(feature, candidateHeading, steps);
+    if (problem) {
+      if (!topFailure) topFailure = { ok: false, reason: problem, score: candidate.score, heading: candidateHeading };
       continue;
     }
 

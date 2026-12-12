@@ -106,7 +106,7 @@ Useful flags:
 | `--non-interactive` | Never prompt. Report blockers and exit 2 instead. |
 | `--dry-run` | Print the plan and exit without writing anything. |
 | `--out <dir>` | Write somewhere other than `generated-labs/`. |
-| `--title "<text>"` | Override the generated lab title. |
+| `--title "<text>"` | Override the generated lab title. Without it the portal writes the title (`Industry: Build a <name> with <modules or products>`) and keeps it within 110 characters, the lab gate's limit: when the full product names would run past it, it uses the products' short names, then "Copilot Studio and 2 more products", then a count, then leaves the "with ..." part out (a 255-character title from five full product names becomes about 105). A title that already fits is not changed, so a lab's folder name stays the same; a title you type is never cut, and a rebuild keeps an existing lab's title (rename a long one in the lab list). |
 | `--agent-name "<text>"` | Override the scenario agent name. |
 
 Exit codes:
@@ -1803,6 +1803,21 @@ healthcare build derived one; an eight-module sample derived three. The ratio
 moves whenever Microsoft edits a page, so the count the builder prints at the end
 of a run is the only number worth quoting.
 
+**A topic that exists only on Learn is held to a higher bar.** It has no curated steps or UI labels to
+check a pick against, so a candidate for it must score at least 0.50 (`LEARN_TOPIC_THRESHOLD`; a curated
+feature needs 0.34) and must pass two more gates in `steps.js`: it is not a section that explains
+("How does RAG work?", "Why publish?", an architecture or data-flow section), and a developer's commands
+and HTTP calls (curl, a bearer token, `pip install`, a `POST` URL) are not 40 percent or more of its steps
+unless the topic is for developers (Microsoft Foundry, or a name that says SDK, CLI, toolkit, code, API,
+and so on). A refused candidate lets the next section on the page be tried; when none passes, the module
+falls back to the single `[Unverified]` step that points at the article, which is the honest outcome and
+raises the usual `steps-not-derived` decision. Measured on a sample of 112 modules from Learn-only topics:
+72 read steps from the page before, 63 after; nine picks were refused (planning advice shown as clicks,
+a storage side topic under "Rate limits", a schema reference page, a Dataverse API call under "Add
+knowledge sources", three sections that explain); the three developer topics that remain are real ones.
+A numbered list of notices under a page title (for example the cost and compliance notes at the top of
+the Grounding with Bing Search page) is not caught yet.
+
 **No language model is involved** on this path. Every derived step is a cleaned
 substring of a page that was fetched, which is a structural guarantee that the
 builder cannot invent product UI — stronger than asking a model not to. It also
@@ -3292,7 +3307,7 @@ and stay available to other labs. 2 pictures exist only in this lab and will be 
 (plus *N more pictures will be shared with every lab first.* and *N earlier versions of replaced pictures will be kept for
 90 days too.* when they apply). After a replace or delete the notice says where each picture went: *Your pictures are safe:
 1 picture moved to the new lab, 2 pictures shared with every lab, 2 pictures kept for 90 days. Restore kept pictures in the
-Screenshot Center, under Advanced.*
+Screenshot Center, under Advanced.* The panel's own numbers (*2 pictures kept.*, and the Show kept pictures button that goes with them) are read from the portal's capture status, which the page trusts for 8 seconds. Deleting a lab, or replacing one with a rebuild, forgets that status at once (`scForgetStatus` in `screenshot-center-jobs.js`), and a refresh that finds different shared-library numbers draws the panel again, so a lab deleted a moment ago shows its kept pictures in the next Screenshot Center that opens.
 
 **Kept pictures** (Screenshot Center > Advanced > Kept pictures; `GET /api/capture/kept`). Layout, inside the library
 folder so it persists and is mirrored with it (`<library>/.kept/`; when the library is the committed folder, under
@@ -3791,7 +3806,7 @@ AFTER   README.md                          Contents: every file with its full ti
 - *Module folder:* `NN <short title>`, or `NN Recap - <short title>` for a prerequisite recap. `NN` is the module's position in the teaching order (the same numbering the folders always had), so folders still list in teaching order. The short title is cut at a word boundary at about 32 characters (28 for a recap) and never ends on "with", "and", or "a". The `Step N` and `Recap N` labels the lab text uses are in the README **Contents** table and in each document's own cover.
 - *Module documents:* `NN <short title> - <Kind>.<ext>` with a fixed vocabulary: Handout (`.docx`), Slides (`.pptx`), PDF (`.pdf`), Web page (`.html`). The title is repeated when the whole short title fits the 90-character target, otherwise the first two or more words that fit are kept, otherwise it is left out (`02 - Handout.docx`) because the folder name and the document's cover already carry it. The names do not change with the formats you ask for.
 - *Sample files:* names are left alone when they fit; a name that would push the path past 100 loses its domain prefix and filler words first (`starter-inputs-and-prompts.md` becomes `starter-inputs.md`). The module's `sample-files/README.txt` and the Facilitator Guide list the names as written.
-- *Fixed files:* `Administrator setup guide.<ext>`, `Prerequisites checklist.<ext>`, `Facilitator guide.<ext>`, `Lab Overview.<ext>`, `Training - complete.pptx`, `Training 00 Foundations <product>.pptx`, and `Training NN <short title>.pptx` (the same short title as the module's folder).
+- *Fixed files:* `Administrator setup guide.<ext>`, `Prerequisites checklist.<ext>`, `Facilitator guide.<ext>`, `Lab Overview.<ext>`, `Training - complete.pptx`, `Training 00 Foundations <product>.pptx`, and `Training NN <short title>.pptx` (the same short title as the module's folder). `Lab Overview.pptx` is drawn like the whole-lab deck (a dark cover, why it matters with the plan table, the agenda, what you need, the scenario, the checks, the end-to-end test, cleanup, the glossary, a recap, and a sources slide, each with an action title and full speaker notes), from the lab's own sections and without its steps; it passes the strict deck check (`renderMarkdownToPptxBuffer(markdown, { overview: true })`).
 - *Both harnesses:* a combined lab uses the same names, folders, and 100-character budget. Modules are numbered in the combined teaching order (Shared foundations, the first harness, the second harness, then Shared wrap-up), so the folders and the `Training NN` decks list in part order, with `Training - complete.pptx` first. The README **Contents** tables and `export-manifest.json` `index` (`harness`) name the harness of each module and deck (`Standard (Classic)`, `Microsoft Copilot`, `Both harnesses ...`, or `Works in either harness`), and the training bullet says the decks cover both harnesses.
 - *Uniqueness and order:* names are unique when case is ignored (Windows is case-insensitive), two modules with the same short title still differ by `NN`, and the same lab always gets the same names.
 - *The guard:* every entry passes `createZipPathGuard`. Outside tests, a path still over 100 (a picture with a 110-character name, say) is shortened at a word boundary and ends with a 4 character hash (`~a1b2`), and the change is recorded in `export-manifest.json` under `pathBudget.warnings`; the export does not fail. Under `node --test` the guard throws an `ExportBudgetError` instead, so a naming mistake fails the suite and never reaches a customer.
@@ -3966,7 +3981,7 @@ them; a saved lab with no administrator model gets them built from its modules.
   **Prerequisites checklist** controls.
 - **API:** `GET` or `POST /api/lab-builder/generated/:labId/export?format=admin-guide-docx` (also `admin-guide-pdf`, `admin-guide-html`,
   `admin-guide-md`, and `admin-guide-markdown` as an alias for Markdown). `GET .../:labId/admin-guide` returns the preview (`title`,
-  `baseName`, `itemCount`, `sections`, `roles`, and the page as `html`). Both are also mounted under `/api/generated-labs`.
+  `baseName`, `itemCount`, `sections`, `roles`, and the page as `html`). Both are also mounted under `/api/generated-labs`. The Word versions of the Administrator setup guide, the Prerequisites checklist (and the Send to Customer copy of it) pass `node tools/lab-builder/check-lab-document.mjs --no-sections` with no findings: Heading 1 to 4 keep with the next paragraph, every table has a repeating header row, and the cover facts, the "How to use" boxes and the sign-off are not drawn as layout tables (see [Lab document style](lab-document-style.md#tables)).
 - **Command line:** `npm run export-admin-guide -- --lab <id|folder> [--root <dir>] [--format docx|pdf|html|md] [--out <file|dir|->]`
   (`node tools/lab-builder/export-admin-guide.mjs`). It needs no `npm ci`, reads only `manifest.json` and `index.md`, and writes nothing to the lab.
 - **ZIP:** the `For the administrator/` folder at the top of the archive. Hand that folder to the administrator and the rest to learners. It also holds the [Readiness sheet](class-readiness.md#class-readiness-check-layers-0-to-2): PASS, FIX, or NOT RUN for each checklist item, with a GO or NO-GO total in the web page. `npm run export-readiness-sheet -- --lab <id|folder> [--format docx|pdf|html|md]` writes it alone, `npm run class-readiness` runs the local check on a learner-like computer, and `node tools/lab-builder/tenant-readiness.mjs` reads the tenant (see [Class readiness](class-readiness.md)).

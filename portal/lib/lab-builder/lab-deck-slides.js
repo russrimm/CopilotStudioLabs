@@ -661,7 +661,7 @@ function drawSources(slide, g, e) {
 
 function drawCover(g, ctx) {
   const { deck, style, meta } = g;
-  const slide = deck.createSlide({ isHero: true, bgHex: style.dark, footerContext: g.footerContext, footerHex: style.onDarkMuted });
+  const slide = deck.createSlide({ isHero: true, bgHex: style.dark, footerContext: g.footerContext, footerShort: g.footerShort, footerHex: style.onDarkMuted });
   coverMotif(slide, deck);
   const fonts = B.currentFonts();
   const x = 868680;

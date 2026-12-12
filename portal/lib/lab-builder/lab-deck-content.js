@@ -101,6 +101,8 @@ export function claimOf(text, { maxWords = 9, maxChars = 60 } = {}) {
     used += w.length + 1;
   }
   let cut = room.join(" ");
+  // Never stop between a name and its number ("Microsoft" | "365"): the number is part of the name, so the name goes too.
+  if (room.length > 1 && /^\d/.test(words[room.length] || "")) cut = room.slice(0, -1).join(" ");
   const clause = Math.max(cut.lastIndexOf(", "), cut.lastIndexOf(" - "), cut.lastIndexOf(" — "), cut.lastIndexOf(" ("));
   if (clause >= Math.floor(cut.length * 0.45)) cut = cut.slice(0, clause);
   return capitalize(trimPhrase(cut.split(" ")));

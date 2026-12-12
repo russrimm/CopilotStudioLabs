@@ -2865,7 +2865,16 @@ class LabSlide extends SlideBuilder {
     const candidates = [meta.footerContext, meta.footerShort].filter(Boolean);
     const fit = candidates.find((c) => c.length <= limit);
     if (fit) this.meta.footerContext = fit;
-    else if (candidates.length) this.meta.footerContext = candidates[candidates.length - 1].split(" ").reduce((acc, w) => (`${acc} ${w}`.trim().length <= limit ? `${acc} ${w}`.trim() : acc), "");
+    else if (candidates.length) {
+      // A prefix, never a skip: the old fold kept adding later words that happened to fit, which read "with Microsoft Studio".
+      let words = "";
+      for (const word of candidates[candidates.length - 1].split(" ")) {
+        const next = `${words} ${word}`.trim();
+        if (next.length > limit) break;
+        words = next;
+      }
+      this.meta.footerContext = words;
+    }
   }
 
   buildStandardHeader() {
@@ -3578,6 +3587,11 @@ export function renderMarkdownToPptxBuffer(markdown, options = {}) {
     return deck.toPptxBuffer();
   }
 
+  // The `00 - Overview` document of an export: the lab's own sections, without its steps, drawn as the whole-lab deck draws them.
+  if (options.overview && /^##\s+Overview\b/m.test(src)) {
+    return renderLabOverviewToPptxBuffer(src, options);
+  }
+
   // Check if `markdown` is a standalone topic module (e.g. from `splitGeneratedLabModules`)
   const standaloneHints = {
     labTitle: options.manifest?.title || "",
@@ -3603,6 +3617,38 @@ export function renderMarkdownToPptxBuffer(markdown, options = {}) {
   });
   appendGenericTopicOrMarkdown(deck, src, options);
   appendBrandInfoSlide(deck, deck.title);
+  return deck.toPptxBuffer();
+}
+
+/**
+ * The Lab Overview deck (`00 - Overview`): the cover, why and plan, agenda, what you need, and scenario slides the whole-lab deck opens
+ * with, then the validation, end-to-end test, cleanup, glossary, and recap slides it closes with, and a sources slide for the pages
+ * the lab's modules cite. It reads the same sections the whole-lab deck reads, so it has the same action titles, notes, and layouts.
+ * The generic Markdown converter it used before turned every heading of the document into a label slide ("Overview", "Cleanup",
+ * "Solution Architecture" five times) with the document's own text as notes.
+ */
+function renderLabOverviewToPptxBuffer(src, options) {
+  const manifest = options.manifest || {};
+  const labTitle = String(options.title || manifest.title || "Hands-On Lab").replace(/\s+\u2014\s+Overview$/, "").trim() || "Hands-On Lab";
+  const deck = new LabDeck({ title: labTitle, branding: options.branding, resolveImageBuffer: options.resolveImageBuffer });
+  const foldersAt = src.search(/^##\s+Module Folders in This Archive\b/m);
+  const postMatch = src.match(/\n(##\s+(?:Validation|End-of-Lab Validation|Summary|Next Steps)[\s\S]*)$/i);
+  const introEnd = foldersAt > 0 ? foldersAt : postMatch ? postMatch.index : src.length;
+  const manifestMods = (Array.isArray(manifest.modules) ? manifest.modules : []).slice().sort((a, b) => Number(a.order) - Number(b.order));
+  appendLabOpening(deck, {
+    introMd: src.slice(0, introEnd),
+    postMd: postMatch ? postMatch[1] : "",
+    labTitle,
+    modules: manifestMods.map((m) => ({ stepLabel: m.stepLabel, title: m.name, minutes: m.minutes })),
+  });
+  // The pages each module cites, two per module as in the whole-lab deck.
+  for (const m of manifestMods) {
+    for (const s of (Array.isArray(m.sources) ? m.sources : []).filter((x) => /^https?:\/\//.test(x?.url || "")).slice(0, 2)) {
+      (deck.labSources ||= new Map()).set(String(s.url).toLowerCase(), { title: s.title || s.url, url: s.url, step: m.stepLabel });
+    }
+  }
+  appendLabClosing(deck, { postMd: postMatch ? postMatch[1] : "", labTitle }, appendLabSources);
+  appendBrandInfoSlide(deck, labTitle);
   return deck.toPptxBuffer();
 }
 

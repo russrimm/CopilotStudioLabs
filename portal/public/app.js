@@ -4816,6 +4816,8 @@ async function lbGenerate() {
       if (data.replacedLabId) {
         lbGenCloseOpened(data.replacedLabId);
         lbGen.opened = data.labId;
+        // The original lab's own pictures were kept, so the Screenshot Center's kept-picture numbers are out of date.
+        if (typeof scForgetStatus === "function") scForgetStatus();
       }
       lbStopEditing(true);
       lbLoadGenerated();

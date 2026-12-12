@@ -7,6 +7,8 @@
  * and the lab already says which harness it is for. These helpers take it off where it is safe to.
  */
 
+import { joinNames } from "./products.js";
+
 const SUFFIX = /\s*\((Microsoft Copilot|Customer Conversation|Standard) harness\)\s*$/i;
 const HARNESS_LABEL = {
   "microsoft-copilot": "microsoft copilot",
@@ -15,6 +17,9 @@ const HARNESS_LABEL = {
 };
 
 export const MAX_TITLE_CHARS = 100;
+
+/** The longest lab title the portal writes on its own. The lab gate flags a longer one (`long-title`), and a person's own title is never cut. */
+export const MAX_LAB_TITLE_CHARS = 110;
 
 /** The name without a trailing "(... harness)". */
 export function stripHarnessSuffix(name) {
@@ -68,4 +73,32 @@ export function titleHeadline(names, fallback, { prefixLength = 0 } = {}) {
     if (prefixLength + both.length <= MAX_TITLE_CHARS) return both;
   }
   return fallback;
+}
+
+/**
+ * The lab title, built with the first headline that keeps it within `MAX_LAB_TITLE_CHARS`. The headlines are tried in order: the one
+ * `titleHeadline` chose, the products' short names, the same with the harness in parentheses, "A and N more products", a count, and
+ * last no headline at all. A title that already fits is returned as it was, so a lab that was fine keeps its title (and so its
+ * folder name); only a title that was too long changes.
+ *
+ * @param {(headline: string) => string} buildTitle the full title for a headline ("" means none)
+ * @param {string} headline what `titleHeadline` chose
+ * @param {string[]} shortProductNames the lab's products by short name, in catalog order
+ * @param {{harnessPhrase?: string, harnessLabel?: string}} [harness] " on the Microsoft Copilot harness" and "Microsoft Copilot harness", or empty
+ */
+export function fitLabTitle(buildTitle, headline, shortProductNames, { harnessPhrase = "", harnessLabel = "" } = {}) {
+  const [first, ...rest] = shortProductNames;
+  const candidates = [
+    headline,
+    shortProductNames.length ? `${joinNames(shortProductNames)}${harnessPhrase}` : "",
+    shortProductNames.length && harnessLabel ? `${joinNames(shortProductNames)} (${harnessLabel})` : "",
+    rest.length ? `${first} and ${rest.length} more product${rest.length === 1 ? "" : "s"}${harnessPhrase}` : "",
+    shortProductNames.length > 1 ? `${shortProductNames.length} Microsoft AI products` : "",
+  ].filter(Boolean);
+  candidates.push("");
+  for (const candidate of candidates) {
+    const title = buildTitle(candidate);
+    if (title.length <= MAX_LAB_TITLE_CHARS) return title;
+  }
+  return buildTitle("");
 }

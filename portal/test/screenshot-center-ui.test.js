@@ -2943,6 +2943,49 @@ test("the shared library says where its pictures are saved, announces found pict
   assert.equal(h.host.querySelector("[data-sc-kept-none]").textContent, "No pictures are being kept right now.");
 });
 
+test("the shared library panel shows the numbers of now: a refresh that finds new kept pictures draws them, and a deleted lab makes the next draw read the status again", async () => {
+  const folder = "C:\\Users\\contoso\\AppData\\Local\\CopilotStudioLabsPortal\\screenshots";
+  const library = (kept) => ({ location: "persistent", kind: "user-folder", persistent: true, summary: `Shared screenshots are saved on this computer in ${folder}`, folder, total: 325, captured: 12, missing: 313, needsReview: 0, confirmed: 0, kept });
+  const statusWith = (kept) => ({ ...statusPayload({ devices: [device()] }), sharedLibrary: library(kept) });
+  const keepButton = (h) => h.host.querySelector('[data-sc-action="keep-load"]');
+
+  const h = makeHarness();
+  await h.setStatus(statusWith({ entries: 0, pictures: 0, retentionDays: 90 }));
+  await h.render(stateFor([ownShot("a.png")]));
+  assert.equal(h.host.querySelector("[data-sc-kept-count]"), null);
+  assert.equal(keepButton(h).textContent, "Check for kept pictures");
+
+  // A lab is deleted somewhere else, then the Screenshot Center of another lab is opened after the status was last read.
+  h.status = statusWith({ entries: 1, pictures: 2, retentionDays: 90 });
+  h.advance(9000);
+  await h.render(stateFor([ownShot("a.png")]));
+  await h.flush();
+  assert.equal(h.host.querySelector("[data-sc-kept-count]").textContent, "2 pictures kept.", "the panel was drawn again with the new numbers");
+  assert.equal(keepButton(h).textContent, "Show kept pictures");
+
+  // Forgetting the status (a lab was just deleted, within the time a status is trusted) reads it at once, with a panel on screen.
+  h.status = statusWith({ entries: 2, pictures: 5, retentionDays: 90 });
+  const before = h.callsTo("GET", /\/api\/capture\/status$/).length;
+  h.run("scForgetStatus")();
+  await h.flush();
+  assert.equal(h.callsTo("GET", /\/api\/capture\/status$/).length, before + 1);
+  assert.equal(h.host.querySelector("[data-sc-kept-count]").textContent, "5 pictures kept.");
+
+  // The same numbers again draw nothing new: a refresh never redraws a panel for no reason.
+  h.advance(9000);
+  await h.render(stateFor([ownShot("a.png")]));
+  const redrawn = h.host.querySelector("[data-sc-kept-host]");
+  await h.flush();
+  assert.equal(h.host.querySelector("[data-sc-kept-host]"), redrawn, "unchanged numbers are not drawn a second time");
+});
+
+test("deleting a lab, and replacing one with a rebuild, make the Screenshot Center read its status again", () => {
+  const deleteBody = GENERATED_LABS_SOURCE.slice(GENERATED_LABS_SOURCE.indexOf("async function lbGenConfirmDelete"), GENERATED_LABS_SOURCE.indexOf("// ── Rename"));
+  assert.match(deleteBody, /method: "DELETE"[\s\S]*scForgetStatus\(\)[\s\S]*lbGenRender\(/, "after the lab is gone and before the list is drawn");
+  const replaced = APP_SOURCE.slice(APP_SOURCE.indexOf("if (data.replacedLabId) {"), APP_SOURCE.indexOf("lbStopEditing(true);", APP_SOURCE.indexOf("if (data.replacedLabId) {")));
+  assert.match(replaced, /scForgetStatus\(\)/);
+});
+
 test("Pictures that look wrong: a calm notice at the top, a panel in Advanced with the plain reason for each, Keep this one, Move to kept pictures, and one question before moving them all", async () => {
   const flagged = (filename, extra = {}) => ({ scope: "library", labId: null, labTitle: null, filename, label: "The AI models page", level: "definite", reason: "This shows the product's start page, but its lab describes a screen inside the product (The AI models page). The computer never opened that screen.", short: "shows a start page, not the screen it should show", flags: [], reach: "landing", writable: true, sha256: "a".repeat(64), ...extra });
   const pictures = [flagged("ppai-ai-models-page.png"), flagged("ppai-ai-hub-menu.png", { label: "The AI hub in the left pane" }), flagged("agent-home.png", { scope: "lab", labId: LAB, level: "probable", label: "Agents page", reason: "This looks the same as “Settings”. They may show the same screen; check that each one shows what its lab describes." })];

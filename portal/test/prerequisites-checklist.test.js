@@ -19,6 +19,7 @@ import {
 import { renderPrerequisitesChecklistHtml } from "../lib/lab-builder/prereq-checklist-html.js";
 import { renderPrerequisitesChecklistPdfMarkdown } from "../lib/lab-builder/prereq-checklist-pdf.js";
 import { checkDocxPackage, readZipStrict } from "../../tools/lab-builder/lib/ooxml-strict.mjs";
+import { checkDocxDocument } from "../lib/lab-builder/lab-document-check.js";
 import { makePng } from "../../tools/lab-builder/lib/office-matrix.mjs";
 import { Writable } from "node:stream";
 
@@ -213,6 +214,22 @@ test("each item has a checkbox, a role, a reason, and a Done by / date column, s
   assert.equal(roles.reduce((n, r) => n + r.items.length, 0), html.model.itemCount, "every item belongs to one role");
   assert.equal(formatItemNumbers([1, 2, 3, 5, 7, 8]), "1\u20133, 5, 7, 8");
   assert.match(html.text, /<option value="all">Everyone \(all items\)<\/option>/, "an admin can show only their own part");
+});
+
+test("the Word checklist follows the lab document style: every heading level keeps with the next paragraph, every table has a header row, and nothing is laid out in a table", () => {
+  const docx = render(ctx.multi, "docx");
+  assert.deepEqual(checkDocxDocument(docx.buffer, { sections: false }).problems, []);
+  const files = readZipStrict(docx.buffer).entries;
+  const styles = files.get("word/styles.xml").toString("utf8");
+  for (const level of [1, 2, 3, 4]) assert.match(styles.match(new RegExp(`<w:style [^>]*w:styleId="Heading${level}">[\\s\\S]*?</w:style>`))?.[0] || "", /<w:keepNext\/>/, `Heading ${level} keeps with the next paragraph`);
+  const tables = [...files.get("word/document.xml").toString("utf8").matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>/g)].map((m) => m[0]);
+  assert.ok(tables.length >= 3);
+  assert.ok(tables.every((t) => (t.match(/<w:gridCol /g) || []).length > 1), "no one-column table is used as a box");
+  // The sign-off is a small form: its field names are a header row with an empty row under them.
+  const signOff = tables.at(-1);
+  assert.match(signOff, /Completed by \(name\)/);
+  assert.equal((signOff.match(/<w:tr>/g) || []).length, 2);
+  assert.match(signOff.match(/<w:tr>[\s\S]*?<\/w:tr>/)[0], /<w:tblHeader\/>/);
 });
 
 test("a section with nothing in it is left out, and nothing is padded", () => {
