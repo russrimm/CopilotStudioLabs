@@ -3292,7 +3292,7 @@ and stay available to other labs. 2 pictures exist only in this lab and will be 
 (plus *N more pictures will be shared with every lab first.* and *N earlier versions of replaced pictures will be kept for
 90 days too.* when they apply). After a replace or delete the notice says where each picture went: *Your pictures are safe:
 1 picture moved to the new lab, 2 pictures shared with every lab, 2 pictures kept for 90 days. Restore kept pictures in the
-Screenshot Center, under Advanced.*
+Screenshot Center, under Advanced.* The panel's own numbers (*2 pictures kept.*, and the Show kept pictures button that goes with them) are read from the portal's capture status, which the page trusts for 8 seconds. Deleting a lab, or replacing one with a rebuild, forgets that status at once (`scForgetStatus` in `screenshot-center-jobs.js`), and a refresh that finds different shared-library numbers draws the panel again, so a lab deleted a moment ago shows its kept pictures in the next Screenshot Center that opens.
 
 **Kept pictures** (Screenshot Center > Advanced > Kept pictures; `GET /api/capture/kept`). Layout, inside the library
 folder so it persists and is mirrored with it (`<library>/.kept/`; when the library is the committed folder, under

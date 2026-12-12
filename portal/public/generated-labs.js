@@ -1478,6 +1478,8 @@ async function lbGenConfirmDelete() {
     if (!res.ok && res.status !== 404) throw new Error(data.error || `Request failed (${res.status})`);
     const index = lbGenVisible().findIndex((item) => item.labId === labId);
     lbGen.labs = lbGen.labs.filter((item) => item.labId !== labId);
+    // Deleting keeps the lab's own pictures for 90 days, so the Screenshot Center's numbers for kept pictures are now out of date.
+    if (typeof scForgetStatus === "function") scForgetStatus();
     lbGenCloseOpened(labId);
     if (labBuilder.editing?.labId === labId) lbStopEditing(true);
     document.getElementById("lb-gen-delete-dialog").close();

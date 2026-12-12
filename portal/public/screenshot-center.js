@@ -408,8 +408,11 @@ function scEnsureSetup(labId) {
     scState.ensureAt = Date.now();
     const had = Boolean(scState.status);
     const before = scIsConnected();
+    const libraryBefore = scLibrarySignature();
     void scLoadStatus(true).then(() => {
-      if (!had || before !== scIsConnected()) scNotifyStatusChanged();
+      // The numbers the shared library shows (pictures, kept pictures) can change while a lab is open, for example when another
+      // lab is deleted. Drawing them again is what keeps the panel from showing the numbers of a moment ago.
+      if (!had || before !== scIsConnected() || libraryBefore !== scLibrarySignature()) scNotifyStatusChanged();
     });
   }
   if (!lab.brand) void scLoadLabBrand(labId);

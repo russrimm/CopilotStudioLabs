@@ -76,3 +76,29 @@ export speed (E15).
 ## Results
 
 Each section is filled in when the improvement lands, with the before and after numbers measured the same way.
+
+### 1. A browser test that stops failing, because the page shows current numbers
+
+Change: the Screenshot Center drew its Kept pictures panel from the capture status the page already held, and when a fresh
+status arrived it redrew only if the connection to the capture computer had changed. After a lab was deleted (which keeps
+its pictures for 90 days) the panel therefore went on saying "Check for kept pictures" with no count, and the next click
+target the test looked for ("Show kept pictures") never appeared. Now a refresh that finds different shared-library numbers
+draws them (`scLibrarySignature` in `screenshot-center-jobs.js`, used by `scEnsureSetup` in `screenshot-center.js`), and
+deleting a lab or replacing one with a rebuild forgets the status at once (`scForgetStatus`, called from `generated-labs.js`
+and `app.js`). This is a real, if small, stale-screen bug for the owner as well as the cause of the red browser job.
+
+| What | Before | After |
+|------|--------|-------|
+| `capture-keep-browser` on `main` in CI (browser job runs that finished since 8 December 10:51) | failed 4 of 8, always the same test, always waiting 30 s for "Show kept pictures" | not provable from here: nothing is pushed |
+| The same test run alone on this PC, same load | failed 6 of 10 runs (and 2 of 4 earlier) | passed 14 of 14 runs |
+| What the panel said after deleting a lab, with the status 3 s old | "Check for kept pictures", no count | "2 pictures kept." and "Show kept pictures" |
+| Unit tests that fail without the fix | n/a | 2 (`screenshot-center-ui.test.js`: the redraw on changed numbers and unchanged numbers not redrawn, and the two callers that forget the status) |
+
+One more thing the repeated runs showed: with the panel now redrawn when the numbers arrive, the browser test touched the old
+panel in the moment it was replaced (1 failure in 14 runs, "Element is not attached to the DOM"). The test now waits for the
+numbers ("2 pictures kept.") before it touches the panel, which is the settled state a person sees too.
+
+Tests: `portal/test/screenshot-center-ui.test.js` (two new tests), `portal/test/capture-keep-browser.test.js` (waits for the
+numbers). Neighbors that were run: the other Screenshot Center unit and browser tests, `readiness-hub`, `accessibility`,
+`generated-labs-management`: two batches of 241 and 141 tests, 0 failures. The workflow's `continue-on-error` is not changed here: it needs three green
+runs in a row on a real runner first (see `docs/ci.md`).

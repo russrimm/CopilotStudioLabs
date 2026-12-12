@@ -91,7 +91,7 @@ list in `validate-content.yml`.
 
 A few timing-sensitive browser tests fail when the computer is busy and pass when run alone: `capture-share`,
 `concurrency-primitives`, `lab-builder-two-people-browser`, `screenshot-center-pills-browser`,
-`screenshot-center-pictures-browser`, `btn-primary-contrast-browser`, `capture-keep-browser`,
+`screenshot-center-pictures-browser`, `btn-primary-contrast-browser`,
 `lab-builder-topics-step-browser` and `server-boot`. If one of them fails on GitHub, run that one file alone before
 treating it as a regression. A runner with four processors is far less loaded than a working PC, so this is expected to be rare.
 
@@ -114,6 +114,7 @@ the same.
 | `reference links`: 2 new drift warnings | See the next section | Lab text fixed |
 | `ai-wizard-browser`: Review step never shown (a 20 s timeout in a different test each run, always at 390 wide) | Loading a saved lab asked for the catalog twice (the page and the loader), and the later answer drew the page again and asked for a new recommendation, which replaced the loader's own; the wizard stayed on Topics. Needs a slow answer, so a busy runner shows it and a fast PC does not (reproduced by delaying the two requests) | One catalog request shared by every caller, and a recommendation request that a newer one replaced now waits for the newer one (`lab-builder-wizard.js`); `lab-builder-load-race-browser.test.js` fails without it |
 | `screenshot-center-pictures-browser`: "still a modal dialog" once in five runs | Not reproduced in six runs on one CPU. The test asked a locator that had found the old viewer dialog and evaluated after the panel replaced it, so it could read a dialog that was no longer in the page | The test waits for the redraw, then asks in the page itself |
+| `capture-keep-browser`: waits 30 s for a "Show kept pictures" button that never appears (4 of the 8 runs of the browser job finished on `main` on 8 December, always this one test; 6 of 10 runs on a busy PC) | Not load. The Screenshot Center drew its Kept pictures panel from the status the page already had ("0 kept") and, when the fresh status arrived, redrew only if the connection to the capture computer had changed, so the panel kept showing "Check for kept pictures" after a lab was deleted. Deleting a lab also did not make the status stale | The refresh redraws when the shared-library numbers changed, and deleting a lab (or replacing one with a rebuild) forgets the status (`screenshot-center.js`, `screenshot-center-jobs.js`, `generated-labs.js`, `app.js`). The test waits for the numbers before touching the panel. Two unit tests in `screenshot-center-ui.test.js` fail without the fix; 14 of 14 runs of the browser test pass |
 
 ### When `reference links` reports new drift
 
@@ -143,7 +144,9 @@ These are settings, not code, so they cannot be set from a branch:
 
 1. Settings, Code security: turn on Dependabot alerts (they are off) and, if you want, Dependabot security updates.
 2. Settings, Branches: once `validate`, `portal tests` and `tooling` have been green a few times, require them on `main`.
-   Do not require `reference links` (it depends on Microsoft Learn being up) or `browser tests` yet.
+   Do not require `reference links` (it depends on Microsoft Learn being up) or `browser tests` yet. The one failure that kept
+   the browser job red (`capture-keep-browser`, 4 of 8 runs on 8 December) is fixed in this branch, so the three green runs
+   in a row can start counting from the first run after it is merged.
    `browser tests` has one rule: when it has been green three runs in a row on `main`, delete its `continue-on-error: true`
    line in `.github/workflows/validate-content.yml` and the matching `continue-on-error` assertion in
    `portal/test/ci-workflow.test.js` in the same change, then require it. Until then it reports without failing the run.

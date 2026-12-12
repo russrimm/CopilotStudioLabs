@@ -210,6 +210,10 @@ test("the delete confirmation says what happens to the pictures, deleting keeps 
   }, ctx.viewer.labId);
   const center = page.locator("#lb-result-screenshots");
   await center.locator(".sc-card").first().waitFor({ timeout: 20000 });
+  // The panel is drawn with the status the page already had and drawn again when the portal says how many pictures are kept,
+  // so wait for the numbers before touching it.
+  await center.locator("[data-sc-kept-count]").waitFor({ state: "attached", timeout: 20000 });
+  assert.equal((await center.locator("[data-sc-kept-count]").textContent()).trim(), "2 pictures kept.");
   await center.locator("details.sc-advanced > summary").click();
   const panel = center.locator("[data-sc-kept-host]");
   await panel.scrollIntoViewIfNeeded();
