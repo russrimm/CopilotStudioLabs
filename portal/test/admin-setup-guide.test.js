@@ -45,6 +45,7 @@ import {
 import { buildFacilitatorGuideModel, renderFacilitatorGuideMarkdown } from "../lib/lab-builder/facilitator-guide.js";
 import { ensureGeneratedLabTopicDocuments, TOPIC_DOCUMENTS_SCHEMA_VERSION } from "../lib/lab-builder/topic-documents.js";
 import { checkDocxPackage, readZipStrict } from "../../tools/lab-builder/lib/ooxml-strict.mjs";
+import { checkDocxDocument } from "../lib/lab-builder/lab-document-check.js";
 
 process.env.LAB_BUILDER_LINK_CHECK = "off";
 process.env.LAB_BUILDER_VENDOR_DOCS = "off";
@@ -459,6 +460,22 @@ test("the guide is grouped by role, numbered in the work order, and leaves out a
   for (const absent of ["Order of work", "Who does what", "Done by / date", "role-filter"]) assert.ok(!md.includes(absent) && !html.includes(absent), `${absent} is omitted`);
   assert.deepEqual(checkDocxPackage(renderAdministratorSetupGuideDocxBuffer(empty)), []);
   assert.doesNotMatch(renderAdministratorSetupGuidePdfMarkdown(empty), /Order of work/);
+});
+
+test("the Word guide follows the lab document style: every heading level keeps with the next paragraph, every table has a header row, and nothing is laid out in a table", () => {
+  const { built } = labOf("multi");
+  const rendered = renderGeneratedLabAdminGuide(ctx.generatedRoot, built.labId, "docx", {}, { now: NOW });
+  assert.equal(rendered.status, 200, rendered.error);
+  const report = checkDocxDocument(rendered.buffer, { sections: false });
+  assert.deepEqual(report.problems, []);
+  const files = readZipStrict(rendered.buffer).entries;
+  const styles = files.get("word/styles.xml").toString("utf8");
+  for (const level of [1, 2, 3, 4]) assert.match(styles.match(new RegExp(`<w:style [^>]*w:styleId="Heading${level}">[\\s\\S]*?</w:style>`))?.[0] || "", /<w:keepNext\/>/, `Heading ${level} keeps with the next paragraph`);
+  const document = files.get("word/document.xml").toString("utf8");
+  const tables = [...document.matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>/g)].map((m) => m[0]);
+  assert.ok(tables.length >= 4, "the guide still has its data tables");
+  assert.ok(tables.every((t) => (t.match(/<w:gridCol /g) || []).length > 1), "no one-column table is used as a box");
+  assert.match(document, /<w:pStyle w:val="Heading2"\/>/, "a walkthrough title is a real Heading 2");
 });
 
 test("every format says the same thing, with no builder content, tenant identifier, or lab step", () => {

@@ -102,3 +102,31 @@ Tests: `portal/test/screenshot-center-ui.test.js` (two new tests), `portal/test/
 numbers). Neighbors that were run: the other Screenshot Center unit and browser tests, `readiness-hub`, `accessibility`,
 `generated-labs-management`: two batches of 241 and 141 tests, 0 failures. The workflow's `continue-on-error` is not changed here: it needs three green
 runs in a row on a real runner first (see `docs/ci.md`).
+
+### 2. Word guides that pass the owner's document checker
+
+Change: the checker's rules are the owner's own (`docs/lab-document-style.md`): every Word heading level keeps with the
+paragraph after it, and every table has a repeating header row. The Administrator setup guide, the Prerequisites checklist
+and the Send to Customer copy of it (all written by `admin-guide-docx.js` and `prereq-checklist-docx.js`) broke both: they
+defined only Heading 1, and they drew the cover facts (Products, Audience, Date), the "How to use" and "Good to know" boxes
+and the sign-off line as header-less tables used for layout. Now the cover facts are plain lines, the boxes are one tinted,
+outlined run of paragraphs (Word draws them as one box, and the box never splits across pages), the sign-off is a small form
+(field names as a header row, an empty row to write in), a walkthrough title is a real Heading 2, and Heading 2 to 4 exist with
+keep-with-next (`guide-docx-styles.js`, shared by the two builders). The PDF and web page versions were already clean and are
+unchanged.
+
+| What | Before | After |
+|------|--------|-------|
+| Files passing `check-lab-document.mjs --no-sections` in the exported Agent Builder lab (29 Word, PDF, HTML files) | 25 of 29 | 28 of 29 |
+| Administrator setup guide.docx | 7 findings (3 heading styles, 4 header-less tables) | 0 |
+| Prerequisites checklist.docx | 6 findings | 0 |
+| Send to Customer - Prerequisites Checklist.docx | 6 findings | 0 |
+| `validate-office.mjs` (strict, Open XML SDK, real Word) on the two rewritten files | pass | pass |
+| Pages rendered through hidden Word, before and after | | the cover, boxes and tables look the same (the boxes keep their tint and outline); the cover facts now line up with the title; the sign-off is a ruled form |
+| Tests that fail without the change | n/a | 2 (`admin-setup-guide.test.js`, `prerequisites-checklist.test.js`) |
+
+The one file still reported is the generated sample file `process-guides.docx`. It is not a lab document: it is the Word file a
+learner puts in a SharePoint library as agent knowledge, so it deliberately has no running header, no page number and no
+styles, and it is left alone rather than risk how an agent reads it. Run the checker on the guides, not on `sample-files/`.
+Neighbors run: `lab-document-style`, `lab-pdf`, `brand-profiles`, `html-fragments`, `office-export-validity`, the two
+training-readiness tests that open the guide, and the two guide test files: 136 tests, 0 failures.

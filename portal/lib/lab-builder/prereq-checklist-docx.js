@@ -17,6 +17,7 @@ import {
   checklistPlainText,
   formatItemNumbers,
 } from "./prereq-checklist.js";
+import { guideSubheadingStyles } from "./guide-docx-styles.js";
 
 const PAGE_W = 12240;
 const PAGE_H = 15840;
@@ -112,6 +113,7 @@ export function renderPrerequisitesChecklistDocxBuffer(model, { branding } = {})
     if (p.keepLines) pPr.push("<w:keepLines/>");
     if (p.borderBottom) pPr.push(`<w:pBdr><w:bottom w:val="single" w:sz="${p.borderBottom.size || 8}" w:space="4" w:color="${p.borderBottom.color}"/></w:pBdr>`);
     else if (p.borderTop) pPr.push(`<w:pBdr><w:top w:val="single" w:sz="6" w:space="4" w:color="${p.borderTop}"/></w:pBdr>`);
+    else if (p.box) pPr.push(`<w:pBdr>${["top", "left", "bottom", "right"].map((side) => `<w:${side} w:val="single" w:sz="6" w:space="6" w:color="${p.box}"/>`).join("")}</w:pBdr>`);
     if (p.shade) pPr.push(`<w:shd w:val="clear" w:color="auto" w:fill="${p.shade}"/>`);
     if (p.tabs) pPr.push(`<w:tabs>${p.tabs.map((t) => `<w:tab w:val="${t.val}" w:pos="${t.pos}"/>`).join("")}</w:tabs>`);
     if (p.before !== undefined || p.after !== undefined) pPr.push(`<w:spacing w:before="${p.before ?? 0}" w:after="${p.after ?? 0}"/>`);
@@ -176,24 +178,40 @@ export function renderPrerequisitesChecklistDocxBuffer(model, { branding } = {})
   body.push(para(run(model.banner, { bold: true, color: bandText, size: 26 }), { shade: primaryHex, keepNext: true, before: 40, after: 160, ind: 'w:left="120" w:right="120"' }));
   if (brand.coverSubtitle) body.push(para(run(brand.coverSubtitle, { italic: true, color: MUTED, size: 20 }), { before: 0, after: 120 }));
 
-  const metaRows = [
+  // The cover facts are plain lines, not a borderless table: a table with no header row is a layout table, and the lab document style
+  // gives every table a header row.
+  const metaLines = [
     ["Products", model.products.join("; ")],
     ["Audience", model.audience],
     ["Date", model.dateText],
     ...(model.customerName ? [["Prepared for", model.customerName]] : []),
-  ].map(([k, v]) => row([cell(1700, para(run(k, { bold: true, color: MUTED, size: 19 }), { before: 20, after: 20 })), cell(CONTENT_W - 1700, para(run(v, { size: 20 }), { before: 20, after: 20 }))]));
-  body.push(table([1700, CONTENT_W - 1700], metaRows, { noBorders: true }));
+  ].map(([k, v]) =>
+    para(run(k, { bold: true, color: MUTED, size: 19 }) + "<w:r><w:tab/></w:r>" + run(v, { size: 20 }), {
+      keepLines: true,
+      tabs: [{ val: "left", pos: 1700 }],
+      before: 20,
+      after: 20,
+      ind: 'w:left="1700" w:hanging="1700"',
+    }),
+  );
+  body.push(...metaLines);
 
   body.push(para(run(model.summary, { size: 21 }), { before: 200, after: 120 }));
 
-  const howTo = [
-    para(run("How to use this checklist", { bold: true, color: accent, size: 24 }), { keepNext: true, before: 20, after: 60 }),
-    ...model.howToUse.map((line) =>
-      para(run("\u2022", { bold: true, color: accent }) + "<w:r><w:tab/></w:r>" + run(line, { size: 20 }), { keepLines: true, before: 0, after: 50, ind: 'w:left="360" w:hanging="260"' }),
-    ),
-  ].join("");
+  // A tinted, outlined block of paragraphs (not a one-cell table). Every paragraph in it has the same border and indents, so Word draws
+  // one box; all but the last keep with the next, so the box is never split across pages.
+  const boxStyle = { shade: tint, box: secondary || primaryHex, ind: 'w:left="460" w:right="200" w:hanging="260"' };
   body.push(
-    `<w:tbl><w:tblPr><w:tblW w:w="${CONTENT_W}" w:type="dxa"/><w:tblBorders>${borders(secondary || primaryHex, 6)}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:left w:w="160" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="160" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${CONTENT_W}"/></w:tblGrid>${row([cell(CONTENT_W, howTo, { shade: tint })])}</w:tbl>`,
+    para(run("How to use this checklist", { bold: true, color: accent, size: 24 }), { ...boxStyle, keepNext: true, before: 0, after: 60 }),
+    ...model.howToUse.map((line, i) =>
+      para(run("\u2022", { bold: true, color: accent }) + "<w:r><w:tab/></w:r>" + run(line, { size: 20 }), {
+        ...boxStyle,
+        keepLines: true,
+        keepNext: i < model.howToUse.length - 1,
+        before: 0,
+        after: 50,
+      }),
+    ),
   );
 
   const heading = (text) => para(run(text, { bold: true, color: accent, size: 30 }), { style: "Heading1", keepNext: true, borderBottom: { color: rule, size: secondary ? 12 : 6 }, before: 320, after: 120 });
@@ -251,14 +269,15 @@ export function renderPrerequisitesChecklistDocxBuffer(model, { branding } = {})
   body.push(heading("Confirm and return"));
   body.push(para(run(model.confirm.line, { size: 21 }), { keepNext: true, before: 0, after: 100 }));
   if (model.contact?.moreInfo) body.push(para(inline(`[${model.contact.moreInfo.label}](${model.contact.moreInfo.url})`, { size: 20 }), { keepNext: true, before: 0, after: 100 }));
+  // The sign-off is a small form: the field names are its header row, and one empty row below is where it is written.
   const signW = Math.floor(CONTENT_W / model.confirm.fields.length);
   body.push(
     table(
       model.confirm.fields.map(() => signW),
       [
-        row(model.confirm.fields.map((f) => cell(signW, para("", { before: 360, after: 0 }) + para(run(f, { size: 18, color: MUTED }), { borderTop: "64748B", before: 40, after: 0 })))),
+        row(model.confirm.fields.map((f) => headCell(signW, f)), { header: true }),
+        row(model.confirm.fields.map(() => cell(signW, para("", { before: 360, after: 0 })))),
       ],
-      { noBorders: true },
     ),
   );
   body.push(para("", { before: 0, after: 0 }));
@@ -295,6 +314,7 @@ export function renderPrerequisitesChecklistDocxBuffer(model, { branding } = {})
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
 <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="160" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:b/><w:color w:val="${INK}"/><w:sz w:val="52"/><w:szCs w:val="52"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="320" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="${accent}"/><w:sz w:val="30"/><w:szCs w:val="30"/></w:rPr></w:style>
+${guideSubheadingStyles(INK)}
 </w:styles>`;
 
   const docRels = [

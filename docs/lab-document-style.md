@@ -108,6 +108,7 @@ One tinted box per callout, with a colored left bar and a bold lead-in in the ki
 - A purple (structure) header row with white bold text, light banding on every second body row, thin gray borders.
 - Column widths follow the content: no column narrower than its longest word, a short column gets only what it needs. A checklist table whose first header cell is empty may use fixed weights (`tableColumnWeights`).
 - The header row repeats on every page. A row never splits across pages. A table that fits in 45 percent of a page stays whole; a lead-in line stays with its table.
+- A table is for data. A box (a callout, "How to use this guide") is a run of shaded, outlined paragraphs, and cover facts such as Products and Date are plain lines, so no one-cell or header-less table is used for layout. A form such as the sign-off is a table whose field names are its header row, with an empty row under them. The Word guides define Heading 2 to 4 (each with keep-with-next) beside Heading 1 so a heading added later keeps with what follows it.
 
 ## Page-break rules (PDF) and keep-with-next (Word)
 
