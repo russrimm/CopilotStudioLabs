@@ -1,0 +1,78 @@
+# Top 5 improvements, round 2
+
+This page records how the five improvements in this round were chosen, with the evidence behind each score, and what each
+one changed. It is written for the owner: nothing here needs the code to be understood. Round 1 (CI repair, one read per
+screenshot, compression, an asynchronous lab list, a smoke test) is in `docs/top-5-improvements.md` and is not repeated.
+
+Method in one paragraph. Everything was measured on this PC, from a copy of `main`, using the tools already in the repo.
+The owner's 75 generated labs were copied to a temporary folder and read there (the real folder was never opened for
+writing). New labs were built through a throwaway portal (loopback address, its own storage folder, sign-in off, its own
+user-data files), exported as the all-formats ZIP, and checked with the document checker, the deck checker and the Office
+validator. A headless browser looked at the page in light and dark at desktop and phone width. GitHub was read through
+`gh`. Nothing touched port 3005, the owner's labs, the screenshot companion, the demo tenant or a signed-in site. This PC
+was running at 100 percent CPU for the whole session (hundreds of other node processes), so times are pessimistic and
+counts are what matter.
+
+## What was measured
+
+| # | Area | Evidence | Number |
+|---|------|----------|--------|
+| E1 | Lab gate | `lab-gate.mjs --json` over a copy of the owner's 75 labs (72 of them built on 8 December) | 74 almost ready, 1 not ready. Findings by number of labs: not rehearsed 75, pending pictures 65 (492 pictures), generic troubleshooting 61 (78 modules), catalog steps share 60, harness not recorded 52 (350 pictures), not confirmed 25, long title 9, unverified 4, stale build 2. Anything at gap level: one lab (the one that mixes a weather service and a Dataverse table into a SharePoint module). |
+| E2 | Word documents | `check-lab-document.mjs --no-sections` over the 29 Word, PDF and HTML files of an exported Agent Builder lab | 25 pass. Four Word files fail: the Administrator setup guide (7 problems), the Prerequisites checklist (6), the Send to Customer checklist (6) and a generated sample file, `process-guides.docx` (10). The failures are the same in all of them: the Heading 2, 3 and 4 styles have no keep-with-next, and 3 or 4 tables have no repeating header row. The PDF and HTML versions of the same guides pass. |
+| E3 | Decks | `check-deck-design.mjs --strict` over the same export | The five training decks score 95 to 100 and pass. The four module slide decks pass at 100 when scored as lab decks. `Lab Overview.pptx` scores 75 of 100 and fails 8 rules: missing roles (verify, sources), repeated titles ("Solution Architecture" five times, "Overview" twice, "Cleanup" three times), label titles instead of action titles, three slides in a row with one layout, 6 mostly blank slides, one slide under 20 words, 28 slides with under 120 words of notes, text cut with an ellipsis on 3 slides. The deck is a 30-slide mechanical copy of the lab's own headings. |
+| E4 | Decks | Slide footers read from the module decks | The cover footer of a module deck is cut in the middle of the step name ("Evidence: Agent Builder lab • Step 1 — Build your first agent in Agent", missing "Builder"). The limit is about 75 characters. |
+| E5 | Office files | `validate-office.mjs` on the 22 exported Word and PowerPoint files | All 22 pass all three layers, including the real desktop Word and PowerPoint opening them. File validity is not a problem. |
+| E6 | Lab titles | Titles of the owner's 75 labs | 9 are longer than the gate's 110-character limit: 111 to 255 characters. Four are exactly 117 (the Microsoft Copilot harness suffix), two repeat the product phrase ("for Microsoft 365 Copilot — Agent Builder and declarative agents for Microsoft 365 Copilot"), and two list every product (198 and 255 characters). |
+| E7 | Learn content | A scan of 449 topics that exist only on Microsoft Learn (six product lists). A sample of 112 modules (every fourth topic) was built with Learn on. | 72 modules took their steps from a Learn page, 40 fell back to the "read the article" placeholder. 13 of the 72 had a confidence under 0.60 (the floor is 0.34). Reading the steps of the lowest ones: planning advice shown as numbered clicks ("Define isolation boundaries", confidence 0.368), a Dataverse skill call under "Add knowledge sources" (0.399), an unrelated storage section under "Rate limits" (0.471), a schema reference page that turns into Copilot Studio clicks (0.451). 4 of the 72 had developer steps; 3 of those are real developer topics (Visual Studio Code toolkits), 1 is wrong (curl and a bearer token under "Add knowledge sources to your declarative agent"). |
+| E8 | Learn content | The owner's labs | Only 5 of 471 modules (1 percent, in 4 labs) are Learn-only topics, so the owner's current labs are barely touched; the wizard's first screen is a Learn topic search, so that path is the one new labs will use. 149 of the other 466 modules (32 percent) use the curated steps. |
+| E9 | CI | Job results of the last 14 `validate-content` runs on `main` | Every job is green except the browser job, which failed in 4 of the 8 runs it finished (and one portal test failed once). All four browser failures are the same single test (`capture-keep-browser`, "the delete confirmation says what happens to the pictures...") at 35 to 37 seconds: it waits for a "Show kept pictures" button that never appears. The job is marked non-blocking because of this. |
+| E10 | CI and page | Reproduced the failure here | The same test failed in 2 of 4 runs on this PC. A diagnostic copy of the test showed the page's own status said "2 pictures kept" while the panel on screen still said "Check for kept pictures": the panel was drawn from an older status and never redrawn. |
+| E11 | Page | A headless browser, four combinations (desktop and phone, light and dark) | No script errors, every control has a name, every field has a label, no horizontal scroll at 390 px, 0 of 120 text elements under the contrast minimum, loads in 0.9 to 1.3 s. The page has no `h1` and two controls under 24 px. The header still reads "Provisioning Portal". |
+| E12 | Build report | QA result of the built lab | The QA score is 98 with one failing check on every build: "No repeated paragraphs". The repeats it counts are the lab's own structural labels ("What you should see. After the last numbered step:" 324 extra times in 70 labs, a "Microsoft Learn reference" line after each quiz). The "In your scenario" boilerplate named in the brief repeats in only 6 labs now. |
+| E13 | Operations | Portal output after builds, exports and a smoke test | The portal prints nothing per request; only start-up lines and errors. A failure report from a trainer cannot be matched to a route, a time or a duration. |
+| E14 | Baseline | Repo checks before any change | `validate_labs.py` PASS, `feature-tour:check` up to date, `npm run lab-gate` 40 labs 0 gaps. |
+| E15 | Build and export speed | A 4-module Agent Builder lab with Learn on | Build 5.7 s, ZIP export 5.5 s (1.8 MB). A 112-module Learn scan built in about 90 s. Speed is not a problem. |
+
+## Ranked long list
+
+Score = impact (1 to 5) x confidence (1 to 5) / (effort (1 to 5) + risk (1 to 5)). Impact is how much a trainer who builds
+labs and delivers them to customers gains: the number of customer-facing outputs that change counts most.
+
+| Rank | Candidate | Evidence | Impact | Conf. | Effort | Risk | Score | Decision |
+|------|-----------|----------|--------|-------|--------|------|-------|----------|
+| 1 | Word guides pass the document checker (heading keep-with-next, header rows) | E2 | 3 | 5 | 2 | 1 | 5.0 | Chosen (2) |
+| 2 | Fix the stale Screenshot Center numbers that fail the browser job half the time | E9, E10 | 3 | 5 | 2 | 1 | 5.0 | Chosen (1) |
+| 3 | Learn-derived steps: refuse a wrong, conceptual or developer section | E7, E8 | 3 | 4 | 2 | 2 | 3.0 | Chosen (3) |
+| 4 | The Lab Overview deck meets the deck standard (75 of 100 now) | E3 | 5 | 4 | 4 | 3 | 2.9 | Chosen (5) |
+| 5 | Lab titles and footers that fit (9 labs over 110 characters, a cut cover footer) | E4, E6 | 2 | 4 | 2 | 1 | 2.7 | Chosen (4) |
+| 6 | The QA "repeated paragraphs" check counts structural labels | E12 | 1 | 5 | 1 | 1 | 2.5 | Left (changes no output) |
+| 7 | A page `h1`, a plain tagline instead of "Provisioning Portal", larger small controls | E11 | 1 | 4 | 1 | 1 | 2.0 | Left |
+| 8 | A request log (method, route, status, time) with ready-made queries | E13 | 3 | 3 | 3 | 2 | 1.8 | Left |
+| 9 | Module-specific troubleshooting for the 78 modules with only generic tips | E1 | 3 | 3 | 4 | 2 | 1.5 | Left (needs content that Learn does not carry; nothing may be invented) |
+| 10 | Export of a 200-module lab runs out of memory (from round 1) | round 1 | 1 | 4 | 2 | 2 | 1.0 | Left (a realistic lab is 4 to 40 modules) |
+| 11 | Check the 149 curated modules against live Learn pages again | E8 | 3 | 2 | 5 | 2 | 0.9 | Left |
+| 12 | Make the browser CI job required | E9 | n/a | n/a | n/a | n/a | n/a | Follows row 2; see "What is left" |
+| 13 | Record the harness for 350 old pictures, capture 492 pending pictures | E1 | n/a | n/a | n/a | n/a | n/a | Owner action (captured on the owner's computer) |
+| 14 | Dependabot pull requests that fail CI | gh | n/a | n/a | n/a | n/a | n/a | Owner action (`@dependabot rebase` once this lands) |
+
+Rows 6 and 7 are cheap but change nothing a customer or learner sees, so their impact is 1; they stay on the list for a
+later round. Row 5 is the fifth pick because it fixes something every customer sees (a 255-character title on a cover and
+in a file name) and shares one root cause with the cut footer.
+
+Not candidates because they are already done or measured fine: sign-in and administrator protection, the lab gate's
+readiness rules, Office file validity (E5), compression, the smoke test, page accessibility basics (E11), and build and
+export speed (E15).
+
+## The five chosen
+
+| Order | Improvement | Where | Why it ranks |
+|-------|-------------|-------|--------------|
+| 1 | A browser test that stops failing, because the page shows current numbers | `portal/public/screenshot-center*.js`, `portal/public/generated-labs.js`, `docs/ci.md` | Fixes a real stale-screen bug and removes the only thing keeping the browser job non-blocking. |
+| 2 | Word guides that pass the owner's document checker | `portal/lib/lab-builder/docx-builder.js` and the guide builders | The administrator guide, the prerequisites checklist and the Send to Customer checklist go to the customer; they fail the owner's own checker today. |
+| 3 | Learn-derived steps that are refused when they are the wrong section | `portal/lib/lab-builder/steps.js` | A wrong step list is worse than an honest "read the article" line, and Learn topics are the first thing the wizard offers. |
+| 4 | Lab titles and cover footers that fit | `portal/lib/lab-builder/planner.js`, `module-names.js`, the deck footer code | The title is on every cover, header, folder name and list. |
+| 5 | A Lab Overview deck built to the deck standard | the overview deck builder | The first deck in every ZIP fails the owner's own strict check with 8 failures. |
+
+## Results
+
+Each section is filled in when the improvement lands, with the before and after numbers measured the same way.
