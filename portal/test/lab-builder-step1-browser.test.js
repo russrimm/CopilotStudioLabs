@@ -2,7 +2,8 @@
  * Step 1 of the Build a Lab wizard, used the way a person uses it, in headless Chromium against a real portal: a card for every
  * product under its group, the filter, choosing a picklist product from its card, the search over every Microsoft Learn topic
  * (the portal's own list and a live search through a fake Microsoft Learn server), choosing a result, the Topics step showing the
- * chosen topic, and a draft saved with a search-chosen topic resuming.
+ * chosen topic, and a draft saved with a search-chosen topic resuming. The message under the product list ("Choose at least one product to
+ * continue.") is checked to follow what is chosen, by every route.
  *
  * The portal runs with throwaway storage folders and LEARN_MCP_URL pointing at test/fixtures/fake-learn-server.mjs, so nothing
  * leaves this computer. Each test starts from no added products and no added topics. The tests skip themselves when Playwright or a
@@ -139,7 +140,7 @@ async function resetUserData() {
   for (const draft of drafts.drafts || []) await fetch(`${ctx.base}/api/lab-builder/drafts/${draft.id}`, { method: "DELETE" });
 }
 
-async function openStep(t, { width = 1280, height = 900, theme = "light" } = {}) {
+async function openStep(t, { width = 1280, height = 900, theme = "light", expand = true } = {}) {
   if (ctx.skipReason) return t.skip(ctx.skipReason) && null;
   await resetUserData();
   const context = await ctx.browser.newContext({ viewport: { width, height } });
@@ -156,7 +157,7 @@ async function openStep(t, { width = 1280, height = 900, theme = "light" } = {})
   await page.goto(`${ctx.base}/#labbuilder`);
   await page.waitForFunction(() => document.querySelectorAll("#lb-product-options .lb-pcard").length >= 25, null, { timeout: 20000 });
   // The groups start collapsed; these tests are about the cards, so they open every group first (lab-builder-product-group-disclosure-browser.test.js covers the collapsing).
-  await expandAllProducts(page);
+  if (expand) await expandAllProducts(page);
   return { context, page, errors };
 }
 
@@ -451,6 +452,152 @@ test("a draft saved with a search-chosen topic resumes with the topic still chos
     await goNext(page, 2);
     await page.waitForSelector(`#lb-pane-3 input[data-topic="${chosen[0]}"]`, { state: "attached" });
     assert.equal(await page.locator(`#lb-pane-3 input[data-topic="${chosen[0]}"]`).isChecked(), true);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+// ── "Choose at least one product to continue." follows what is chosen ────────
+
+const PRODUCT_NEEDED = "Choose at least one product to continue.";
+
+/** What the message under the product list says, and whether a person can see it. */
+const productError = (page) =>
+  page.evaluate(() => {
+    const el = document.getElementById("lb-product-error");
+    return { text: el.textContent, seen: Boolean(el.textContent) && el.getBoundingClientRect().height > 0 };
+  });
+
+/** Press the Product step's Next with nothing chosen, so the message is on screen the way a person meets it. */
+async function pressNextWithNothing(page) {
+  await page.click("#lb-pane-1 [data-lb-step-footer] .lb-nav-next");
+  await page.waitForFunction(() => document.getElementById("lb-product-error").textContent !== "");
+  assert.deepEqual(await productError(page), { text: PRODUCT_NEEDED, seen: true });
+}
+
+/** A reviewed topic of one product (the first with a name of two words or more, so the search finds it by name). */
+async function aTopicOf(product) {
+  const data = await api("/api/lab-builder/features");
+  const feature = data.categories.flatMap((category) => category.features).find((f) => (f.product || "copilot-studio") === product && f.name.split(/\s+/).length >= 2);
+  assert.ok(feature, `the catalog has a topic of ${product}`);
+  return feature;
+}
+
+/** Find a topic in the search by its name and choose it, the way a person does. */
+async function chooseFoundTopic(page, feature) {
+  await page.fill("#lb-tsearch-input", feature.name);
+  await waitForLive(page);
+  await page.locator(`[data-ts-use="${feature.id}"]`).click();
+  await page.waitForFunction((id) => labBuilder.picked?.has(id), feature.id);
+}
+
+const productCount = async (page) => (await page.textContent("#lb-product-count")).trim();
+
+test("Next with nothing chosen shows the message; choosing two topics from two products in the search takes it away, silently, and Next and Back stay clean", async (t) => {
+  // The groups stay collapsed, as they are when the page opens: nothing in this flow needs a card.
+  const opened = await openStep(t, { expand: false });
+  if (!opened) return;
+  const { context, page, errors } = opened;
+  try {
+    const copilot = await aTopicOf("copilot-studio");
+    const foundry = await aTopicOf("ai-foundry");
+    await pressNextWithNothing(page);
+    assert.equal(await page.getAttribute("#lb-product-error", "role"), "alert");
+
+    // Anything put into the alert is read out, so a choice must never add text there: record what is added from now on.
+    await page.evaluate(() => {
+      window.alertAdded = [];
+      new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => window.alertAdded.push(node.textContent)))).observe(document.getElementById("lb-product-error"), { childList: true, characterData: true, subtree: true });
+    });
+
+    await chooseFoundTopic(page, copilot);
+    assert.equal(await productCount(page), "1 product selected.");
+    assert.deepEqual(await productError(page), { text: "", seen: false }, "one topic chosen: the page lists a product, so the message is gone");
+    await chooseFoundTopic(page, foundry);
+    assert.equal(await productCount(page), "2 products selected.");
+    assert.deepEqual(await productError(page), { text: "", seen: false });
+    assert.deepEqual((await page.evaluate(() => [...labBuilder.selectedProducts])).sort(), ["ai-foundry", "copilot-studio"], "the selection is what the page says");
+    assert.deepEqual((await page.evaluate(() => [...labBuilder.picked])).sort(), [copilot.id, foundry.id].sort());
+    assert.deepEqual(await page.evaluate(() => window.alertAdded), [], "nothing was put into the alert while choosing");
+
+    await goNext(page, 1);
+    assert.equal(await page.evaluate(() => labBuilder.step), 2, "Next works");
+    await page.click("#lb-pane-2 [data-lb-step-footer] .lb-nav-back");
+    await page.waitForSelector("#lb-pane-1", { state: "visible" });
+    assert.deepEqual(await productError(page), { text: "", seen: false }, "coming back to Step 1 shows no old message");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a topic whose product card the filter hides clears the message too, and removing the topic, then the product, then choosing again keeps the page and the message in step", async (t) => {
+  const opened = await openStep(t);
+  if (!opened) return;
+  const { context, page, errors } = opened;
+  try {
+    const copilot = await aTopicOf("copilot-studio");
+    const foundry = await aTopicOf("ai-foundry");
+    await pressNextWithNothing(page);
+
+    await page.fill("#lb-product-filter", "Dynamics");
+    await chooseFoundTopic(page, copilot);
+    assert.equal(await page.locator('#lb-product-options input[value="copilot-studio"]').count(), 0, "its card is not in the filtered list");
+    assert.equal(await productCount(page), "1 product selected.");
+    assert.match(await page.textContent("#lb-product-chosen"), /Microsoft Copilot Studio/, "it is listed by name");
+    assert.deepEqual(await productError(page), { text: "", seen: false });
+
+    // Taking the topic away leaves its product selected, so the message stays away.
+    await page.locator(`[data-ts-drop="${copilot.id}"]`).click();
+    await page.waitForFunction(() => document.getElementById("lb-tsearch-chosen").innerHTML === "");
+    assert.equal(await productCount(page), "1 product selected.");
+    assert.deepEqual(await productError(page), { text: "", seen: false });
+
+    // Taking the product away leaves nothing: the message waits for the next Next, then goes again when a topic is chosen.
+    await page.fill("#lb-product-filter", "");
+    await page.locator('#lb-product-options label:has-text("Microsoft Copilot Studio")').first().click();
+    await page.waitForFunction(() => document.getElementById("lb-product-count").textContent.trim() === "None selected yet.");
+    assert.deepEqual(await productError(page), { text: "", seen: false });
+    await pressNextWithNothing(page);
+    await chooseFoundTopic(page, foundry);
+    assert.equal(await productCount(page), "1 product selected.");
+    assert.deepEqual(await productError(page), { text: "", seen: false });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a page found on Microsoft Learn and a draft that is resumed each clear the message when they put a product back on the page", async (t) => {
+  const opened = await openStep(t);
+  if (!opened) return;
+  const { context, page, errors } = opened;
+  try {
+    await pressNextWithNothing(page);
+    await page.fill("#lb-tsearch-input", "quokka flows");
+    await waitForLive(page);
+    await page.locator("#lb-tsearch-results .lb-tresult:has-text('Add a quokka step to a flow') [data-ts-live]").click();
+    await page.waitForFunction(() => document.getElementById("lb-tsearch-notice").textContent.includes("Selected"), null, { timeout: 20000 });
+    assert.equal(await productCount(page), "1 product selected.");
+    assert.deepEqual(await productError(page), { text: "", seen: false }, "a product added from the picklist by a search result");
+
+    await page.click("#lb-save-draft");
+    await page.fill("#lb-draft-name", "Message draft");
+    await page.click("#lb-draft-name-save");
+    await page.waitForFunction(() => /Saved/.test(document.getElementById("lb-draft-status").textContent));
+    await page.click("#lb-start-over");
+    await page.click("#lb-start-over-yes");
+    await page.waitForFunction(() => labBuilder.selectedProducts.size === 0);
+    await pressNextWithNothing(page);
+
+    const drafts = await page.evaluate(async () => (await fetch("/api/lab-builder/drafts")).json());
+    assert.equal(drafts.drafts.length, 1);
+    await page.evaluate((id) => lbDraftResume(id, { confirmed: true }), drafts.drafts[0].id);
+    await page.waitForFunction(() => labBuilder.selectedProducts.size === 1, null, { timeout: 20000 });
+    await page.waitForSelector("#lb-pane-1", { state: "visible" });
+    assert.equal(await productCount(page), "1 product selected.");
+    assert.deepEqual(await productError(page), { text: "", seen: false }, "the resumed draft's product is on the page and the message is not");
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

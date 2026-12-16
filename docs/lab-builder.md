@@ -274,7 +274,9 @@ arrow, Home, and End keys move among the tabs of the current area.
       lab. To keep your choices instead, use **Save and finish later**
       (see [Save your progress and resume later](#save-your-progress-and-resume-later)).
       The level counts for each product are on **Tailor it**, and a topic chosen from the search
-      stays chosen in a saved draft.
+      stays chosen in a saved draft. **Next** with nothing chosen says *Choose at least one product
+      to continue.* under the products; the message goes away the moment a product is chosen, by any
+      route (a card, **Use this topic**, a product you add, a resumed draft, or **Edit selections**).
    2. **Tailor it**: one screen for the choices that shape the lab, with every default
       already selected and explained in one line. **Next** accepts them all.
       - **Industry** (a drop-down). *Cross-industry* is selected: "Cross-industry is

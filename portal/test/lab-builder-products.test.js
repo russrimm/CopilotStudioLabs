@@ -368,6 +368,51 @@ test("a fresh wizard starts on Step 1 with no products selected and requires at 
   assert.equal(run("labBuilder.step"), 1, "cannot jump past Step 1 without selecting a product");
 });
 
+test("the Step 1 message 'Choose at least one product to continue.' is shown by Next with nothing chosen, and then follows the choice by every route, without a sound", async () => {
+  const NEEDED = "Choose at least one product to continue.";
+  const run = loadWizard();
+  const message = () => run.element("lb-product-error").textContent;
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  // A choice made before Next puts nothing in the alert (text set in a role=alert is announced), and taking it away does not either.
+  run("labBuilder.selectedProducts.add('copilot-studio'); lbProductsChanged({ keepPicks: true })");
+  run("labBuilder.selectedProducts.clear(); lbProductsChanged()");
+  await settle();
+  assert.equal(message(), "");
+
+  run("lbNextStep()");
+  assert.equal(message(), NEEDED);
+  run("lbGoToStep(3)");
+  assert.equal(run("labBuilder.step"), 1);
+  assert.equal(message(), NEEDED, "it stays while nothing is chosen");
+
+  // The topic search chooses a product without a checkbox: it adds to the set and ends in lbProductsChanged.
+  run("labBuilder.selectedProducts.add('copilot-studio'); lbProductsChanged({ keepPicks: true })");
+  await settle();
+  assert.equal(run.element("lb-product-count").textContent, "1 product selected.");
+  assert.equal(message(), "", "the message is gone the moment the page says a product is selected");
+
+  // Moving on and coming back does not bring it back.
+  run("lbNextStep()");
+  assert.equal(run("labBuilder.step"), 2);
+  run("lbPrevStep()");
+  assert.equal(run("labBuilder.step"), 1);
+  assert.equal(message(), "");
+
+  // A resumed draft or a loaded lab puts a whole selection back and redraws every step.
+  run("labBuilder.selectedProducts.clear(); lbProductsChanged()");
+  run("lbNextStep()");
+  assert.equal(message(), NEEDED);
+  run("labBuilder.selectedProducts = new Set(['sharepoint-ai']); lbRenderAllSteps()");
+  assert.equal(message(), "", "a restored choice clears it too");
+
+  // Another message in the same alert (a product that could not be saved) is not this one, so a choice made elsewhere leaves it.
+  run.element("lb-product-error").textContent = "The product list could not be saved.";
+  run("labBuilder.selectedProducts.add('copilot-studio'); lbProductsChanged({ keepPicks: true })");
+  await settle();
+  assert.equal(message(), "The product list could not be saved.");
+});
+
 test("selecting SharePoint AI alone selects only SharePoint AI and never auto-includes Copilot Studio", async () => {
   const run = loadWizard();
   run("lbToggleProduct('sharepoint-ai', true)");
