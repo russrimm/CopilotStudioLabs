@@ -1197,6 +1197,26 @@ function lbProductCountText() {
   return count ? `${count} ${count === 1 ? "product" : "products"} selected.` : "None selected yet.";
 }
 
+const LB_PRODUCT_NEEDED = "Choose at least one product to continue.";
+
+/**
+ * The one place that says "Choose at least one product to continue." and takes it back. `ask` is for pressing Next (or reaching a
+ * later step) with nothing chosen: it shows the message. Whenever a product is chosen, by any route (a card, a topic found in the
+ * search, a product added from Microsoft Learn, a resumed draft, a loaded lab), the message is cleared. Clearing is silent: the
+ * message is a role=alert, and a selection change never sets text there, so nothing is announced while people choose. Any other
+ * message in the alert (a product that could not be added or removed) is not this one and is left alone.
+ */
+function lbSyncProductError({ ask = false } = {}) {
+  const error = document.getElementById("lb-product-error");
+  if (!error) return;
+  if (labBuilder.selectedProducts.size) {
+    if (error.textContent === LB_PRODUCT_NEEDED) error.textContent = "";
+  } else if (ask) {
+    error.textContent = LB_PRODUCT_NEEDED;
+    error.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }
+}
+
 /**
  * The groups that have at least one card matching the filter, with those cards as `visible`. Only the groups with a heading can
  * be opened and closed; without any group data the cards are one list with no headings.
@@ -1298,6 +1318,8 @@ function lbRenderProducts() {
   if (filterStatus) filterStatus.textContent = tokens.length ? `${shown} of ${cards.length} products shown.` : "";
   const count = document.getElementById("lb-product-count");
   if (count) count.textContent = lbProductCountText();
+  // Every route that changes what is chosen ends in this redraw, so the message below can never contradict the count above.
+  lbSyncProductError();
   // What is chosen is always listed here by name, even when its group is closed.
   const chosenList = document.getElementById("lb-product-chosen");
   if (chosenList) {
@@ -4232,11 +4254,7 @@ function lbStickyPrimaryAction() {
 function lbNextStep() {
   if (labBuilder.step === LB_STEP.product) {
     if (!labBuilder.selectedProducts.size) {
-      const error = document.getElementById("lb-product-error");
-      if (error) {
-        error.textContent = "Choose at least one product to continue.";
-        error.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
-      }
+      lbSyncProductError({ ask: true });
       return;
     }
     labBuilder.chosenSteps.add("product");
@@ -4260,11 +4278,7 @@ function lbPrevStep() {
 function lbGoToStep(step) {
   step = Math.min(Math.max(step, 1), LB_STEPS.length);
   if (step > LB_STEP.product && !labBuilder.selectedProducts.size) {
-    const error = document.getElementById("lb-product-error");
-    if (error) {
-      error.textContent = "Choose at least one product to continue.";
-      error.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
-    }
+    lbSyncProductError({ ask: true });
     step = LB_STEP.product;
   }
   if (step > LB_STEP.topics && !lbSelectedCount()) {

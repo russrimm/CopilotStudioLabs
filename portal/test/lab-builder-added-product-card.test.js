@@ -291,6 +291,33 @@ test("Remove asks first (Keep and Escape cancel); confirming deletes the product
   assert.match(page.element("lb-addprod-saved").innerHTML, /Products you added \(1\)/, "the list under Add another product is refreshed too");
 });
 
+test("a product added from the Add another Microsoft product panel or from a card takes the Step 1 message away, and a failure to add it does not put it back", async (t) => {
+  const NEEDED = "Choose at least one product to continue.";
+  const AI_SERVICES = { name: "Azure AI Services", root: "https://learn.microsoft.com/azure/ai-services" };
+  const page = loadCards(t, []);
+  const message = () => page.element("lb-product-error").textContent;
+  page.run("lbNextStep()");
+  assert.equal(message(), NEEDED);
+
+  const panel = await page.run(`lbProdAdd(${JSON.stringify(HUB.root)}, ${JSON.stringify(HUB.name)})`);
+  assert.equal(panel, add(HUB).id);
+  assert.equal(page.run("labBuilder.selectedProducts.has('custom-power-bi')"), true);
+  assert.equal(message(), "", "the panel's Add as a product selects the product and clears the message");
+
+  page.run("labBuilder.selectedProducts.clear(); lbProductsChanged()");
+  page.run("lbNextStep()");
+  assert.equal(message(), NEEDED);
+  page.failAdd({ status: 502, error: "Microsoft Learn could not be reached: offline" });
+  assert.equal(await page.run(`lbProdAdd(${JSON.stringify(AI_SERVICES.root)}, ${JSON.stringify(AI_SERVICES.name)}, { cards: true })`), false);
+  assert.equal(message(), "Microsoft Learn could not be reached: offline.", "nothing was chosen, and the failure is what the alert says");
+
+  page.failAdd(null);
+  page.run("lbNextStep()");
+  assert.equal(message(), NEEDED);
+  assert.equal(await page.run(`lbProdAdd(${JSON.stringify(AI_SERVICES.root)}, ${JSON.stringify(AI_SERVICES.name)}, { cards: true })`), add(AI_SERVICES).id);
+  assert.equal(message(), "", "a card or a search result selects the product and clears the message");
+});
+
 test("Undo adds the same product back from the same address, selected again only if it was; when it cannot be added it says so and keeps Undo", async (t) => {
   const page = loadCards(t, [add(HUB)]);
   const hub = add(HUB).id;
