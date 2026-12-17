@@ -16,6 +16,11 @@
  *
  * Everything fetched is untrusted text. It is sanitized and capped on the way
  * in (see topic-sanitize.js) and is only ever stored and displayed as data.
+ * Learn answers a page it cannot give with a sentence, not an error, so every
+ * answer is checked first (learn-page-status.js): a failure is never a title or
+ * a summary, a page that is gone is looked for at its current address
+ * (topic-resolve.js) before it is left out, and what the run found is recorded
+ * as `stats.health` (topic-health.js).
  * The run has a call budget and a deadline; if either runs out the result is
  * flagged `partial` and earlier topics are carried forward instead of dropped.
  * A run that cannot reach Learn at all throws, so a failure is never stored.
@@ -36,6 +41,8 @@ import { DEFAULT_HARNESS_IDS, SNAPSHOT_SCHEMA_VERSION, UNCATEGORIZED, listHash }
 import { consolidateTopics, isBoilerplateSummary } from "./topic-consolidate.js";
 import { conceptProducts } from "./coverage.js";
 import { DEFAULT_PRODUCT, getProduct, productOf } from "./products.js";
+import { isFailureSummary, learnFailure } from "./learn-page-status.js";
+import { createMoveIndex, resolveMovedPage } from "./topic-resolve.js";
 
 export const LEARN_DOCS_HUB = `https://${LEARN_HOST}/en-us/microsoft-copilot-studio/`;
 
@@ -61,6 +68,8 @@ export const DEFAULT_LIMITS = {
   deadlineMs: 4 * 60000,
   maxConsecutiveErrors: 8,
   minTopics: 10,
+  // Searches spent looking for where a missing page moved, after the cheaper guesses fail.
+  maxResolveSearches: 30,
 };
 
 export class DiscoveryError extends Error {
@@ -72,6 +81,9 @@ export class DiscoveryError extends Error {
 }
 
 class BudgetStop extends Error {}
+
+// How many moved pages a snapshot names (from and to), so the figures stay small however much moved.
+const MAX_MOVES_KEPT = 50;
 
 // Pages that are not something a lab can teach: release notes, adoption and guidance material, samples, and compliance pages.
 const EXCLUDED_PATH =
@@ -112,7 +124,12 @@ const ADVANCED_LEVEL = /govern|admin|security|vnet|\bsdk\b|\balm\b|\bdlp\b|netwo
 // Lead-in sentences that appear on many pages and say nothing about the topic.
 const BOILERPLATE = /powered by the (standard|microsoft copilot|customer conversation) harness\.?$|^applies to\b|^this article (applies to|is|was) (multiple harnesses|updated|archived)/i;
 
-/** Every `[text](url)` link with the headings in force where it appears, so a section can say which harness a link belongs to. */
+/**
+ * Every `[text](url)` link with the headings in force where it appears, so a section can say which harness a link belongs to.
+ * `dir` is true when the link names a folder (it ends with a slash), because the links on that page are then read against
+ * the folder: `canvas-apps/start` on `/power-apps/maker/` is `/power-apps/maker/canvas-apps/start`, while the same link on a
+ * page without the slash would drop the last segment of the address and point at a page that is not there.
+ */
 export function extractLinks(markdown, baseUrl) {
   const links = [];
   let h2 = "";
@@ -129,10 +146,24 @@ export function extractLinks(markdown, baseUrl) {
     for (const match of line.matchAll(/(!?)\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
       if (match[1]) continue;
       const url = normalizeLearnUrl(match[3], baseUrl);
-      if (url) links.push({ url, text: cleanText(match[2], MAX_TITLE), heading: `${h2} ${h3}` });
+      if (url) links.push({ url, text: cleanText(match[2], MAX_TITLE), heading: `${h2} ${h3}`, dir: endsWithSlash(match[3], baseUrl) });
     }
   }
   return links;
+}
+
+/** True when the address a link resolves to ends with a slash (the link names a folder). */
+function endsWithSlash(raw, baseUrl) {
+  try {
+    return new URL(raw.trim(), baseUrl).pathname.endsWith("/");
+  } catch {
+    return false;
+  }
+}
+
+/** The address a page's own links are read against: a folder page gets its slash back. */
+function linkBase(url, dir) {
+  return dir && !url.endsWith("/") ? `${url}/` : url;
 }
 
 export function parsePage(markdown) {
@@ -283,16 +314,30 @@ function createContext({ session, limits, signal, now }) {
     }
   };
 
-  /** Read one page once per run. `missing` means Learn said the page does not exist; `error` is anything transient. */
+  const fetchText = async (url) => {
+    const result = await ctx.call("microsoft_docs_fetch", { url });
+    return (result?.content || []).filter((p) => p?.type === "text" && typeof p.text === "string").map((p) => p.text).join("\n");
+  };
+
+  /**
+   * Read one page once per run. Learn answers a page it cannot give with a sentence, not an error, so the answer is
+   * checked before it is read as an article (see learn-page-status.js). `missing` means the page is not there (Learn said
+   * so, or sent the address to a landing page); `error` is anything transient or unreadable; `skipped` means the budget ran out.
+   */
   ctx.page = async (url) => {
     if (ctx.pages.has(url)) return ctx.pages.get(url);
     let page;
     try {
-      const result = await ctx.call("microsoft_docs_fetch", { url });
-      const text = (result?.content || []).filter((p) => p?.type === "text" && typeof p.text === "string").map((p) => p.text).join("\n");
-      if (!text.trim()) page = { state: "error", markdown: "" };
-      else if (text.length < 400 && /not a valid microsoft documentation|page (was )?not found|could not (find|be found)|does not exist/i.test(text)) page = { state: "missing", markdown: "" };
-      else page = { state: "ok", markdown: text, hash: contentHash(text) };
+      let text = await fetchText(url);
+      let failure = learnFailure(text);
+      // "possibly a 404 or network error" and a busy server say nothing sure about the page, so ask once more before believing it.
+      if (failure?.retryable) {
+        text = await fetchText(url);
+        failure = learnFailure(text);
+      }
+      if (!failure) page = { state: "ok", markdown: text, hash: contentHash(text) };
+      else if (["gone", "unretrievable", "landing"].includes(failure.kind)) page = { state: "missing", markdown: "", failure: failure.kind };
+      else page = { state: "error", markdown: "", failure: failure.kind };
     } catch (err) {
       if (err?.name === "AbortError") throw err;
       page = { state: err instanceof BudgetStop ? "skipped" : "error", markdown: "" };
@@ -375,7 +420,7 @@ export async function discoverSnapshot({
   }
 
   const candidates = new Map();
-  const addCandidate = (url, { title = "", hints = new Set(), excerpt = "", priority, retain = false }) => {
+  const addCandidate = (url, { title = "", hints = new Set(), excerpt = "", priority, retain = false, dir = false, movedFrom = null }) => {
     if (!isProductDoc(url, roots) || EXCLUDED_PATH.test(url) || candidates.size >= limits.maxTopics * 2) return;
     const key = matchKey(url);
     const existing = candidates.get(key);
@@ -383,14 +428,16 @@ export async function discoverSnapshot({
       for (const hint of hints) existing.hints.add(hint);
       existing.priority = Math.min(existing.priority, priority);
       existing.retain = existing.retain || retain;
+      existing.dir = existing.dir || dir;
+      existing.movedFrom = existing.movedFrom || movedFrom;
       if (!existing.title && title) existing.title = title;
       if (!existing.excerpt && excerpt) existing.excerpt = excerpt;
       return;
     }
-    candidates.set(key, { url, title, hints: new Set(hints), excerpt, priority, retain });
+    candidates.set(key, { url, title, hints: new Set(hints), excerpt, priority, retain, dir, movedFrom });
   };
 
-  // A. Section index pages.
+  // A. Section index pages. A seed that is a product root or ends with a slash is a folder page, so its links stay in its folder.
   onProgress?.(`Reading the ${productDef.shortName} documentation index`);
   let hubOk = false;
   for (const seed of seeds) {
@@ -398,9 +445,10 @@ export async function discoverSnapshot({
     if (page.state !== "ok") continue;
     if (seed === hubUrl) hubOk = true;
     const seedUrl = normalizeLearnUrl(seed);
-    if (seedUrl) addCandidate(seedUrl, { priority: 0 });
-    for (const link of extractLinks(page.markdown, seed)) {
-      addCandidate(link.url, { title: link.text, hints: hintFromHeading(link.heading), priority: 0 });
+    const seedIsFolder = seed.endsWith("/") || roots.includes(seedUrl);
+    if (seedUrl) addCandidate(seedUrl, { priority: 0, dir: seedIsFolder });
+    for (const link of extractLinks(page.markdown, linkBase(seed, seedIsFolder))) {
+      addCandidate(link.url, { title: link.text, hints: hintFromHeading(link.heading), priority: 0, dir: link.dir });
     }
   }
   if (!hubOk) throw new DiscoveryError(`The ${productDef.shortName} documentation index could not be read from Microsoft Learn.`, "index-unavailable");
@@ -423,7 +471,7 @@ export async function discoverSnapshot({
   found.forEach((items) => {
     for (const item of items) {
       const url = normalizeLearnUrl(item.url);
-      if (url) addCandidate(url, { title: cleanText(item.title, MAX_TITLE), excerpt: cleanText(item.excerpt, MAX_SUMMARY), priority: 1 });
+      if (url) addCandidate(url, { title: cleanText(item.title, MAX_TITLE), excerpt: cleanText(item.excerpt, MAX_SUMMARY), priority: 1, dir: endsWithSlash(item.url) });
     }
   });
 
@@ -462,9 +510,61 @@ export async function discoverSnapshot({
       const page = await ctx.page(candidate.url);
       pagesRead += 1;
       if (page.state === "ok" && candidate.priority < 2) {
-        for (const link of extractLinks(page.markdown, candidate.url)) addCandidate(link.url, { title: link.text, priority: 2 });
+        for (const link of extractLinks(page.markdown, linkBase(candidate.url, candidate.dir))) addCandidate(link.url, { title: link.text, priority: 2, dir: link.dir });
       }
     });
+  }
+
+  // D2. A page Learn says is gone is looked for at its current address before it is left out: Learn moves articles between
+  // folders, and an address that came from an older list or from a link read against the wrong folder is a 404 even though
+  // the article is still there.
+  onProgress?.("Looking for pages that moved");
+  const health = { checked: 0, moved: 0, dropped: 0, unverified: 0, listed: 0, moves: [] };
+  const moveIndex = createMoveIndex();
+  for (const [url, page] of ctx.pages) {
+    const canonical = normalizeLearnUrl(url);
+    if (page.state === "ok" && canonical) moveIndex.noteLive(canonical, roots);
+  }
+  let resolveSearches = 0;
+  const resolveSearch = (query) => {
+    resolveSearches += 1;
+    return ctx.search(query);
+  };
+  const resolveGone = async (url, title) => {
+    if (ctx.partial) return null;
+    const resolved = await resolveMovedPage({
+      url,
+      roots,
+      index: moveIndex,
+      readPage: (candidateUrl) => ctx.page(candidateUrl),
+      search: resolveSearch,
+      canSearch: () => resolveSearches < limits.maxResolveSearches,
+      productName: productDef.name,
+    });
+    if (resolved) {
+      health.moved += 1;
+      if (health.moves.length < MAX_MOVES_KEPT) health.moves.push({ from: url, to: resolved.url });
+    }
+    return resolved;
+  };
+  const gone = [...candidates.values()]
+    .filter((c) => ctx.pages.get(c.url)?.state === "missing" && (c.priority < 2 || c.retain))
+    .sort((a, b) => a.priority - b.priority || a.url.localeCompare(b.url));
+  for (const candidate of gone) {
+    const resolved = await resolveGone(candidate.url, candidate.title);
+    if (!resolved) continue;
+    candidate.resolvedTo = resolved.url;
+    // The article lives at its new address now. Add it as a candidate of its own (it may already be one).
+    addCandidate(resolved.url, { title: candidate.title, hints: candidate.hints, excerpt: candidate.excerpt, priority: candidate.priority, retain: candidate.retain, movedFrom: candidate.url });
+    if (!candidates.has(matchKey(resolved.url))) candidate.resolvedTo = null;
+  }
+  // A catalog page that moved still counts for its feature, so the feature is not reported as gone.
+  const catalogMoved = new Map();
+  for (const url of catalogUrls.values()) {
+    if (ctx.pages.get(url)?.state !== "missing") continue;
+    const known = candidates.get(matchKey(url))?.resolvedTo;
+    const resolved = known ? { url: known, page: ctx.pages.get(known) } : await resolveGone(url, "");
+    if (resolved) catalogMoved.set(url, resolved);
   }
 
   // E. Build topics.
@@ -478,10 +578,20 @@ export async function discoverSnapshot({
   const topics = [];
   const seenIds = new Set();
   for (const candidate of candidates.values()) {
+    // A page that moved is listed at its new address, which is a candidate of its own.
+    if (candidate.resolvedTo) continue;
     const page = ctx.pages.get(candidate.url);
-    if (page?.state === "missing") continue;
+    if (page?.state === "missing") {
+      if (candidate.priority < 2 || candidate.retain) health.dropped += 1;
+      continue;
+    }
     // A page only linked from another article has nothing but link text to go on, which is too thin to offer as a topic.
     if (page?.state !== "ok" && candidate.priority >= 2 && !candidate.retain) continue;
+    // A saved summary that is Learn's failure sentence says nothing about the page, and the page cannot be read to replace it.
+    if (page?.state !== "ok" && isFailureSummary(candidate.excerpt)) {
+      health.dropped += 1;
+      continue;
+    }
     const parsed = page?.state === "ok" ? parsePage(page.markdown) : null;
     const title = parsed?.title || candidate.title;
     if (!title) continue;
@@ -496,7 +606,9 @@ export async function discoverSnapshot({
     if (!coveredBy.length && keywordRule && !keywordRule.test(`${title} ${summary} ${candidate.url}`)) continue;
     const conceptId = coveredBy.length ? conceptOfFeature.get(coveredBy[0]) || UNCATEGORIZED : conceptFor({ url: candidate.url, title });
     const hash = page?.state === "ok" ? page.hash : contentHash(`${title}\n${summary}`);
-    const before = previousTopics.get(id);
+    const before = previousTopics.get(id) || (candidate.movedFrom ? previousTopics.get(topicId(candidate.movedFrom)) : undefined);
+    // Listed without its page having been read this time (Learn was busy, or the budget ran out).
+    if (page?.state !== "ok") health.unverified += 1;
     topics.push({
       id,
       title,
@@ -522,7 +634,7 @@ export async function discoverSnapshot({
   if (ctx.partial) {
     for (const before of previous?.topics || []) {
       const anySeen = seenIds.has(before.id) || (before.subtopics || []).some((s) => seenIds.has(s.id));
-      if (!anySeen) topics.push(before);
+      if (!anySeen && !isFailureSummary(before.summary)) topics.push(before);
     }
   }
   if (topics.length < limits.minTopics) {
@@ -545,7 +657,10 @@ export async function discoverSnapshot({
   const previousChecks = new Map((previous?.catalog || []).map((c) => [c.featureId, c]));
   const checks = features.map((feature) => {
     const urls = [...new Set((feature.docUrls || []).map((u) => normalizeLearnUrl(u)).filter(Boolean))];
-    const pages = urls.map((url) => ({ url, page: ctx.pages.get(catalogUrls.get(matchKey(url)) || url) }));
+    const pages = urls.map((url) => {
+      const own = catalogUrls.get(matchKey(url)) || url;
+      return { url, page: catalogMoved.get(own)?.page || ctx.pages.get(own) };
+    });
     const ok = pages.filter((p) => p.page?.state === "ok");
     const missing = pages.filter((p) => p.page?.state === "missing").map((p) => p.url);
     const before = previousChecks.get(feature.id);
@@ -567,6 +682,11 @@ export async function discoverSnapshot({
   const pageHashes = {};
   for (const [url, page] of [...ctx.pages].sort(([a], [b]) => a.localeCompare(b))) if (page.state === "ok" && normalizeLearnUrl(url) === url) pageHashes[url] = page.hash;
 
+  // The figures a person can check the list against: how many pages were read, how many of the addresses were out of date and
+  // found again, how many were left out because Learn has no such page, and how many are listed without being read this time.
+  health.checked = ctx.pages.size;
+  health.listed = consolidatedTopics.length;
+
   const snapshot = {
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
     generatedAt: new Date(now()).toISOString(),
@@ -575,7 +695,7 @@ export async function discoverSnapshot({
     catalogVersion: catalog.version ?? null,
     partial: Boolean(ctx.partial),
     partialReason: ctx.partial,
-    stats: { calls: ctx.calls, errors: ctx.errors, pagesRead, searches: queries.length },
+    stats: { calls: ctx.calls, errors: ctx.errors, pagesRead, searches: queries.length, health },
     topics: consolidatedTopics,
     catalog: checks.sort((a, b) => a.featureId.localeCompare(b.featureId)),
     pageHashes,

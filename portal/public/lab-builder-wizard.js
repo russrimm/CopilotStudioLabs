@@ -2343,6 +2343,7 @@ function lbRenderLearnBar() {
     if (lbHasHarnessProduct()) {
       parts.push(`${newCount} new topic${newCount === 1 ? "" : "s"} from Learn, ${lbLearnNewForChoice(labBuilder.level)} at ${lbLevelName(labBuilder.level)}.`);
     }
+    parts.push(lbTopicHealthNote("Copilot Studio", learn.health));
   }
   // Every other selected product has its own list from Microsoft Learn, with its own refresh time.
   const others = lbSelectedProductList().filter((p) => !p.hasHarnesses);
@@ -2355,13 +2356,33 @@ function lbRenderLearnBar() {
     const stamp = new Date(info.refreshedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
     const label = info.source === "cache" ? "Last refreshed from Microsoft Learn" : "Built-in Microsoft Learn snapshot";
     parts.push(`${lbProductName(product)}: ${label}: ${stamp} (${lbAgo(info.ageMs)}). ${info.newTopics} new topic${info.newTopics === 1 ? "" : "s"} from Learn.`);
+    parts.push(lbTopicHealthNote(lbProductName(product), info.health));
   }
   if (learn.disabled) parts.push("Refreshing is turned off on this server.");
   else if (learn.refreshing) parts.push("A refresh is running in the background.");
   else if (learn.stale && learn.refreshedAt) parts.push("This list is older than the refresh interval.");
   if (learn.offline) parts.push("Microsoft Learn could not be reached, so the last saved list is shown.");
   if (learn.partial) parts.push("The last refresh was cut short, so some pages may be missing.");
-  status.textContent = parts.join(" ");
+  status.textContent = parts.filter(Boolean).join(" ");
+}
+
+/**
+ * What the last check of a list against Microsoft Learn found, in plain words, or "" when there is nothing to say.
+ * `health` is the figures the server keeps (checked, moved, dropped, unverified, listed, healed, warn).
+ */
+function lbTopicHealthNote(name, health) {
+  if (!health) return "";
+  const many = (n, one, other) => `${n} ${n === 1 ? one : other}`;
+  const notes = [];
+  if (health.warn) {
+    const unsure = health.dropped + health.unverified;
+    notes.push(`${name}: ${unsure} of ${health.listed + health.dropped} pages could not be checked on Microsoft Learn, so this list may be incomplete. Choose Refresh from Microsoft Learn to check again.`);
+  } else if (health.dropped) {
+    notes.push(`${many(health.dropped, "page that Microsoft Learn no longer has was", "pages that Microsoft Learn no longer has were")} left out of the ${name} list.`);
+  }
+  if (health.moved) notes.push(`${many(health.moved, "out-of-date link was", "out-of-date links were")} fixed in the ${name} list.`);
+  if (health.healed) notes.push(`${many(health.healed, "saved topic whose page could not be read from Microsoft Learn was", "saved topics whose pages could not be read from Microsoft Learn were")} taken out of the ${name} list. Choose Refresh from Microsoft Learn to read it again.`);
+  return notes.join(" ");
 }
 
 async function lbLoadLearn() {

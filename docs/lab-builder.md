@@ -4818,6 +4818,44 @@ and a content hash. Topics seen before are re-read directly, so a search that
 returns different results never makes a topic flap; a topic leaves the list only
 when Learn says its page no longer exists.
 
+**What Learn answers for a page it cannot give** (`learn-page-status.js`). Learn's fetch tool does not raise an error for a page
+that is not there. It answers with a sentence: today "The provided URL points to a page that could not be retrieved (possibly a 404
+or network error).", earlier "The provided URL is not a valid Microsoft documentation webpage link." Read as an article, that
+sentence became a topic's summary, and the topic (a page that does not exist) was offered with a link that opened a 404. One
+function, `learnFailure()`, recognizes the answer, and every place that reads Learn text asks it first: topic discovery, the page
+reader (`fetchDocPage` in `learn-mcp.js`, which the lab build, the step validator, and adding a topic or a product from a link all
+use), search excerpts, and the saved lists. The shapes it recognizes are `gone` (not a valid documentation link, page not found),
+`unretrievable` (the current wording; it says "possibly", so it is asked for a second time before it is believed), `transient` (a
+timeout, a rate limit, a server or network error), `blocked` (access denied), `landing` (the address was sent to Learn's home or
+search page, so the article is not there), and `empty`. A failure answer is short and has no heading, so an article that talks about
+timeouts or a 404 is never mistaken for one, and a saved summary is judged only against the two sentences Learn's own tool sends.
+A page that fails is never a title, a summary, a step, or a quiz line. Discovery treats it as missing (`gone`, `unretrievable`
+twice, `landing`) or as unread (the rest). In a lab build, a page that is gone gives nothing to derive steps from (the build asks
+first, and the module says its steps come from the curated catalog), and a page Learn could not answer for is a failed read (the
+build asks first, with a retry offered).
+
+**Pages that moved** (`topic-resolve.js`). Learn moves articles between folders: the Power Apps canvas-apps articles went from
+`/power-apps/canvas-apps/` to `/power-apps/maker/canvas-apps/`. Two things keep a list from pointing at the old address.
+First, the links on a folder page are read against the folder: a page whose address ends with a slash, and a product's root, is
+a folder, and `canvas-apps/start` on `/power-apps/maker/` is `/power-apps/maker/canvas-apps/start`. Read against the address
+without its slash it was `/power-apps/canvas-apps/start`, a 404, which is how a product added from Learn first got dead addresses.
+Second, a page that Learn still says is gone is looked for at its current address before it is left out: a folder move already
+seen in the run (the first page that moved teaches the rest of its folder), the same article with a folder added or removed right
+under the product's root (the folders other pages answered from, at most three tries), and a Microsoft Learn search for the
+article's name that accepts only a page of the same product with the same last segment (30 searches per refresh). A page that is
+found is listed at its new address and counted as `moved`; one that is not found is left out and counted as `dropped`. Catalog
+pages go through the same steps, so a catalog page that moved does not make its feature look gone.
+
+**Health of a list** (`topic-health.js`). Every refresh records what it found in `stats.health` of the snapshot: `checked` (pages
+read from Learn), `moved` (out-of-date addresses found again), `dropped` (topics left out because Learn has no such page),
+`unverified` (topics listed although their page could not be read this time), `listed`, and the first 50 moves by name. The refresh
+logs them in one line (`[topics] custom-microsoft-power-apps: 239 topics; checked 251 pages, 15 addresses moved and fixed`),
+`npm run refresh-topics` prints them, and `GET /api/lab-builder/topics` returns them as `health` for the Copilot Studio list and
+for each product under `products`. The Topics step shows them in the status line under the product's refresh time ("15
+out-of-date links were fixed in the Microsoft Power Apps list."). When at least 3 topics, and more than 10 percent of the list,
+were dropped or unverified, the status line says in plain words that "N of M pages could not be checked on Microsoft Learn, so
+this list may be incomplete" and to refresh again.
+
 **Classification and consolidation** (`topic-consolidate.js`). Each discovered topic is `covered` when its page is one of a
 catalog feature's `docUrls` (a page that still uses the earlier harness name in
 its URL matches the renamed catalog page) and `new` otherwise. When Microsoft
@@ -4914,6 +4952,16 @@ budget (500 calls, 250 pages) and deadline (4 minutes), a per-call timeout, and 
 circuit breaker that pauses refreshing for 15 minutes after three failures. A run
 that hits a budget is flagged `partial` and keeps earlier topics.
 
+**A saved list that holds a failure sentence heals itself** (`topic-heal.js`). A cache written before Learn's failure answers were
+recognized may hold the sentence as a topic's summary. Loading a list (`loadBest` in `topic-store.js`) takes those topics out: a live
+page that was merged under a dead one comes back as a topic of its own, a dead sub-topic goes, and the file on disk is left alone, so
+the picker is clean on the next load even when Learn cannot be reached. The load counts what it took out (`healed`, shown in the
+status line), marks the list as needing a refresh, and the next request for the topic list starts that refresh in the background (for
+any product, where an ordinary old list of another product still refreshes only with **Refresh from Microsoft Learn**). The refresh
+starts from the cleaned list, reads the pages again, finds the ones that moved, and writes a clean cache. A topic a person added
+whose page was never read is not offered either. Nobody deletes a file by hand. The cleaning goes by content, not by a version
+marker, so it also covers a cache that was written before this change.
+
 **Security.** Everything fetched is untrusted. URLs must be `https` on
 `learn.microsoft.com` with no credentials or port; text is stripped of markup and
 control characters and length-capped; the UI renders it escaped, never as HTML. The
@@ -4958,6 +5006,22 @@ opens a pull request with the updated snapshots only when something changed. It 
 "Allow GitHub Actions to create and approve pull requests" enabled in the
 repository's Actions settings; pull requests opened with the default token do not
 start other workflows, so close and reopen the pull request to run checks on it.
+
+**Checking every listed address.** `npm run check-topic-urls` finds the Microsoft Learn addresses the lab builder lists that do not work.
+
+```bash
+npm run check-topic-urls                                   # offline: the topic caches, the committed snapshots, the catalog
+npm run check-topic-urls -- --online                       # also ask Learn for every address (GET, 2 at a time, 120 ms apart)
+npm run check-topic-urls -- --online --suggest             # also look for where each missing page moved
+npm run check-topic-urls -- --online --fix-catalog         # rewrite the catalog addresses that moved (exact quoted strings only)
+npm run check-topic-urls -- --cache-dir <folder> --only power-apps --fail-on-dead
+```
+
+Offline it counts what the lists already know is wrong: topics whose summary is Learn's failure sentence, and the catalog pages the
+last discovery run recorded as gone. Online it reports, for each source, the addresses Learn answers with a 4xx (`broken`), the ones
+it could not reach (`unreachable`: nothing is known), and the rest. `--cache-dir` reads a topic cache folder (and the
+`user-products.json` beside it) without writing to it; `--json <file>` saves the full report. A list is fixed by refreshing it, which
+resolves moved pages and leaves out the ones that are gone.
 
 ### Add a topic from Microsoft Learn
 
@@ -5334,7 +5398,7 @@ the server log, never the manifest — and the output is exportable by design.
 | Method | Route | Purpose |
 |---|---|---|
 | `GET` | `/api/lab-builder/features` | Industries, roles, concepts, and the feature catalog grouped by category. |
-| `GET` | `/api/lab-builder/topics` | The static catalog merged with topics discovered on Microsoft Learn: each entry has `source` (`catalog` or `learn`), `status` (`current`, `updated`, `stale`, `new`), harnesses, and URLs, plus `refreshedAt`, `ageMs`, `stale`, `offline`, and per-harness covered, new, and stale counts. Serves the cache or snapshot immediately and revalidates in the background when stale. |
+| `GET` | `/api/lab-builder/topics` | The static catalog merged with topics discovered on Microsoft Learn: each entry has `source` (`catalog` or `learn`), `status` (`current`, `updated`, `stale`, `new`), harnesses, and URLs, plus `refreshedAt`, `ageMs`, `stale`, `offline`, `health` (how well the list could be checked against Learn; see [Health of a list](#dynamic-topics-from-microsoft-learn)) and `needsRefresh` for the list and for each product under `products`, and per-harness covered, new, and stale counts. Serves the cache or snapshot immediately and revalidates in the background when stale. |
 | `POST` | `/api/lab-builder/topics/refresh` | Re-read the topic list from Microsoft Learn. Takes an empty `{}` body (anything else is HTTP 400). Limited to 6 refreshes per user per hour (`LAB_BUILDER_TOPICS_RATE_MAX`); answers 429 with `Retry-After` when rate limited, spaced too closely, or paused by the circuit breaker, 503 when refreshing is turned off, and 502 when Microsoft Learn failed. Every failure still returns the last good list. |
 | `POST` | `/api/lab-builder/topics/export` | Every topic and sub-topic for the chosen products at every level, as `csv`, `markdown`, or `json` (a file) or `dataset` (rows). Body `{ products, harness?, industry?, departments?, format, selectedIds?, requiredIds?, excludedSubtopics? }`, at most 64 KB; 400 for invalid input, 429 after 60 per user per hour. See [Export All Topics](#export-all-topics). |
 | `POST` | `/api/lab-builder/recommend` | Topics at the chosen level, grouped by concept, for `{ industry, departments, level, harness, selected?, excluded?, excludedSubtopics? }`, each with `selected`, `recommended`, `required`, `thirdPartyConnector`, `optionalFor`, `related` (`requires` and `requiredBy`, each with where it shows up), `reasons`, and, for a Microsoft Learn topic, its complete `learn.subtopics` (with `included`; see [Sub-topics](#sub-topics)). Nothing is selected unless the vertical or a department points at it (`preselectedIds`); `recommendedIds` lists every 1st-party topic the rules suggest, selected or not (`thirdPartyConnector` modules remain `selected: false` and `recommended: false` unless explicitly included in `selected`). Also returns `prerequisites` (lower-level topics included as recaps, with `neededBy`, `reason`, and recap `minutes`), `levelUnknown` (Learn topics whose level could not be resolved), `filter` (`level`, `label`, `shown`, `droppedSelections`), and `totals` (`selectedCount`, `prerequisiteCount`, `minutes`, `subtopicCount`, `subtopicTotal`), plus `selectedSubtopicIds`. A `selected` list that names other levels is filtered, not trusted. A selected topic the list does not have is left out of the selection and listed in `unknownSelected` (with its title). An unknown `excludedSubtopics` id is HTTP 400. Read-only. |
