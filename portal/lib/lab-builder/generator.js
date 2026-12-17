@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { planLab, dropModules } from "./planner.js";
 import { levelName } from "./levels.js";
 import { connect, groundFeature, fetchDocPage, LEARN_MCP_ENDPOINT } from "./learn-mcp.js";
+import { learnFailureNote } from "./learn-page-status.js";
 import { createLlm } from "./llm.js";
 import { planScreenshots, copyScreenshots, writePlaceholders, buildShotsManifest, buildShotList } from "./screenshots.js";
 import { composeLab } from "./composer.js";
@@ -311,7 +312,11 @@ async function deriveAllSteps(session, plan, { onProgress, signal, maxConcurrenc
         catalogEntry.attempts.push({ url, outcome: "fetch-failed", detail: page.error });
         continue;
       }
-
+      // Learn answered that the page is not there (or sent the address to its home page): there is nothing to derive from.
+      if (page.failureKind) {
+        catalogEntry.attempts.push({ url, outcome: "page-gone", detail: learnFailureNote(page.failureKind) });
+        continue;
+      }
       const result = deriveSteps(page.markdown, feature, url);
       if (!result.ok) {
         catalogEntry.attempts.push({ url, outcome: result.reason, score: Number(result.score.toFixed(3)) });

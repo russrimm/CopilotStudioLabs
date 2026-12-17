@@ -8,6 +8,7 @@ import { visitorKey } from "../concurrency/visitor.js";
 import { getConcepts } from "./concepts.js";
 import { isThirdPartyConnectorTopic } from "./topic-feature.js";
 import { summarize } from "./topic-snapshot.js";
+import { healTopics } from "./topic-heal.js";
 import { DEFAULT_PRODUCT, getBuiltInProducts, getProduct, getProducts, productName } from "./products.js";
 import { connect, fetchDocPage, searchDocs } from "./learn-mcp.js";
 import { overlappingProduct, readPicklist } from "./product-api.js";
@@ -59,7 +60,8 @@ function viewsOf(service) {
 /** Every product's snapshot that has one. */
 function snapshotsOf(service) {
   const snapshots = viewsOf(service).map((v) => v.snapshot).filter(Boolean);
-  const mine = typeof service.userTopics === "function" ? service.userTopics() : [];
+  // A topic a person added whose page was never read (the failure sentence became its summary) is not offered either.
+  const mine = typeof service.userTopics === "function" ? healTopics(service.userTopics()).topics : [];
   // The topics a person added from Learn travel like a list of their own: no catalog checks, only topics.
   return mine.length ? [...snapshots, { topics: mine, catalog: [] }] : snapshots;
 }
@@ -113,6 +115,8 @@ function freshness(service) {
     circuitOpen: view.circuitOpen,
     retryAfterSec: view.retryAfterSec,
     partial: Boolean(view.snapshot?.partial),
+    health: view.health ?? null,
+    needsRefresh: Boolean(view.needsRefresh),
     lastError: view.lastError,
     ttlMs: service.config.ttlMs,
     updatedWindowDays: service.config.updatedWindowDays,
@@ -135,6 +139,8 @@ function productFreshness(service) {
       refreshing: view.refreshing,
       offline: view.offline,
       partial: Boolean(view.snapshot?.partial),
+      health: view.health ?? null,
+      needsRefresh: Boolean(view.needsRefresh),
       newTopics: (view.snapshot?.topics || []).filter((topic) => topic.status === "new").length,
     };
   }

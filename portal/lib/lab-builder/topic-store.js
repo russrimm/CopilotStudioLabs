@@ -21,6 +21,8 @@ import { resolvePortalDataDir } from "../storage-config.js";
 import { withLockedFileSync } from "../concurrency/json-update.js";
 import { listHash, readSnapshot, validateSnapshot, writeJsonAtomic } from "./topic-snapshot.js";
 import { consolidateSnapshot, resolveTopicAlias } from "./topic-consolidate.js";
+import { healSnapshot } from "./topic-heal.js";
+import { describeHealth, topicHealth } from "./topic-health.js";
 import { topicToFeature } from "./topic-feature.js";
 import { buildSubtopicIndex } from "./subtopics.js";
 import { DEFAULT_PRODUCT, getProducts } from "./products.js";
@@ -57,12 +59,20 @@ export function topicConfig(env = process.env) {
   };
 }
 
+/**
+ * One saved list, read and cleaned: a topic whose summary is Learn's failure sentence (saved by an earlier version that read the
+ * answer as an article) is taken out, so the wizard never offers it. `healed` says how many were taken out.
+ */
+function loadCleaned(file, source) {
+  const read = readSnapshot(file);
+  if (!read) return null;
+  const { snapshot, removed } = healSnapshot(read);
+  return { source, snapshot: consolidateSnapshot(snapshot), healed: removed };
+}
+
 /** The newest valid snapshot between the runtime cache and the committed baseline. */
 export function loadBest({ cachePath, snapshotPath }) {
-  const candidates = [
-    { source: "cache", snapshot: consolidateSnapshot(readSnapshot(cachePath)) },
-    { source: "snapshot", snapshot: consolidateSnapshot(readSnapshot(snapshotPath)) },
-  ].filter((entry) => entry.snapshot);
+  const candidates = [loadCleaned(cachePath, "cache"), loadCleaned(snapshotPath, "snapshot")].filter(Boolean);
   candidates.sort((a, b) => Date.parse(b.snapshot.generatedAt) - Date.parse(a.snapshot.generatedAt));
   return candidates[0] || null;
 }
@@ -270,8 +280,9 @@ export function shrinkProblem(previous, next) {
  *   builds a snapshot (for `product` when it is not Copilot Studio); throwing means the refresh failed
  * @param {ReturnType<typeof topicConfig>} [options.config]
  * @param {() => number} [options.now]
+ * @param {(line:string) => void} [options.log] where a refresh reports the health of the list it saved (default: the console)
  */
-export function createTopicService({ discover, config = topicConfig(), now = Date.now }) {
+export function createTopicService({ discover, config = topicConfig(), now = Date.now, log = (line) => console.info(line) }) {
   // One state per product: its loaded list, any refresh in flight, and its last attempt and error.
   const states = new Map();
   let failures = 0;
@@ -313,6 +324,7 @@ export function createTopicService({ discover, config = topicConfig(), now = Dat
     const best = ensureLoaded(product);
     const state = stateFor(product);
     const age = ageMs(product);
+    const healed = best?.healed || 0;
     return {
       product,
       source: best ? best.source : "catalog",
@@ -320,6 +332,9 @@ export function createTopicService({ discover, config = topicConfig(), now = Dat
       refreshedAt: best ? best.snapshot.generatedAt : null,
       ageMs: age,
       stale: best ? age > config.ttlMs : true,
+      // A saved list that held Learn's failure sentences was cleaned on load and is read again at the next opportunity.
+      needsRefresh: healed > 0,
+      health: best ? topicHealth(best.snapshot, { healed }) : null,
       refreshing: Boolean(state.inflight),
       offline: Boolean(state.lastError) && (!best || best.source !== "cache" || age > config.ttlMs),
       disabled: config.disabled,
@@ -352,14 +367,16 @@ export function createTopicService({ discover, config = topicConfig(), now = Dat
       state.refusedHash = null;
       const changed = !previous || previous.listHash !== snapshot.listHash;
       writeJsonAtomic(productPaths(config, product).cachePath, snapshot);
-      state.entry = { source: "cache", snapshot };
+      state.entry = { source: "cache", snapshot, healed: 0 };
       if (product === DEFAULT_PRODUCT) {
         setTopicSource(state.entry);
         publishOtherLists();
       } else setProductTopicSource(product, state.entry);
       failures = 0;
       state.lastError = null;
-      return { ok: true, changed, refreshedAt: snapshot.generatedAt, topics: snapshot.topics.length, partial: Boolean(snapshot.partial) };
+      const health = topicHealth(snapshot);
+      if (health) log(`[topics] ${product}: ${snapshot.topics.length} topics; ${describeHealth(health)}${health.warn ? " (a large share could not be verified)" : ""}`);
+      return { ok: true, changed, refreshedAt: snapshot.generatedAt, topics: snapshot.topics.length, partial: Boolean(snapshot.partial), ...(health ? { health } : {}) };
     } catch (err) {
       if (err?.name === "AbortError") throw err;
       failures += 1;
@@ -397,14 +414,23 @@ export function createTopicService({ discover, config = topicConfig(), now = Dat
     return state.inflight;
   }
 
-  /** Stale-while-revalidate: serve what we have and refresh in the background when it has aged out. */
+  /**
+   * Stale-while-revalidate: serve what we have and refresh in the background when it has aged out. A list of another product
+   * is read again only when loading it took out topics that held Learn's failure sentence; its age alone does not start a refresh.
+   */
   function revalidateIfStale() {
-    const state = stateFor(DEFAULT_PRODUCT);
-    if (config.disabled || state.inflight || breakerOpen()) return false;
-    if (!view().stale) return false;
-    if (state.lastAttemptAt + config.minRefreshIntervalMs > now()) return false;
-    refresh().catch(() => {});
-    return true;
+    if (config.disabled || breakerOpen()) return false;
+    let started = false;
+    for (const product of [DEFAULT_PRODUCT, ...otherProductIds()]) {
+      const state = stateFor(product);
+      if (state.inflight) continue;
+      const current = view(product);
+      if (product === DEFAULT_PRODUCT ? !current.stale && !current.needsRefresh : !current.needsRefresh) continue;
+      if (state.lastAttemptAt + config.minRefreshIntervalMs > now()) continue;
+      refresh(product === DEFAULT_PRODUCT ? {} : { product }).catch(() => {});
+      started = true;
+    }
+    return started;
   }
 
   function startAutoRefresh() {

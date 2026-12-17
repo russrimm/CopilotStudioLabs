@@ -21,6 +21,7 @@ const lib = (name) => import(new URL(`../../portal/lib/lab-builder/${name}`, imp
 
 const { discoverFromLearn } = await lib("topic-service.js");
 const { readSnapshot, summarize, validateSnapshot, writeJsonAtomic } = await lib("topic-snapshot.js");
+const { describeHealth, topicHealth } = await lib("topic-health.js");
 const { getFeatures } = await lib("catalog.js");
 const { getProducts, DEFAULT_PRODUCT } = await lib("products.js");
 
@@ -59,6 +60,8 @@ function summaryMarkdown(snapshot, previous, changed) {
     ...rows,
     "",
     `${snapshot.topics.length} topics, ${snapshot.stats.calls} Learn MCP calls.`,
+    ...(topicHealth(snapshot) ? [`Pages: ${describeHealth(topicHealth(snapshot))}.`] : []),
+    ...(topicHealth(snapshot)?.warn ? ["", "Warning: a large share of the pages could not be verified, so this list may be incomplete."] : []),
     ...(added.length ? ["", "New topics since the last snapshot:", ...added.slice(0, 40).map((t) => `- ${t.title} (${t.urls[0]})`)] : []),
     ...(stale.length ? ["", "Catalog features whose documentation pages are gone:", ...stale.map((c) => `- ${c.featureId}: ${c.missing.join(", ")}`)] : []),
     ...(updated.length ? ["", "Catalog features whose documentation changed:", ...updated.map((c) => `- ${c.featureId}`)] : []),

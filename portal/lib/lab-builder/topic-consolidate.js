@@ -32,6 +32,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readCatalogFile } from "./catalog-source.js";
+import { isFailureSummary } from "./learn-page-status.js";
 import { DEFAULT_PRODUCT, productOf } from "./products.js";
 import { MAX_SUMMARY, MAX_TITLE, cleanText, matchKey, normalizeLearnUrl, topicId } from "./topic-sanitize.js";
 import { AVAILABILITY_VALUES, DEFAULT_HARNESS_IDS, MAX_SUBTOPICS, SUBTOPIC_LEVELS, listHash } from "./topic-snapshot.js";
@@ -66,6 +67,8 @@ export function isBoilerplateSummary(text) {
   const s = String(text || "").trim();
   if (!s) return true;
   if (PLACEHOLDER_SUMMARY_RE.test(s)) return true;
+  // Learn's own answer for a page it could not read is never a summary, whatever its wording was.
+  if (isFailureSummary(s)) return true;
   return BOILERPLATE_SUMMARY_PATTERNS.some((re) => re.test(s));
 }
 
@@ -380,7 +383,7 @@ function maxDate(dates) {
   return valid.length ? valid[valid.length - 1] : null;
 }
 
-function standaloneFromSubtopic(parent, sub) {
+export function standaloneFromSubtopic(parent, sub) {
   const level = SUBTOPIC_LEVELS.includes(sub.level) ? sub.level : parent.level;
   return {
     id: sub.id,

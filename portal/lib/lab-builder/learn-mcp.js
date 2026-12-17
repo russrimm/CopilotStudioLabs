@@ -22,6 +22,7 @@
 
 import { rankResults, DEFAULT_FLOOR, MAX_SOURCES } from "./relevance.js";
 import { dedupeLearnSources } from "./learn-citations.js";
+import { isFailureSummary, learnFailure, learnFailureNote } from "./learn-page-status.js";
 
 const DEFAULT_ENDPOINT = process.env.LEARN_MCP_URL || "https://learn.microsoft.com/api/mcp";
 const DEFAULT_TIMEOUT_MS = Number(process.env.LEARN_MCP_TIMEOUT_MS || 30000);
@@ -462,8 +463,9 @@ export async function searchDocs(session, query, { limit = 6 } = {}) {
   try {
     const items = await singleFlight(cacheKey, session.signal, async () => {
       const result = await session.call("microsoft_docs_search", { query });
+      // An answer that is Learn saying it could not search is not a result a lab may cite or quote.
       const found = dedupeByUrl(toTextChunks(result).flatMap(parseSearchChunk))
-        .filter((item) => item.excerpt && item.excerpt.length > 40);
+        .filter((item) => item.excerpt && item.excerpt.length > 40 && !isFailureSummary(item.excerpt));
       cacheSet(cacheKey, found);
       return found;
     });
@@ -484,7 +486,14 @@ export async function searchDocs(session, query, { limit = 6 } = {}) {
  *
  * Always resolves. Never throws except on caller cancellation.
  *
- * @returns {Promise<{markdown:string, url:string, fetchedAt:string|null, error:string|null}>}
+ * The fetch tool answers a page it cannot read with a sentence, not an error (see learn-page-status.js). That sentence is
+ * never page text, so no caller can turn it into a title, a summary, a step, or a quiz line:
+ *   - the page is not there or came back empty (`failureKind` "gone", "landing", or "empty"): `markdown` is empty and
+ *     `error` is null, like an empty page; the step-derivation path reads it as "nothing to derive"
+ *   - Learn could not give the page and nothing is sure about why (`unretrievable`, `transient`, `blocked`): `error` is
+ *     set, because a second try may work. `unretrievable` and `transient` are asked for a second time first.
+ *
+ * @returns {Promise<{markdown:string, url:string, fetchedAt:string|null, error:string|null, failureKind?:string}>}
  */
 export async function fetchDocPage(session, url, { bypassCache = false } = {}) {
   if (!session?.ok) return { markdown: "", url, fetchedAt: null, error: "Microsoft Learn session is not connected" };
@@ -504,8 +513,16 @@ export async function fetchDocPage(session, url, { bypassCache = false } = {}) {
   return singleFlight(cacheKey, session.signal, async () => {
     let page;
     try {
-      const result = await session.call("microsoft_docs_fetch", { url });
-      page = { markdown: toTextChunks(result).join("\n\n"), url, fetchedAt: new Date().toISOString(), error: null };
+      let markdown = toTextChunks(await session.call("microsoft_docs_fetch", { url })).join("\n\n");
+      let failure = learnFailure(markdown);
+      // "possibly a 404 or network error" and a busy server say nothing sure about the page: ask once more before believing it.
+      if (failure && (failure.kind === "unretrievable" || failure.kind === "transient")) {
+        markdown = toTextChunks(await session.call("microsoft_docs_fetch", { url })).join("\n\n");
+        failure = learnFailure(markdown);
+      }
+      if (!failure) page = { markdown, url, fetchedAt: new Date().toISOString(), error: null };
+      else if (["gone", "landing", "empty"].includes(failure.kind)) page = { markdown: "", url, fetchedAt: null, error: null, failureKind: failure.kind };
+      else page = { markdown: "", url, fetchedAt: null, error: learnFailureNote(failure.kind), failureKind: failure.kind };
     } catch (err) {
       if (err.name === "AbortError") throw err;
       page = { markdown: "", url, fetchedAt: null, error: err.message || String(err) };
