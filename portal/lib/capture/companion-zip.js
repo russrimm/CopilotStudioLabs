@@ -39,6 +39,8 @@ export const COMPANION_FILES = Object.freeze([
   "tools/screenshot-capture/person-rules.mjs",
   "tools/screenshot-capture/executor.mjs",
   "tools/screenshot-capture/setup-steps.mjs",
+  "tools/screenshot-capture/learn-path.mjs",
+  "tools/screenshot-capture/portal-retry.mjs",
   "tools/screenshot-capture/diagnostics.mjs",
   "tools/screenshot-capture/practice.mjs",
   "tools/screenshot-capture/agent-lookup.mjs",

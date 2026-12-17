@@ -37,6 +37,7 @@ import {
 } from "../../../tools/screenshot-capture/lab-runner.mjs";
 import { blockedInstructionReason, blockedLabelReason } from "../../../tools/screenshot-capture/guard.mjs";
 import { cleanExpectedLabel } from "../../../tools/screenshot-capture/labels.mjs";
+import { makerPortalFor } from "../../../tools/screenshot-capture/learn-path.mjs";
 import { harnessGapMessage, harnessLabel, isSpecificHarness, libraryName, normalizeHarness, pictureFitsSlot, pictureHarnessLabel } from "../../../tools/screenshot-capture/harness.mjs";
 import { describeShotCapture } from "../capture/classify.js";
 import { fileSha256, readRecordsFile, validConfirmation, writeRecordsFile } from "../capture/library-share.js";
@@ -50,6 +51,9 @@ const OVERLAY_PATH = path.join(REPO_ROOT, "tools", "feature-tour", "overlay.json
 const SAFE_LAB_ID = /^[a-z0-9][a-z0-9-]{0,99}$/i;
 const SAFE_FILENAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|gif|webp)$/i;
 const DEFAULT_VIEWPORT = Object.freeze({ width: 1440, height: 900 });
+
+/** A product id as a browser profile name: lowercase letters, digits, and hyphens. */
+const safeProfileId = (id) => String(id || "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "default";
 
 const CLICK_STEP_RE =
   /\b(?:select|choose|click|open|go to|navigate to|switch to|expand|turn on|enable|launch)\b/i;
@@ -152,6 +156,13 @@ function extractBoldLabels(stepText) {
 
 function resolveProductCaptureConfig(productId, section, harness) {
   const products = getCaptureProducts();
+  // A product a person added from a Learn hub page has no capture settings of its own. It opens in its own maker portal when one is known
+  // (see learn-path.mjs); otherwise it has no start page at all, and it never falls back to the Copilot Studio start page.
+  const known = Boolean(products[productId]);
+  const maker = known ? null : makerPortalFor(productId);
+  if (!known && productId && productId !== DEFAULT_PRODUCT) {
+    return { authProfile: maker?.profile || safeProfileId(productId), startUrl: maker?.start || "", startUrlEnv: null, manual: false, navHint: maker ? `Open ${maker.label} in your environment, then follow the setup steps.` : null };
+  }
   const cfg = products[productId] || products[DEFAULT_PRODUCT] || {};
   const secCfg = (section && cfg.sections?.[section]) || {};
 

@@ -76,6 +76,8 @@ function sanitizeExpect(raw) {
     if (path) out.urlPath = path;
   }
   if (raw.selected === true) out.selected = true;
+  // A switch or a box that is on (the proof that a setting took).
+  if (raw.checked === true) out.checked = true;
   if (raw.disabled === true) out.disabled = true;
   // The control is available (a Save button that stays off until the text changed): proves the change registered.
   if (raw.enabled === true && !out.disabled) out.enabled = true;

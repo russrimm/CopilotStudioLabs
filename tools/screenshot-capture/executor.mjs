@@ -34,6 +34,7 @@ const ROLES_FOR = Object.freeze({
   "open-nav": ["link", "tab", "treeitem", "menuitem", "button"],
   "select-tab": ["tab", "button", "link", "menuitem"],
   reveal: ["tab", "treeitem", "menuitem", "link", "button"],
+  follow: ["menuitem", "tab", "treeitem", "link", "button"],
   expand: ["button", "treeitem", "link", "menuitem"],
   "open-item": ["link", "button", "row", "listitem"],
   open: ["button", "menuitem", "link", "tab"],
@@ -393,31 +394,39 @@ export function chatRootInPage(el) {
 export function conversationInPage(root) {
   const el = root || document.body;
   const workingLine = /^(?:thinking|working on it|just a moment|searching|generating(?: a response)?|typing|processing)(?:\s*(?:\.{2,}|\u2026))?$/i;
-  const busy = el.querySelectorAll('[aria-busy="true"], [role="progressbar"], progress, [class*="typing" i], [class*="dots" i], [class*="loading" i], [class*="streaming" i], [data-typing="true"], [data-loading="true"]');
-  let working = 0;
-  for (const item of busy) {
-    if (item.closest("[hidden], [aria-hidden='true']")) continue;
+  const visible = (item) => {
+    if (item.closest("[hidden], [aria-hidden='true']")) return false;
     const rect = item.getBoundingClientRect();
     const style = getComputedStyle(item);
-    if (rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none") working += 1;
-  }
+    return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+  };
+  // Strong signals say the product is working (a busy attribute, a progress bar, a line that says so). The class names below are only a hint: a finished answer with its own panels
+  // (the rationale, the sources) can keep an element named like a loader on the page for as long as it is shown (OBSERVED 2026-12-17: an answer that was complete for 45 seconds).
+  let strong = 0;
+  for (const item of el.querySelectorAll('[aria-busy="true"], [role="progressbar"], progress')) if (visible(item)) strong += 1;
+  let weak = 0;
+  for (const item of el.querySelectorAll('[class*="typing" i], [class*="dots" i], [class*="loading" i], [class*="streaming" i], [data-typing="true"], [data-loading="true"]')) if (visible(item)) weak += 1;
   const text = String(el.innerText || "");
-  if (text.split("\n").some((line) => workingLine.test(line.trim()))) working += 1;
-  return { length: text.length, working };
+  if (text.split("\n").some((line) => workingLine.test(line.trim()))) strong += 1;
+  return { length: text.length, working: strong + weak, strong };
 }
 
 /** Banners, pop-ups, toasts, and prompts that stand between a step and the page. */
 export function findInterstitialsInPage(selector) {
   const out = [];
   const bannerRe = /cookie|privacy|consent banner|teaching|coach ?mark|what.?s new|new feature|introducing|welcome|take a (?:quick )?tour|tour|onboarding|survey|feedback|rate your|session|expire|unsaved|leave this page|leave page|discard changes|changes you made|notification|got it/i;
+  // A notice that names itself in its title (a release note, a welcome, a tour) is judged by its title: its body talks about publishing, sharing, admins, and environments because the notes are about them.
+  const noticeRe = /what.?s new|new feature|introducing|welcome|take a (?:quick )?tour|onboarding|teaching|coach ?mark|survey|rate your/i;
   const hazardRe = /delete|remove|permission|install|sign out|sign in|publish|share|invite|admin|billing|licen[sc]e|security|connect|credential|password|upload|download|environment|tenant/i;
   document.querySelectorAll(selector).forEach((el, index) => {
     if (el.closest("[data-capture-ui]") || el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true") return;
     const rect = el.getBoundingClientRect();
     const style = getComputedStyle(el);
     if (rect.width < 20 || rect.height < 12 || style.visibility === "hidden" || style.display === "none") return;
+    const title = `${el.getAttribute("aria-label") || ""} ${String((el.querySelector("h1,h2,h3,[role=heading]") || {}).textContent || "")}`;
     const head = `${el.getAttribute("aria-label") || ""} ${el.id || ""} ${typeof el.className === "string" ? el.className : ""} ${String((el.querySelector("h1,h2,h3,[role=heading]") || {}).textContent || "")} ${String(el.innerText || "").slice(0, 240)}`;
-    if (!bannerRe.test(head) || hazardRe.test(head)) return;
+    if (!bannerRe.test(head)) return;
+    if (hazardRe.test(noticeRe.test(title) ? title : head)) return;
     out.push(index);
   });
   return out.slice(0, 4);
@@ -656,6 +665,8 @@ export function createExecutor(ctx) {
   // The message that was sent is on the page before the answer starts (OBSERVED 2026-12-02: the answer began 1 to 5 seconds later). An answer that was never seen working
   // must stay unchanged for this long before it counts as finished, so the sent message alone is never taken for it.
   const answerQuietMs = ctx.answerQuietMs ?? 4000;
+  // How long the text may stay still while only a loader-like element (never a busy attribute, a progress bar, or a "Thinking" line) is on the page, before the answer counts as finished.
+  const answerWeakStableMs = ctx.answerWeakStableMs ?? 7000;
   // Writes are paced and counted across every executor of a job (`ctx.writeBudget` is shared), so a runaway loop cannot make changes quickly.
   const budget = ctx.writeBudget || { count: 0, max: Infinity, gapMs: 0, last: 0 };
   const state = { chatRoot: null, lastInput: null, lenAtSend: 0, halted: null, haltKind: null, blocked: [], opened: [], observed: new Set(), flags: new Set(), lastTypeUnchanged: false };
@@ -1256,6 +1267,7 @@ export function createExecutor(ctx) {
           present += 1;
           if (step.expect?.selected && !desc.selected && !desc.expanded) continue;
           if (step.expect?.disabled && !desc.disabled) continue;
+          if (step.expect?.checked && !desc.checked) continue;
           // A control that must be available but is disabled is named as such (a Save button that stays off: the change did not register).
           if (step.expect?.enabled && desc.disabled) {
             sawDisabled = sawDisabled || { name: String(desc.name || "").slice(0, 60) };
@@ -1285,7 +1297,7 @@ export function createExecutor(ctx) {
         return true;
       }
       if (now() >= deadline) {
-        record.note = sawDisabled ? disabledNote(step, sawDisabled) : step.expect?.selected ? "the expected tab is not the one open" : step.expect?.disabled ? "the control is still available, so nothing was saved yet" : (present === 0 || lackingOthers) && step.ifMissing ? step.ifMissing : "the expected control is not on the page";
+        record.note = sawDisabled ? disabledNote(step, sawDisabled) : step.expect?.selected ? "the expected tab is not the one open" : step.expect?.checked ? "the switch is not on" : step.expect?.disabled ? "the control is still available, so nothing was saved yet" : (present === 0 || lackingOthers) && step.ifMissing ? step.ifMissing : "the expected control is not on the page";
         return false;
       }
       await sleep(250);
@@ -1326,10 +1338,11 @@ export function createExecutor(ctx) {
     const deadline = now() + (step.timeoutMs ?? answerMs);
     let last = -1;
     let stable = 0;
+    let weakStable = 0;
     let grew = false;
     let sawWork = false;
     for (;;) {
-      let read = { length: 0, working: 0 };
+      let read = { length: 0, working: 0, strong: 0 };
       try {
         read = root ? await root.evaluate(conversationInPage) : await page.evaluate(conversationInPage, null);
       } catch (err) {
@@ -1344,6 +1357,14 @@ export function createExecutor(ctx) {
           return true;
         }
       } else stable = 0;
+      // Only an element named like a loader is left, no busy attribute, no progress bar, and no "Thinking" line, and the text has not changed for a good while: the answer is finished.
+      if (grew && read.working > 0 && (read.strong ?? read.working) === 0 && read.length === last) {
+        weakStable += 150;
+        if (weakStable >= answerWeakStableMs) {
+          record.effect = "the answer finished (only a loader-like element was left)";
+          return true;
+        }
+      } else weakStable = 0;
       last = read.length;
       if (now() >= deadline) {
         record.note = grew ? "the answer was still streaming when time ran out" : "no answer appeared";
@@ -1541,7 +1562,7 @@ export function createExecutor(ctx) {
       if (record.ambiguous || record.stopped) break;
       // A control that is not on the page yet (a skeleton, a slow panel) is waited for, for a bounded time; one that was there but did nothing is tried again a couple of times.
       const lookedAt = record.attempts.slice(attemptsBefore);
-      const nothingThere = ["open-nav", "select-tab", "reveal", "expand", "open-item", "open", "choose", "click", "confirm", "create", "close", "discard", "type", "send", "hover", "switch-experience"].includes(step.action) && lookedAt.length > 0 && lookedAt.every((a) => a.found === 0);
+      const nothingThere = ["open-nav", "select-tab", "reveal", "follow", "expand", "open-item", "open", "choose", "click", "confirm", "create", "close", "discard", "type", "send", "hover", "switch-experience"].includes(step.action) && lookedAt.length > 0 && lookedAt.every((a) => a.found === 0);
       // A box that was found but took no typing yet (a Test panel that is slow to wake) is waited for like a control that is not there; a box that is read-only is not.
       const slowBox = step.patient === true && step.action === "type" && !record.stopped && lookedAt.length > 0 && !lookedAt.some((a) => a.typedInto?.readOnly) && /did not register/.test(record.lastWhy?.why || "");
       missing = nothingThere;

@@ -146,10 +146,12 @@ export async function runShotSetup({ page, shot, session, practiceInfo = null, p
     const automation = resolveAutomation(shot);
     const reason = (automation?.state === "person" && REASONS[automation.reason]) || REASONS.unseen;
     trace?.event("no-recipe", { shot: shot.filename, reason: reason.code, mode: shot.capture?.mode || null });
+    // A reason that has a cause of its own (a result of changes, a step that names no screen, a product with no known start page) is reported under it, so the portal groups these shots by what is really wrong.
+    const ownCause = { "changes-first": "needs-changes", "no-path": "no-path", "no-start": "no-start" }[reason.code];
     return {
       ok: false,
       executor,
-      cause: "no-recipe",
+      cause: ownCause || "no-recipe",
       reason: reason.code,
       error: `${reason.why} Use “Retake guided”, or upload the picture.`,
       setup: { source: "derived", steps: [], summary: [], notes: [...notes, "No steps reach this screen."] },

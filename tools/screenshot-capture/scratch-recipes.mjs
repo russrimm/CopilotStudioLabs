@@ -434,11 +434,21 @@ export const OPEN_AGENT_SETTINGS = Object.freeze([
   { id: "settings-open", action: "choose", intent: "choose", say: "Opening the agent settings", target: T("menuitem", "Settings", ["Agent settings", "Open settings"], "any") },
 ]);
 
-/** The Memory switch of the Build tab, turned on only when it is off, then saved when the product asks for a save (the switch alone did not persist in a real run). */
+/**
+ * The Memory switch of the Build tab, turned on only when it is off. OBSERVED on the demo tenant (2026-12-17, read with the page's own attributes): the switch is in the "Memory" dialog that the Build tab's
+ * "Memory settings" button opens. Turning it on enables the page's Save button, but that button is behind the dialog (inert) until the dialog is closed, and the change is lost on a reload unless Save is
+ * clicked. So: open the dialog, turn the switch on, close the dialog, save, check that Save is off again, open the dialog again (the picture shows it), and check that the switch is on. An earlier layout had the
+ * switch on the page itself with the Save button beside it: "memory-open", "memory-close", and "memory-reopen" are skipped there. Before 1.8.14 the switch step matched the "Memory settings" button by its name
+ * and clicked it (which opened the dialog and turned nothing on), and the Save checks that followed could not see the page behind the dialog.
+ */
 export const MEMORY_ON = Object.freeze([
-  { id: "memory-on", action: "choose", intent: "choose", say: "Turning Memory on", note: "Turned Memory on", target: T("switch", "Enable memory (preview)", ["Memory", "Enable memory", "Agent memory"], "main"), onlyIfOff: true },
+  { id: "memory-open", action: "open", intent: "open", say: "Opening Memory settings", target: T("button", "Memory settings", [], "main"), expect: { dialog: true }, optional: true },
+  { id: "memory-on", action: "choose", intent: "choose", say: "Turning Memory on", note: "Turned Memory on", target: T("switch", "Enable memory (preview)", ["Enable memory", "Agent memory"], "any"), onlyIfOff: true },
+  { id: "memory-close", action: "close", intent: "close", say: "Closing Memory settings so the agent can be saved", optional: true },
   { id: "memory-save", action: "confirm", intent: "confirm", say: "Saving the agent", note: "Saved the agent", target: T("button", "Save", ["Save agent", "Save changes", "Save icon"], "any"), soft: true, optional: true },
   { id: "memory-saved", action: "verify", say: "Checking that Memory was saved", target: T("button", "Save", ["Save agent", "Save changes", "Save icon"], "any"), expect: { disabled: true }, timeoutMs: 8000 },
+  { id: "memory-reopen", action: "open", intent: "open", say: "Opening Memory settings again", target: T("button", "Memory settings", [], "main"), expect: { dialog: true }, optional: true },
+  { id: "memory-checked", action: "verify", say: "Checking that Memory is on", target: T("switch", "Enable memory (preview)", ["Enable memory", "Agent memory"], "any"), expect: { checked: true }, timeoutMs: 8000 },
 ]);
 
 /** Generative orchestration in the classic layout's Settings page (a radio). */

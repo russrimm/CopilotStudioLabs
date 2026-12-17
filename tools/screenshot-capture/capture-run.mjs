@@ -17,6 +17,8 @@ import { overlayLine } from "./executor.mjs";
 import { noteRecipeFailure, prepareScratchShot } from "./scratch.mjs";
 import { PANELS, landmarkNote } from "./automation.mjs";
 import { scoreLabels } from "./image-verify.mjs";
+import { cleanExpectedLabels } from "./labels.mjs";
+import { MAKER_PORTALS, learnNote } from "./learn-path.mjs";
 import { resolveAutonomy } from "./guard.mjs";
 import { briefError, BrowserClosedError, checkNavigationTarget, classifyBrowserError, navigateWithSignIn, settleAddress } from "./lifecycle.mjs";
 import { blockedAddressMessage, ignoredAddressMessage } from "./host-allowlist.mjs";
@@ -365,19 +367,43 @@ export async function openAddress({ page, shot, env, gate, trace, log, sleep, st
 
 /**
  * The recipe families judge their own screen. A family whose screen the computer can check (its landmarks) is accepted only when they show; one
- * whose screen it cannot check (a citation, a refusal) is always saved for a person to look at. Nothing here changes the page, and a failed
- * check is never retried: the picture is taken and saved as "Needs review" with a plain reason.
- * @returns {Promise<{code: string, message: string}|null>} null when the screen is what the family expects (or it does not judge)
+ * whose screen it cannot check (a citation, a refusal) is always saved for a person to look at. Nothing here changes the page. The landmarks are
+ * waited for (a page that draws after its address settles, a screen behind a skeleton), never decided on the first look, and a failed check is
+ * never retried: the picture is taken and saved as "Needs review" with a plain reason.
+ *
+ * A Learn-only screen (`review: "learn"`, see learn-path.mjs) is accepted only when it was read in the real product and every label shows. Any other
+ * Learn-only picture is saved for review with a note of what showed. A path that was followed by name and whose last label never showed is not
+ * photographed at all (`fatal`): the page that happens to be open is not the screen the lab describes.
+ * @returns {Promise<{code: string, message: string, fatal?: boolean}|null>} null when the screen is what the family expects (or it does not judge)
  */
-export async function judgeFamilyScreen({ page, family, collect }) {
+export async function judgeFamilyScreen({ page, family, collect, sleep = sleepDefault, waitMs = 0, pollMs = 500 }) {
   if (!family || !family.review || family.review === "never") return null;
   if (family.review === "always") return { code: "recipe-review", message: PANELS[family.panel]?.note || "The computer cannot check this screen itself. Check the picture." };
   const landmarks = Array.isArray(family.landmarks) ? family.landmarks.filter(Boolean) : [];
-  if (!landmarks.length) return null;
-  const visible = await Promise.resolve(collect(page)).catch(() => []);
-  const score = scoreLabels(landmarks, Array.isArray(visible) ? visible : []);
-  if (score && score.matched >= score.expected) return null;
-  return { code: "landmarks-missing", message: landmarkNote(score ? score.missing : landmarks) };
+  const learn = family.review === "learn" ? family.learn || {} : null;
+  const learnPlan = learn ? { portal: { label: MAKER_PORTALS[learn.portal]?.label || "the product" }, screen: { id: learn.screen, label: learn.screenLabel || "the screen the lab names" }, verified: family.verified !== false && learn.verified !== false } : null;
+  // A Learn-only screen is judged by the names that mean something on a screen (a label like "Create" shows on every page and proves nothing).
+  const wanted = learn ? cleanExpectedLabels(landmarks, { max: 8 }) : landmarks;
+  if (!wanted.length) return learn ? { code: "recipe-review", message: learnNote(learnPlan) } : null;
+  let score = null;
+  for (let waited = 0; ; waited += pollMs) {
+    const visible = await Promise.resolve(collect(page)).catch(() => []);
+    score = scoreLabels(wanted, Array.isArray(visible) ? visible : []);
+    if (score && score.matched >= score.expected) break;
+    if (waited >= waitMs) break;
+    await sleep(pollMs);
+  }
+  const all = Boolean(score) && score.matched >= score.expected;
+  if (!learn) return all ? null : { code: "landmarks-missing", message: landmarkNote(score ? score.missing : wanted) };
+  const missing = score ? score.missing : wanted;
+  const matched = wanted.filter((l) => !missing.includes(l));
+  // A path followed by name is proved by the last name it follows; without it the picture shows some other screen.
+  if (!learnPlan.verified && !matched.includes(wanted[wanted.length - 1])) {
+    return { code: "learn-unmatched", fatal: true, message: `The lab's step names ${wanted.map((l) => `“${l}”`).join(" and ")}, but ${missing.length ? missing.map((l) => `“${l}”`).join(" and ") : "the last name"} did not show in ${learnPlan.portal.label} after the computer followed the step, so no picture was kept. Use “Retake guided”, or upload the picture.` };
+  }
+  if (!matched.length) return { code: "learn-unmatched", fatal: true, message: `${learnPlan.portal.label} did not show ${wanted.map((l) => `“${l}”`).join(", ")} after the computer opened ${learnPlan.screen.label}, so no picture was kept. Use “Retake guided”, or upload the picture.` };
+  if (all && learnPlan.verified && learn.kind !== "result") return null;
+  return { code: "recipe-review", message: learnNote(learnPlan, { matched, missing }) };
 }
 
 /**
@@ -600,8 +626,14 @@ export async function runCaptureShot({
     detail.landing = detail.landing || null;
     // A recipe family judges its own screen before the picture counts (see judgeFamilyScreen).
     const automation = scratchRun ? null : resolveAutomation(shot);
-    const family = scratchRun?.family || (automation?.state === "automatic" && automation.via === "family" ? { id: automation.family, verified: automation.verified, review: automation.review, landmarks: automation.landmarks, panel: automation.panel } : null);
-    const review = await judgeFamilyScreen({ page, family, collect: (p) => (hooks?.collectLabels ? hooks.collectLabels(p) : collectVisibleLabels(p, {})) });
+    const family = scratchRun?.family || (automation?.state === "automatic" && automation.via === "family" ? { id: automation.family, verified: automation.verified, review: automation.review, landmarks: automation.landmarks, panel: automation.panel, ...(automation.learn ? { learn: automation.learn } : {}) } : null);
+    // A family's labels are waited for before the screen is judged: a single page app draws them after the address settles. A Learn-only screen is waited for longer, because the page behind it is the product's own start page.
+    const review = await judgeFamilyScreen({ page, family, collect: (p) => (hooks?.collectLabels ? hooks.collectLabels(p) : collectVisibleLabels(p, {})), sleep, waitMs: family?.review === "learn" ? readiness.maxMs ?? 20_000 : family?.review === "landmark" ? Math.min(readiness.maxMs ?? 10_000, 10_000) : 0 });
+    if (review?.fatal) {
+      await stopSetup();
+      trace?.event("learn-unmatched", { shot: shot.filename, screen: family.learn?.screen || null });
+      return done(failure("needs-you", "wrong-screen", review.message, { detail: { ...detail, family: { id: family.id, verified: family.verified !== false, review: review.code } }, currentUrl: maskedPath(page.url()) }));
+    }
     if (family) detail.family = { id: family.id, verified: family.verified !== false, ...(review ? { review: review.code } : {}) };
     if (review) {
       detail.setup = { ...(detail.setup || {}), review };

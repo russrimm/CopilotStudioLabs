@@ -170,7 +170,7 @@ const ALL_RECIPES = { CREATE_AGENT_OPEN: R.CREATE_AGENT_OPEN, CREATE_AGENT_FILL:
 
 test("no step of any recipe is dropped by the safety rules, and only the steps that commit are tier 2", () => {
   // model-open and eval-new open a menu or a form behind a control that is not known to be safe, so they count as practice-agent steps.
-  const writes = new Set(["create-open", "create-name", "create-commit", "instructions-type", "instructions-save", "instructions-saved", "knowledge-add-url", "knowledge-add", "knowledge-save", "publish-confirm", "memory-on", "memory-save", "memory-saved", "genai-yes", "eval-new", "model-open", "sessions-open", "instr-type", "instr-save", "classic-model-open"]);
+  const writes = new Set(["create-open", "create-name", "create-commit", "instructions-type", "instructions-save", "instructions-saved", "knowledge-add-url", "knowledge-add", "knowledge-save", "publish-confirm", "memory-open", "memory-on", "memory-close", "memory-save", "memory-saved", "memory-reopen", "memory-checked", "genai-yes", "eval-new", "model-open", "sessions-open", "instr-type", "instr-save", "classic-model-open"]);
   const seenIds = new Set();
   for (const [name, list] of Object.entries(ALL_RECIPES)) {
     const { steps, missing } = strictSteps(list);
@@ -208,7 +208,7 @@ test("each stage shows its screen on the layout the agent has, and a recipe neve
   assert.equal(showStepsFor({ stage: "model", shot: shot(), layout: "classic" }), null, "the classic layout has no model list: the shot says so");
   assert.deepEqual(ids("knowledge", { kind: "after" }, "classic"), ["knowledge-nav", "knowledge-nav-open"]);
   assert.deepEqual(ids("preview", {}, "classic"), ["test-open", "ask-type", "ask-send", "ask-wait"]);
-  assert.deepEqual(ids("settings", { caption: "The Memory toggle" }), ["build-tab", "build-tab-open", "memory-on", "memory-save", "memory-saved"]);
+  assert.deepEqual(ids("settings", { caption: "The Memory toggle" }), ["build-tab", "build-tab-open", "memory-open", "memory-on", "memory-close", "memory-save", "memory-saved", "memory-reopen", "memory-checked"]);
   // The Agent settings dialog opens on Agent details: the tab a picture is about is selected, and it must be there.
   assert.deepEqual(ids("settings", { caption: "The Safety and access tab" }), ["build-tab", "build-tab-open", "settings-menu", "settings-open", "inner-tab"]);
   assert.equal(showStepsFor({ stage: "settings", shot: shot({ caption: "Content moderation" }), layout: "newer" }).at(-1).target.name, "AI + behavior");

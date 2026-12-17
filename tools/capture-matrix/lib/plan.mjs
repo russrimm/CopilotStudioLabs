@@ -198,7 +198,8 @@ export function pickTopics(combo, answers) {
   }
   const { pick } = combo.topics;
   if (pick === "ids") {
-    const ids = combo.topics.ids.filter((id) => everything.includes(id) || suggested.includes(id));
+    // A topic that comes from Microsoft Learn is not in the recommendation lists above (they hold the reviewed catalog), so a plan may name one by its `learn-` id and the build says if the portal does not know it.
+    const ids = combo.topics.ids.filter((id) => everything.includes(id) || suggested.includes(id) || /^learn-[a-z0-9-]+$/.test(id));
     return { ids, unknown: combo.topics.ids.filter((id) => !ids.includes(id)), available: everything.length };
   }
   if (pick === "suggested") return { ids: suggested, unknown: [], available: everything.length };

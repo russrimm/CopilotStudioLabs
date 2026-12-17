@@ -96,13 +96,25 @@ export function describeSlot(feature, slot) {
 
 const STEP_LINK = /\[([^\]]+)\]\([^)]*\)/g;
 
-/** One step as plain words for a capture instruction: no emphasis, no link targets, cut at a word. */
+/** One step as plain words for a capture instruction: no link targets, cut at a word. */
 function stepWords(step, max = 170) {
   // Only the step's own sentence: a capture instruction points at the screen, not at the step's list of choices.
-  const text = plain(stepLeadSentence(step).replace(STEP_LINK, "$1")).replace(/^\[Unverified\]\s*/, "");
+  const text = keepBold(stepLeadSentence(step).replace(STEP_LINK, "$1")).replace(/^\[Unverified\]\s*/, "");
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
-  return `${cut.slice(0, cut.lastIndexOf(" ") > 60 ? cut.lastIndexOf(" ") : max).replace(/[\s,;:(-]+$/, "")}`;
+  const clipped = `${cut.slice(0, cut.lastIndexOf(" ") > 60 ? cut.lastIndexOf(" ") : max).replace(/[\s,;:(-]+$/, "")}`;
+  // A cut inside a bold name leaves one `**` alone, which would turn every word after it bold: the unfinished name is dropped.
+  return (clipped.match(/\*\*/g) || []).length % 2 ? clipped.slice(0, clipped.lastIndexOf("**")).replace(/[\s,;:(-]+$/, "") : clipped;
+}
+
+/** The text with only its bold names kept as emphasis: the names of the controls a step says to use are what the capture follows. */
+function keepBold(text) {
+  return String(text)
+    .replace(/[_`]/g, "")
+    .replace(/(?<!\*)\*(?!\*)/g, "")
+    .replace(/\*{3,}/g, "**")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**

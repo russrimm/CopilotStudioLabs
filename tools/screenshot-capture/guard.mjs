@@ -186,7 +186,8 @@ export const ACTION_TIERS = Object.freeze({
   "open-nav": 0,
   "select-tab": 0,
   reveal: 0,
-  expand: 0,
+  // Opens a page, a card, a tab, or a navigation item named in a lab's own words (a Learn step). Like `reveal`, but a control named like something that creates or changes an item is refused.
+  follow: 0,
   "open-item": 0,
   scroll: 0,
   hover: 0,
@@ -506,6 +507,14 @@ export function classifyControl(desc, { action = "click", intent = "", product =
 
   // Pointing at a control (to bring it into view) changes nothing; the refusals above (account, delete, share, connection, file, credits) still apply first.
   if (action === "hover" && !isText) return verdict(TIER.LOOK, "hover", "Pointing at a control to bring it into view changes nothing.");
+
+  // A step made from the lab's own words (see learn-path.mjs): a navigation item or a tab is followed, a link or a card too, but a control whose name creates or changes something never is.
+  if (action === "follow" && !inDialog && !isText) {
+    const writeLike = names.some((n) => WRITE_LABEL_RE.test(n)) || names.some(startsWithCommit);
+    const moves = desc.inNav || role === "tab" || role === "treeitem";
+    if (!names.some(startsWithStrictCommit) && (!writeLike || moves)) return verdict(TIER.LOOK, "navigate", "Following a link, a card, a tab, or a navigation item only reads.");
+    return verdict(TIER.PRACTICE, "follow-change", "A control named like something that creates or changes an item is not followed from a lab's words.");
+  }
 
   const commit = names.some(startsWithCommit);
   // The button of a menu or a list that is open (aria-expanded and aria-haspopup) is a toggle: clicking it again closes what it opened. Only a close step reaches this (the cleanup after a picture), never a name the rules above refuse.
