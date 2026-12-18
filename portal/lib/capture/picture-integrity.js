@@ -124,6 +124,9 @@ export function slotDepth(capture, shot = {}) {
     if (screen === "overview" && /^(?:agents?|overview|build|)$/.test(section) && !["dialog", "test-result", "error-state"].includes(String(shot.kind || ""))) return "agent-page";
     return "deep";
   }
+  // A Learn-only slot (see learn-path.mjs): its step names a screen of the product's maker portal. The portal's start page is the screen of a step that only says to sign in; any other
+  // screen it names is one page of the product, reached by the product's own navigation.
+  if (capture.learn?.ok) return capture.learn.screen === "home" ? "landing" : "page";
   if (capture.mode === "auto") return section === "home" || screen === "start" || section === "" ? "landing" : "page";
   return "deep";
 }

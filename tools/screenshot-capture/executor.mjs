@@ -34,6 +34,7 @@ const ROLES_FOR = Object.freeze({
   "open-nav": ["link", "tab", "treeitem", "menuitem", "button"],
   "select-tab": ["tab", "button", "link", "menuitem"],
   reveal: ["tab", "treeitem", "menuitem", "link", "button"],
+  follow: ["menuitem", "tab", "treeitem", "link", "button"],
   expand: ["button", "treeitem", "link", "menuitem"],
   "open-item": ["link", "button", "row", "listitem"],
   open: ["button", "menuitem", "link", "tab"],
@@ -393,38 +394,50 @@ export function chatRootInPage(el) {
 export function conversationInPage(root) {
   const el = root || document.body;
   const workingLine = /^(?:thinking|working on it|just a moment|searching|generating(?: a response)?|typing|processing)(?:\s*(?:\.{2,}|\u2026))?$/i;
-  const busy = el.querySelectorAll('[aria-busy="true"], [role="progressbar"], progress, [class*="typing" i], [class*="dots" i], [class*="loading" i], [class*="streaming" i], [data-typing="true"], [data-loading="true"]');
-  let working = 0;
-  for (const item of busy) {
-    if (item.closest("[hidden], [aria-hidden='true']")) continue;
+  const visible = (item) => {
+    if (item.closest("[hidden], [aria-hidden='true']")) return false;
     const rect = item.getBoundingClientRect();
     const style = getComputedStyle(item);
-    if (rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none") working += 1;
-  }
+    return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+  };
+  // Strong signals say the product is working (a busy attribute, a progress bar, a line that says so). The class names below are only a hint: a finished answer with its own panels
+  // (the rationale, the sources) can keep an element named like a loader on the page for as long as it is shown (OBSERVED 2026-12-17: an answer that was complete for 45 seconds).
+  let strong = 0;
+  for (const item of el.querySelectorAll('[aria-busy="true"], [role="progressbar"], progress')) if (visible(item)) strong += 1;
+  let weak = 0;
+  for (const item of el.querySelectorAll('[class*="typing" i], [class*="dots" i], [class*="loading" i], [class*="streaming" i], [data-typing="true"], [data-loading="true"]')) if (visible(item)) weak += 1;
   const text = String(el.innerText || "");
-  if (text.split("\n").some((line) => workingLine.test(line.trim()))) working += 1;
-  return { length: text.length, working };
+  if (text.split("\n").some((line) => workingLine.test(line.trim()))) strong += 1;
+  return { length: text.length, working: strong + weak, strong };
 }
 
 /** Banners, pop-ups, toasts, and prompts that stand between a step and the page. */
 export function findInterstitialsInPage(selector) {
   const out = [];
   const bannerRe = /cookie|privacy|consent banner|teaching|coach ?mark|what.?s new|new feature|introducing|welcome|take a (?:quick )?tour|tour|onboarding|survey|feedback|rate your|session|expire|unsaved|leave this page|leave page|discard changes|changes you made|notification|got it/i;
+  // A notice that names itself in its title (a release note, a welcome, a tour) is judged by its title: its body talks about publishing, sharing, admins, and environments because the notes are about them.
+  const noticeRe = /what.?s new|new feature|introducing|welcome|take a (?:quick )?tour|onboarding|teaching|coach ?mark|survey|rate your/i;
   const hazardRe = /delete|remove|permission|install|sign out|sign in|publish|share|invite|admin|billing|licen[sc]e|security|connect|credential|password|upload|download|environment|tenant/i;
   document.querySelectorAll(selector).forEach((el, index) => {
     if (el.closest("[data-capture-ui]") || el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true") return;
     const rect = el.getBoundingClientRect();
     const style = getComputedStyle(el);
     if (rect.width < 20 || rect.height < 12 || style.visibility === "hidden" || style.display === "none") return;
+    const title = `${el.getAttribute("aria-label") || ""} ${String((el.querySelector("h1,h2,h3,[role=heading]") || {}).textContent || "")}`;
     const head = `${el.getAttribute("aria-label") || ""} ${el.id || ""} ${typeof el.className === "string" ? el.className : ""} ${String((el.querySelector("h1,h2,h3,[role=heading]") || {}).textContent || "")} ${String(el.innerText || "").slice(0, 240)}`;
-    if (!bannerRe.test(head) || hazardRe.test(head)) return;
-    out.push(index);
+    if (!bannerRe.test(head)) return;
+    // A notice judged by its title (its body talks about hazards because the notes are about them) is dismissed only by a plain dismissal, never by Accept or Leave.
+    const byTitle = noticeRe.test(title);
+    if (hazardRe.test(byTitle ? title : head)) return;
+    out.push({ index, strict: byTitle && hazardRe.test(head) });
   });
   return out.slice(0, 4);
 }
 
 const INTERSTITIAL_SELECTOR = '[id*="cookie" i], [class*="cookie" i], [aria-label*="cookie" i], [class*="teaching" i], [class*="coachmark" i], [class*="whats-new" i], [class*="whatsnew" i], [class*="onboarding" i], [class*="toast" i], [class*="snackbar" i], [data-testid*="banner" i], [role=alert], [role=status], [role=dialog], [role=alertdialog], dialog[open]';
 const DISMISS_NAMES = new Set(["accept", "accept all", "got it", "ok", "okay", "dismiss", "close", "not now", "maybe later", "skip", "skip tour", "no thanks", "decline", "reject all", "remind me later", "leave", "leave page", "discard", "discard changes", "don t save", "leave without saving", "x", "close dialog", "dismiss notification"]);
+// What may close a notice whose body mentions things that must not be agreed to (see findInterstitialsInPage): a plain dismissal and nothing that accepts, leaves, or discards.
+const PLAIN_DISMISS_NAMES = new Set(["got it", "ok", "okay", "dismiss", "close", "not now", "maybe later", "skip", "skip tour", "no thanks", "remind me later", "x", "close dialog", "dismiss notification"]);
 
 /**
  * Runs in the page (it must stay self-contained): is a dialog or alert up that the computer did not expect (a license,
@@ -656,6 +669,8 @@ export function createExecutor(ctx) {
   // The message that was sent is on the page before the answer starts (OBSERVED 2026-12-02: the answer began 1 to 5 seconds later). An answer that was never seen working
   // must stay unchanged for this long before it counts as finished, so the sent message alone is never taken for it.
   const answerQuietMs = ctx.answerQuietMs ?? 4000;
+  // How long the text may stay still while only a loader-like element (never a busy attribute, a progress bar, or a "Thinking" line) is on the page, before the answer counts as finished.
+  const answerWeakStableMs = ctx.answerWeakStableMs ?? 7000;
   // Writes are paced and counted across every executor of a job (`ctx.writeBudget` is shared), so a runaway loop cannot make changes quickly.
   const budget = ctx.writeBudget || { count: 0, max: Infinity, gapMs: 0, last: 0 };
   const state = { chatRoot: null, lastInput: null, lenAtSend: 0, halted: null, haltKind: null, blocked: [], opened: [], observed: new Set(), flags: new Set(), lastTypeUnchanged: false };
@@ -719,7 +734,10 @@ export function createExecutor(ctx) {
         if (isBrowserClosedError(err)) throw err;
         continue;
       }
-      for (const index of Array.isArray(indexes) ? indexes : []) {
+      for (const found of Array.isArray(indexes) ? indexes : []) {
+        const index = typeof found === "number" ? found : found?.index;
+        if (!Number.isInteger(index)) continue;
+        const strict = typeof found === "object" && found?.strict === true;
         const container = frame.locator(INTERSTITIAL_SELECTOR).nth(index);
         const buttons = container.getByRole("button");
         let count = 0;
@@ -734,7 +752,7 @@ export function createExecutor(ctx) {
           const desc = await describeLocator(button);
           if (!desc) continue;
           const name = normalizeControlName(desc.name || desc.text);
-          if (!DISMISS_NAMES.has(name)) continue;
+          if (!(strict ? PLAIN_DISMISS_NAMES : DISMISS_NAMES).has(name)) continue;
           // An interstitial is not part of the product: only a name that is never allowed (sign out, delete...) stops it.
           const seen = classifyControl(desc, { action: "close", intent: "close" });
           if (seen.tier >= TIER.NEVER) continue;
@@ -1256,6 +1274,7 @@ export function createExecutor(ctx) {
           present += 1;
           if (step.expect?.selected && !desc.selected && !desc.expanded) continue;
           if (step.expect?.disabled && !desc.disabled) continue;
+          if (step.expect?.checked && !desc.checked) continue;
           // A control that must be available but is disabled is named as such (a Save button that stays off: the change did not register).
           if (step.expect?.enabled && desc.disabled) {
             sawDisabled = sawDisabled || { name: String(desc.name || "").slice(0, 60) };
@@ -1285,7 +1304,7 @@ export function createExecutor(ctx) {
         return true;
       }
       if (now() >= deadline) {
-        record.note = sawDisabled ? disabledNote(step, sawDisabled) : step.expect?.selected ? "the expected tab is not the one open" : step.expect?.disabled ? "the control is still available, so nothing was saved yet" : (present === 0 || lackingOthers) && step.ifMissing ? step.ifMissing : "the expected control is not on the page";
+        record.note = sawDisabled ? disabledNote(step, sawDisabled) : step.expect?.selected ? "the expected tab is not the one open" : step.expect?.checked ? "the switch is not on" : step.expect?.disabled ? "the control is still available, so nothing was saved yet" : (present === 0 || lackingOthers) && step.ifMissing ? step.ifMissing : "the expected control is not on the page";
         return false;
       }
       await sleep(250);
@@ -1326,10 +1345,12 @@ export function createExecutor(ctx) {
     const deadline = now() + (step.timeoutMs ?? answerMs);
     let last = -1;
     let stable = 0;
+    let weakStable = 0;
+    let lenAtFirstGrow = -1;
     let grew = false;
     let sawWork = false;
     for (;;) {
-      let read = { length: 0, working: 0 };
+      let read = { length: 0, working: 0, strong: 0 };
       try {
         read = root ? await root.evaluate(conversationInPage) : await page.evaluate(conversationInPage, null);
       } catch (err) {
@@ -1337,6 +1358,9 @@ export function createExecutor(ctx) {
       }
       grew = grew || read.length > state.lenAtSend + 8;
       sawWork = sawWork || read.working > 0;
+      // The sent message itself makes the text grow, one to five seconds before the answer starts: the loader-only exit below waits until the text has grown again after that.
+      if (grew && lenAtFirstGrow < 0) lenAtFirstGrow = read.length;
+      const answerStarted = lenAtFirstGrow >= 0 && read.length > lenAtFirstGrow + 8;
       if (grew && read.working === 0 && read.length === last) {
         stable += 150;
         if (stable >= (sawWork ? answerStableMs : answerQuietMs)) {
@@ -1344,6 +1368,14 @@ export function createExecutor(ctx) {
           return true;
         }
       } else stable = 0;
+      // Only an element named like a loader is left, no busy attribute, no progress bar, and no "Thinking" line, and the text has not changed for a good while: the answer is finished.
+      if (grew && answerStarted && read.working > 0 && (read.strong ?? read.working) === 0 && read.length === last) {
+        weakStable += 150;
+        if (weakStable >= answerWeakStableMs) {
+          record.effect = "the answer finished (only a loader-like element was left)";
+          return true;
+        }
+      } else weakStable = 0;
       last = read.length;
       if (now() >= deadline) {
         record.note = grew ? "the answer was still streaming when time ran out" : "no answer appeared";
@@ -1541,7 +1573,7 @@ export function createExecutor(ctx) {
       if (record.ambiguous || record.stopped) break;
       // A control that is not on the page yet (a skeleton, a slow panel) is waited for, for a bounded time; one that was there but did nothing is tried again a couple of times.
       const lookedAt = record.attempts.slice(attemptsBefore);
-      const nothingThere = ["open-nav", "select-tab", "reveal", "expand", "open-item", "open", "choose", "click", "confirm", "create", "close", "discard", "type", "send", "hover", "switch-experience"].includes(step.action) && lookedAt.length > 0 && lookedAt.every((a) => a.found === 0);
+      const nothingThere = ["open-nav", "select-tab", "reveal", "follow", "expand", "open-item", "open", "choose", "click", "confirm", "create", "close", "discard", "type", "send", "hover", "switch-experience"].includes(step.action) && lookedAt.length > 0 && lookedAt.every((a) => a.found === 0);
       // A box that was found but took no typing yet (a Test panel that is slow to wake) is waited for like a control that is not there; a box that is read-only is not.
       const slowBox = step.patient === true && step.action === "type" && !record.stopped && lookedAt.length > 0 && !lookedAt.some((a) => a.typedInto?.readOnly) && /did not register/.test(record.lastWhy?.why || "");
       missing = nothingThere;

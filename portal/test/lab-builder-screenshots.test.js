@@ -342,8 +342,8 @@ test("a topic found on Learn gets a start and a result slot from the steps read 
   const slots = derivedSlotsForTopic(feature, derived);
   assert.deepEqual(slots.map((s) => s.filename), ["learn-add-agent-child-agent-start.png", "learn-add-agent-child-agent-result.png"]);
   for (const slot of slots) assert.deepEqual(altProblems(slot.alt), [], slot.alt);
-  assert.match(slots[0].instructions[0], /Go to the Agents page for your main agent and select Add\.$/);
-  assert.match(slots[1].instructions[1], /Select Save\.$/);
+  assert.match(slots[0].instructions[0], /Go to the \*\*Agents\*\* page for your main agent and select \*\*Add\*\*\.$/, "the bold names of the step stay, so the computer knows which labels to look for");
+  assert.match(slots[1].instructions[1], /Select \*\*Save\*\*\.$/);
   assert.deepEqual(derivedSlotsForTopic(feature, { source: "catalog-fallback", steps: derived.steps }), []);
   assert.deepEqual(derivedSlotsForTopic(feature, { source: "doc-derived", steps: ["Only one."] }), []);
 

@@ -109,7 +109,7 @@ Open `report.md`. It starts with the verdict line, then the numbers.
 
 | Class | Meaning | Examples |
 | --- | --- | --- |
-| By design | The computer stops on purpose: a person has to do the step, a safety rule forbids it, or no recipe reaches the screen yet. | `needs-credits`, `needs-connection`, `needs-files`, `needs-admin`, `needs-other-product`, `blocked-by-safety`, `manual`, a guided screen the plan never promised |
+| By design | The computer stops on purpose: a person has to do the step, a safety rule forbids it, or no recipe reaches the screen yet. | `needs-credits`, `needs-connection`, `needs-files`, `needs-admin`, `needs-other-product`, `needs-changes` (a Learn-only result of changes), `no-path` (a Learn step that names no screen), `no-start` (a product with no known start page), `blocked-by-safety`, `manual`, a guided screen the plan never promised |
 | Missing setting | Held back until an address, the agent, or consent is set, or a one-time sign-in is done. | `no-agent`, `no-site`, `no-address`, `address-blocked`, `scratch-off`, `needs-sign-in` |
 | Interrupted | Stopped by a person, a closed window, or a busy browser profile. Not a result. | `stopped`, `browser-closed`, `browser-busy` |
 | Fixable | The computer should have taken the picture and did not. These count against the rate. | `automation-failed`, `blank-page`, `harness-switch-failed`, `agent-create-failed`, `sign-in`, `run-stopped`, `wrong-screen` |
@@ -371,6 +371,79 @@ Credits spent by the whole session: 5 short test questions (3 Standard, 2 Micros
 - Restart the companion on 1.8.13 (`node tools/screenshot-capture/companion.mjs`, with the `--home` the previous runs used).
 - `node tools/capture-matrix/run.mjs --plan quick --dry --portal http://127.0.0.1:3005 --out <folder>`, then the same without `--dry`.
 - In the trace look at `overlay-left-open`, `dialog-left-open` (`recovery`), `page-recovery`, and that the later slots are not `run-stopped`.
+
+## What the seventh real run showed, and what changed (companion 1.8.14)
+
+**Why it was run.** The owner reported that the capture opens Chrome "and then gives up quickly". The companion's own log showed three jobs in a row for Power Apps and Power Automate labs ending *0 captured ... 20 need you. Why: No steps reach this screen yet*, an AI hub job that took its pictures at the product's start page, and a Copilot Studio job with 10 *could not set it up*. The run below measures the same kinds of labs before and after, with real captures on the demo tenant (companion with the saved separate Chromium sign-in, a private portal copy, a disposable lab per combination, 1440 by 900, scratch consent with practice writes in the companion's own practice agents only). The matrix tool and the plan file (`plan-proof.json`: 7 combinations, 76 pictures) are the ones this page describes; a plan may now name Learn topic ids (`learn-<product>-...`), and a combination with a Learn-only product no longer needs a saved Copilot Studio sign-in to start.
+
+**What it found (the causes, with how each was established).**
+
+| Cause | OBSERVED or INFERRED | Effect on the owner's labs |
+| --- | --- | --- |
+| **A Learn-only topic had no capture settings at all.** The product added from a Learn hub (`custom-microsoft-power-apps`, `custom-microsoft-power-automate`) had no start page and no sign-in profile, so the planner used the Copilot Studio start page and profile, called every Learn slot guided, and the companion's recipe lookup ended every one of them with *No steps reach this screen yet* before opening anything. | OBSERVED in the baseline run: 36 of 36 Learn-only pictures were *needs you* with the cause `no-recipe`, 0 attempted. | Every picture of a Power Apps or Power Automate lab from the topic list. |
+| **The step text lost its labels.** `stepWords` stripped the bold markers from the Learn step, so even a recipe would not have known which label to look for. | Read from the code and from the lab's `shots.json`. | All Learn slots. |
+| **The AI hub picture was taken at the start page.** The reveal path used only the first bold label, the landmark check ran once with no wait (the maker portal is a single page app that draws its labels late), and the *another product* reason told the person about the Copilot Studio practice agent although these screens show no agent. | OBSERVED: baseline 0 captured, 3 saved for review flagged `landing-page` and `labels-missing`, 5 *needs you*. | The AI hub lab. |
+| **The memory switch was behind a dialog.** In the current Copilot Studio the Memory switch is in the *Memory* dialog that the Build tab's **Memory settings** button opens. The old step matched that button by its name and clicked it (it counted as "turned on"), the page's Save button is inert while the dialog is open, and a toggle that is not saved is lost on a reload. | OBSERVED on the demo tenant with the page's own attributes: after a toggle the page's Save is enabled but hidden behind the dialog; after closing it and reloading without Save, the switch is off. | `mc-memory-toggle.png` failed at `memory-saved` in the baseline and in the first run of this round. |
+| **A *What's new in Copilot Studio* dialog was never closed.** The step that dismisses notices skipped it because the dialog body contains words such as *new* and *create*, so the **More options** click that switches to the classic experience timed out. | INFERRED from the owner's diagnostic file (the dialog and its **Got it** button were present) and fixed deterministically; not reproduced live (it did not show during this round). | The owner's 10 *could not set it up* cases. |
+| **A loader-like element kept the test pane's answer wait from ever finishing.** The wait counted an element whose class name looks like a loader as "still working" for ever. | OBSERVED in the baseline mixed lab (`test-pane-in-scope.png`, *the answer was still streaming when time ran out*) and in the real tenant (45 seconds). | Test pane pictures. |
+| **One failed call to the portal ended the job.** A report or a picture that could not reach the portal (a restart, a timeout) threw out of the shot loop, so the job ended with *The job stopped early*. | Read from the code; reproduced offline with a fake portal that answers 503 (the test fails before the change). | Any job that overlaps a deploy. |
+
+**What changed.**
+
+- A Learn-only slot (`section: "learn"`) gets a real, read-only attempt: the product's own maker portal as the start page, the screen named by the step's bold labels (read live on 2026-12-17 for Home, Create, Templates, Learn, Apps, Tables, Solutions, Connections, AI hub, Prompts, AI models, My flows, Approvals), a wait for the screen's landmark labels, and an honest result: captured when a screen read live shows all its landmarks, saved for review (with a note on what was matched) for a result screen, a partial match, or a path not read live, and *needs you* (`wrong-screen`, no picture kept) when the last named label never shows. A result of changes, a step that names no screen, a product with no known start page, an admin screen, and a screen in another product each keep their own plain reason (`needs-changes`, `no-path`, `no-start`, `needs-admin`, `needs-other-product`) and no browser is opened for them. See `tools/screenshot-capture/learn-path.mjs`.
+- The AI hub: built-in recipes for the hub and the AI models page (by their navigation labels, waiting for what each shows), and the prompt builder, the flow designer, and the other editors are told to the person as *Needs something built first* instead of being photographed at the page that button is on.
+- Copilot Studio: the *What's new* dialog is closed before the classic switch, the answer wait finishes when the text stops changing, and the Memory recipe opens the dialog, turns the switch on, closes the dialog, saves, checks that Save is off, opens the dialog again for the picture, and checks that the switch is on.
+- Resilience: every call to the portal is tried again with growing pauses for up to 15 minutes (never for a sign-in or client error); one picture that throws is reported as failed and the job goes on; the first line of the job message says plainly when the sign-in expired or the run was halted; and a group of pictures that stop for one reason is one line and one fix (*What you can do*) instead of one long sentence per picture.
+
+**The measurement, picture by picture.** *Before* is the 1.8.13 code from `git archive` of the base commit, *after* is this branch (one full run of the plan on the final code, after an earlier run of the same plan on the code before a review of the change), both against the same portal storage and the same demo tenant on 2026-12-17. The matrix tool's own verdict moved from FAIL (70.8 percent of 24 attempted automatic slots captured, the AI hub at 0 percent) to PASS (86.8 percent of 38 attempted automatic slots, every product above 60 percent); the rate over all 76 slots (view B) moved from 22.4 to 43.4 percent. A picture counts as showing the right screen when it was looked at (contact sheets of every captured and saved-for-review picture were viewed) and shows what the step or the slot names.
+
+| Combination | Pictures | Before: captured / saved for review / needs you | After: captured / saved for review / needs you |
+| --- | --- | --- | --- |
+| Power Apps, Learn-only (10 topics) | 20 | 0 / 0 / 20 (all `no-recipe`, none attempted) | 7 / 1 / 12 |
+| Power Automate, Learn-only (8 topics) | 16 | 0 / 0 / 16 | 4 / 0 / 12 |
+| Power Platform AI hub (AI Builder) | 8 | 0 / 3 (start page, wrong screen) / 5 | 2 / 0 / 6 |
+| Copilot Studio, Standard, level 100 | 16 | 7 / 1 / 8 | 7 / 1 / 8 |
+| Copilot Studio, Microsoft Copilot, level 100 | 4 | 4 / 0 / 0 | 4 / 0 / 0 |
+| Copilot Studio, Microsoft Copilot, level 200 | 5 | 3 / 0 / 2 | 4 / 0 / 1 |
+| Mixed: Copilot Studio Standard plus a Learn-only Power Automate topic | 7 | 3 / 1 / 3 | 5 / 1 / 1 |
+| **All** | **76** | **17 / 5 / 54** | **33 / 3 / 40** |
+
+Pictures that show the right screen (captured, or saved for review and right): 19 of 76 before (the three AI hub pictures saved for review were the start page, the wrong screen), 36 of 76 after. No picture of a wrong screen was captured or saved for review in the after run.
+
+**The Learn-only group (Power Apps and Power Automate, 36 pictures), picture by picture.**
+
+| Topic (`learn-...`) | Start picture | Result picture |
+| --- | --- | --- |
+| power-apps-maker-canvas-apps-create-component | captured: Create (Power Apps) | needs changes |
+| ...-create-blank-app | captured: Home | needs changes |
+| ...-intro-maker-portal | captured: Home | saved for review: Home (the result of signing in) |
+| ...-app-from-sharepoint | captured: Home | needs changes |
+| ...-connections-list | no picture: the named *Settings* control is in the editor (`wrong-screen`) | needs changes |
+| ...-add-app-solution | captured: Home | needs changes |
+| ...-save-publish-app | needs changes (the step publishes) | needs changes |
+| ...-add-form | needs changes (the step adds a control) | needs changes |
+| ...-add-manage-connections | captured: Home | needs changes (adds a connection) |
+| ...-working-with-tables | captured: Create (Power Apps) | needs changes |
+| power-automate-create-flow-solution | captured: Home | needs changes |
+| ...-create-email-flows | captured: Templates | needs changes |
+| ...-create-team-flows | captured: My flows | needs changes |
+| ...-fix-flow-failures | needs changes | needs changes |
+| ...-flows-designer | no picture (`wrong-screen`) | no picture (`wrong-screen`) |
+| ...-create-sharepoint-reminder-flows | needs another product (SharePoint) | needs changes |
+| ...-run-scheduled-tasks | captured: Home | needs changes |
+| ...-prevent-data-loss | needs an admin screen | needs changes |
+
+Before: 0 of 36. After: 11 captured and 1 saved for review of 36 (33.3 percent): the start pictures 11 of 18 (61.1 percent), the result pictures 1 of 18 (5.6 percent). The mixed lab's Learn-only topic adds one captured start picture (Home) and one result that needs changes. **The target of 80 percent was not reached, and cannot be reached under the rules.** Of the 24 pictures that stay with a person, 16 are results that exist only after the procedure created, saved, published, or ran something (the computer makes changes only in its own Copilot Studio practice agent), three are starts whose first step is itself a change (publish, add a control, fix a failed run), three stop with *wrong screen* because the step's named control is inside an editor the computer never opens or the screen was not the one named, and one each is in another product (SharePoint) and an admin screen. What would raise the rate is not a better matcher but permission to make changes in a practice app or flow, which is a rule decision, not a capture bug.
+
+**Copilot Studio.** The Standard lab did not change (7 captured, 1 saved for review for names that were not masked, 8 stops by design: screens never seen in a Standard agent, things to build first, another product), as expected: its stops are the table in the next section. The Microsoft Copilot level 200 lab went from 3 of 5 to 4 of 5 (the memory picture; the evaluation result uses Copilot Credits by design) and the mixed lab from 3 of 7 to 5 of 7 (the test pane picture).
+
+**What was not verified.** (a) The classic-switch failure the owner logged (*could not find the ellipsis*) did not show on this tenant; its fix is tested against a fake page only. (b) No portal restart was forced during a real job; the retry is proved against a fake portal. (c) The Learn-only screens that were not read live (anything outside the list above) are saved for review, never captured, so a different product layout cannot be mistaken for a pass. (d) Other tenants, other languages, and the owner's own Learn labs (only labs built after this change carry the bold labels in their steps; older labs get the start page and the plan's reason).
+
+**Commands for the coordinator.**
+
+- Merge, then restart the portal (the plan, the classification, and the companion download changed) and have the owner download and restart the companion on 1.8.14 (`node tools/screenshot-capture/companion.mjs`, with the `--home` the earlier runs used).
+- Pictures the owner already has waiting as *needs you* under the old *No steps reach this screen yet* should be retaken with **Capture N missing screenshots**: the plan, not the picture, changed.
+- To reproduce: `node tools/capture-matrix/run.mjs --plan <plan file> --portal http://127.0.0.1:3005 --out <folder> --label "Proof"`; a plan combination may list `learn-` topic ids as `topics: { pick: "ids", ids: [...] }`.
 
 ## The screens never seen in the product: what each would take
 

@@ -13,6 +13,7 @@ import { cleanExpectedLabels } from "../../../tools/screenshot-capture/labels.mj
 import { matchBuiltinRecipe } from "../../../tools/screenshot-capture/recipes-builtin.mjs";
 import { recipeKeyForShot } from "../../../tools/screenshot-capture/recipes.mjs";
 import { sanitizeSetup, sanitizeSteps, stepsFromReveal } from "../../../tools/screenshot-capture/setup-steps.mjs";
+import { learnStepText, planLearnShot } from "../../../tools/screenshot-capture/learn-path.mjs";
 
 const BOLD_RE = /\*\*([^*]{1,80})\*\*/g;
 const clean = (value, max = 200) => String(value ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
@@ -88,6 +89,16 @@ function verbReveals(shot) {
 export function buildSetupPlan(shot, { capture, allowPractice = false, sharedRecipes = null, labTitle = "" } = {}) {
   if (!capture || capture.mode === "manual") return null;
   const product = capture.product || shot.product || "copilot-studio";
+  // A Learn-only slot follows the labs's own words through its product's maker portal (see learn-path.mjs). A recipe a person shared for the slot still comes first.
+  if (capture.learn) {
+    const key = recipeKeyForShot({ ...shot, capture });
+    const shared = sharedRecipes?.get?.(key);
+    if (shared) return sanitizeSetup({ source: `shared:${key.slot}`, steps: shared.steps, final: shared.final, inputs: sampleInputsFor(shot, { labTitle }) }, { allowPractice, product });
+    if (!capture.learn.ok) return null;
+    const plan = planLearnShot({ productId: product, kind: capture.learn.kind, text: learnStepText(shot.instructions) });
+    if (!plan.ok || !plan.steps.length) return null;
+    return sanitizeSetup({ source: "derived:learn-path", steps: plan.steps, inputs: {} }, { allowPractice, product });
+  }
   const facts = { product, filename: shot.filename, kind: shot.kind, section: shot.section || capture.section, caption: shot.caption, alt: shot.alt, instructions: shot.instructions, callouts: shot.callouts };
   const key = recipeKeyForShot({ ...shot, capture });
   let source = "derived";

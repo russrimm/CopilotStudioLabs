@@ -24,6 +24,7 @@ import {
   parseCopilotStudioAddress,
 } from "../../../tools/screenshot-capture/targets.mjs";
 import { createsAgent, describeAutomation, sanitizeAutomation } from "../../../tools/screenshot-capture/walkthrough.mjs";
+import { OWN_PRODUCT_PORTAL, MAKER_PORTALS, isResultSlot, learnStepText, makerPortalFor, planLearnShot } from "../../../tools/screenshot-capture/learn-path.mjs";
 
 export const CAPTURE_DESCRIPTOR_VERSION = 1;
 
@@ -148,6 +149,45 @@ function hostOf(url) {
 }
 
 /**
+ * A slot that comes from a Microsoft Learn step (section "learn"): the product's maker portal is opened, the step's own words say which screen to
+ * reach by labels, and the picture is saved for review unless the screen was read on the real tenant. Nothing here is guessed: a step that names no
+ * screen, a result that exists only after changes, and a product with no known start page are left to a person, each with its own plain reason.
+ */
+function learnDescriptor(shot, { product, section }) {
+  if (section !== "learn") return null;
+  const kind = isResultSlot(shot) ? "result" : "start";
+  const plan = planLearnShot({ productId: product, kind, text: learnStepText(shot.instructions) });
+  const portal = plan.ok ? plan.portal : makerPortalFor(product) || MAKER_PORTALS[OWN_PRODUCT_PORTAL[product]] || null;
+  const label = plan.ok ? plan.screen.label : "";
+  const path = portal ? [portal.label, ...(plan.ok && plan.screen.id !== "home" ? [label] : [])] : [];
+  const why = plan.ok
+    ? `The computer opens ${portal.label}, follows the lab's step to ${label} by its labels, and takes the picture. ${plan.verified ? "This screen was read in the real product, so the picture is accepted when its labels show." : "It was not seen in the real product, so the picture is saved for you to check."}`
+    : plan.detail;
+  return {
+    mode: plan.ok ? "auto" : "guided",
+    why,
+    needs: [],
+    missing: [],
+    agentNeeds: [],
+    agentMissing: [],
+    ready: true,
+    route: portal ? { kind: "url", url: portal.start, direct: false } : { kind: "none" },
+    screen: { id: plan.ok ? plan.screen.id : "learn", label: plan.ok ? `the ${label} screen of ${portal.label}` : "the screen the lab's step describes" },
+    path,
+    expect: portal ? { family: "url", host: portal.host, label: `a page of ${portal.label}`, strict: true } : null,
+    reveal: [],
+    landmarks: plan.ok ? plan.landmarks.slice(0, 8) : [],
+    guide: guideLines(shot, path, portal ? `Open ${portal.label}${plan.ok && plan.screen.id !== "home" ? `, then ${label}` : ""}.` : null),
+    learn: {
+      version: 1,
+      ok: plan.ok,
+      kind,
+      ...(plan.ok ? { portal: portal.id, profile: portal.profile, start: portal.start, screen: plan.screen.id, screenLabel: label, verified: plan.verified, via: plan.via, extra: plan.extra.slice(0, 4) } : { reason: plan.reason, ...(portal ? { portal: portal.id, profile: portal.profile, start: portal.start } : {}) }),
+    },
+  };
+}
+
+/**
  * Classify one shot.
  * @param {object} shot a shot from a lab's `screenshots/shots.json` (or the feature tour's shot list)
  * @param {{values?: Record<string, string>, config?: object}} [options] `values` are the capture settings in effect
@@ -195,6 +235,10 @@ export function classifyShot(shot, { values = {}, config = captureConfig() } = {
       knownUrl: known,
     };
   }
+
+  // ── A Learn-only slot: the product's maker portal, followed by the lab's own words ──
+  const learn = learnDescriptor(shot, { product, section });
+  if (learn) return { ...base, ...learn };
 
   // ── Every other product: the section's own address ──
   const productCfg = config.products?.[product] || {};

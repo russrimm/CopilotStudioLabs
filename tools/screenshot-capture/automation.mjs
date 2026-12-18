@@ -99,9 +99,30 @@ export const REASONS = Object.freeze({
     why: "The computer has not seen this screen in the real product, so it does not guess which controls to use.",
     steps: ["Choose Show me once and set the screen up the way you normally would, so the computer learns the steps.", "Or choose Retake guided and press Capture this screen."],
   },
+  "changes-first": {
+    code: "changes-first",
+    label: "Shows the result of changes",
+    noun: ["result of changes", "results of changes"],
+    why: "This screen shows the result of changes (something created, saved, published, or run). The computer makes changes only in its own practice agent in Copilot Studio, so it does not make them in this product.",
+    steps: ["Follow the lab's steps in the product yourself.", "When the result shows, press Capture this screen."],
+  },
+  "no-path": {
+    code: "no-path",
+    label: "The lab's step names no screen to open",
+    noun: ["step that names no screen", "steps that name no screen"],
+    why: "The lab's step does not name a page, a menu, or a control that the computer can open, so it does not guess where to go.",
+    steps: ["Open the screen the lab describes.", "Press Capture this screen."],
+  },
+  "no-start": {
+    code: "no-start",
+    label: "No start page known for this product",
+    noun: ["screen in a product with no known start page", "screens in a product with no known start page"],
+    why: "The computer does not know where this product starts, so it opens nothing there.",
+    steps: ["Open the product in the browser the companion opened, and sign in there.", "Open the screen the lab describes.", "Press Capture this screen."],
+  },
 });
 
-export const REASON_ORDER = Object.freeze(["admin", "other-product", "connection", "other-agent", "real-users", "credits", "files", "build-first", "error-state", "outside-browser", "unseen"]);
+export const REASON_ORDER = Object.freeze(["admin", "other-product", "connection", "other-agent", "real-users", "credits", "files", "build-first", "changes-first", "error-state", "outside-browser", "no-start", "no-path", "unseen"]);
 
 /** The reason a walkthrough blocker belongs to (the blocker codes come from walkthrough.mjs). */
 export const BLOCKER_REASON = Object.freeze({
@@ -312,6 +333,10 @@ export function describeFamily(found) {
   if (found.family === "testset") return ["Open the Evaluate tab.", "If there is no test set yet, add one with one sample question (it is not run, so it spends no Copilot Credits).", "Take the picture."];
   if (found.family === "item") return ["Open the page that lists the items.", "Open the first item the practice agent already has.", "Take the picture.", "Leave without saving."];
   if (found.family === "locate") return ["Open the closest page.", "Check it by the labels the lab names. If they are not showing, the picture is saved for your review."];
+  if (found.family === "navigate" && found.learn) {
+    const where = { "power-apps": "Power Apps", "power-automate": "Power Automate" }[found.learn.portal] || "the product";
+    return [`Open ${where}${found.learn.screenLabel && found.learn.screen !== "home" ? `, then ${found.learn.screenLabel}` : ""}, by the names in the lab's step.`, "Wait for the labels the step names to show.", found.learn.verified ? "Take the picture. It is accepted when the labels show, because this screen was read in the real product." : "Take the picture and save it for your review, with a note of which labels showed."];
+  }
   if (found.family === "navigate") return ["Move through the product's own tabs and menus by their visible labels.", "Check the screen by the labels the lab names. If they are not showing, the picture is saved for your review."];
   return [];
 }

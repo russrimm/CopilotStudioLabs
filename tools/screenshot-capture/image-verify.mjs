@@ -298,7 +298,7 @@ export function sanitizeSetupEvidence(raw) {
     skipped: (Array.isArray(raw.skipped) ? raw.skipped : []).slice(0, 6).map((s) => word(s, 120)).filter(Boolean),
     practice: raw.practice && typeof raw.practice === "object" ? { name: word(raw.practice.name, 80), reused: raw.practice.reused === true } : null,
     // A recipe that judged its own screen and was not satisfied (or cannot judge it): the picture is kept for a person to check.
-    review: raw.review && typeof raw.review === "object" && /^[a-z-]{1,30}$/.test(String(raw.review.code || "")) ? { code: String(raw.review.code), message: word(raw.review.message, 240) } : null,
+    review: raw.review && typeof raw.review === "object" && /^[a-z-]{1,30}$/.test(String(raw.review.code || "")) ? { code: String(raw.review.code), message: word(raw.review.message, 420) } : null,
   };
 }
 

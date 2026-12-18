@@ -142,9 +142,13 @@ function toPlanShot(raw, { authProfile, product, startUrl, steps, callouts, inst
   }
   // A shot that uses the agent created earlier in this capture is not waiting for an address: the agent arrives from the creation step.
   const unmetNeeds = agent?.via === "created" ? (capture.needs || []).filter((id) => id !== "copilot-studio-agent") : capture.needs;
-  // A screen the settings already lead to is opened directly, so even a companion that follows only the address lands on it.
+  // A screen deeper than the page the settings lead to is opened directly, so even a companion that follows only the address lands on it.
   const directUrl = capture.mode !== "manual" ? capture.knownUrl || null : null;
-  const effectiveStart = directUrl || startUrl;
+  // A Learn-only slot opens its own product's maker portal and signs in with the profile that portal uses, whatever start page or profile an older lab's shot list holds
+  // (older labs were planned with the Copilot Studio start page for every product they did not know).
+  const learnShot = capture.learn || null;
+  const effectiveStart = learnShot ? learnShot.start || "" : directUrl || startUrl;
+  const planProfile = learnShot ? learnShot.profile || String(product ?? src.product ?? "default").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "default" : authProfile;
   // The page-by-page clicks are gone from the plan: the `capture` descriptor says how to reach the screen, and a
   // companion that does not know it still opens the best address and takes the picture.
   const planSteps = capture.mode === "manual" ? steps : derivePlaywrightSteps({ uiSteps: [], startUrl: effectiveStart, callouts, filename: src.filename, outputPath: src.outputPath });
@@ -175,7 +179,7 @@ function toPlanShot(raw, { authProfile, product, startUrl, steps, callouts, inst
     kind: text(full.kind, 30) || null,
     moduleOrder: Number.isInteger(src.moduleOrder) && src.moduleOrder >= 0 && src.moduleOrder < 1000 ? src.moduleOrder : null,
     product: product ?? src.product ?? null,
-    authProfile,
+    authProfile: planProfile,
     section: text(src.section, 60) || null,
     moduleTitle: text(src.moduleTitle ?? src.featureName, 160) || null,
     caption: text(full.caption, 200) || null,
@@ -259,6 +263,27 @@ export function sanitizeCaptureDescriptor(capture) {
     ...(capture.agent && typeof capture.agent === "object"
       ? { agent: { needs: capture.agent.needs === true, creates: capture.agent.creates === true, via: AGENT_VIA.has(capture.agent.via) ? capture.agent.via : null, ...(capture.agent.fallback ? { fallback: text(capture.agent.fallback, 80) } : {}) } }
       : {}),
+    ...(capture.learn && typeof capture.learn === "object" ? { learn: sanitizeLearn(capture.learn) } : {}),
+  };
+}
+
+/** What a Learn-only slot says about itself: bounded words and ids only (never an address that is not the portal's own start page). */
+function sanitizeLearn(learn) {
+  const id = (value, max = 40) => text(value, max).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || undefined;
+  const start = isHttps(learn.start) ? learn.start : undefined;
+  return {
+    version: 1,
+    ok: learn.ok === true,
+    kind: learn.kind === "result" ? "result" : "start",
+    ...(learn.reason ? { reason: id(learn.reason) } : {}),
+    ...(learn.portal ? { portal: id(learn.portal) } : {}),
+    ...(learn.profile ? { profile: id(learn.profile, 60) } : {}),
+    ...(start ? { start } : {}),
+    ...(learn.screen ? { screen: id(learn.screen) } : {}),
+    ...(learn.screenLabel ? { screenLabel: text(learn.screenLabel, 60) } : {}),
+    ...(learn.verified === true ? { verified: true } : {}),
+    ...(learn.via === "labels" ? { via: "labels" } : learn.via === "screen" ? { via: "screen" } : {}),
+    extra: (Array.isArray(learn.extra) ? learn.extra : []).slice(0, 4).map((l) => text(l, 60)).filter(Boolean),
   };
 }
 

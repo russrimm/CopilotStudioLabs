@@ -43,17 +43,18 @@ import { ignoredAddressMessage, setExtraHosts } from "./host-allowlist.mjs";
 import { UNSAFE_PROFILE_MESSAGE, createProfileWaiter, isDefaultBrowserDir, isProfileInUseFailure } from "./profile-guard.mjs";
 import { dryRunPlan } from "./dry-run.mjs";
 import { createPracticeRegistry, summarizeCreated, writePracticeReport } from "./practice.mjs";
-import { createRecipeStore } from "./recipes.mjs";
+import { createRecipeStore, recipeKeyForShot } from "./recipes.mjs";
+import { retryPortal, PORTAL_RETRY_BUDGET_MS } from "./portal-retry.mjs";
 import { applyRedaction, burnCalloutMarkers, clearOverlays, collectVisibleLabels, readPageSignals, scrubSensitiveText } from "./redact.mjs";
 import { diagnosisLines, signInReport } from "./signin-diagnosis.mjs";
 import { checkEnvAddress, effectiveModeFor, maskedAddress, targetField, targetValuesFromJob, validateTargetValue } from "./targets.mjs";
 import { createTrace, traceFilePath } from "./trace.mjs";
-import { normalizeAgentSource, orderCreationFirst, resolveStage } from "./walkthrough.mjs";
+import { normalizeAgentSource, orderCreationFirst, resolveAutomation, resolveStage } from "./walkthrough.mjs";
 import { HARNESS_LABELS, harnessPlan } from "./harness.mjs";
 import { forgetClassicPage, harnessGapMessage, orderByHarness, wantedHarness, workPageOf } from "./harness-run.mjs";
 import { startAgainLines } from "./start-hint.mjs";
 
-export const COMPANION_VERSION = "1.8.13";
+export const COMPANION_VERSION = "1.8.14";
 export const MIN_NODE_MAJOR = 20;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_NAME = ".companion.json";
@@ -804,6 +805,9 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
   // Someone is at the computer when the browser window is visible (a test can say so for a window nobody sees).
   const attended = options.attended ?? !options.headless;
   const notRun = [];
+  // Why each screenshot that did not end well did not, by the portal's own cause codes: the end of the job says it once per cause, with its one fix.
+  const causeByShot = new Map();
+  const explainedCauses = new Set();
   const signInFailures = [];
   const diagnosisShown = new Set();
   const keepOpen = [];
@@ -812,6 +816,9 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
   const processed = new Set();
   trace?.event("job-start", { shots: shots.length, browsers: browserKinds.join(","), headless: Boolean(options.headless), mode: jobMode, readyMs: readiness.maxMs ?? null, guidedWaitMs });
 
+  // A portal that restarts (a deploy) or drops for a minute must not end a job that is running: every call to it is tried again, with growing pauses, for as long as the job is wanted (see portal-retry.mjs).
+  const portalState = { down: false };
+  const portalCall = (call, what) => retryPortal(call, { what, sleepFn, log, shouldStop: stopRequested, budgetMs: options.portalRetryMs ?? PORTAL_RETRY_BUDGET_MS, ...(options.portalRetrySchedule ? { schedule: options.portalRetrySchedule } : {}), state: portalState });
   const note = (message) => client.progress(job.id, { message }).then((r) => { if (r?.cancelRequested) state.cancelled = true; }).catch(() => {});
   // What the person is told while the capture browser is busy also reaches the portal's live progress.
   const waiting = (message) => void note(message);
@@ -823,7 +830,8 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
     waiting(sentence);
   }
   const report = async (shot, status, message, error = null, extra = {}) => {
-    const reply = await client.progress(job.id, { shot: { filename: shot.filename, status, message, error, ...extra } });
+    if (extra?.cause && ["needs-you", "failed", "skipped", "auth-required", "needs-account"].includes(status)) causeByShot.set(shot.filename, extra.cause);
+    const reply = await portalCall(() => client.progress(job.id, { shot: { filename: shot.filename, status, message, error, ...extra } }), "a status update");
     if (reply?.cancelRequested) state.cancelled = true;
   };
   // A portal from before account checks does not know the status "needs-account": it is then shown as a failed shot with the same sentence.
@@ -850,7 +858,8 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
   for (const shot of shots) {
     const profile = /^[a-z0-9-]+$/i.test(String(shot.authProfile || "")) ? String(shot.authProfile) : "default";
     if (!groups.has(profile)) groups.set(profile, []);
-    groups.get(profile).push({ shot, effective: effectiveModeFor(shot, jobMode) });
+    const planned = jobMode === "autonomous" ? planNeedsYou(shot, { recipes }) : null;
+    groups.get(profile).push({ shot, effective: planned ? "needs-you" : effectiveModeFor(shot, jobMode), planned });
   }
   for (const [profile, items] of groups) {
     // Unattended shots go first, the ones that need the person last. Inside the unattended ones, the shots that create the agent come before the first shot that needs it.
@@ -1016,7 +1025,7 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
         }
         // Which sign-in this is, as a random marker kept next to the browser profile (never who it is): a practice agent is used again only under the sign-in that made it.
         session.accountId = (dir ? readAccountRecord(dir)?.signInId : null) || null;
-        for (const { shot, effective } of items) {
+        for (const { shot, effective, planned } of items) {
           if (state.paused) break;
           index += 1;
           if (stopRequested()) {
@@ -1040,10 +1049,15 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
           }
           if (effective === "needs-you") {
             tally.needsYou += 1;
-            const message = "This screen needs you to set it up (a test conversation, a dialog, a result). Automatic mode skips it. Use “Retake guided”, or choose Smart.";
-            log(`  Not run: ${message}`);
-            notRun.push({ filename: shot.filename, why: "It needs you to set it up." });
-            await report(shot, "needs-you", message, null, { cause: "needs-you", ...common });
+            // The plan already says why a person has to do this screen (see planNeedsYou): that reason, under its own cause, and no browser was opened for it.
+            const message = planned ? `${planned.why} Use “Retake guided”, or upload the picture.` : "This screen needs you to set it up (a test conversation, a dialog, a result). Automatic mode skips it. Use “Retake guided”, or choose Smart.";
+            const cause = planned ? PLAN_REASON_CAUSE[planned.reason] || "no-recipe" : "needs-you";
+            // The same sentence twenty times hides the one thing that matters: it is said once, and the shots after it point back to it. The summary at the end groups them by cause.
+            if (planned && explainedCauses.has(cause)) log(`  Not run: ${describeCause(cause).title}, as above. Use “Retake guided”, or upload the picture.`);
+            else log(`  Not run: ${message}`);
+            if (planned) explainedCauses.add(cause);
+            notRun.push({ filename: shot.filename, why: planned ? `${describeCause(cause).title}.` : "It needs you to set it up.", byCause: Boolean(planned) });
+            await report(shot, "needs-you", message, null, { cause, ...common });
             continue;
           }
           // A module that is not written for the lab's harness is never taken, and never taken in the other harness either.
@@ -1073,6 +1087,8 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
           }
 
           browserShotsStarted += 1;
+          // One screenshot that goes wrong in an unexpected way (an error nobody planned for) is that screenshot's failure, never the job's: it is reported, and the next one starts.
+          try {
           if (accountStop && (accountStop.code !== "unverified" || effective === "autonomous")) {
             // The account is not the right one (or not confirmed for automatic capture): do not open the page, report the shot once.
             tally.failed += 1;
@@ -1101,7 +1117,8 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
             const at = Date.now();
             if (at - lastProgressAt < 2000) return;
             lastProgressAt = at;
-            void report(shot, "running", text, null, common).catch(() => {});
+            // A live progress line is worth nothing late, and a late one could land after the shot's own result: one try, never retried.
+            void client.progress(job.id, { shot: { filename: shot.filename, status: "running", message: text, error: null, ...common } }).then((reply) => { if (reply?.cancelRequested) state.cancelled = true; }).catch(() => {});
           };
           let result;
           const attemptShot = async () => {
@@ -1223,7 +1240,7 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
           if (context) await saveSession({ context, dir, product: profile, browser: kind, captured: true });
 
           const callouts = calloutMode === "none" ? null : (result.callouts || []).map(({ n, label: calloutLabel, rect }) => ({ n, label: calloutLabel, rect: rect ?? null }));
-          const uploaded = await uploadWithRetry(client, job.id, shot, { bytes: result.bytes, evidence: result.evidence, callouts, mime: mimeFor(shot.filename) }, { log, sleepFn });
+          const uploaded = await uploadWithRetry(client, job.id, shot, { bytes: result.bytes, evidence: result.evidence, callouts, mime: mimeFor(shot.filename) }, { log, sleepFn, portalCall });
           if (uploaded.body?.cancelRequested) state.cancelled = true;
           const outcome = uploaded.body?.outcome;
           if (outcome === "accepted") {
@@ -1236,6 +1253,22 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
           } else {
             tally.failed += 1;
             log(`  The portal rejected the image: ${uploaded.body?.message || uploaded.body?.error || "it failed verification."}`);
+          }
+          } catch (shotError) {
+            if (shotError instanceof PortalError && shotError.kind === "auth") throw shotError;
+            // The portal ran out of its retry budget (it has been gone for minutes): the job ends here, once, instead of every picture left waiting for it again.
+            if (shotError instanceof PortalError && portalState.exhausted) throw shotError;
+            if (classifyBrowserError(shotError) === "browser-closed" || watcher?.closed()) {
+              state.paused = { reason: "browser-closed" };
+              trace?.event("browser-closed", { shot: shot.filename });
+              break;
+            }
+            const why = briefError(shotError);
+            tally.failed += 1;
+            log(`  This screenshot could not be finished (${why}). Going on with the next one.`);
+            notRun.push({ filename: shot.filename, why });
+            trace?.event("shot-error", { shot: shot.filename, why: String(why).slice(0, 120) });
+            await report(shot, "failed", null, `The computer could not finish this screenshot: ${why}`, { cause: "unknown", ...common }).catch(() => {});
           }
         }
         if (profileCaptured) {
@@ -1307,16 +1340,31 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
   const signInDiagnosis = signInFailures.find((f) => f.diagnosis)?.diagnosis || null;
   const signInInfo = signInDiagnosis ? signInReport(signInDiagnosis, { product: signInFailures.find((f) => f.diagnosis).product }) : null;
   const finalAccount = accountReport || (accountInfo ? accountInfo() : null);
+  // The first line of the job's message says plainly what blocked the run, when something did: a sign-in that no longer works, or a screen nobody planned for (a consent, a license, a quota).
+  const firstLine = signInFailures.length ? `Sign-in needed for ${signInFailures[0].label}: the saved sign-in no longer works or the product asked to sign in again. Sign in once in the companion window, then retake. ` : stoppedSession?.scratch?.halted?.message ? `The run stopped: ${String(stoppedSession.scratch.halted.message).slice(0, 200)} ` : "";
   const needsAccount = accountStops[0] ? { product: accountStops[0].product, code: accountStops[0].code, message: accountStops[0].message } : null;
   try {
-    await client.complete(job.id, { message: pausedNote || (needsAccount ? `${needsAccount.message} ${summary}` : summary), ...(fatalError ? { fatalError } : {}), ...(created.length ? { created } : {}), ...(scratchReport || handoffReport ? { scratch: scratchReport || handoffReport } : {}), ...(signInInfo ? { signIn: signInInfo } : {}), ...(finalAccount ? { account: finalAccount } : {}), ...(needsAccount ? { needsAccount } : {}), ...(state.paused ? { paused: { reason: state.paused.reason, message: pausedNote } } : {}) });
+    await portalCall(() => client.complete(job.id, { message: `${firstLine}${pausedNote || (needsAccount ? `${needsAccount.message} ${summary}` : summary)}`, ...(fatalError ? { fatalError } : {}), ...(created.length ? { created } : {}), ...(scratchReport || handoffReport ? { scratch: scratchReport || handoffReport } : {}), ...(signInInfo ? { signIn: signInInfo } : {}), ...(finalAccount ? { account: finalAccount } : {}), ...(needsAccount ? { needsAccount } : {}), ...(state.paused ? { paused: { reason: state.paused.reason, message: pausedNote } } : {}) }), "the end of the job");
   } catch (err) {
     if (err instanceof PortalError && err.kind === "auth") throw err;
     log(`Could not tell the portal the job finished: ${err.message}`);
   }
   log(state.cancelled ? `\nCanceled from the portal. ${summary}` : `\nJob finished: ${summary}`);
+  // What happened and what to do, once per cause: twenty screenshots that stop for one reason are one line and one fix, not twenty.
+  // A screenshot that was not run for a reason of its own already has that reason below, with the count, so it is left out here.
+  const notRunNames = new Set(notRun.filter((entry) => !entry.byCause).map((entry) => entry.filename));
+  const causeGroups = new Map();
+  for (const [filename, cause] of causeByShot) if (!notRunNames.has(filename)) causeGroups.set(cause, (causeGroups.get(cause) || 0) + 1);
+  if (causeGroups.size) {
+    log("What you can do:");
+    for (const [cause, count] of [...causeGroups].sort((a, b) => b[1] - a[1])) {
+      const info = describeCause(cause);
+      log(`  - ${count} screenshot${count === 1 ? "" : "s"}: ${info.title}. ${info.fix}`);
+    }
+    log("  The Screenshot Center groups them the same way, with the one fix for each group.");
+  }
   const reasons = new Map();
-  for (const { why } of notRun) reasons.set(why, (reasons.get(why) || 0) + 1);
+  for (const { why, byCause } of notRun) if (!byCause) reasons.set(why, (reasons.get(why) || 0) + 1);
   if (reasons.size) {
     log("Why some screenshots did not run:");
     for (const [why, count] of reasons) log(`  - ${count} screenshot${count === 1 ? "" : "s"}: ${why}`);
@@ -1376,6 +1424,32 @@ export const DEFAULT_GUIDED_WAIT_SEC = 120;
  * needs a person), "manual", or "legacy" (a plan from a portal that does not classify its shots).
  */
 export { effectiveModeFor };
+
+/** The cause a reason that a plan gives for a screen a person must do is reported under (a reason with no cause of its own keeps the older "no steps reach this screen yet"). */
+export const PLAN_REASON_CAUSE = Object.freeze({ "changes-first": "needs-changes", "no-path": "no-path", "no-start": "no-start", admin: "needs-admin", "other-product": "needs-other-product", "build-first": "needs-you", connection: "needs-connection", credits: "needs-credits", files: "needs-files", "real-users": "needs-channel", "other-agent": "needs-you", "error-state": "needs-you", "outside-browser": "manual", unseen: "no-recipe" });
+
+/**
+ * The automation of a shot whose plan already says a person must do it, in a product the computer builds nothing in (anything but Copilot Studio), with no recipe of
+ * any kind to try (not one in the plan, not a shared one, not one the person recorded): the computer opens no browser for it and says why at once, instead of opening the
+ * product only to end on the same sentence. Null for every other shot.
+ */
+export function planNeedsYou(shot, { recipes = null } = {}) {
+  if (!shot?.capture?.version) return null;
+  const automation = resolveAutomation(shot);
+  if (automation?.state !== "person") return null;
+  if (String(shot.capture.product || shot.product || "copilot-studio") === "copilot-studio") return null;
+  // Agent Builder has a sentence of its own for each screen nobody read (agentBuilderUnseenReason): the run says that one.
+  if (String(shot.capture.product || shot.product || "") === "m365-copilot-agent-builder") return null;
+  // These reasons are about what the screen is, not about how it is reached: no steps and no recipe make it something the computer may take.
+  if (DEFINITE_PLAN_REASONS.has(automation.reason)) return automation;
+  // "Not seen yet" and "in another product" are only given up on without a try for a Learn-only slot (it has no recipe and no start but the maker portal's own); for any other shot the run's own attempt, and its own reasons, stay.
+  if (!shot.capture.learn && !["changes-first", "no-path", "no-start"].includes(automation.reason)) return null;
+  if (Array.isArray(shot.capture.setup?.steps) && shot.capture.setup.steps.length) return null;
+  if (recipes?.get?.(recipeKeyForShot(shot))) return null;
+  return automation;
+}
+
+const DEFINITE_PLAN_REASONS = new Set(["build-first", "changes-first", "admin", "connection", "credits", "real-users", "files", "other-agent", "error-state", "outside-browser"]);
 
 /** Settings that are names rather than addresses travel with the job; keep only the known ones. */
 export function jobTargets(raw) {
@@ -1442,7 +1516,7 @@ export function setupEvidence(setup) {
     limitedBy: setup.limitedBy === "practice-agent" ? "practice-agent" : null,
     skipped: (Array.isArray(setup.skipped) ? setup.skipped : []).slice(0, 6).map((s) => word(s, 120)),
     practice: setup.practice ? { name: word(setup.practice.name, 80), reused: setup.practice.reused === true } : null,
-    review: setup.review && typeof setup.review === "object" ? { code: word(setup.review.code, 30), message: word(setup.review.message, 240) } : null,
+    review: setup.review && typeof setup.review === "object" ? { code: word(setup.review.code, 30), message: word(setup.review.message, 420) } : null,
     ...(setup.failedStep ? { failedStep: { id: word(setup.failedStep.id, 24), action: word(setup.failedStep.action, 24), note: word(setup.failedStep.note, 120) } } : {}),
   };
 }
@@ -1460,11 +1534,14 @@ export function summarizeSteps(steps) {
   }));
 }
 
-async function uploadWithRetry(client, jobId, shot, payload, { log, sleepFn }) {
+/** Send one picture. A portal that is down for a while (a restart) is waited for, not given up on: the picture is already taken and kept in memory. */
+async function uploadWithRetry(client, jobId, shot, payload, { log, sleepFn, portalCall = null }) {
+  const send = () => client.upload(jobId, shot.filename, payload);
+  if (portalCall) return portalCall(send, "this picture");
   const delays = [2000, 5000, 10000];
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await client.upload(jobId, shot.filename, payload);
+      return await send();
     } catch (err) {
       if (!(err instanceof PortalError) || err.kind === "auth" || err.kind === "client" || attempt >= delays.length) throw err;
       log(`  Upload did not go through (${err.message}). Trying again in ${delays[attempt] / 1000} seconds.`);

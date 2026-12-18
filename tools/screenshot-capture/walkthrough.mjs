@@ -369,7 +369,8 @@ const wordsOf = (shot) => [shot?.caption, shot?.alt, ...(shot?.instructions || [
 export function navigationLabels(shot) {
   const labels = [];
   for (const line of shot?.instructions || []) {
-    const text = String(line || "");
+    // "the left pane showing **... More** > **AI hub**": the dots in front of a name are not the end of a sentence.
+    const text = String(line || "").replace(/\*\*\s*(?:\.{3}|\u2026)\s*/g, "**");
     const verb = text.match(NAV_VERB_RE);
     if (!verb) continue;
     const tail = text.slice(verb.index).split(/(?<=[.!?])\s/)[0];
@@ -413,6 +414,20 @@ export function describeAutomation(shot, { capture = null, labels = [], scratch 
       const gap = classicGapFor({ stage: found.stage, shot: { ...shot, product }, family: found.family || null });
       if (gap) result = { ...result, state: "person", reason: "unseen", detail: gap.replace(/ Use “Retake guided”, or upload the picture\.$/, "") };
     }
+  } else if (capture?.learn) {
+    // A Learn-only slot: its step names a screen of the product's maker portal, or it is left to a person with the plain reason the plan found.
+    const learn = capture.learn;
+    if (learn.ok !== true) result = person(REASONS[learn.reason] ? learn.reason : "no-path");
+    else
+      result = automatic({
+        via: "family",
+        family: "navigate",
+        verified: learn.verified === true,
+        review: "learn",
+        landmarks: (Array.isArray(capture.landmarks) ? capture.landmarks : []).slice(0, 4),
+        maxTier: 0,
+        learn: { kind: learn.kind === "result" ? "result" : "start", portal: learn.portal || null, screen: learn.screen || null, screenLabel: learn.screenLabel || null, verified: learn.verified === true, via: learn.via === "labels" ? "labels" : "screen", extra: Array.isArray(learn.extra) ? learn.extra.slice(0, 4) : [] },
+      });
   } else if (capture?.mode === "auto") result = automatic({ via: "address" });
   // The one Agent Builder screen a built-in recipe reaches (the New agent start screen): the Agents menu, then New agent, checked by its heading.
   else if (product === "m365-copilot-agent-builder" && isAgentBuilderStartShot({ ...shot, product })) result = automatic({ via: "family", family: "navigate", verified: false, review: "landmark", landmarks: [...AGENT_BUILDER_START_LANDMARKS], maxTier: 1 });
@@ -421,10 +436,15 @@ export function describeAutomation(shot, { capture = null, labels = [], scratch 
   else if (section === "sharepoint-library") result = person("files");
   else {
     const path = kind === "dialog" || kind === "test-result" ? [] : navigationLabels(shot);
+    // The Power Platform AI hub shows a prompt, a flow, or an app a person builds in its own editor: those screens are not "another product", they need the thing built first. The editor is the
+    // screen, so a label the step names (the button that opens it) is no reason to try: the computer would photograph the page that button is on.
+    const buildsFirst = product === "power-platform-ai-hub" && ["prompt-builder", "power-apps", "power-automate"].includes(section);
     // Another product's screens need an agent or a project of its own there, which the computer does not create: it opens nothing it was not told about.
-    result = path.length
-      ? automatic({ via: "family", family: "navigate", verified: false, review: "landmark", landmarks: path.slice(-1), maxTier: 0 })
-      : person(product === "m365-copilot-hub" || section === "learn" ? "unseen" : "other-product");
+    result = buildsFirst
+      ? person("build-first")
+      : path.length
+        ? automatic({ via: "family", family: "navigate", verified: false, review: "landmark", landmarks: path.slice(-1), maxTier: 0 })
+        : person(product === "m365-copilot-hub" || product === "power-platform-ai-hub" || section === "learn" ? "unseen" : "other-product");
   }
   const info = result.reason ? REASONS[result.reason] : null;
   const plain = result.family ? describeFamily({ ...result }) : [];
@@ -441,7 +461,7 @@ export function personAutomation(reason = "unseen", detail = "") {
 
 const STATES = new Set(["automatic", "person"]);
 const VIAS = new Set(["address", "walkthrough", "family"]);
-const REVIEWS = new Set(["never", "landmark", "always"]);
+const REVIEWS = new Set(["never", "landmark", "always", "learn"]);
 const PANEL_IDS = new Set(["activity-map", "trace", "citation", "refusal", "topic-trace"]);
 const QUESTIONS = new Set(["question", "outOfScope", "guardrail"]);
 const OPENER_IDS = new Set(["knowledge", "tool", "skill", "publish", "model", "evaluation", "settings", "generic"]);
@@ -470,6 +490,11 @@ export function sanitizeAutomation(raw) {
   if (OPENER_IDS.has(raw.opener)) out.opener = raw.opener;
   if (raw.label) out.label = clean(raw.label, 40);
   if (Array.isArray(raw.choices)) out.choices = list(raw.choices, 2, 40);
+  // A Learn-only screen: which screen of the portal the lab's step named, and whether it was read in the real product (see learn-path.mjs).
+  if (raw.learn && typeof raw.learn === "object" && out.review === "learn") {
+    const id = (value) => clean(value, 40).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || null;
+    out.learn = { kind: raw.learn.kind === "result" ? "result" : "start", portal: id(raw.learn.portal), screen: id(raw.learn.screen), screenLabel: clean(raw.learn.screenLabel, 60) || null, verified: raw.learn.verified === true, via: raw.learn.via === "labels" ? "labels" : "screen", extra: list(raw.learn.extra, 4, 60) };
+  }
   const info = out.reason ? REASONS[out.reason] : null;
   if (info) {
     out.reasonLabel = info.label;

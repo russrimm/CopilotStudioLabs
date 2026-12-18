@@ -81,6 +81,8 @@ async function startFakePortal(t, scenario = {}) {
     authError: scenario.authError || null,
     cancelAfterUploads: scenario.cancelAfterUploads ?? Infinity,
     uploadStatus: scenario.uploadStatus || null,
+    flaky: scenario.flaky ? { ...scenario.flaky } : null,
+    refuseShot: scenario.refuseShot || null,
   };
   const server = http.createServer(async (req, res) => {
     const chunks = [];
@@ -109,8 +111,14 @@ async function startFakePortal(t, scenario = {}) {
     const jobMatch = url.pathname.match(/^\/api\/capture\/companion\/jobs\/([^/]+)\/(progress|complete|shots)(?:\/(.+))?$/);
     if (jobMatch) {
       const [, jobId, kind, file] = jobMatch;
+      if (state.flaky?.[kind] > 0) {
+        state.flaky[kind] -= 1;
+        return send(503, { error: "The portal is restarting." });
+      }
       if (kind === "progress") {
-        state.progress.push(JSON.parse(raw.toString() || "{}"));
+        const body = JSON.parse(raw.toString() || "{}");
+        if (state.refuseShot && body.shot?.filename === state.refuseShot && body.shot?.status === "running") return send(400, { error: "The portal refused this update." });
+        state.progress.push(body);
         return send(200, { ok: true, cancelRequested: state.uploads.length >= state.cancelAfterUploads });
       }
       if (kind === "complete") {
@@ -517,6 +525,141 @@ test("runJob needs-review and portal auth errors are handled plainly", async (t)
     runJob({ client: createPortalClient({ portal: revoked.base, token: TOKEN }), claimed: claimedJob([baseShot()]), home, playwright: createFakePlaywright().playwright, log: () => {}, heartbeatMs: 60_000 }),
     (err) => err instanceof PortalError && err.kind === "auth" && /disconnected in the portal/.test(err.message),
   );
+});
+
+// ── The portal restarts or refuses something in the middle of a job (companion 1.8.14) ────────────
+
+test("a portal that is down for a while does not end the job: updates, the picture, and the end are tried again", async (t) => {
+  const home = tmpDir(t);
+  const portal = await startFakePortal(t, { flaky: { progress: 3, shots: 2, complete: 2 } });
+  const log = collectLog();
+  const pauses = [];
+  const result = await runJob({
+    client: createPortalClient({ portal: portal.base, token: TOKEN }),
+    claimed: claimedJob([baseShot(), baseShot({ filename: "second.png" })]),
+    home,
+    playwright: createFakePlaywright().playwright,
+    options: { portalRetrySchedule: [1, 2, 3] },
+    log,
+    sleepFn: async (ms) => { pauses.push(ms); },
+    heartbeatMs: 60_000,
+  });
+  assert.equal(result.tally.captured, 2, "both pictures were taken and saved although the portal answered 503 first");
+  assert.equal(portal.uploads.length, 2);
+  assert.equal(portal.completes.length, 1, "the end of the job was reported once the portal was back");
+  assert.doesNotMatch(log.text(), /The job stopped early/);
+  assert.equal((log.text().match(/The portal is not answering/g) || []).length >= 1, true);
+  assert.match(log.text(), /The portal is answering again/);
+  assert.ok(pauses.some((ms) => [1, 2, 3].includes(ms)), "it waited between tries");
+});
+
+test("a portal that never comes back ends the job with a plain message after the retry budget, and the pictures taken are kept", async (t) => {
+  const home = tmpDir(t);
+  const portal = await startFakePortal(t, { flaky: { complete: 1000 } });
+  const log = collectLog();
+  const result = await runJob({
+    client: createPortalClient({ portal: portal.base, token: TOKEN }),
+    claimed: claimedJob([baseShot()]),
+    home,
+    playwright: createFakePlaywright().playwright,
+    options: { portalRetrySchedule: [5], portalRetryMs: 20 },
+    log,
+    sleepFn: async () => {},
+    heartbeatMs: 60_000,
+  }).catch((err) => err);
+  assert.equal(portal.uploads.length, 1, "the picture reached the portal before it went away");
+  assert.ok(result instanceof Error || result?.tally, "the job returned or threw; it did not hang");
+  assert.doesNotMatch(log.text(), /undefined/);
+});
+
+test("a portal that is gone ends the job once, not once per picture left", async (t) => {
+  const home = tmpDir(t);
+  const portal = await startFakePortal(t, { flaky: { progress: 10_000, shots: 10_000, complete: 10_000 } });
+  const log = collectLog();
+  const result = await runJob({
+    client: createPortalClient({ portal: portal.base, token: TOKEN }),
+    claimed: claimedJob([baseShot({ filename: "a.png" }), baseShot({ filename: "b.png" }), baseShot({ filename: "c.png" }), baseShot({ filename: "d.png" })]),
+    home,
+    playwright: createFakePlaywright().playwright,
+    options: { portalRetrySchedule: [5], portalRetryMs: 20 },
+    log,
+    sleepFn: async () => {},
+    heartbeatMs: 60_000,
+  });
+  assert.match(log.text(), /The job stopped early/);
+  assert.ok(result.fatalError, "the job reports that it stopped");
+  const progressCalls = portal.requests.filter((r) => /\/progress$/.test(r.path)).length;
+  assert.ok(progressCalls <= 8, `later pictures did not each wait for the portal again (${progressCalls} calls)`);
+  assert.doesNotMatch(log.text(), /\[2\/4\]/, "the second picture was never started");
+});
+
+test("one screenshot the portal refuses to track does not end the job: it is reported as failed and the next one runs", async (t) => {
+  const home = tmpDir(t);
+  const portal = await startFakePortal(t, { refuseShot: "bad.png" });
+  const log = collectLog();
+  const result = await runJob({
+    client: createPortalClient({ portal: portal.base, token: TOKEN }),
+    claimed: claimedJob([baseShot({ filename: "bad.png" }), baseShot({ filename: "good.png" })]),
+    home,
+    playwright: createFakePlaywright().playwright,
+    log,
+    sleepFn: async () => {},
+    heartbeatMs: 60_000,
+  });
+  assert.doesNotMatch(log.text(), /The job stopped early/);
+  assert.equal(result.tally.failed, 1);
+  assert.equal(result.tally.captured, 1, "the second screenshot was still taken");
+  assert.deepEqual(portal.uploads.map((u) => u.filename), ["good.png"]);
+  assert.match(log.text(), /could not be finished .* Going on with the next one/);
+});
+
+// ── The runs of a plan that says a person must do the screen (no browser for them) ─────────────────
+
+test("twenty Learn-only screens that need a person end as one line and one fix per reason, with no browser opened for them", async (t) => {
+  const { personAutomation } = await import("../walkthrough.mjs");
+  const home = tmpDir(t);
+  const portal = await startFakePortal(t);
+  const fake = createFakePlaywright();
+  const log = collectLog();
+  const learn = (filename, reason) => baseShot({ filename, product: "custom-microsoft-power-apps", authProfile: "power-apps", startUrl: "https://make.powerapps.com/", steps: [], capture: { version: 1, mode: "guided", product: "custom-microsoft-power-apps", automation: personAutomation(reason) } });
+  const shots = [...Array.from({ length: 12 }, (_, i) => learn(`learn-a-${i}-result.png`, "changes-first")), ...Array.from({ length: 8 }, (_, i) => learn(`learn-b-${i}-start.png`, "no-path"))];
+  const result = await runJob({
+    client: createPortalClient({ portal: portal.base, token: TOKEN }),
+    claimed: claimedJob(shots, { job: { options: { mode: "autonomous", autonomy: { level: "read-only" } } } }),
+    home,
+    playwright: fake.playwright,
+    log,
+    sleepFn: async () => {},
+    heartbeatMs: 60_000,
+  });
+  assert.equal(result.tally.needsYou, 20);
+  assert.equal(fake.log.launched.length, 0, "no browser was opened to find out what the plan already said");
+  assert.match(log.text(), /What you can do:/);
+  const fixes = log.lines.filter((line) => /^  - \d+ screenshots?: /.test(line));
+  assert.equal(fixes.length, 2, "one line per reason, not one per screenshot");
+  assert.ok(fixes.some((line) => /^  - 12 screenshots: /.test(line)));
+  assert.ok(fixes.some((line) => /^  - 8 screenshots: /.test(line)));
+  assert.match(portal.completes[0].message, /20 need you/);
+  assert.equal(log.lines.filter((line) => /^  Not run: This screen shows the result of changes/.test(line)).length, 1, "the long reason is said once; the other shots point back to it");
+  assert.equal(log.lines.filter((line) => /^  Not run: .*, as above\./.test(line)).length, 18);
+});
+
+test("planNeedsYou: a Learn-only shot the plan already gives to a person is reported without opening a browser, under its own cause", async () => {
+  const { planNeedsYou, PLAN_REASON_CAUSE } = await import("../companion.mjs");
+  const { personAutomation } = await import("../walkthrough.mjs");
+  const planned = (product, reason, extra = {}) => ({ filename: "learn-power-apps-x-result.png", product, capture: { version: 1, product, automation: personAutomation(reason), ...extra } });
+  const learnShot = planned("custom-microsoft-power-apps", "changes-first");
+  const decided = planNeedsYou(learnShot, { recipes: null });
+  assert.ok(decided, "a person shot of another product is decided from the plan");
+  assert.equal(decided.state, "person");
+  assert.equal(decided.reason, "changes-first");
+  assert.equal(PLAN_REASON_CAUSE["changes-first"], "needs-changes");
+  assert.equal(PLAN_REASON_CAUSE["no-path"], "no-path");
+  assert.equal(PLAN_REASON_CAUSE["no-start"], "no-start");
+  assert.equal(planNeedsYou(planned("copilot-studio", "unseen"), { recipes: null }), null, "Copilot Studio shots still get the run's own attempt and the practice agent rules");
+  assert.equal(planNeedsYou(planned("custom-microsoft-power-apps", "unseen", { setup: { steps: [{ action: "navigate", url: "https://make.powerapps.com/" }] } }), { recipes: null }), null, "a screen only not seen yet, with steps to try, is not given up on");
+  const withSteps = planned("power-platform-ai-hub", "build-first", { setup: { steps: [{ action: "reveal", label: "AI hub" }] } });
+  assert.equal(planNeedsYou(withSteps, { recipes: null })?.reason, "build-first", "a screen that needs something built first is not tried, even when the plan has a step that opens its neighbor");
 });
 
 // ── The whole program ────────────────────────────────────────────────────────

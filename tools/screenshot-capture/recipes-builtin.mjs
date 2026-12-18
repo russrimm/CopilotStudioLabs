@@ -7,7 +7,11 @@
 // after the person opted in. Without that, the recipe stops at the closest screen that needs no practice agent.
 
 import { splitTaggedName } from "./harness.mjs";
+import { MAKER_PORTALS } from "./learn-path.mjs";
 import { sanitizeSteps } from "./setup-steps.mjs";
+
+/** The steps that open the AI hub in Power Apps, from the maker screens read on the demo tenant (see learn-path.mjs). */
+const AI_HUB_STEPS = MAKER_PORTALS["power-apps"].screens.find((screen) => screen.id === "ai-hub").steps;
 
 const TEST_INPUT_NAMES = ["Type your message", "Ask a question or describe what you need", "Type a message", "Ask a question", "Send a message", "Message"];
 
@@ -140,6 +144,23 @@ export const BUILTIN_RECIPES = Object.freeze(
       products: ["copilot-studio"],
       when: { words: "\\b(?:details? (?:panel|page|pane)|item details|open(?:ed)? (?:the |an |a )?(?:item|knowledge source|tool|topic|agent))\\b" },
       steps: [{ id: "item-open", action: "open-item", intent: "navigate", expect: { panel: true } }],
+    },
+    {
+      id: "ppai.ai-hub.page",
+      title: "Open the AI hub in Power Apps from the left navigation",
+      products: ["power-platform-ai-hub"],
+      // By its file name, not by words. OBSERVED on the demo tenant (2026-12-17, 1440 by 900, read only): make.powerapps.com has a left navigation item "AI hub" (its accessible name is "AI hub, press right arrow to navigate more options")
+      // that opens /aibuilder/hub: the heading "Discover an AI capability" with the cards Prompts, AI models, Document automation, and Monitor activity. Nothing is chosen on the page.
+      when: { files: ["ppai-ai-hub-menu.png"] },
+      steps: AI_HUB_STEPS,
+    },
+    {
+      id: "ppai.ai-models.page",
+      title: "Open the AI models page of the AI hub",
+      products: ["power-platform-ai-hub"],
+      // OBSERVED on the demo tenant (2026-12-17): on the AI hub page the card "AI models" opens /aibuilder/models, with the heading "AI models" and the tabs Most popular, Documents, Text, Structured data, Images, All.
+      when: { files: ["ppai-ai-models-page.png"] },
+      steps: [...AI_HUB_STEPS, { id: "follow-ai-models", action: "follow", intent: "navigate", say: "Opening AI models", target: { role: "button", name: "AI models", within: "main" }, expect: { text: ["Most popular"] }, timeoutMs: 20_000, findMs: 25_000 }],
     },
     {
       id: "m365.agent-builder.open",

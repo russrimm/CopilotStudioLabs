@@ -284,7 +284,8 @@ export async function runMatrix(opts) {
 
     // A product with no saved sign-in on the companion's computer would make its job wait for a person at a browser window (up to ten minutes before the first shot), and then
     // fail, so the combination is not started: it needs a one-time sign-in first, and a later --resume run picks it up.
-    const unsigned = !dry && !planOnly && results.companion?.connected ? combo.products.filter((p) => !results.companion.signedInProducts.includes(p)) : [];
+    // A product that is not on the reviewed list (a Learn-only product a person added, whose id starts with `custom-`) has no profile of its own: the capture plan names the profile its shots use, so the job itself says when a sign-in is missing.
+    const unsigned = !dry && !planOnly && results.companion?.connected ? combo.products.filter((p) => !p.startsWith("custom-") && !results.companion.signedInProducts.includes(p)) : [];
     if (unsigned.length) {
       entry.status = "needs-sign-in";
       entry.notes.push(`Not started: the companion has no saved sign-in for ${unsigned.join(", ")}. Sign in once on the computer that runs the companion (start it with --setup-account, or capture one screenshot of that product by hand), then run again with --resume. Starting it now would hold the browser for up to ten minutes and end with every slot failing to sign in.`);
