@@ -97,7 +97,14 @@ test("a followed control is refused when its name creates or changes something, 
   assert.equal(verdict({ name: "Create app" }).tier, TIER.PRACTICE, "a button that creates is not followed from a lab's words");
   assert.equal(verdict({ name: "Add form" }).tier, TIER.PRACTICE);
   assert.equal(verdict({ name: "Save" }).tier, TIER.PRACTICE);
-  assert.equal(verdict({ name: "Create", role: "menuitem", inNav: true }).tier, TIER.LOOK, "Create in the left navigation is a page");
+  assert.equal(verdict({ name: "Create", role: "menuitem", inNav: true, inNavLandmark: true }).tier, TIER.LOOK, "Create in the left navigation is a page");
+  assert.equal(verdict({ name: "Add", role: "menuitem", inNav: true, inNavLandmark: false }).tier, TIER.PRACTICE, "a pop-up menu's Add is not a page");
+  assert.equal(verdict({ name: "Turn on", role: "menuitem", inNav: true }).tier, TIER.PRACTICE, "a pop-up menu's Turn on changes a setting");
+  assert.equal(verdict({ name: "Auto save", role: "switch", tag: "button" }).tier, TIER.PRACTICE, "a switch is never followed");
+  assert.equal(verdict({ name: "Auto save", role: "checkbox", tag: "input", inputType: "checkbox" }).tier, TIER.PRACTICE, "a box is never followed");
+  assert.equal(verdict({ name: "Notifications", checked: true }).tier, TIER.PRACTICE, "a control that is on is a setting");
+  assert.ok(verdict({ name: "Search", role: "textbox", tag: "input", editable: true }).tier > TIER.LOOK, "a field is typed in, not followed");
+  assert.equal(verdict({ name: "Settings", role: "tab" }).tier, TIER.LOOK, "a tab is opened");
   assert.equal(verdict({ name: "Templates", role: "link" }).tier, TIER.LOOK);
   assert.equal(verdict({ name: "Delete flow", role: "link" }).tier, TIER.NEVER);
 });

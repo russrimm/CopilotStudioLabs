@@ -819,7 +819,7 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
   // A portal that restarts (a deploy) or drops for a minute must not end a job that is running: every call to it is tried again, with growing pauses, for as long as the job is wanted (see portal-retry.mjs).
   const portalState = { down: false };
   const portalCall = (call, what) => retryPortal(call, { what, sleepFn, log, shouldStop: stopRequested, budgetMs: options.portalRetryMs ?? PORTAL_RETRY_BUDGET_MS, ...(options.portalRetrySchedule ? { schedule: options.portalRetrySchedule } : {}), state: portalState });
-  const note = (message) => portalCall(() => client.progress(job.id, { message }), "the progress update").then((r) => { if (r?.cancelRequested) state.cancelled = true; }).catch(() => {});
+  const note = (message) => client.progress(job.id, { message }).then((r) => { if (r?.cancelRequested) state.cancelled = true; }).catch(() => {});
   // What the person is told while the capture browser is busy also reaches the portal's live progress.
   const waiting = (message) => void note(message);
   // An address the portal sent that is not on a Microsoft product site is left out: said once on the console and once in the job's log, never silently used.
@@ -1117,7 +1117,8 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
             const at = Date.now();
             if (at - lastProgressAt < 2000) return;
             lastProgressAt = at;
-            void report(shot, "running", text, null, common).catch(() => {});
+            // A live progress line is worth nothing late, and a late one could land after the shot's own result: one try, never retried.
+            void client.progress(job.id, { shot: { filename: shot.filename, status: "running", message: text, error: null, ...common } }).then((reply) => { if (reply?.cancelRequested) state.cancelled = true; }).catch(() => {});
           };
           let result;
           const attemptShot = async () => {
@@ -1255,6 +1256,8 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
           }
           } catch (shotError) {
             if (shotError instanceof PortalError && shotError.kind === "auth") throw shotError;
+            // The portal ran out of its retry budget (it has been gone for minutes): the job ends here, once, instead of every picture left waiting for it again.
+            if (shotError instanceof PortalError && portalState.exhausted) throw shotError;
             if (classifyBrowserError(shotError) === "browser-closed" || watcher?.closed()) {
               state.paused = { reason: "browser-closed" };
               trace?.event("browser-closed", { shot: shot.filename });
@@ -1435,8 +1438,12 @@ export function planNeedsYou(shot, { recipes = null } = {}) {
   const automation = resolveAutomation(shot);
   if (automation?.state !== "person") return null;
   if (String(shot.capture.product || shot.product || "copilot-studio") === "copilot-studio") return null;
+  // Agent Builder has a sentence of its own for each screen nobody read (agentBuilderUnseenReason): the run says that one.
+  if (String(shot.capture.product || shot.product || "") === "m365-copilot-agent-builder") return null;
   // These reasons are about what the screen is, not about how it is reached: no steps and no recipe make it something the computer may take.
   if (DEFINITE_PLAN_REASONS.has(automation.reason)) return automation;
+  // "Not seen yet" and "in another product" are only given up on without a try for a Learn-only slot (it has no recipe and no start but the maker portal's own); for any other shot the run's own attempt, and its own reasons, stay.
+  if (!shot.capture.learn && !["changes-first", "no-path", "no-start"].includes(automation.reason)) return null;
   if (Array.isArray(shot.capture.setup?.steps) && shot.capture.setup.steps.length) return null;
   if (recipes?.get?.(recipeKeyForShot(shot))) return null;
   return automation;

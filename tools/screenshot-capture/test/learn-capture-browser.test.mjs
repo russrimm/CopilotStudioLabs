@@ -163,3 +163,50 @@ test("an answer that is complete but has an element named like a loader left on 
     await browser.close();
   }
 });
+
+const WELCOME_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Pretend home</title></head><body>
+<main><h1>Home</h1><a href="#agents">Agents</a></main>
+<div role="dialog" aria-label="Welcome to the product" id="notice" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10">
+<div style="margin:60px auto;width:520px;background:#fff;padding:20px"><h2>Welcome to the product</h2>
+<p>Share what is new with your team, invite colleagues, and connect more environments to this product.</p>
+<button type="button" id="accept">Accept</button><button type="button" id="closer">Close</button></div></div>
+<script>window.accepted = false;
+document.getElementById("accept").addEventListener("click", () => { window.accepted = true; document.getElementById("notice").remove(); });
+document.getElementById("closer").addEventListener("click", () => document.getElementById("notice").remove());</script></body></html>`;
+
+test("a notice judged by its title is closed with a plain dismissal and never with Accept, whatever its body asks", { skip, timeout: 60_000 }, async () => {
+  const browser = await playwright.chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.route("https://copilotstudio.microsoft.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: WELCOME_PAGE }));
+  try {
+    const page = await context.newPage();
+    await page.goto("https://copilotstudio.microsoft.com/environments/e1/home");
+    const executor = createExecutor({ page, autonomy: resolveAutonomy({ consented: true, level: "read-only" }), product: "copilot-studio", inputs: {}, sleep: real, findMs: 2000, effectMs: 1500, writeBudget: { count: 0, max: Infinity, gapMs: 0, last: 0 } });
+    const [step] = sanitizeSteps([{ id: "agents", action: "open-nav", target: { role: "link", name: "Agents", within: "any" } }], { product: "copilot-studio" });
+    await executor.run([step]);
+    assert.equal(await page.evaluate(() => window.accepted), false, "Accept was never pressed");
+    assert.equal(await page.locator("#notice").count(), 0, "the plain Close dismissed it");
+  } finally {
+    await browser.close();
+  }
+});
+
+const SLOW_ANSWER_PAGE = ANSWER_PAGE.replace("}, 300);", "}, 3000);").replace("log.innerHTML = \"<p>You: hello</p>\";", "log.innerHTML = \"<p>You: hello</p><span class='rationale-loading-dots' style='display:inline-block;width:8px;height:8px;background:#999'></span>\";");
+
+test("a loader-like element is not taken for a finished answer while the first words are still on their way (a slow first token)", { skip, timeout: 60_000 }, async () => {
+  const browser = await playwright.chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.route("https://copilotstudio.preview.microsoft.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: SLOW_ANSWER_PAGE }));
+  try {
+    const page = await context.newPage();
+    await page.goto("https://copilotstudio.preview.microsoft.com/environments/e1/bots/b1/overview");
+    const autonomy = resolveAutonomy({ consented: true, level: "practice", practiceEnvironmentUrl: "https://copilotstudio.microsoft.com/environments/e1/home" }, { allowPracticeWrites: true });
+    const executor = createExecutor({ page, autonomy, product: "copilot-studio", practice: { agentId: "b1", envId: "e1" }, inputs: { question: "What can you help me with?" }, sleep: real, findMs: 2000, effectMs: 1500, answerMs: 20_000, answerWeakStableMs: 1200, writeBudget: { count: 0, max: Infinity, gapMs: 0, last: 0 } });
+    const steps = sanitizeSteps(R.askSteps({ question: "question" }), { product: "copilot-studio" });
+    const result = await executor.run(steps);
+    assert.equal(result.ok, true, JSON.stringify(result.steps.map((s) => ({ id: s.id, st: s.status, note: s.note }))));
+    assert.match(await page.locator("#log").innerText(), /complete answer/, "the answer had arrived when the step ended");
+  } finally {
+    await browser.close();
+  }
+});

@@ -572,6 +572,27 @@ test("a portal that never comes back ends the job with a plain message after the
   assert.doesNotMatch(log.text(), /undefined/);
 });
 
+test("a portal that is gone ends the job once, not once per picture left", async (t) => {
+  const home = tmpDir(t);
+  const portal = await startFakePortal(t, { flaky: { progress: 10_000, shots: 10_000, complete: 10_000 } });
+  const log = collectLog();
+  const result = await runJob({
+    client: createPortalClient({ portal: portal.base, token: TOKEN }),
+    claimed: claimedJob([baseShot({ filename: "a.png" }), baseShot({ filename: "b.png" }), baseShot({ filename: "c.png" }), baseShot({ filename: "d.png" })]),
+    home,
+    playwright: createFakePlaywright().playwright,
+    options: { portalRetrySchedule: [5], portalRetryMs: 20 },
+    log,
+    sleepFn: async () => {},
+    heartbeatMs: 60_000,
+  });
+  assert.match(log.text(), /The job stopped early/);
+  assert.ok(result.fatalError, "the job reports that it stopped");
+  const progressCalls = portal.requests.filter((r) => /\/progress$/.test(r.path)).length;
+  assert.ok(progressCalls <= 8, `later pictures did not each wait for the portal again (${progressCalls} calls)`);
+  assert.doesNotMatch(log.text(), /\[2\/4\]/, "the second picture was never started");
+});
+
 test("one screenshot the portal refuses to track does not end the job: it is reported as failed and the next one runs", async (t) => {
   const home = tmpDir(t);
   const portal = await startFakePortal(t, { refuseShot: "bad.png" });

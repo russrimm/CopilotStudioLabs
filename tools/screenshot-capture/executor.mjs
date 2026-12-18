@@ -426,14 +426,18 @@ export function findInterstitialsInPage(selector) {
     const title = `${el.getAttribute("aria-label") || ""} ${String((el.querySelector("h1,h2,h3,[role=heading]") || {}).textContent || "")}`;
     const head = `${el.getAttribute("aria-label") || ""} ${el.id || ""} ${typeof el.className === "string" ? el.className : ""} ${String((el.querySelector("h1,h2,h3,[role=heading]") || {}).textContent || "")} ${String(el.innerText || "").slice(0, 240)}`;
     if (!bannerRe.test(head)) return;
-    if (hazardRe.test(noticeRe.test(title) ? title : head)) return;
-    out.push(index);
+    // A notice judged by its title (its body talks about hazards because the notes are about them) is dismissed only by a plain dismissal, never by Accept or Leave.
+    const byTitle = noticeRe.test(title);
+    if (hazardRe.test(byTitle ? title : head)) return;
+    out.push({ index, strict: byTitle && hazardRe.test(head) });
   });
   return out.slice(0, 4);
 }
 
 const INTERSTITIAL_SELECTOR = '[id*="cookie" i], [class*="cookie" i], [aria-label*="cookie" i], [class*="teaching" i], [class*="coachmark" i], [class*="whats-new" i], [class*="whatsnew" i], [class*="onboarding" i], [class*="toast" i], [class*="snackbar" i], [data-testid*="banner" i], [role=alert], [role=status], [role=dialog], [role=alertdialog], dialog[open]';
 const DISMISS_NAMES = new Set(["accept", "accept all", "got it", "ok", "okay", "dismiss", "close", "not now", "maybe later", "skip", "skip tour", "no thanks", "decline", "reject all", "remind me later", "leave", "leave page", "discard", "discard changes", "don t save", "leave without saving", "x", "close dialog", "dismiss notification"]);
+// What may close a notice whose body mentions things that must not be agreed to (see findInterstitialsInPage): a plain dismissal and nothing that accepts, leaves, or discards.
+const PLAIN_DISMISS_NAMES = new Set(["got it", "ok", "okay", "dismiss", "close", "not now", "maybe later", "skip", "skip tour", "no thanks", "remind me later", "x", "close dialog", "dismiss notification"]);
 
 /**
  * Runs in the page (it must stay self-contained): is a dialog or alert up that the computer did not expect (a license,
@@ -730,7 +734,10 @@ export function createExecutor(ctx) {
         if (isBrowserClosedError(err)) throw err;
         continue;
       }
-      for (const index of Array.isArray(indexes) ? indexes : []) {
+      for (const found of Array.isArray(indexes) ? indexes : []) {
+        const index = typeof found === "number" ? found : found?.index;
+        if (!Number.isInteger(index)) continue;
+        const strict = typeof found === "object" && found?.strict === true;
         const container = frame.locator(INTERSTITIAL_SELECTOR).nth(index);
         const buttons = container.getByRole("button");
         let count = 0;
@@ -745,7 +752,7 @@ export function createExecutor(ctx) {
           const desc = await describeLocator(button);
           if (!desc) continue;
           const name = normalizeControlName(desc.name || desc.text);
-          if (!DISMISS_NAMES.has(name)) continue;
+          if (!(strict ? PLAIN_DISMISS_NAMES : DISMISS_NAMES).has(name)) continue;
           // An interstitial is not part of the product: only a name that is never allowed (sign out, delete...) stops it.
           const seen = classifyControl(desc, { action: "close", intent: "close" });
           if (seen.tier >= TIER.NEVER) continue;
@@ -1339,6 +1346,7 @@ export function createExecutor(ctx) {
     let last = -1;
     let stable = 0;
     let weakStable = 0;
+    let lenAtFirstGrow = -1;
     let grew = false;
     let sawWork = false;
     for (;;) {
@@ -1350,6 +1358,9 @@ export function createExecutor(ctx) {
       }
       grew = grew || read.length > state.lenAtSend + 8;
       sawWork = sawWork || read.working > 0;
+      // The sent message itself makes the text grow, one to five seconds before the answer starts: the loader-only exit below waits until the text has grown again after that.
+      if (grew && lenAtFirstGrow < 0) lenAtFirstGrow = read.length;
+      const answerStarted = lenAtFirstGrow >= 0 && read.length > lenAtFirstGrow + 8;
       if (grew && read.working === 0 && read.length === last) {
         stable += 150;
         if (stable >= (sawWork ? answerStableMs : answerQuietMs)) {
@@ -1358,7 +1369,7 @@ export function createExecutor(ctx) {
         }
       } else stable = 0;
       // Only an element named like a loader is left, no busy attribute, no progress bar, and no "Thinking" line, and the text has not changed for a good while: the answer is finished.
-      if (grew && read.working > 0 && (read.strong ?? read.working) === 0 && read.length === last) {
+      if (grew && answerStarted && read.working > 0 && (read.strong ?? read.working) === 0 && read.length === last) {
         weakStable += 150;
         if (weakStable >= answerWeakStableMs) {
           record.effect = "the answer finished (only a loader-like element was left)";

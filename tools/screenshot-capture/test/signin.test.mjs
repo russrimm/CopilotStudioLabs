@@ -480,6 +480,7 @@ test("when sign-in does not work, the product's remaining shots stop at once and
   assert.equal((log.text().match(/Waiting for you to sign in/g) || []).length, 1);
   assert.match(log.text(), /Why some screenshots did not run:/);
   assert.match(log.text(), /- 4 screenshots: .*retry the 4 screenshots/);
+  assert.match(client.calls.completes[0].message, /^Sign-in needed for Microsoft Copilot Studio: the saved sign-in no longer works/, "the first words of the job's message say what blocked it");
   assert.match(log.text(), /- 1 screenshot: This screen is outside the browser/);
   assert.equal(result.signInFailures.length, 1);
   assert.deepEqual(result.capturedProducts, []);

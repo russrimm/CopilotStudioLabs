@@ -64,3 +64,25 @@ test("a portal that never comes back ends the call after the budget, and a job t
   await assert.rejects(() => retryPortal(async () => { calls += 1; stop = true; throw new PortalError("unreachable", "down"); }, { sleepFn: async () => {}, shouldStop: () => stop }));
   assert.equal(calls, 1);
 });
+
+test("once a call has run out of its budget the portal counts as gone: later calls are tried once, and the first answer ends it", async () => {
+  const { pauses, sleepFn } = fakeClock();
+  const state = { down: false };
+  const gone = () => { throw new PortalError("unreachable", "Cannot reach the portal"); };
+  await assert.rejects(retryPortal(gone, { sleepFn, budgetMs: 30, schedule: [10], state }), /Cannot reach/);
+  assert.equal(state.exhausted, true);
+  const before = pauses.length;
+  await assert.rejects(retryPortal(gone, { sleepFn, budgetMs: 30, schedule: [10], state }), /Cannot reach/);
+  assert.equal(pauses.length, before, "the second call did not wait");
+  const lines = [];
+  assert.deepEqual(await retryPortal(async () => ({ ok: true }), { sleepFn, state, log: (l) => lines.push(l) }), { ok: true });
+  assert.equal(state.exhausted, false);
+  assert.match(lines.join("\n"), /answering again/);
+});
+
+test("a server error that stays is given up on after five minutes, not fifteen", async () => {
+  const { pauses, sleepFn } = fakeClock();
+  await assert.rejects(retryPortal(async () => { throw new PortalError("server", "HTTP 500"); }, { sleepFn, schedule: [60_000] }), /HTTP 500/);
+  assert.ok(pauses.reduce((a, b) => a + b, 0) <= 5 * 60_000);
+  assert.ok(pauses.length >= 3, "it did try again for a while");
+});

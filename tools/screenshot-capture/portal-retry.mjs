@@ -19,26 +19,35 @@ export function isRetryablePortalError(err) {
   return Boolean(err) && err.name === "PortalError" && RETRYABLE.has(err.kind);
 }
 
+/** The longest a `server` error (a 5xx) is retried: a restart shows as a refused connection or a short 502 or 503, while a 5xx that stays is a fault trying again will not clear. */
+export const PORTAL_SERVER_ERROR_BUDGET_MS = 5 * 60 * 1000;
+
 /**
  * Run `call`, trying again while the portal is down.
  * @param {() => Promise<any>} call
- * @param {{what?: string, sleepFn?: (ms: number) => Promise<void>, log?: (line: string) => void, shouldStop?: () => boolean, budgetMs?: number, schedule?: number[], onRestored?: () => void, state?: {down: boolean}}} [options]
- *   `state` is shared by the calls of one job so the person reads one "not answering" line and one "back" line, not one per call.
+ * @param {{what?: string, sleepFn?: (ms: number) => Promise<void>, log?: (line: string) => void, shouldStop?: () => boolean, budgetMs?: number, schedule?: number[], onRestored?: () => void, state?: {down: boolean, exhausted?: boolean}}} [options]
+ *   `state` is shared by the calls of one job so the person reads one "not answering" line and one "back" line, not one per call. It also remembers that a call ran out of its budget
+ *   (`exhausted`): the portal is then treated as gone, and every later call is tried once and no more, so a job does not wait 15 minutes again for each picture left.
  */
 export async function retryPortal(call, { what = "the portal", sleepFn = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), log = () => {}, shouldStop = () => false, budgetMs = PORTAL_RETRY_BUDGET_MS, schedule = PORTAL_RETRY_SCHEDULE, state = { down: false } } = {}) {
   let waited = 0;
   for (let attempt = 0; ; attempt += 1) {
     try {
       const result = await call();
-      if (state.down) {
+      if (state.down || state.exhausted) {
         state.down = false;
+        state.exhausted = false;
         log("  The portal is answering again. Going on.");
       }
       return result;
     } catch (err) {
-      if (!isRetryablePortalError(err) || shouldStop()) throw err;
+      if (!isRetryablePortalError(err) || shouldStop() || state.exhausted) throw err;
       const pause = err.kind === "rate-limited" && err.retryAfterSec ? Math.min(Math.max(1000, err.retryAfterSec * 1000), 60_000) : schedule[Math.min(attempt, schedule.length - 1)];
-      if (waited + pause > budgetMs) throw err;
+      const budget = err.kind === "server" ? Math.min(budgetMs, PORTAL_SERVER_ERROR_BUDGET_MS) : budgetMs;
+      if (waited + pause > budget) {
+        state.exhausted = true;
+        throw err;
+      }
       if (!state.down) {
         state.down = true;
         log(`  The portal is not answering (${err.kind === "rate-limited" ? "it asked for a pause" : "it may be restarting"}). The capture keeps going; I will keep trying for ${what} and nothing is lost.`);
