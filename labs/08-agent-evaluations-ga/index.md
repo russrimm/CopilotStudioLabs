@@ -67,7 +67,7 @@ In this lab, you will operationalize **Agent Evaluations (GA)** in Copilot Studi
 
 ### Step 5 - Operationalize evaluation cadence
 
-1. Define when evaluations run (for example, before each publish).
+1. Define when evaluations run (for example, before each publish). To run them from a pipeline instead of by hand, see [Automate evaluations with the Power Platform API](https://learn.microsoft.com/microsoft-copilot-studio/analytics-agent-evaluation-rest-api), and see [Establish a testing strategy and quality gates](https://learn.microsoft.com/microsoft-copilot-studio/guidance/alm#establish-a-testing-strategy-and-quality-gates) for how evaluations fit into release gates.
 2. Set minimum acceptance thresholds for go/no-go decisions.
 3. Create a triage list for recurring failure patterns.
 4. Assign owners for prompt, flow, and knowledge-source fixes.
