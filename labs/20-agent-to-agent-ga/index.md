@@ -33,6 +33,8 @@ In this lab, you will implement **agent-to-agent (GA)** collaboration patterns i
 
 > ℹ️ **Key multi-agent platform rules:** Connected Copilot Studio agents must be **published**, live in the **same environment**, and have **Settings** → **Let other agents connect to and use this one** enabled. An agent that already acts as a *main agent* with connected agents cannot itself be attached as a connected agent under another main agent. Also ensure each connected agent either answers from its tools/knowledge or has **Allow ungrounded responses** enabled — otherwise ungrounded answers from a connected agent are silently discarded.
 
+> ℹ️ **Building on the Microsoft Copilot harness instead?** The steps in this lab follow the standard harness. For the Microsoft Copilot harness, connected agents are added from the **Add a connected agent** dialog; see [Add a Copilot Studio agent as a connected agent (Microsoft Copilot)](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/add-agent-connected) and [Add an Agent2Agent (A2A) agent as a connected agent (Microsoft Copilot)](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/add-agent-to-agent). That harness uses usage-based billing, so testing consumes Copilot Credits.
+
 ## Step-by-Step
 
 ### Step 1 - Define your agent collaboration design
