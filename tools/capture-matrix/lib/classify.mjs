@@ -42,6 +42,7 @@ export const CAUSE_CLASS = Object.freeze({
   "needs-changes": ["by-design", "The screen shows the result of changes (something created, saved, published, or run), and the computer makes changes only in its own practice agent in Copilot Studio."],
   "no-path": ["by-design", "The lab's step names no page, menu, or control the computer can open, and the computer does not guess where a step leads."],
   "no-start": ["by-design", "The computer does not know where this product starts, so it opens nothing there."],
+  "duplicate-picture": ["by-design", "The picture was the same as the one kept for another step of the lab, so it was not kept: two different steps cannot show the reader the same picture."],
   "person-checks": ["by-design", "A picture was taken, and the recipe asks a person to confirm this kind of screen every time (a test trace, a citation, a refusal)."],
   "needs-sign-in": ["configuration", "Every slot that started ended on a sign-in page: the saved sign-in no longer works. A person signs in once on the computer that runs the companion. No recipe can fix that, so these slots are counted in views B and C and left out of view A, like a product with no saved sign-in at all."],
   "skipped-by-you": ["interrupted", "The person skipped this screen."],

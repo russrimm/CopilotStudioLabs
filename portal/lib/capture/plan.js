@@ -25,7 +25,9 @@ import { listFeatureManifests } from "../../../tools/screenshot-capture/manifest
 import { blockedInstructionReason, blockedLabelReason } from "../../../tools/screenshot-capture/guard.mjs";
 import { REQUIREMENTS, COPILOT_STUDIO_SCREENS, missingRequirements, targetField } from "../../../tools/screenshot-capture/targets.mjs";
 import { classifyShot, expectedLabelsForShot } from "./classify.js";
+import { readLabProcedures, withProcedure } from "./lab-procedure.js";
 import { buildSetupPlan } from "./setup-plan.js";
+import { sanitizeExpectation } from "../../../tools/screenshot-capture/screen-match.mjs";
 import { createsAgent, describeAutomation, orderCreationFirst, orderForWalkthrough, personAutomation, sanitizeAutomation, scratchDescriptor } from "../../../tools/screenshot-capture/walkthrough.mjs";
 import { harnessGapMessage, harnessLabel, harnessPlan, harnessProofFor, labHarnessStatement, libraryName, libraryVariants, normalizeHarness } from "../../../tools/screenshot-capture/harness.mjs";
 
@@ -284,6 +286,8 @@ function sanitizeLearn(learn) {
     ...(learn.verified === true ? { verified: true } : {}),
     ...(learn.via === "labels" ? { via: "labels" } : learn.via === "screen" ? { via: "screen" } : {}),
     extra: (Array.isArray(learn.extra) ? learn.extra : []).slice(0, 4).map((l) => text(l, 60)).filter(Boolean),
+    // The screen the lab's procedure needs at this step, in names (see screen-match.mjs): what the picture must show, and what must not be on it.
+    ...(sanitizeExpectation(learn.expectation) ? { expectation: sanitizeExpectation(learn.expectation) } : {}),
   };
 }
 
@@ -302,9 +306,12 @@ export function buildLabJobPlan({ generatedRoot, labId, scope, capturedDir = cap
   const found = resolveGeneratedLabDir(generatedRoot, labId);
   if (found.status !== 200) return { status: found.status, error: found.error };
   const { shotsPlan, learnState } = ensurePerLabScreenshotPlan(found.labDir, { labId: found.labId, capturedDir });
+  // A Learn-only slot is planned against the whole procedure of its module (read from the lab's own text), not only the first step.
+  const procedures = readLabProcedures(found.labDir);
 
   const shots = [];
-  for (const shot of shotsPlan.shots || []) {
+  for (const planned of shotsPlan.shots || []) {
+    const shot = withProcedure(planned, procedures);
     const featureId = shot.featureId || shot.feature;
     const shotState = learnState.shots?.[shot.filename] || {};
     const moduleState = learnState.modules?.[featureId] || {};

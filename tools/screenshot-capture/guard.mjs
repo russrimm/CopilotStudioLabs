@@ -210,6 +210,11 @@ export const ACTION_TIERS = Object.freeze({
   // experience this browser session shows and nothing in the tenant, so it is a look. It is an internal action: a plan, a shared recipe, or a
   // recorded recipe cannot carry it (see INTERNAL_ACTIONS in setup-steps.mjs), and `classifyControl` allows it only on the controls named in CLASSIC_SWITCH.
   "switch-experience": 0,
+  // Opens the product's own page for starting a NEW item (a blank canvas app in the editor, a new cloud flow in the designer), at an address the companion builds from a fixed table
+  // (see learn-screens.mjs), never from a plan. Nothing is kept in the tenant until a person saves it, and the computer never saves: leaving the page discards it. A look.
+  "open-new": 0,
+  // Opens one of a few menus or panes of the canvas app editor (New screen, Insert, Add data, App settings) to look at its list. It never picks an item from the list, and the menu is closed after the picture. A look.
+  "open-menu": 0,
 });
 
 const PROTECTED_BRANDS = /\b(?:SharePoint|OneDrive|OneNote|PowerPoint|PowerApps|PowerBI|PowerShell|PowerPlatform|LinkedIn|YouTube|GitHub|DevOps|ServiceNow|WhatsApp|OpenAI|Dataverse|ChatGPT|Salesforce)\b/gi;
@@ -291,6 +296,9 @@ const SWITCH_NAMES = new Set([...CLASSIC_SWITCH.menu.names, ...CLASSIC_SWITCH.it
 // is named like a credit-spending control, so it is allowed ONLY as the "create" step of the practice agent's own creation flow (which needs the practice
 // agent's consent and the sanctioned create flow), and nothing else is let through by this. "Customer conversation agent, uses Copilot Credits" is not one of them.
 const CREATE_OPTION_NAMES = new Set([...CREATE_OPTIONS[STANDARD].names, ...CREATE_OPTIONS[MICROSOFT_COPILOT].names].map((n) => normalizeControlName(n)).filter(Boolean));
+// The kinds of new item `open-new` may open, and the menus of the canvas app editor `open-menu` may open, by normalized name.
+const NEW_ITEM_NAMES = new Set(["canvas app", "cloud flow"]);
+const EDITOR_MENU_NAMES = new Set(["new screen", "insert", "add data", "app settings", "new solution"]);
 // An ellipsis that has no word for a name (three dots, or a horizontal ellipsis character).
 const ELLIPSIS_GLYPH = /^[.\u2026\u22ef\u00b7\u2022\s]{1,6}$/;
 // Links into the tenant's admin area (a path segment or host named admin): never followed by an action.
@@ -456,6 +464,18 @@ export function classifyControl(desc, { action = "click", intent = "", product =
     const glyph = role === "button" && raw.length > 0 && raw.every((v) => ELLIPSIS_GLYPH.test(v));
     if (glyph || names.some((n) => SWITCH_NAMES.has(n))) return verdict(TIER.LOOK, "classic-switch", "Switching to the classic experience only changes which experience this browser session shows.");
     return verdict(TIER.NEVER, "classic-switch-name", "Only the ellipsis, Open classic experience, and Skip feedback are used to switch to the classic experience; nothing else is clicked there.");
+  }
+
+  // A new item is opened only for the few kinds the table names, and a menu of the editor only on its few known names: nothing else is reachable with these actions.
+  if (action === "open-new") {
+    return names.length && names.every((n) => NEW_ITEM_NAMES.has(n))
+      ? verdict(TIER.LOOK, "open-new", "A new, unsaved item is opened in the editor. Nothing is kept in the tenant until someone saves it, and the computer never saves.")
+      : verdict(TIER.NEVER, "open-new-name", "Only a new canvas app or a new cloud flow is opened this way.");
+  }
+  if (action === "open-menu") {
+    return names.length && names.every((n) => EDITOR_MENU_NAMES.has(n))
+      ? verdict(TIER.LOOK, "editor-menu", "Opening a menu of the editor only lists what is in it; nothing in the list is picked.")
+      : verdict(TIER.NEVER, "editor-menu-name", "Only the New screen, Insert, Add data, and App settings menus of the editor are opened this way.");
   }
 
   if (!names.length) return verdict(TIER.NEVER, "unnamed", "A control with no name cannot be checked, so it is not touched.");

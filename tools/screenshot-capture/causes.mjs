@@ -32,6 +32,7 @@ export const CAUSES = Object.freeze({
   "needs-other-product": { code: "needs-other-product", title: "In another product", fix: "Capture it in that product with “Retake guided”.", fixAction: "guided", tone: "info" },
   "needs-changes": { code: "needs-changes", title: "Shows the result of changes", fix: "Follow the lab's steps in the product yourself, then use “Retake guided” for the first of these screens and capture each result as it shows (one guided retake covers the whole group). The computer makes changes only in its own practice agent in Copilot Studio.", fixAction: "guided", tone: "info" },
   "no-path": { code: "no-path", title: "The lab's step names no screen to open", fix: "Use “Retake guided” and open the screen the lab describes. The computer does not guess where a step leads.", fixAction: "guided", tone: "info" },
+  "duplicate-picture": { code: "duplicate-picture", title: "The same picture as another step", fix: "Two different steps cannot show the reader the same picture. Use “Retake guided” and capture the screen this step describes, or upload it.", fixAction: "guided", tone: "info" },
   "no-start": { code: "no-start", title: "No start page known for this product", fix: "Use “Retake guided”: the companion opens its browser, and you open the product and the screen yourself. The computer opens only the products it knows.", fixAction: "guided", tone: "info" },
   "run-stopped": { code: "run-stopped", title: "The run stopped on an unexpected prompt", fix: "Look at the companion's window: a license, permission, sign-in, quota, or error message appeared. Deal with it, then use Resume or start the capture again.", fixAction: "retry", tone: "warn" },
   "agent-create-failed": { code: "agent-create-failed", title: "The practice agent could not be built", fix: "The account may not be allowed to create agents in this environment, or a step changed. Pick an environment where you can create agents, use “Show me once” to teach the Create step, or choose “Use an existing agent”.", fixAction: "consent", tone: "warn" },
@@ -57,6 +58,7 @@ export function causeForVerification(reasons) {
   if (codes.has("sign-in-page") || codes.has("signed-out-page")) return "sign-in";
   if (codes.has("blank") || codes.has("near-uniform")) return "blank-page";
   if (codes.has("wrong-screen")) return "wrong-screen";
+  if (codes.has("duplicate-picture")) return "duplicate-picture";
   if (codes.has("needs-practice-agent")) return "needs-practice-agent";
   return null;
 }

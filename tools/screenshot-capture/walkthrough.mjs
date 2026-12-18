@@ -15,6 +15,7 @@ import { AUTOMATION_VERSION, BLOCKER_REASON, FAMILIES, REASONS, describeFamily, 
 import { PRACTICE_AGENT_PREFIXES, isSpecificHarness } from "./harness.mjs";
 import { AGENT_BUILDER_START_LANDMARKS, isAgentBuilderStartShot } from "./recipes-builtin.mjs";
 import { classicGapFor, settingsTabFor } from "./scratch-recipes.mjs";
+import { isGenericNavLabel, sanitizeExpectation } from "./screen-match.mjs";
 
 export const PRACTICE_NAME_PREFIX = "Lab screenshots - ";
 export const SCRATCH_CONTEXT_VERSION = 1;
@@ -380,6 +381,16 @@ export function navigationLabels(shot) {
 }
 
 const automatic = (fields) => ({ version: AUTOMATION_VERSION, state: "automatic", via: "walkthrough", family: null, verified: true, review: "never", reason: null, landmarks: [], objects: [], maxTier: 1, ...fields });
+
+/** The name of the last page the lab opens, then the names the step says the screen shows, when they are not on every page of the product ("Discover an AI capability" proves the AI hub; "AI hub" alone proves nothing). */
+function navigationLandmarks(path, labels) {
+  const out = path.slice(-1);
+  for (const label of Array.isArray(labels) ? labels : []) {
+    if (out.length >= 3) break;
+    if (!isGenericNavLabel(label) && !out.some((l) => l.toLowerCase() === String(label).toLowerCase())) out.push(label);
+  }
+  return out;
+}
 const person = (reason) => ({ version: AUTOMATION_VERSION, state: "person", via: null, family: null, verified: true, review: "never", reason: REASONS[reason] ? reason : "unseen", landmarks: [], objects: [], maxTier: 0 });
 const withFamily = (found) => automatic({ via: "family", family: found.family, verified: found.verified, review: found.review, landmarks: found.landmarks || [], objects: found.objects || [], maxTier: found.maxTier ?? 1, ...(found.panel ? { panel: found.panel } : {}), ...(found.question ? { question: found.question } : {}), ...(found.opener ? { opener: found.opener } : {}), ...(found.label ? { label: found.label } : {}), ...(found.choices ? { choices: found.choices } : {}) });
 
@@ -426,7 +437,7 @@ export function describeAutomation(shot, { capture = null, labels = [], scratch 
         review: "learn",
         landmarks: (Array.isArray(capture.landmarks) ? capture.landmarks : []).slice(0, 4),
         maxTier: 0,
-        learn: { kind: learn.kind === "result" ? "result" : "start", portal: learn.portal || null, screen: learn.screen || null, screenLabel: learn.screenLabel || null, verified: learn.verified === true, via: learn.via === "labels" ? "labels" : "screen", extra: Array.isArray(learn.extra) ? learn.extra.slice(0, 4) : [] },
+        learn: { kind: learn.kind === "result" ? "result" : "start", portal: learn.portal || null, screen: learn.screen || null, screenLabel: learn.screenLabel || null, verified: learn.verified === true, via: learn.via === "labels" ? "labels" : "screen", extra: Array.isArray(learn.extra) ? learn.extra.slice(0, 4) : [], expectation: learn.expectation || null },
       });
   } else if (capture?.mode === "auto") result = automatic({ via: "address" });
   // The one Agent Builder screen a built-in recipe reaches (the New agent start screen): the Agents menu, then New agent, checked by its heading.
@@ -443,7 +454,7 @@ export function describeAutomation(shot, { capture = null, labels = [], scratch 
     result = buildsFirst
       ? person("build-first")
       : path.length
-        ? automatic({ via: "family", family: "navigate", verified: false, review: "landmark", landmarks: path.slice(-1), maxTier: 0 })
+        ? automatic({ via: "family", family: "navigate", verified: false, review: "landmark", landmarks: navigationLandmarks(path, labels), maxTier: 0 })
         : person(product === "m365-copilot-hub" || product === "power-platform-ai-hub" || section === "learn" ? "unseen" : "other-product");
   }
   const info = result.reason ? REASONS[result.reason] : null;
@@ -493,7 +504,7 @@ export function sanitizeAutomation(raw) {
   // A Learn-only screen: which screen of the portal the lab's step named, and whether it was read in the real product (see learn-path.mjs).
   if (raw.learn && typeof raw.learn === "object" && out.review === "learn") {
     const id = (value) => clean(value, 40).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || null;
-    out.learn = { kind: raw.learn.kind === "result" ? "result" : "start", portal: id(raw.learn.portal), screen: id(raw.learn.screen), screenLabel: clean(raw.learn.screenLabel, 60) || null, verified: raw.learn.verified === true, via: raw.learn.via === "labels" ? "labels" : "screen", extra: list(raw.learn.extra, 4, 60) };
+    out.learn = { kind: raw.learn.kind === "result" ? "result" : "start", portal: id(raw.learn.portal), screen: id(raw.learn.screen), screenLabel: clean(raw.learn.screenLabel, 60) || null, verified: raw.learn.verified === true, via: raw.learn.via === "labels" ? "labels" : "screen", extra: list(raw.learn.extra, 4, 60), expectation: sanitizeExpectation(raw.learn.expectation) };
   }
   const info = out.reason ? REASONS[out.reason] : null;
   if (info) {

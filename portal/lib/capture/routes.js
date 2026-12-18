@@ -43,6 +43,7 @@ import { TOKEN_PREFIX } from "./pairing.js";
 import { buildPairingCommands } from "./start-command.js";
 import { MAX_UPLOAD_BYTES } from "./verify-upload.js";
 import { parseRecipeKey } from "../../../tools/screenshot-capture/recipes.mjs";
+import { describeAccepted } from "../../../tools/screenshot-capture/screen-match.mjs";
 
 export { ownerOf };
 
@@ -983,12 +984,17 @@ export function registerCaptureRoutes(app, deps = {}) {
         retake: job.options?.retake === true,
         expect: plannedShot?.capture?.expect || null,
         expectedLabels: plannedShot?.capture?.version ? plannedShot.expectedLabels : null,
+        // The screen the plan says the lab's step needs (a Learn-only slot): the portal judges the page's names against it again, whatever the companion reports.
+        screenExpectation: plannedShot?.capture?.learn?.ok === true ? plannedShot.capture.learn.expectation || null : null,
+        screenVerified: plannedShot?.capture?.learn?.verified === true && plannedShot?.capture?.learn?.kind !== "result",
       });
       const outcome = result.body.outcome;
+      // A picture the portal did not keep because it is not the screen the lab describes, or is the same as another step's, leaves the step waiting for a person (needs you): it is not a failure of the run.
+      const notKept = outcome === "rejected" && ["wrong-screen", "duplicate-picture"].includes(result.body.code);
       const recorded = jobs.recordShotResult(job.id, req.captureDevice.id, req.params.filename, {
-        status: outcome === "accepted" ? "captured" : outcome === "needs-review" ? "needs-review" : "failed",
+        status: outcome === "accepted" ? "captured" : outcome === "needs-review" ? "needs-review" : notKept ? "needs-you" : "failed",
         verification: result.body.verification || null,
-        message: outcome === "accepted" ? "Captured and verified." : outcome === "needs-review" ? "Saved for review in the portal." : null,
+        message: outcome === "accepted" ? describeAccepted(result.body.verification) : outcome === "needs-review" ? `Saved for review. ${(result.body.verification?.reasons || []).filter((r) => r.level !== "fail").slice(0, 2).map((r) => r.message).join(" ")}`.trim() : null,
         error: outcome === "rejected" || result.status >= 400 ? result.body.message || result.body.error : null,
       });
       res.status(result.status).json({ ...result.body, cancelRequested: Boolean(recorded.cancelRequested) });

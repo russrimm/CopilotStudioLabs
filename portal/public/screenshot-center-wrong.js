@@ -132,6 +132,19 @@ function scWrongContents(labId) {
       list.appendChild(li);
     }
     out.push(list);
+    // One click to retake what is wrong in THIS lab: the pictures move to the kept pictures list (restorable for 90 days), and their steps are captured again. A picture the computer
+    // cannot prove is the screen the step describes is never kept, so a step it cannot reach stays a placeholder with the reason.
+    const ownPictures = labId ? state.pictures.filter((p) => p.scope === "lab" && p.labId === labId) : [];
+    if (ownPictures.length) {
+      out.push(
+        scButton(`Retake the ${scPlural(ownPictures.length, "picture")} of this lab that ${ownPictures.length === 1 ? "looks" : "look"} wrong`, {
+          action: "wrong-retake",
+          focus: "wrong-retake",
+          disabled: Boolean(scWrong.busy),
+          aria: { "aria-label": `Move the ${scPlural(ownPictures.length, "picture")} of this lab that look wrong to kept pictures and capture them again` },
+        }),
+      );
+    }
     if (state.counts.definite > 1) {
       out.push(
         scButton(`Move the ${state.counts.definite} clearly wrong pictures to kept pictures`, { action: "wrong-move-all", focus: "wrong-move-all", disabled: Boolean(scWrong.busy) }),
@@ -169,6 +182,34 @@ async function scWrongAfterChange(labId) {
   if (typeof scRefreshLibraryNumbers === "function") scRefreshLibraryNumbers();
   scRenderWrongHosts();
   if (typeof scRerenderOpenCenter === "function") scRerenderOpenCenter();
+}
+
+/**
+ * The one-click retake of a lab's pictures that look wrong: the portal's own mechanics, in order. The pictures move to the kept pictures list (restorable, and the steps go back to
+ * pending), and the same capture that "Capture N missing screenshots" starts is queued for exactly those steps.
+ */
+async function scWrongRetake(labId) {
+  const own = (scWrongState(labId)?.pictures || []).filter((p) => p.scope === "lab" && p.labId === labId);
+  const filenames = own.map((p) => p.filename);
+  if (!filenames.length) return;
+  scWrong.ask = null;
+  scWrong.busy = true;
+  scRenderWrongHosts();
+  let moved = 0;
+  try {
+    const items = own.map((p) => ({ scope: "lab", labId, filename: p.filename }));
+    const { ok, data, status } = await scFetchJson("/api/capture/suspect-pictures/quarantine", scJsonInit("POST", { dryRun: false, confirm: true, items }));
+    if (!ok) throw new Error(String(data.error || `Request failed (${status}).`));
+    moved = Array.isArray(data.moved) ? data.moved.length : 0;
+    scWrong.message = { variant: moved ? "ok" : "warn", text: moved ? `${scPlural(moved, "picture")} moved to the kept pictures list. Capturing ${moved === 1 ? "it" : "them"} again.` : "Nothing was moved." };
+  } catch (err) {
+    scWrong.message = { variant: "warn", text: `Could not move the pictures. ${err.message}` };
+  } finally {
+    scWrong.busy = false;
+  }
+  scAnnounce(scWrong.message.text);
+  await scWrongAfterChange(labId);
+  if (moved && (await scEnsureConnected(labId))) await scQueueCapture(labId, { scope: "selected", filenames });
 }
 
 async function scWrongMove(labId, items, { all = false } = {}) {
@@ -242,6 +283,18 @@ async function scWrongAction(labId, action, control) {
         text: `${scPlural(count, "picture")} will move to the kept pictures list for 90 days. Their screenshots go back to pending. You can restore any of them. Pictures that only need a look stay where they are.`,
         yes: "Yes, move them",
         run: () => scWrongMove(labId, null, { all: true }),
+      };
+      scRenderWrongHosts();
+      return true;
+    }
+    case "wrong-retake": {
+      const own = (scWrongState(labId)?.pictures || []).filter((p) => p.scope === "lab" && p.labId === labId);
+      if (!own.length) return true;
+      scWrong.ask = {
+        title: "Retake the pictures that look wrong?",
+        text: `${scPlural(own.length, "picture")} of this lab will move to the kept pictures list for 90 days (you can restore ${own.length === 1 ? "it" : "any of them"}), and the computer will capture ${own.length === 1 ? "that screenshot" : "those screenshots"} again. A picture that is not proved to be the screen the lab describes is not kept: that screenshot stays pending, with the reason.`,
+        yes: "Yes, retake them",
+        run: () => scWrongRetake(labId),
       };
       scRenderWrongHosts();
       return true;

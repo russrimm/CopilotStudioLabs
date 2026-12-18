@@ -16,10 +16,37 @@
 
 import { blockedLabelReason } from "./guard.mjs";
 import { cleanExpectedLabels, normalizeText } from "./labels.mjs";
+import { definingLabels, isGenericNavLabel, sanitizeExpectation } from "./screen-match.mjs";
 
-export const LEARN_PATH_VERSION = 1;
+export const LEARN_PATH_VERSION = 2;
 
 const NAV_SUFFIX = ", press right arrow to navigate more options";
+
+/** The names on the start pages of the maker portals that are not on any deeper screen: a picture that shows them is still the start page. */
+const HOME_SIGNATURE = Object.freeze(["Learning for every level"]);
+
+/** A menu of the canvas app editor, opened to show its list (never to pick from it). It follows the step that opens the editor. */
+const menuStep = (id, name, { landmarks = [] } = {}) => ({
+  id: `menu-${id}`,
+  action: "open-menu",
+  intent: "open",
+  say: `Opening the ${name} menu of the editor`,
+  target: { name, within: "any" },
+  expect: landmarks.length ? { text: landmarks.slice(0, 2) } : undefined,
+  timeoutMs: 15_000,
+  findMs: 20_000,
+});
+
+/** A new, unsaved item in its editor (see learn-screens.mjs): a blank canvas app, a new cloud flow. Nothing is saved, and leaving the page discards it. */
+const newItemStep = (id, name, { landmarks = [] } = {}) => ({
+  id: `new-${id}`,
+  action: "open-new",
+  intent: "navigate",
+  say: `Opening ${name === "canvas app" ? "a new blank canvas app in the editor" : "a new cloud flow in the designer"} (nothing is saved)`,
+  target: { name, within: "any" },
+  expect: landmarks.length ? { text: landmarks.slice(0, 2) } : undefined,
+  timeoutMs: 60_000,
+});
 
 /** One left navigation item of a maker portal: its plain name, and the longer name some items carry in the accessibility tree. */
 const navStep = (id, name, { long = true, landmarks = [], timeoutMs = 20_000 } = {}) => ({
@@ -80,14 +107,15 @@ export const MAKER_PORTALS = Object.freeze({
       {
         id: "home",
         label: "Home",
-        aliases: ["sign in to power apps", "log in to power apps", "sign in to make powerapps com", "log in to make powerapps com", "go to make powerapps com", "open power apps", "power apps home", "home page", "maker portal", "start with a design", "start with design", "start with data", "start with a plan", "welcome to power apps"],
+        start: true,
+        aliases: ["sign in to power apps", "log in to power apps", "sign in to make powerapps com", "log in to make powerapps com", "go to make powerapps com", "open power apps", "power apps home", "home page", "home screen", "maker portal", "start with a design", "start with design", "start with data", "start with a plan", "welcome to power apps"],
         steps: [],
         landmarks: ["Start with design", "Start with data", "Start with a plan"],
       },
       {
         id: "create",
         label: "Create",
-        aliases: ["select create", "create a blank canvas app", "create a blank app", "create a canvas app", "create a model driven app", "create an app", "create from blank", "blank canvas", "start with a page design", "start from design", "start from data", "start with data from"],
+        aliases: ["select create", "create a blank canvas app", "create a blank app", "create a canvas app", "create a model driven app", "create an app", "create from blank", "blank canvas", "start with a page design", "start from design", "start from data", "start with data from", "select start with data", "select start with design", "select start with a design", "select start with a page design", "choose start with data", "choose start with design", "on the create an app page", "create an app page"],
         steps: [navStep("create", "Create", { long: false, landmarks: ["Create an app"] })],
         landmarks: ["Create an app", "Start from design", "Start from data"],
       },
@@ -101,16 +129,32 @@ export const MAKER_PORTALS = Object.freeze({
       {
         id: "tables",
         label: "Tables",
-        aliases: ["select tables", "go to tables", "tables page", "list of tables", "dataverse tables", "select dataverse", "select data"],
+        aliases: ["select tables", "go to tables", "tables page", "list of tables", "dataverse tables", "select dataverse", "select data", "in the tables area", "tables area"],
         steps: [navStep("tables", "Tables", { landmarks: ["Recommended"] })],
         landmarks: ["Recommended", "Custom"],
+      },
+      // The Dataverse table designer, on a new unsaved table (read live 2026-12-18): opened from the Tables page card; nothing is kept until Save and exit, which the computer never presses.
+      {
+        id: "table-designer",
+        label: "the table designer",
+        aliases: ["table designer", "select new table", "create a table", "create a new table", "create and edit tables", "start with a blank table", "new table", "blank table", "add a table"],
+        steps: [navStep("tables", "Tables", { landmarks: ["Recommended"] }), cardStep("blank-table", "Start with a blank table", { landmarks: ["Existing table"] })],
+        landmarks: ["Existing table", "Create relationships", "Save and exit"],
       },
       {
         id: "solutions",
         label: "Solutions",
-        aliases: ["select solutions", "go to solutions", "open solutions", "solutions page", "solutions area", "list of solutions", "new solution", "default solution"],
+        aliases: ["select solutions", "go to solutions", "open solutions", "solutions page", "solutions area", "list of solutions", "default solution"],
         steps: [navStep("solutions", "Solutions", { landmarks: ["Unmanaged"] })],
         landmarks: ["Unmanaged", "Managed"],
+      },
+      // The New solution panel (read live 2026-12-18): opened from the toolbar and cancelled after the picture.
+      {
+        id: "new-solution",
+        label: "the New solution panel",
+        aliases: ["select new solution", "choose new solution", "new solution", "create a solution", "create a new solution"],
+        steps: [navStep("solutions", "Solutions", { landmarks: ["Unmanaged"] }), menuStep("new-solution", "New solution", { landmarks: ["Select a Publisher"] })],
+        landmarks: ["Select a Publisher", "Add new publisher"],
       },
       {
         id: "ai-hub",
@@ -140,6 +184,35 @@ export const MAKER_PORTALS = Object.freeze({
         steps: [navStep("more", "More", { long: false }), linkStep("connections", "Connections", { landmarks: ["New connection"] })],
         landmarks: ["New connection"],
       },
+      // The canvas app editor, on a new unsaved blank app (read live 2026-12-18: the editor is drawn in a frame; its names are the Tree view, the Properties pane, and the command bar).
+      {
+        id: "studio",
+        label: "Power Apps Studio",
+        aliases: ["power apps studio", "welcome to power apps studio", "authoring menu", "command bar", "tree view", "formula bar", "properties tab", "properties pane", "right hand pane", "open one for editing", "open it for editing", "for editing", "edit your app", "open the app", "open the app that you", "canvas app for editing", "select the screen", "select a control", "with screen1 selected", "screen1", "screen2"],
+        steps: [newItemStep("canvas-app", "canvas app", { landmarks: ["Tree view", "Properties"] })],
+        landmarks: ["Tree view", "Properties", "Add data"],
+      },
+      {
+        id: "studio-new-screen",
+        label: "the New screen menu of Power Apps Studio",
+        aliases: ["select new screen", "choose new screen", "new screen and then select a screen layout", "select a screen layout", "screen layout", "add a new screen", "add a screen"],
+        steps: [newItemStep("canvas-app", "canvas app", { landmarks: ["Tree view", "Properties"] }), menuStep("new-screen", "New screen", { landmarks: ["Layouts"] })],
+        landmarks: ["Tree view", "Layouts", "Blank"],
+      },
+      {
+        id: "studio-insert",
+        label: "the Insert menu of Power Apps Studio",
+        aliases: ["select insert", "choose insert", "insert menu", "insert pane", "insert a control", "add a control from the insert"],
+        steps: [newItemStep("canvas-app", "canvas app", { landmarks: ["Tree view", "Properties"] }), menuStep("insert", "Insert", { landmarks: ["Recommended"] })],
+        landmarks: ["Tree view", "Recommended", "Text input"],
+      },
+      {
+        id: "studio-add-data",
+        label: "the data source picker of Power Apps Studio",
+        aliases: ["select add data", "choose add data", "add data pane", "data source picker", "select a data source", "add a data source", "connect to data"],
+        steps: [newItemStep("canvas-app", "canvas app", { landmarks: ["Tree view", "Properties"] }), menuStep("add-data", "Add data", { landmarks: ["Create new tables"] })],
+        landmarks: ["Tree view", "Create new tables", "Connectors"],
+      },
     ],
   },
   "power-automate": {
@@ -154,9 +227,10 @@ export const MAKER_PORTALS = Object.freeze({
       {
         id: "home",
         label: "Home",
-        aliases: ["sign in to power automate", "log in to power automate", "sign in to make powerautomate com", "log in to make powerautomate com", "go to make powerautomate com", "open power automate", "power automate home", "home page", "welcome to power automate"],
+        start: true,
+        aliases: ["sign in to power automate", "log in to power automate", "sign in to make powerautomate com", "log in to make powerautomate com", "go to make powerautomate com", "open power automate", "power automate home", "home page", "home screen", "welcome to power automate"],
         steps: [],
-        landmarks: ["Create from blank", "Start from a template"],
+        landmarks: ["Create from blank", "Start from a template", "Learning for every level"],
       },
       {
         id: "create",
@@ -206,6 +280,14 @@ export const MAKER_PORTALS = Object.freeze({
         aliases: ["ai hub", "ai builder"],
         steps: [navStep("ai-hub", "AI hub", { landmarks: ["Discover an AI capability"] })],
         landmarks: ["Discover an AI capability", "AI models", "Prompts"],
+      },
+      // The flow designer, on a new unsaved flow (read live 2026-12-18): the flow's name, the trigger to add, and Save and Test.
+      {
+        id: "flow-designer",
+        label: "the cloud flow designer",
+        aliases: ["flow designer", "the designer", "new designer", "add a trigger", "choose a trigger", "add an action", "add a new action", "new step", "the flow canvas", "open the flow for editing", "edit your flow"],
+        steps: [newItemStep("cloud-flow", "cloud flow", { landmarks: ["Add a trigger"] })],
+        landmarks: ["Add a trigger", "Untitled flow"],
       },
     ],
   },
@@ -290,17 +372,53 @@ function screenIn(portal, text) {
   const labels = stepLabels(text).map((l) => normalizeText(l));
   let best = null;
   for (const screen of portal.screens) {
-    let at = -1;
+    // Where the last alias the sentence holds ENDS: two screens that end a sentence together (the Home card "Start with data" and the step "select Start with data", which opens the Create page) are told apart by the longer phrase.
+    let end = -1;
+    let length = 0;
     for (const alias of screen.aliases) {
       const found = haystack.lastIndexOf(` ${alias} `);
-      if (found > at) at = found;
+      if (found < 0) continue;
+      const stop = found + alias.length + 1;
+      if (stop > end || (stop === end && alias.length > length)) {
+        end = stop;
+        length = alias.length;
+      }
     }
     // A bold label that names the screen's own navigation item ("Select **Solutions**").
     const own = normalizeText(screen.label);
-    if (own && labels.includes(own) && screen.steps.length) at = Math.max(at, haystack.lastIndexOf(` ${own} `));
-    if (at >= 0 && (!best || at > best.at || (at === best.at && screen.steps.length > best.screen.steps.length))) best = { screen, at };
+    if (own && labels.includes(own) && screen.steps.length) {
+      const found = haystack.lastIndexOf(` ${own} `);
+      if (found >= 0 && found + own.length + 1 > end) {
+        end = found + own.length + 1;
+        length = own.length;
+      }
+    }
+    if (end < 0) continue;
+    const better = !best || end > best.end || (end === best.end && (length > best.length || (length === best.length && screen.steps.length > best.screen.steps.length)));
+    if (better) best = { screen, end, length };
   }
   return best?.screen || null;
+}
+
+// A step that only signs in to the product (or says to switch to the right environment) names no screen of its own: the first step that does is the one a picture shows.
+const SIGN_IN_RE = /^(?:if you haven t already done so |if you haven t done so |first )?(?:sign in|log in|go to|browse to|navigate to|open|start)(?: to)?(?: the)?(?: microsoft)? (?:power apps|power automate|make powerapps com|make powerautomate com|maker portal)(?: maker portal| home page| home screen| website| site| portal)?/;
+const ENVIRONMENT_ONLY_RE = /^(?:if necessary |if needed |if you need to )?(?:switch|change|select|choose)(?: to)?(?: the)? (?:appropriate|correct|right|your|target)? ?environment/;
+
+/**
+ * Split a step into its sign-in preamble and what it asks for next.
+ * @returns {{preamble: boolean, rest: string}} `preamble` is true when the step says nothing beyond signing in; `rest` is the step without the sign-in clause (original words and bold markers kept)
+ */
+export function splitPreamble(text) {
+  const original = String(text ?? "").trim();
+  const plain = normalizeStep(original);
+  const match = plain.match(SIGN_IN_RE);
+  if (!match) return { preamble: false, rest: original };
+  const tail = plain.slice(match[0].length).replace(/^(?:\s|and|then)+/, "").replace(/^\(?\s*/, "").trim();
+  if (!tail || ENVIRONMENT_ONLY_RE.test(tail.replace(/^if necessary /, "if necessary "))) return { preamble: true, rest: "" };
+  // The words after "and then" / "then", in the step's own spelling.
+  const cut = original.search(/(?:,|;)?\s*(?:and\s+)?then\s+/i);
+  const rest = cut >= 0 ? original.slice(cut).replace(/^[,;\s]*(?:and\s+)?then\s+/i, "").trim() : "";
+  return rest ? { preamble: false, rest } : { preamble: false, rest: original };
 }
 
 const REASON_DETAIL = Object.freeze({
@@ -311,28 +429,56 @@ const REASON_DETAIL = Object.freeze({
   admin: "This step is in an admin center or about a tenant or environment policy, and the computer never opens or changes those.",
 });
 
+const stepList = (procedure) => (Array.isArray(procedure) ? procedure : []).map((s) => String(s ?? "").trim()).filter(Boolean).slice(0, 40);
+
 /**
- * What a Learn slot of a product should do. `kind` is "start" (where the procedure starts) or "result" (what it ends on).
- * @returns {{ok: true, portal: object, screen: {id: string, label: string}, steps: object[], landmarks: string[], extra: string[], verified: boolean, via: "screen"|"labels"}
+ * What a Learn slot of a product should do, and the screen its picture must show. `kind` is "start" (the screen the procedure's first real step opens) or "result" (what it ends on).
+ *
+ * `procedure` is the lab's numbered steps for the module. A start picture shows the screen of the FIRST step that does more than sign in: a lab whose step 1 says "Sign in to Power Apps" and
+ * whose next step is about the editor needs a picture of the editor, not of the start page. Without the procedure only step 1 is known, so a step that only signs in cannot be told from a
+ * procedure that is about signing in: its picture is never accepted as proved (it is saved for a person to look at).
+ *
+ * @returns {{ok: true, portal: object, screen: {id: string, label: string}, steps: object[], landmarks: string[], extra: string[], verified: boolean, via: "screen"|"labels", expectation: object}
  *   | {ok: false, reason: "changes-first"|"no-path"|"no-start"|"other-product"|"admin", detail: string}}
  */
-export function planLearnShot({ productId, learnRoots = [], kind = "start", text = "" } = {}) {
+export function planLearnShot({ productId, learnRoots = [], kind = "start", text = "", procedure = [] } = {}) {
   const portal = makerPortalFor(productId, learnRoots) || MAKER_PORTALS[OWN_PRODUCT_PORTAL[productId]] || null;
   if (!portal) return { ok: false, reason: "no-start", detail: REASON_DETAIL["no-start"] };
-  const sentence = normalizeStep(text);
-  // Names that create, change, or publish something are never followed (the safety rules refuse them too); only the others are.
-  const labels = stepLabels(text).filter((label) => !blockedLabelReason(label));
-  const screen = screenForStep(portal, text);
   const result = kind === "result";
-  // The result of a procedure is a state the procedure made. A sentence that does something is never reached by looking.
-  if (result && CHANGE_RE.test(sentence)) return { ok: false, reason: "changes-first", detail: REASON_DETAIL["changes-first"] };
+  const steps = stepList(procedure);
+  // The step whose screen the picture shows.
+  let decisive = text;
+  let startPageStep = false;
+  const known = steps.length > 0;
+  if (!result) {
+    if (steps.length) {
+      const index = steps.findIndex((s) => !splitPreamble(s).preamble);
+      if (index >= 0) decisive = splitPreamble(steps[index]).rest;
+      else {
+        decisive = steps[0];
+        startPageStep = true;
+      }
+    } else {
+      const split = splitPreamble(text);
+      if (split.preamble) startPageStep = true;
+      else decisive = split.rest;
+    }
+  }
+  const sentence = normalizeStep(decisive);
+  // Names that create, change, or publish something are never followed (the safety rules refuse them too); only the others are. Every name the step marks is still a name to LOOK for on the picture.
+  const seenLabels = stepLabels(decisive);
+  const labels = seenLabels.filter((label) => !blockedLabelReason(label));
+  const screen = startPageStep ? portal.screens.find((s) => s.start) : screenForStep(portal, decisive);
+  // The result of a procedure is a state the procedure made. A sentence that does something is never reached by looking, and an editor's result is the app or flow that was built in it, not a new blank one.
+  if (result && (CHANGE_RE.test(sentence) || /^(?:studio|flow-designer|table-designer|new-solution)/.test(screen?.id || ""))) return { ok: false, reason: "changes-first", detail: REASON_DETAIL["changes-first"] };
   if (!screen) {
     for (const [reason, re] of OTHER_SURFACES) if (re.test(sentence)) return { ok: false, reason, detail: REASON_DETAIL[reason] };
     // A sentence that adds, types, names, or sets something names the controls it works on, not a screen to open: they are never followed.
     if (CHANGE_RE.test(sentence)) return { ok: false, reason: "changes-first", detail: REASON_DETAIL["changes-first"] };
     // A step that names controls only: they are followed by name, and the picture is never proved.
-    if (labels.length) {
-      const steps = labels.slice(0, 3).map((label, index) => ({
+    const named = definingLabels(labels, { max: 3 });
+    if (named.length) {
+      const follow = labels.slice(0, 3).map((label, index) => ({
         id: `follow-${index + 1}`,
         action: "follow",
         intent: "navigate",
@@ -342,13 +488,28 @@ export function planLearnShot({ productId, learnRoots = [], kind = "start", text
         timeoutMs: 8000,
         findMs: 5000,
       }));
-      return { ok: true, portal, screen: { id: "path", label: labels.join(" > ") }, steps, landmarks: labels.slice(-2), extra: labels, verified: false, via: "labels" };
+      const expectation = sanitizeExpectation({ screen: { id: "path", label: labels.join(" > ") }, deep: true, start: false, defining: named.slice(-2), absent: HOME_SIGNATURE, why: "The step names these controls but no screen the computer has read.", source: "step" });
+      return { ok: true, portal, screen: { id: "path", label: labels.join(" > ") }, steps: follow, landmarks: expectation.defining, extra: labels, verified: false, via: "labels", expectation };
     }
-    return CHANGE_RE.test(sentence) ? { ok: false, reason: "changes-first", detail: REASON_DETAIL["changes-first"] } : { ok: false, reason: "no-path", detail: REASON_DETAIL["no-path"] };
+    return { ok: false, reason: "no-path", detail: REASON_DETAIL["no-path"] };
   }
-  const extra = labels.filter((label) => !normalizeText(screen.label).includes(normalizeText(label)) && !screen.landmarks.some((l) => normalizeText(l) === normalizeText(label)));
-  // A screen read on the real tenant proves where a procedure STARTS. What it ENDS on is a state the procedure made, which no list of names proves, so a result is always looked at.
-  return { ok: true, portal, screen: { id: screen.id, label: screen.label }, steps: screen.steps.map(strip), landmarks: [...screen.landmarks], extra, verified: !result, via: "screen" };
+  const own = (list) => list.some((l) => normalizeText(l) === normalizeText(screen.label));
+  // The step's own names that are not the screen's: shown on the picture when they are on the page, reported when they are not, never what decides a match.
+  const extra = definingLabels(seenLabels.filter((label) => !own([label]) && !screen.landmarks.some((l) => normalizeText(l) === normalizeText(label))), { max: 4 });
+  const deep = !screen.start;
+  const expectation = sanitizeExpectation({
+    screen: { id: screen.id, label: screen.label },
+    deep,
+    start: Boolean(screen.start),
+    defining: screen.landmarks,
+    focus: extra,
+    absent: deep ? HOME_SIGNATURE : [],
+    why: startPageStep ? "The lab's procedure only signs in to the product." : result ? "The screen the last step of the procedure ends on." : "The screen the first step of the procedure that does more than sign in opens.",
+    source: known ? "procedure" : "step",
+  });
+  // A start page is the right picture only when the whole procedure is about it; with a single known step, a step that only signs in may be followed by the real work, so it is never proved.
+  const proved = !result && !(startPageStep && !known);
+  return { ok: true, portal, screen: { id: screen.id, label: screen.label }, steps: screen.steps.map(strip), landmarks: [...expectation.defining], extra, verified: proved, via: "screen", expectation };
 }
 
 /**
@@ -361,6 +522,6 @@ export function learnNote(plan, { matched = [], missing = [] } = {}) {
   const saw = matched.length ? `It saw ${matched.map((m) => `“${m}”`).join(", ")}${missing.length ? ` and did not see ${missing.map((m) => `“${m}”`).join(", ")}` : ""}.` : missing.length ? `It did not see ${missing.map((m) => `“${m}”`).join(", ")}.` : "";
   const how = plan.verified
     ? `The lab's step names ${where}, which the computer has read in the real product.`
-    : `The computer followed the names in the lab's step (${plan.screen.label}) without having seen that screen in the real product.`;
+    : `The computer could not prove that this is the screen the lab's step describes (${plan.screen.label}).`;
   return `${how} ${saw} Check that this is the screen the lab describes, then accept it or retake it.`.replace(/\s+/g, " ").trim();
 }

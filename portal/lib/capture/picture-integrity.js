@@ -27,6 +27,7 @@ import { NEAR_DISTANCE, distance, isFingerprint } from "../../../tools/screensho
 import { harnessLabel, harnessReview, isSpecificHarness, normalizeHarness } from "../../../tools/screenshot-capture/harness.mjs";
 import { peopleNotMasked } from "../../../tools/screenshot-capture/image-verify.mjs";
 import { parseCopilotStudioAddress } from "../../../tools/screenshot-capture/targets.mjs";
+import { expectationKey, sanitizeExpectation } from "../../../tools/screenshot-capture/screen-match.mjs";
 
 export const FLAGS = Object.freeze({
   HARNESS_MIXED: "HARNESS_MIXED",
@@ -124,9 +125,14 @@ export function slotDepth(capture, shot = {}) {
     if (screen === "overview" && /^(?:agents?|overview|build|)$/.test(section) && !["dialog", "test-result", "error-state"].includes(String(shot.kind || ""))) return "agent-page";
     return "deep";
   }
-  // A Learn-only slot (see learn-path.mjs): its step names a screen of the product's maker portal. The portal's start page is the screen of a step that only says to sign in; any other
-  // screen it names is one page of the product, reached by the product's own navigation.
-  if (capture.learn?.ok) return capture.learn.screen === "home" ? "landing" : "page";
+  // A Learn-only slot (see learn-path.mjs): the screen its picture must show comes from the lab's procedure. The product's start page is the right picture only when that is what the
+  // procedure is about; an editor (the canvas app editor, the flow designer) is a screen inside the product that needs more than opening a page; any other screen it names is one page of the product,
+  // reached by the product's own navigation.
+  if (capture.learn?.ok) {
+    const screen = capture.learn.screen || "";
+    if (screen === "home") return "landing";
+    return /^(?:studio|flow-designer|table-designer|new-solution)/.test(screen) ? "deep" : "page";
+  }
   if (capture.mode === "auto") return section === "home" || screen === "start" || section === "" ? "landing" : "page";
   return "deep";
 }
@@ -290,16 +296,25 @@ export function assessPictures(pictures, { nearDistance = NEAR_DISTANCE, product
     // Which slots can truthfully show this picture? A slot that expects a deeper screen than the picture reached cannot.
     const truthful = members.filter((m) => m.confirmed || !m.depth || canExpect(m.depth, m.reachInfo.reach));
     const truthfulSlots = new Set(truthful.map((m) => m.filename));
+    // Two slots whose steps need different screens (or the product's start page, which a lab never needs to show twice) cannot both be right with one picture: when the lab's text says
+    // what each slot shows, the same picture under both is definite, whatever the picture reached.
+    const expectationOf = (m) => sanitizeExpectation(m.slot?.expectation);
+    const sameScreen = (a, b) => {
+      const x = expectationOf(a);
+      const y = expectationOf(b);
+      return Boolean(x && y && !x.start && !y.start && expectationKey(x) === expectationKey(y));
+    };
     for (const member of members) {
       if (member.confirmed) continue;
       const inTruth = truthful.includes(member);
-      if (inTruth && truthfulSlots.size <= 1) continue;
+      const sharesScreen = !expectationOf(member) || members.every((other) => other.filename === member.filename || sameScreen(member, other));
+      if (inTruth && truthfulSlots.size <= 1 && sharesScreen) continue;
       const others = othersOf(members, member);
       const total = [...slots].filter((name) => name !== member.filename).length;
       const identical = members.some((m) => m !== member && m.filename !== member.filename && m.sha256 === member.sha256);
-      const level = inTruth ? "probable" : "definite";
+      const level = inTruth && sharesScreen ? "probable" : "definite";
       const names = listNames(others, total);
-      const message = inTruth
+      const message = level === "probable"
         ? `This ${identical ? "is the same picture as" : "looks the same as"} ${names}. They may show the same screen; check that each one shows what its lab describes.`
         : `This ${identical ? "is the same picture as" : "looks the same as"} ${names}, so it cannot show the screen this lab describes${member.depth && member.depth !== "landing" ? ` (${DEPTH_WORDS[member.depth] || "a deeper screen"})` : ""}.`;
       member.flags.push({ code: identical ? FLAGS.DUPLICATE_ACROSS_SLOTS : FLAGS.NEAR_DUPLICATE, level, message, others });

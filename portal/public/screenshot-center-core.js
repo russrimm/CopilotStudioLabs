@@ -1030,7 +1030,7 @@ function scReasonText(reason, verification = null, limits = SC_DEFAULT_LIMITS) {
     case "no-page-address":
       return "We could not confirm which page this shows.";
     case "wrong-screen":
-      return scLandingSentence(verification) || SC_WRONG_SCREEN;
+      return scText(verification?.screenMatch?.text, 420) || scLandingSentence(verification) || SC_WRONG_SCREEN;
     case "no-evidence":
       return "This image came without page details, so it was checked as a picture only.";
     // The server names both harnesses in these; the sentences below are only used when its message is missing.
@@ -1061,13 +1061,18 @@ function scVerificationSummary(verification, limits = SC_DEFAULT_LIMITS) {
   if (verification.redaction?.applied && level !== "fail") {
     items.push({ level: "pass", text: "Account details were hidden before the picture was taken." });
   }
+  // The names of the screen that matched (or did not), said in words: a picture is never called right without them.
+  const match = verification.screenMatch;
+  if (match && typeof match === "object" && match.verdict === "match" && scText(match.text, 420)) items.unshift({ level: "pass", text: scText(match.text, 420) });
   const headline =
     level === "fail"
       ? "This image cannot be used."
       : level === "warn"
         ? "Please check this image before you use it."
-        : "This image passed every check.";
-  return { level, headline, items: items.slice(0, 7) };
+        : match?.verdict === "match"
+          ? "This image shows the screen the lab describes."
+          : "This image passed every check.";
+  return { level, headline, items: items.slice(0, 8) };
 }
 
 /** Plain sentences for an upload that came back 413, 415, 404, 422, 429, or another error. */
