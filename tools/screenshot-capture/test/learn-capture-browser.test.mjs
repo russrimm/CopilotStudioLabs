@@ -94,7 +94,7 @@ test("the labels of a screen are waited for before it is judged (the page draws 
 test("a Learn-only path followed by name whose last name never shows is not photographed, and one that shows only some names is saved for review with a note", { skip, timeout: 60_000 }, async () => {
   await withMaker(100, async ({ page }) => {
     const collect = (p) => collectVisibleLabels(p, {});
-    const generic = planFor("On the command bar, select **Settings** and then **Advanced options**.");
+    const generic = planFor("Select **Advanced options** and then **Preview features**.");
     assert.equal(generic.verified, false);
     const missed = await judgeFamilyScreen({ page, family: family(generic), collect, sleep: real, waitMs: 300 });
     assert.equal(missed.fatal, true);
@@ -104,7 +104,7 @@ test("a Learn-only path followed by name whose last name never shows is not phot
     const partial = await judgeFamilyScreen({ page, family: { ...family(known), landmarks: ["Welcome", "Nothing like this anywhere"] }, collect, sleep: real, waitMs: 300 });
     assert.equal(partial.code, "recipe-review", "some of the names show, so the picture is taken and a person looks at it");
     assert.equal(partial.fatal, undefined);
-    assert.match(partial.message, /It saw “Welcome” and did not see “Nothing like this anywhere”/);
+    assert.match(partial.message, /Partly matched Home: the page shows “Welcome”, but not “Nothing like this anywhere”/);
   });
 });
 

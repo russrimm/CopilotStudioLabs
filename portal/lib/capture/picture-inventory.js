@@ -15,6 +15,8 @@ import { readLabConfirmations, readLabVerification } from "../lab-builder/lab-sc
 import { withShotHarness } from "../lab-builder/lab-harness.js";
 import { harnessLabel, normalizeHarness } from "../../../tools/screenshot-capture/harness.mjs";
 import { classifyShot } from "./classify.js";
+import { screenKeyOf } from "../../../tools/screenshot-capture/screen-match.mjs";
+import { readLabProcedures, withProcedure } from "./lab-procedure.js";
 import { sha256Hex, harnessProofOf, harnessStampOf, readRecordsFile, validConfirmation } from "./library-share.js";
 import { libraryShotIndex } from "./plan.js";
 import { assessPictures, countFlags, hostFamily, noticeText, slotDepth } from "./picture-integrity.js";
@@ -77,7 +79,8 @@ const captionOf = (shot, filename) => cleanText(shot?.caption || shot?.alt || sh
 function describeSlot(shot, product) {
   if (!shot) return null;
   const capture = classifyShot({ ...shot, product: product || shot.product });
-  return { product: capture.product, section: capture.section || null, depth: slotDepth(capture, shot), label: captionOf(shot, shot.filename || ""), kind: shot.kind || null, mode: capture.mode, harness: normalizeHarness(shot.harness) };
+  const screen = screenKeyOf(capture, shot);
+  return { product: capture.product, section: capture.section || null, depth: slotDepth(capture, shot), label: captionOf(shot, shot.filename || ""), kind: shot.kind || null, mode: capture.mode, harness: normalizeHarness(shot.harness), expectation: capture.learn?.ok ? capture.learn.expectation || null : null, screenKey: screen.key, screenKeys: screen.keys, startScreen: screen.start, nearScreen: screen.near, learn: capture.learn ? { ok: capture.learn.ok === true, kind: capture.learn.kind, screen: capture.learn.screen || null, reason: capture.learn.reason || null } : null };
 }
 
 /**
@@ -158,6 +161,7 @@ export function createPictureScanner({ generatedRoot, captureDir, capturedDirs, 
         const records = readLabVerification(labDir);
         const confirmations = readLabConfirmations(labDir);
         const labTitle = cleanText(readJson(path.join(labDir, "manifest.json"), null)?.title || plan?.title || "", 160);
+        const procedures = readLabProcedures(labDir);
         for (const name of fs.readdirSync(assets).sort()) {
           if (!PICTURE_FILE.test(name)) continue;
           const file = path.join(assets, name);
@@ -187,7 +191,7 @@ export function createPictureScanner({ generatedRoot, captureDir, capturedDirs, 
             harnessStamp: harnessStampOf(record, read.sha256),
             harnessProof: harnessProofOf(record, read.sha256),
             confirmed: Boolean(confirmations[name] && validConfirmation(confirmations[name], read.sha256)),
-            slot: shot ? describeSlot(shot, shot.product || plan?.product) : librarySlot(name),
+            slot: shot ? describeSlot(withProcedure(shot, procedures), shot.product || plan?.product) : librarySlot(name),
             captureSource: shot?.captureSource || null,
           });
         }
@@ -217,7 +221,7 @@ export function createPictureScanner({ generatedRoot, captureDir, capturedDirs, 
     if (labId && LAB_FOLDER.test(labId)) {
       const plan = readJson(path.join(generatedRoot, labId, "screenshots", "shots.json"), null);
       const shot = (plan?.shots || []).find((s) => s.filename === filename);
-      if (shot) return describeSlot(shot, shot.product || plan?.product);
+      if (shot) return describeSlot(withProcedure(shot, readLabProcedures(path.join(generatedRoot, labId))), shot.product || plan?.product);
     }
     const found = libraryShotIndex({ manifestDir }).get(filename);
     return found ? describeSlot({ ...found.shot, filename, harness: found.harness }, found.product) : null;

@@ -76,7 +76,7 @@ test("a second run finds the same agent and creates and adds nothing twice", { s
     assert.equal(writesOf(again, "set-instructions:").length, 1, "the instructions were not typed again");
     assert.equal(writesOf(again, "add-knowledge:").length, 1, "the website was not added again");
     assert.equal(again.job.result.scratch.reused, true);
-    assert.equal(captured(again).length, again.rows.length);
+    assert.equal(captured(again).length, again.rows.length, again.rows.map((r) => `${r.filename}:${r.status}:${String(r.message || "").slice(0, 120)}`).join(" | "));
   } finally {
     await scenario.close();
   }

@@ -18,6 +18,7 @@
 //   node companion.mjs --help
 
 import fs from "node:fs";
+import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
@@ -53,8 +54,10 @@ import { normalizeAgentSource, orderCreationFirst, resolveAutomation, resolveSta
 import { HARNESS_LABELS, harnessPlan } from "./harness.mjs";
 import { forgetClassicPage, harnessGapMessage, orderByHarness, wantedHarness, workPageOf } from "./harness-run.mjs";
 import { startAgainLines } from "./start-hint.mjs";
+import { fingerprintPicture } from "./fingerprint.mjs";
+import { describeAccepted, duplicateCheck, screenKeyOf } from "./screen-match.mjs";
 
-export const COMPANION_VERSION = "1.8.14";
+export const COMPANION_VERSION = "1.8.15";
 export const MIN_NODE_MAJOR = 20;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_NAME = ".companion.json";
@@ -723,6 +726,8 @@ export async function captureShot({ page, shot, assetsDir, screenshotsDir, env, 
     evidence.executedSteps = (outcome.executedSteps || []).length;
     evidence.routeSteps = outcome.executedSteps || [];
     evidence.setup = setupEvidence(outcome.detail?.setup);
+    // Which names of the screen the lab describes were on the page (the judgment of a Learn-only screen): names only, and the portal judges the page's labels again.
+    if (outcome.detail?.match) evidence.match = outcome.detail.match;
     // The harness the page was PROVEN to be in (never the one the slot asked for); a picture with no proof carries none, and the portal sends it to review.
     if (outcome.harness) evidence.harness = outcome.harness;
     // A screen outside any agent shows nothing that proves a harness: the host it was taken on and how the page was reached travel with it, and it is saved for review.
@@ -805,6 +810,8 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
   // Someone is at the computer when the browser window is visible (a test can say so for a window nobody sees).
   const attended = options.attended ?? !options.headless;
   const notRun = [];
+  // The pictures this job kept (captured or saved for review), so a later step never keeps the same picture.
+  const keptPictures = [];
   // Why each screenshot that did not end well did not, by the portal's own cause codes: the end of the job says it once per cause, with its one fix.
   const causeByShot = new Map();
   const explainedCauses = new Set();
@@ -1240,16 +1247,45 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
           if (context) await saveSession({ context, dir, product: profile, browser: kind, captured: true });
 
           const callouts = calloutMode === "none" ? null : (result.callouts || []).map(({ n, label: calloutLabel, rect }) => ({ n, label: calloutLabel, rect: rect ?? null }));
+          // Two different steps never show the reader the same picture: a picture that is the same as (or looks like) one this job kept for another step is not uploaded, and the step stays a placeholder.
+          const mine = screenKeyOf(shot.capture, shot);
+          const print = (() => {
+            try {
+              return fingerprintPicture(result.bytes);
+            } catch {
+              return null;
+            }
+          })();
+          const candidate = { filename: shot.filename, keys: mine.keys, start: mine.start, near: mine.near, sha256: crypto.createHash("sha256").update(result.bytes).digest("hex"), fingerprint: print };
+          const same = duplicateCheck(candidate, keptPictures);
+          if (!same.ok) {
+            tally.needsYou += 1;
+            log(`  Not kept. ${same.message}`);
+            trace?.event("duplicate-picture", { shot: shot.filename, with: same.with.filename, identical: same.identical });
+            notRun.push({ filename: shot.filename, why: same.message, byCause: true });
+            causeByShot.set(shot.filename, "duplicate-picture");
+            await report(shot, "needs-you", same.message, null, { ...extra, cause: "duplicate-picture" });
+            continue;
+          }
           const uploaded = await uploadWithRetry(client, job.id, shot, { bytes: result.bytes, evidence: result.evidence, callouts, mime: mimeFor(shot.filename) }, { log, sleepFn, portalCall });
           if (uploaded.body?.cancelRequested) state.cancelled = true;
           const outcome = uploaded.body?.outcome;
           if (outcome === "accepted") {
             tally.captured += 1;
-            log(`  Captured, verified, and saved to the portal. ${extra.outcome || ""}`.trimEnd());
+            keptPictures.push({ ...candidate, label: shot.caption || shot.filename });
+            // What the computer saw, in words: the names of the screen that matched. Never "verified" on its own.
+            log(`  ${describeAccepted(uploaded.body?.verification)} ${extra.outcome || ""}`.trimEnd());
           } else if (outcome === "needs-review") {
             tally.needsReview += 1;
-            const why = (uploaded.body?.verification?.reasons || []).map((r) => r.message).join(" ");
+            keptPictures.push({ ...candidate, label: shot.caption || shot.filename });
+            const why = (uploaded.body?.verification?.reasons || []).filter((r) => r.level !== "fail").map((r) => r.message).join(" ");
             log(`  Saved for review in the portal. ${why}`);
+          } else if (["wrong-screen", "duplicate-picture"].includes(uploaded.body?.code)) {
+            // The portal judged the page against the lab's own plan and did not keep the picture: the step stays a placeholder and waits for a person.
+            tally.needsYou += 1;
+            log(`  Not kept. ${uploaded.body?.message || "The picture is not the screen the lab describes."}`);
+            notRun.push({ filename: shot.filename, why: uploaded.body?.message || "The picture was not kept.", byCause: true });
+            causeByShot.set(shot.filename, uploaded.body.code);
           } else {
             tally.failed += 1;
             log(`  The portal rejected the image: ${uploaded.body?.message || uploaded.body?.error || "it failed verification."}`);
@@ -1308,7 +1344,9 @@ export async function runJob({ client, claimed, home, playwright, options = {}, 
           : `You closed the browser window, so the capture is paused. ${tally.paused} screenshot${tally.paused === 1 ? " was" : "s were"} not captured yet. In the portal, select Resume to continue where it stopped.`;
     log(`\n${pausedNote}`);
   }
-  const summary = `${tally.captured} captured, ${tally.needsReview} saved for review, ${tally.failed} failed, ${tally.skipped + tally.manual} not run${tally.needsYou ? `, ${tally.needsYou} need you` : ""}${tally.paused ? `, ${tally.paused} ${state.paused?.reason === "browser-busy" ? "waiting for the browser" : "paused"}` : ""}.`;
+  const base = `${tally.captured} captured, ${tally.needsReview} saved for review, ${tally.failed} failed, ${tally.skipped + tally.manual} not run${tally.needsYou ? `, ${tally.needsYou} need you` : ""}${tally.paused ? `, ${tally.paused} ${state.paused?.reason === "browser-busy" ? "waiting for the browser" : "paused"}` : ""}.`;
+  // What those words mean, so "captured" is never read as more than it is.
+  const summary = tally.captured + tally.needsReview + tally.needsYou ? `${base} Captured pictures passed the screen check (the expected address and the names that belong to that screen); saved for review means the names matched only in part or cannot be proved from names; a step that needs you kept no picture and stays a placeholder.` : base;
   // What the computer created (a practice agent, changes inside it): written to a report on this computer and named, never linked, to the portal.
   const created = summarizeCreated(registry.jobLog);
   let reportFile = null;

@@ -335,7 +335,7 @@ export function describeFamily(found) {
   if (found.family === "locate") return ["Open the closest page.", "Check it by the labels the lab names. If they are not showing, the picture is saved for your review."];
   if (found.family === "navigate" && found.learn) {
     const where = { "power-apps": "Power Apps", "power-automate": "Power Automate" }[found.learn.portal] || "the product";
-    return [`Open ${where}${found.learn.screenLabel && found.learn.screen !== "home" ? `, then ${found.learn.screenLabel}` : ""}, by the names in the lab's step.`, "Wait for the labels the step names to show.", found.learn.verified ? "Take the picture. It is accepted when the labels show, because this screen was read in the real product." : "Take the picture and save it for your review, with a note of which labels showed."];
+    return [`Open ${where}${found.learn.screenLabel && found.learn.screen !== "home" ? `, then ${found.learn.screenLabel}` : ""}, for the first step of the lab's procedure that does more than sign in.`, "Wait for the names that only this screen shows. Names that are on every page (Home, Create, Apps, Solutions) never count.", found.learn.verified ? "Keep the picture only when every one of those names is showing; a part is saved for your review with the missing names said in words, and anything else is not kept." : "Take the picture and save it for your review, with a note of which names showed. It is never accepted by itself."];
   }
   if (found.family === "navigate") return ["Move through the product's own tabs and menus by their visible labels.", "Check the screen by the labels the lab names. If they are not showing, the picture is saved for your review."];
   return [];

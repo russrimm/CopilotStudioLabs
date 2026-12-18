@@ -23,6 +23,7 @@
     "export-training-decks": "node tools/lab-builder/export-training-decks.mjs",
     "check-training-library": "node tools/lab-builder/check-training-library.mjs",
     "check-deck-design": "node tools/lab-builder/check-deck-design.mjs",
+    "check-picture-screens": "node tools/lab-builder/check-picture-screens.mjs",
     "capture": "cd tools/screenshot-capture && npm run capture",
     "capture:lab": "node tools/screenshot-capture/capture.js",
     "feature-tour:build": "node tools/feature-tour/build.mjs",

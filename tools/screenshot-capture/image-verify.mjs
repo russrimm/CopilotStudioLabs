@@ -14,6 +14,7 @@ import { cleanExpectedLabels, labelIsVisible, visibleWordSet } from "./labels.mj
 import { PLACEHOLDER_MESSAGE, detectPlaceholder } from "./placeholder-detect.mjs";
 import { assessLanding } from "./targets.mjs";
 import { HARNESS_LABELS, HARNESS_MIN_COMPANION, harnessHostProof, harnessReview, isSpecificHarness, normalizeHarness, sanitizeHarnessProof, sanitizeHarnessReached } from "./harness.mjs";
+import { sanitizeMatchEvidence } from "./screen-match.mjs";
 
 export const IMAGE_LIMITS = Object.freeze({
   maxBytes: 8 * 1024 * 1024,
@@ -365,6 +366,8 @@ export function sanitizeEvidence(raw) {
     harness: sanitizeHarnessProof(raw.harness),
     // A screen outside any agent shows nothing that proves a harness: only the host it was taken on and how the page was reached, never a proof.
     harnessReached: sanitizeHarnessReached(raw.harnessReached),
+    // The companion's judgment of a Learn-only screen (names only). The portal judges the page's labels against its own plan again, so this is never what accepts a picture.
+    match: sanitizeMatchEvidence(raw.match),
     executedSteps: Number.isFinite(Number(raw.executedSteps)) ? Math.max(0, Math.min(1000, Number(raw.executedSteps))) : null,
     mode: ["auto", "guided", "legacy", "autonomous"].includes(raw.mode) ? raw.mode : null,
     setup: sanitizeSetupEvidence(raw.setup),
@@ -391,7 +394,8 @@ export function scoreLabels(expectedLabels, visibleText) {
   if (!expected.length || !Array.isArray(visibleText) || !visibleText.length) return null;
   const words = visibleWordSet(visibleText);
   const matched = expected.filter((label) => labelIsVisible(label, words));
-  return { expected: expected.length, matched: matched.length, score: Math.round((matched.length / expected.length) * 100) / 100, missing: expected.filter((l) => !matched.includes(l)).slice(0, 10) };
+  // `found` names the labels that were on the page, so a kept picture can say which names matched.
+  return { expected: expected.length, matched: matched.length, score: Math.round((matched.length / expected.length) * 100) / 100, missing: expected.filter((l) => !matched.includes(l)).slice(0, 10), found: matched.slice(0, 10) };
 }
 
 // ── The check ──────────────────────────────────────────────────────────────

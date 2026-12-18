@@ -19,6 +19,7 @@ import { PANELS, landmarkNote } from "./automation.mjs";
 import { scoreLabels } from "./image-verify.mjs";
 import { cleanExpectedLabels } from "./labels.mjs";
 import { MAKER_PORTALS, learnNote } from "./learn-path.mjs";
+import { definingLabels, explainJudgement, judgeScreen, matchEvidence, sanitizeExpectation } from "./screen-match.mjs";
 import { resolveAutonomy } from "./guard.mjs";
 import { briefError, BrowserClosedError, checkNavigationTarget, classifyBrowserError, navigateWithSignIn, settleAddress } from "./lifecycle.mjs";
 import { blockedAddressMessage, ignoredAddressMessage } from "./host-allowlist.mjs";
@@ -379,31 +380,65 @@ export async function openAddress({ page, shot, env, gate, trace, log, sleep, st
 export async function judgeFamilyScreen({ page, family, collect, sleep = sleepDefault, waitMs = 0, pollMs = 500 }) {
   if (!family || !family.review || family.review === "never") return null;
   if (family.review === "always") return { code: "recipe-review", message: PANELS[family.panel]?.note || "The computer cannot check this screen itself. Check the picture." };
+  if (family.review === "learn") {
+    const judged = await judgeLearnScreen({ page, family, collect, sleep, waitMs, pollMs });
+    return judged.outcome === "accept" ? null : { code: judged.code, message: judged.message, ...(judged.outcome === "stop" ? { fatal: true } : {}) };
+  }
   const landmarks = Array.isArray(family.landmarks) ? family.landmarks.filter(Boolean) : [];
-  const learn = family.review === "learn" ? family.learn || {} : null;
-  const learnPlan = learn ? { portal: { label: MAKER_PORTALS[learn.portal]?.label || "the product" }, screen: { id: learn.screen, label: learn.screenLabel || "the screen the lab names" }, verified: family.verified !== false && learn.verified !== false } : null;
-  // A Learn-only screen is judged by the names that mean something on a screen (a label like "Create" shows on every page and proves nothing).
-  const wanted = learn ? cleanExpectedLabels(landmarks, { max: 8 }) : landmarks;
-  if (!wanted.length) return learn ? { code: "recipe-review", message: learnNote(learnPlan) } : null;
+  if (!landmarks.length) return null;
+  // The names a screen is checked by must belong to that screen: a name that is on every page of the product (Home, Create, Apps, Solutions) proves nothing, so a screen whose only
+  // names are those is never accepted by them. It is saved for review, with the reason said in words.
+  if (family.review === "landmark") {
+    const own = definingLabels(landmarks);
+    if (!own.length) return { code: "landmarks-generic", message: `The only ${landmarks.length === 1 ? "name" : "names"} the computer could check this screen by (${landmarks.map((l) => `“${l}”`).join(", ")}) ${landmarks.length === 1 ? "is" : "are"} on every page of the product, so seeing ${landmarks.length === 1 ? "it" : "them"} proves nothing. Check that the picture shows the screen the lab describes.` };
+  }
   let score = null;
   for (let waited = 0; ; waited += pollMs) {
     const visible = await Promise.resolve(collect(page)).catch(() => []);
-    score = scoreLabels(wanted, Array.isArray(visible) ? visible : []);
+    score = scoreLabels(landmarks, Array.isArray(visible) ? visible : []);
     if (score && score.matched >= score.expected) break;
     if (waited >= waitMs) break;
     await sleep(pollMs);
   }
   const all = Boolean(score) && score.matched >= score.expected;
-  if (!learn) return all ? null : { code: "landmarks-missing", message: landmarkNote(score ? score.missing : wanted) };
-  const missing = score ? score.missing : wanted;
-  const matched = wanted.filter((l) => !missing.includes(l));
-  // A path followed by name is proved by the last name it follows; without it the picture shows some other screen.
-  if (!learnPlan.verified && !matched.includes(wanted[wanted.length - 1])) {
-    return { code: "learn-unmatched", fatal: true, message: `The lab's step names ${wanted.map((l) => `“${l}”`).join(" and ")}, but ${missing.length ? missing.map((l) => `“${l}”`).join(" and ") : "the last name"} did not show in ${learnPlan.portal.label} after the computer followed the step, so no picture was kept. Use “Retake guided”, or upload the picture.` };
+  return all ? null : { code: "landmarks-missing", message: landmarkNote(score ? score.missing : landmarks) };
+}
+
+/**
+ * Judge a Learn-only screen by the strict standard (screen-match.mjs): the screen the lab's step names must show ALL of its screen-defining names, and a
+ * names-on-every-page label (Home, Create, Apps, ...) never counts. A deeper screen that still shows the start page is a mismatch.
+ *   accept  every screen-defining name shows, and the screen was read in the real product (a start picture): the picture is kept as a match
+ *   review  a partial match, or a screen that no list of names proves (a result): the picture is kept only for a person to look at
+ *   stop    a mismatch: no picture is kept
+ * @returns {Promise<{outcome: "accept"|"review"|"stop", code: string, message: string, match: object}>}
+ */
+export async function judgeLearnScreen({ page, family, collect, sleep = sleepDefault, waitMs = 0, pollMs = 500 }) {
+  const learn = family.learn || {};
+  const portalLabel = MAKER_PORTALS[learn.portal]?.label || "the product";
+  const plan = { portal: { label: portalLabel }, screen: { id: learn.screen, label: learn.screenLabel || "the screen the lab names" }, verified: family.verified !== false && learn.verified !== false };
+  // A plan from an older portal carries no expectation: its landmarks are the names to look for, and a screen other than the start page must not be the start page.
+  const expectation = sanitizeExpectation(learn.expectation) || sanitizeExpectation({
+    screen: { id: learn.screen || "path", label: learn.screenLabel || "the screen the lab names" },
+    deep: learn.screen !== "home",
+    start: learn.screen === "home",
+    defining: Array.isArray(family.landmarks) ? family.landmarks : [],
+    absent: learn.screen !== "home" ? ["Learning for every level"] : [],
+    source: "step",
+  });
+  let judgement = null;
+  for (let waited = 0; ; waited += pollMs) {
+    const visible = await Promise.resolve(collect(page)).catch(() => []);
+    judgement = judgeScreen(expectation, Array.isArray(visible) ? visible : []);
+    if (judgement.verdict === "match" || waited >= waitMs) break;
+    await sleep(pollMs);
   }
-  if (!matched.length) return { code: "learn-unmatched", fatal: true, message: `${learnPlan.portal.label} did not show ${wanted.map((l) => `“${l}”`).join(", ")} after the computer opened ${learnPlan.screen.label}, so no picture was kept. Use “Retake guided”, or upload the picture.` };
-  if (all && learnPlan.verified && learn.kind !== "result") return null;
-  return { code: "recipe-review", message: learnNote(learnPlan, { matched, missing }) };
+  const match = matchEvidence(expectation, judgement);
+  if (judgement.verdict === "mismatch") {
+    return { outcome: "stop", code: "learn-unmatched", match, message: `${explainJudgement(expectation, judgement)} So no picture was kept. Use “Retake guided”, or upload the picture.` };
+  }
+  if (judgement.verdict === "match" && plan.verified && learn.kind !== "result") return { outcome: "accept", code: "matched", message: match.text, match };
+  const note = judgement.verdict === "match" ? learnNote(plan, { matched: judgement.matched, missing: [] }) : explainJudgement(expectation, judgement);
+  return { outcome: "review", code: "recipe-review", message: note, match };
 }
 
 /**
@@ -628,7 +663,16 @@ export async function runCaptureShot({
     const automation = scratchRun ? null : resolveAutomation(shot);
     const family = scratchRun?.family || (automation?.state === "automatic" && automation.via === "family" ? { id: automation.family, verified: automation.verified, review: automation.review, landmarks: automation.landmarks, panel: automation.panel, ...(automation.learn ? { learn: automation.learn } : {}) } : null);
     // A family's labels are waited for before the screen is judged: a single page app draws them after the address settles. A Learn-only screen is waited for longer, because the page behind it is the product's own start page.
-    const review = await judgeFamilyScreen({ page, family, collect: (p) => (hooks?.collectLabels ? hooks.collectLabels(p) : collectVisibleLabels(p, {})), sleep, waitMs: family?.review === "learn" ? readiness.maxMs ?? 20_000 : family?.review === "landmark" ? Math.min(readiness.maxMs ?? 10_000, 10_000) : 0 });
+    const collectLabelsFor = (p) => (hooks?.collectLabels ? hooks.collectLabels(p) : collectVisibleLabels(p, {}));
+    let review;
+    if (family?.review === "learn") {
+      // A Learn-only screen: the page is waited for (it is a single page app that draws its names late), and the names that matched travel with the picture.
+      const judged = await judgeLearnScreen({ page, family, collect: collectLabelsFor, sleep, waitMs: readiness.maxMs ?? 20_000 });
+      detail.match = judged.match;
+      review = judged.outcome === "accept" ? null : { code: judged.code, message: judged.message, ...(judged.outcome === "stop" ? { fatal: true } : {}) };
+    } else {
+      review = await judgeFamilyScreen({ page, family, collect: collectLabelsFor, sleep, waitMs: family?.review === "landmark" ? Math.min(readiness.maxMs ?? 10_000, 10_000) : 0 });
+    }
     if (review?.fatal) {
       await stopSetup();
       trace?.event("learn-unmatched", { shot: shot.filename, screen: family.learn?.screen || null });

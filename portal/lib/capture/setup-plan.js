@@ -95,7 +95,7 @@ export function buildSetupPlan(shot, { capture, allowPractice = false, sharedRec
     const shared = sharedRecipes?.get?.(key);
     if (shared) return sanitizeSetup({ source: `shared:${key.slot}`, steps: shared.steps, final: shared.final, inputs: sampleInputsFor(shot, { labTitle }) }, { allowPractice, product });
     if (!capture.learn.ok) return null;
-    const plan = planLearnShot({ productId: product, kind: capture.learn.kind, text: learnStepText(shot.instructions) });
+    const plan = planLearnShot({ productId: product, kind: capture.learn.kind, text: learnStepText(shot.instructions), procedure: shot.procedure });
     if (!plan.ok || !plan.steps.length) return null;
     return sanitizeSetup({ source: "derived:learn-path", steps: plan.steps, inputs: {} }, { allowPractice, product });
   }

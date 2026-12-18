@@ -19,13 +19,77 @@ test("a product added from a Learn hub opens in its own maker portal, never in C
   for (const portal of Object.values(MAKER_PORTALS)) assert.match(portal.start, /^https:\/\/make\.power(?:apps|automate)\.com\/$/);
 });
 
-test("a step that only says to sign in names the portal's own home page", () => {
-  const plan = planLearnShot({ productId: APPS, kind: "start", text: "Sign in to Power Apps." });
-  assert.equal(plan.ok, true);
-  assert.equal(plan.screen.id, "home");
-  assert.deepEqual(plan.steps, []);
-  assert.equal(plan.verified, true);
-  assert.ok(plan.landmarks.includes("Start with data"));
+test("a step that only says to sign in is the start page only when the whole procedure is about signing in", () => {
+  // With only step 1 known, the computer cannot tell a procedure that is about signing in from one whose next steps are about something else, so the picture is never proved.
+  const alone = planLearnShot({ productId: APPS, kind: "start", text: "Sign in to Power Apps." });
+  assert.equal(alone.ok, true);
+  assert.equal(alone.screen.id, "home");
+  assert.deepEqual(alone.steps, []);
+  assert.equal(alone.verified, false, "a start page for a one-step view of the procedure is never accepted by itself");
+  assert.equal(alone.expectation.start, true);
+  assert.ok(alone.landmarks.includes("Start with data"));
+  const whole = planLearnShot({ productId: APPS, kind: "start", text: "Sign in to Power Apps.", procedure: ["Sign in to Power Apps."] });
+  assert.equal(whole.screen.id, "home");
+  assert.equal(whole.verified, true, "the procedure really is only about signing in");
+});
+
+test("the owner's four topics: the first step says to sign in, and the screen each picture shows is the one the first step that does more opens", () => {
+  const plan = (procedure) => planLearnShot({ productId: APPS, kind: "start", text: procedure[0], procedure });
+  // Add and navigate screens: the editor, with its Tree view (never the home page).
+  const studio = plan(["Sign in to Power Apps.", "Create a canvas app or open one for editing.", "On the command bar, select **New screen**, and then select a screen layout.", "Preview the app."]);
+  assert.equal(studio.screen.id, "studio");
+  assert.deepEqual(studio.steps.map((s) => s.action), ["open-new"], "the editor is opened on a new, unsaved blank app");
+  assert.ok(studio.expectation.defining.includes("Tree view"));
+  assert.deepEqual(studio.expectation.absent, ["Learning for every level"], "the start page's own names must not be on the picture");
+  assert.equal(studio.expectation.deep, true);
+  // Create an app from a list: Start with data is the Create page, not the home page it is a card on.
+  const list = plan(["Sign in to Power Apps.", "From the home screen, select **Start with data**.", "On the **Create an app** page, select **SharePoint**."]);
+  assert.equal(list.screen.id, "create");
+  assert.ok(list.expectation.defining.includes("Create an app"));
+  assert.equal(list.expectation.start, false);
+  // Customize forms: the editor, after opening the app that was built.
+  const forms = plan(["Sign in to Power Apps, and then open the app that you generated and customized.", "In the left navigation bar, type or paste **D** in the search bar."]);
+  assert.equal(forms.screen.id, "studio");
+  // A procedure whose own step 2 is about something else is judged by it, and the four are never the same screen.
+  const keys = new Set([studio, list, forms].map((p) => `${p.screen.id}|${p.expectation.defining.join(",")}`));
+  assert.equal(keys.size, 2, "the editor for two of them, and the Create page for the third");
+});
+
+test("a start picture of the first real step: the New screen menu, the Insert menu, and the data source picker are screens of the editor, not of the start page", () => {
+  const plan = (text) => planLearnShot({ productId: APPS, kind: "start", text, procedure: [text] });
+  assert.equal(plan("Select **Insert** from the authoring menu, and then select **New screen**.").screen.id, "studio-new-screen");
+  assert.deepEqual(plan("On the command bar, select **Add data**.").steps.map((s) => s.action), ["open-new", "open-menu"]);
+  assert.equal(plan("Select **Insert**, and then select the **Button** control.").screen.id, "studio-insert");
+  assert.equal(plan("Select **Add data** and choose a data source.").screen.id, "studio-add-data");
+});
+
+test("a flow designer step opens a new, unsaved flow, and a result of an editor is the item that was built there, which is never made", () => {
+  const designer = planLearnShot({ productId: FLOWS, kind: "start", text: "Add a trigger to the flow designer.", procedure: ["Add a trigger to the flow designer."] });
+  assert.equal(designer.screen.id, "flow-designer");
+  assert.deepEqual(designer.steps.map((s) => s.action), ["open-new"]);
+  assert.equal(planLearnShot({ productId: FLOWS, kind: "result", text: "The flow designer shows your flow.", procedure: [] }).reason, "changes-first");
+});
+
+test("the Dataverse table designer and the New solution panel are reached by the product's own navigation, never saved", () => {
+  const table = planLearnShot({ productId: APPS, kind: "start", text: "Select **Tables**, and then **New table**.", procedure: ["Select **Tables**, and then **New table**."] });
+  assert.equal(table.screen.id, "table-designer");
+  assert.deepEqual(table.steps.map((s) => [s.action, s.target.name]), [["open-nav", "Tables"], ["follow", "Start with a blank table"]]);
+  assert.ok(table.expectation.defining.includes("Save and exit"));
+  const solution = planLearnShot({ productId: APPS, kind: "start", text: "Select **Solutions**, and then select **New solution**.", procedure: ["Select **Solutions**, and then select **New solution**."] });
+  assert.equal(solution.screen.id, "new-solution");
+  assert.deepEqual(solution.steps.map((s) => [s.action, s.target.name]), [["open-nav", "Solutions"], ["open-menu", "New solution"]]);
+  assert.equal(planLearnShot({ productId: APPS, kind: "start", text: "Select **Solutions**.", procedure: ["Select **Solutions**."] }).screen.id, "solutions", "the list is the list");
+  assert.equal(planLearnShot({ productId: APPS, kind: "result", text: "Select **New table** and name it.", procedure: [] }).reason, "changes-first");
+});
+
+test("only the editor menus the table names can be opened by open-menu, and only the two new items by open-new", () => {
+  assert.equal(classifyControl({ name: "New solution", role: "menuitem" }, { action: "open-menu" }).tier, TIER.LOOK);
+  assert.equal(classifyControl({ name: "Insert", role: "button" }, { action: "open-menu" }).tier, TIER.LOOK);
+  assert.equal(classifyControl({ name: "Create", role: "button" }, { action: "open-menu" }).tier, TIER.NEVER, "Create is never opened this way");
+  assert.equal(classifyControl({ name: "Publish", role: "button" }, { action: "open-menu" }).tier, TIER.NEVER);
+  assert.equal(classifyControl({ name: "canvas app", role: "link" }, { action: "open-new" }).tier, TIER.LOOK);
+  assert.equal(classifyControl({ name: "cloud flow", role: "link" }, { action: "open-new" }).tier, TIER.LOOK);
+  assert.equal(classifyControl({ name: "table", role: "link" }, { action: "open-new" }).tier, TIER.NEVER);
 });
 
 test("a step that names a navigation item opens it by its exact name, and the screen is proved by what was read on the real tenant", () => {
@@ -71,13 +135,13 @@ test("a start step that adds, types, or names something is left to a person, and
 });
 
 test("controls named in a step that no screen covers are followed by name, never proved, and never when their name changes something", () => {
-  const plan = planLearnShot({ productId: APPS, kind: "start", text: "On the command bar, select **Settings** and then **Advanced**." });
+  const plan = planLearnShot({ productId: APPS, kind: "start", text: "On the Contoso toolbar, select **Pipeline** and then **Advanced**." });
   assert.equal(plan.ok, true);
   assert.equal(plan.verified, false);
   assert.equal(plan.via, "labels");
   assert.deepEqual(plan.steps.map((s) => s.action), ["follow", "follow"]);
   assert.ok(plan.steps.every((s) => s.optional === true));
-  const none = planLearnShot({ productId: APPS, kind: "start", text: "On the command bar, select **Publish**." });
+  const none = planLearnShot({ productId: APPS, kind: "start", text: "On the Contoso toolbar, select **Publish**." });
   assert.equal(none.ok, false, "a name that publishes is not followed");
 });
 
@@ -125,8 +189,8 @@ test("the note a picture carries says what the computer opened, what it saw, and
   assert.match(note, /read in the real product/);
   assert.match(note, /“Cloud flows”/);
   assert.match(note, /did not see “Desktop flows”/);
-  const generic = planLearnShot({ productId: APPS, kind: "start", text: "Select **Settings** and then **Advanced**." });
-  assert.match(learnNote(generic), /without having seen that screen in the real product/);
+  const generic = planLearnShot({ productId: APPS, kind: "start", text: "On the Contoso toolbar, select **Pipeline** and then **Advanced**." });
+  assert.match(learnNote(generic), /could not prove that this is the screen/);
 });
 
 test("the AI hub pictures are taken by built-in recipes that open the page by its navigation label and wait for what it shows", async () => {
@@ -150,4 +214,7 @@ test("an AI hub screen that is an editor needs something built first, even when 
   assert.equal(editor.reason, "build-first");
   const hub = describeAutomation(shot("ppai-ai-hub-menu.png", "ai-hub", "Open **AI hub**."), { capture: { product: "power-platform-ai-hub", mode: "guided" } });
   assert.equal(hub.state, "automatic", "a page reached by a navigation label is still tried");
+  assert.deepEqual(hub.landmarks, ["AI hub"], "a name on every page is all the step gives to check by");
+  const named = describeAutomation({ ...shot("ppai-ai-hub-menu.png", "ai-hub", "Open **AI hub**."), instructions: ["Open **AI hub**.", "Show the **Discover an AI capability** area."] }, { capture: { product: "power-platform-ai-hub", mode: "guided" }, labels: ["AI hub", "Discover an AI capability"] });
+  assert.deepEqual(named.landmarks, ["AI hub", "Discover an AI capability"], "a name only this screen shows is checked too, so the page is proved by it");
 });

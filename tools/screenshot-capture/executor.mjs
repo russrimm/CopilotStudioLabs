@@ -18,8 +18,9 @@
 
 import { authorizeStep, classifyControl, describeControlForGate, isAccountDialogTitle, isAllowedUrl, normalizeControlName, TIER } from "./guard.mjs";
 import { judgeNavigation } from "./host-allowlist.mjs";
+import { NOTICE_BUTTONS, newItemAddress } from "./learn-screens.mjs";
 import { writeDiagnostic } from "./diagnostics.mjs";
-import { BrowserClosedError, classifyBrowserError, isBrowserClosedError } from "./lifecycle.mjs";
+import { BrowserClosedError, classifyBrowserError, gotoWithRetry, isBrowserClosedError } from "./lifecycle.mjs";
 import { readinessProbeInPage } from "./readiness.mjs";
 import { classifyUrl } from "./signin-url.mjs";
 import { progressPhrase } from "./setup-steps.mjs";
@@ -38,6 +39,7 @@ const ROLES_FOR = Object.freeze({
   expand: ["button", "treeitem", "link", "menuitem"],
   "open-item": ["link", "button", "row", "listitem"],
   open: ["button", "menuitem", "link", "tab"],
+  "open-menu": ["button", "menuitem", "tab", "link"],
   choose: ["radio", "option", "button", "tab", "checkbox", "menuitem", "listitem"],
   click: ["button", "menuitem", "link", "tab"],
   confirm: ["button", "menuitem", "link"],
@@ -155,7 +157,7 @@ export function needsExactName(step) {
 export function opensForNextStep(step) {
   if (!step) return false;
   if (step.expect?.dialog || step.expect?.panel || step.expect?.menuItems?.length) return true;
-  return (step.action === "open" || step.action === "reveal") && step.intent === "open";
+  return (step.action === "open" || step.action === "reveal") && step.intent === "open" || step.action === "open-menu";
 }
 
 /** The ranked strategies a step may use, from the most to the least precise. */
@@ -1133,7 +1135,7 @@ export function createExecutor(ctx) {
             return { ok: false, stop: true, why: `${wrong}; it was closed with Escape and nothing in it was touched` };
           }
         }
-        if (step.action === "open" || step.action === "choose") {
+        if (step.action === "open" || step.action === "choose" || step.action === "open-menu") {
           const opened = (await readState(page)).dialogs;
           if (opened.length > before.dialogs.length) state.opened.push(step.id);
         }
@@ -1482,7 +1484,83 @@ export function createExecutor(ctx) {
     return false;
   }
 
-  /** Run one step with retries and backoff. Returns the record of what happened. */
+  /** Close the notices that sit over the editors (a welcome dialog, a teaching callout, an environment routing offer) with a button that only dismisses them. */
+  async function dismissNotices() {
+    let closed = 0;
+    for (let round = 0; round < 3; round += 1) {
+      let found = 0;
+      for (const frame of framesOf(page)) {
+        for (const name of NOTICE_BUTTONS) {
+          try {
+            const exact = new RegExp(`^\\s*${escapeRegex(name)}\\s*$`, "i");
+            let button = frame.getByRole("button", { name: exact }).first();
+            if (!(await button.count()) || !(await button.isVisible())) {
+              button = frame.getByText(exact).first();
+              if (!(await button.count()) || !(await button.isVisible())) continue;
+            }
+            await button.click({ timeout: 1500 });
+            found += 1;
+            closed += 1;
+            trace?.event("notice-dismissed", { name: name.toLowerCase() });
+            await sleep(500);
+          } catch (err) {
+            if (isBrowserClosedError(err)) throw err;
+          }
+        }
+      }
+      if (!found) break;
+    }
+    return closed;
+  }
+
+  /**
+   * Open the product's page for a NEW item (a blank canvas app in the editor, a new cloud flow in the designer) in the environment the page is already in. The
+   * address comes from a fixed table (learn-screens.mjs), never from the plan. Nothing is saved: leaving the page discards the new item, and the computer never saves.
+   */
+  async function runOpenNew(step, record) {
+    const name = step.target?.name || "";
+    const decision = gate(step, { name, role: "link", tag: "a" });
+    trace?.event("gate", { shot, step: step.id, action: step.action, tier: decision.tier, category: decision.category, allowed: decision.allowed, denied: decision.denied || "", strategy: "address", role: "link" });
+    if (!decision.allowed) {
+      state.blocked.push({ step: step.id, category: decision.category, denied: decision.denied, tier: decision.tier });
+      record.blocked = { category: decision.category, denied: decision.denied, tier: decision.tier, reason: decision.reason };
+      return false;
+    }
+    const target = newItemAddress(name, page.url?.() || "");
+    if (!target) {
+      record.note = `the page is not a page of the product in an environment, so the computer does not know where to open ${labelOf(step)}`;
+      return false;
+    }
+    const verdict = judgeNavigation({ url: target, from: page.url?.() || "" });
+    if (!verdict.allow) {
+      record.note = "the address is not one of the product's own sites, so it was not opened";
+      return false;
+    }
+    const before = await readState(page);
+    try {
+      await gotoWithRetry(page, target, { waitUntil: "domcontentloaded", timeout: 45_000, retries: 1, sleep, trace, reason: "open-new-item" });
+    } catch (err) {
+      if (isBrowserClosedError(err)) throw err;
+      record.note = `the page could not be opened (${String(err?.message || err).split("\n")[0].slice(0, 80)})`;
+      return false;
+    }
+    record.strategy = "address";
+    // The editor draws itself in a frame and late: its names are waited for, and the notices over it are closed as they appear.
+    const wanted = step.expect?.text || [];
+    const deadline = now() + (step.timeoutMs ?? 60_000);
+    for (;;) {
+      await dismissNotices();
+      if (!wanted.length || (await textsVisible(wanted))) break;
+      if (now() >= deadline || ctx.shouldStop?.()) {
+        record.note = `${wanted.map((t) => `“${t}”`).join(" and ")} did not show after ${Math.round((step.timeoutMs ?? 60_000) / 1000)} seconds, so the editor did not open`;
+        return false;
+      }
+      await sleep(700);
+    }
+    await dismissNotices();
+    record.effect = before.url !== (page.url?.() || "") ? "the editor opened" : "the page changed";
+    return true;
+  }
   async function runStep(step) {
     const record = { id: step.id, action: step.action, tier: step.tier ?? 0, status: "failed", strategy: "", attempts: [], note: "", effect: "", ms: 0, blocked: null, summary: step.note };
     const started = now();
@@ -1496,6 +1574,8 @@ export function createExecutor(ctx) {
       trace?.event("step-skipped-on-sign-in", { step: step.id, action: step.action });
       return record;
     }
+    // A notice over the maker portals (an environment routing offer, a teaching callout) swallows the click on a navigation item: close it with a button that only dismisses it.
+    if (!step.cleanup && (step.action === "open-nav" || step.action === "follow") && /^make\.(?:powerapps|powerautomate)\.com$/i.test((() => { try { return new URL(page.url()).hostname; } catch { return ""; } })())) await dismissNotices();
     // A step that follows a state an earlier step reached (a verify that found nothing to save) is left out, or run, by that flag.
     if ((step.skipIfFlag && state.flags.has(step.skipIfFlag)) || (step.skipUnlessFlag && !state.flags.has(step.skipUnlessFlag))) {
       record.status = "ok";
@@ -1555,6 +1635,9 @@ export function createExecutor(ctx) {
         case "reveal":
           ok = await runReveal(step, record);
           break;
+        case "open-new":
+          ok = await runOpenNew(step, record);
+          break;
         case "send":
           ok = step.target?.name ? await runTargetedStep(step, record) : false;
           if (!ok && !record.blocked && !state.halted) ok = await sendWithEnter(step, record);
@@ -1573,7 +1656,7 @@ export function createExecutor(ctx) {
       if (record.ambiguous || record.stopped) break;
       // A control that is not on the page yet (a skeleton, a slow panel) is waited for, for a bounded time; one that was there but did nothing is tried again a couple of times.
       const lookedAt = record.attempts.slice(attemptsBefore);
-      const nothingThere = ["open-nav", "select-tab", "reveal", "follow", "expand", "open-item", "open", "choose", "click", "confirm", "create", "close", "discard", "type", "send", "hover", "switch-experience"].includes(step.action) && lookedAt.length > 0 && lookedAt.every((a) => a.found === 0);
+      const nothingThere = ["open-nav", "select-tab", "reveal", "follow", "expand", "open-item", "open", "open-menu", "choose", "click", "confirm", "create", "close", "discard", "type", "send", "hover", "switch-experience"].includes(step.action) && lookedAt.length > 0 && lookedAt.every((a) => a.found === 0);
       // A box that was found but took no typing yet (a Test panel that is slow to wake) is waited for like a control that is not there; a box that is read-only is not.
       const slowBox = step.patient === true && step.action === "type" && !record.stopped && lookedAt.length > 0 && !lookedAt.some((a) => a.typedInto?.readOnly) && /did not register/.test(record.lastWhy?.why || "");
       missing = nothingThere;

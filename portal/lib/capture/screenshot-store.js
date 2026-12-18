@@ -37,6 +37,7 @@ import { PLACEHOLDER_PATH } from "../lab-builder/slots.js";
 import { isPlaceholder } from "../lab-builder/placeholder-detect.js";
 import { BAKED_CAPTURED_SCREENSHOTS_DIR, resolveKeptScreenshotsDir } from "../storage-config.js";
 import { fingerprintPicture, isFingerprint } from "../../../tools/screenshot-capture/fingerprint.mjs";
+import { duplicateCheck, judgeUploadedScreen } from "../../../tools/screenshot-capture/screen-match.mjs";
 import { expectedLabelsForShot } from "./classify.js";
 import { baseFilename, createKeptStore, isKeptPictureName, isRestorable } from "./kept-pictures.js";
 import { createPictureScanner } from "./picture-inventory.js";
@@ -599,6 +600,26 @@ export function createScreenshotStore({ generatedRoot, captureDir, capturedDirs,
   }
 
   /**
+   * Whether a picture offered for a slot of a lab is the same as (or looks like) the picture kept for another slot of the same lab, when the two slots do not describe the same screen
+   * (screen-match.mjs, duplicateCheck). Returns the plain reason, or null. A start page is never a shared picture.
+   */
+  function labDuplicate(target, filename, { sha256, fingerprint }) {
+    let peers = [];
+    try {
+      peers = scanner.inventory({ library: false, labIds: [target.labId] }).pictures.filter((p) => p.filename !== filename);
+    } catch (err) {
+      logger?.(`[capture] Could not compare a picture with the lab's other pictures: ${err.message}`);
+      return null;
+    }
+    const mine = scanner.slotOf(filename, { labId: target.labId });
+    const found = duplicateCheck(
+      { filename, keys: mine?.screenKeys || [], start: mine?.startScreen === true, near: mine?.nearScreen === true, sha256, fingerprint },
+      peers.map((p) => ({ filename: p.filename, label: p.slot?.label || p.filename, keys: p.slot?.screenKeys || [], start: p.slot?.startScreen === true, near: p.slot?.nearScreen === true, sha256: p.sha256, fingerprint: p.fingerprint })),
+    );
+    return found.ok ? null : found;
+  }
+
+  /**
    * Whether a picture offered to the shared library looks like the wrong screen, judged against the pictures already in the library
    * (picture-integrity.js). Returns the plain reason, or null when it is fine. An explicit "Use this one for every lab" (`share`) is
    * stopped only by a definite finding; every other way in is also stopped by a probable one.
@@ -627,7 +648,7 @@ export function createScreenshotStore({ generatedRoot, captureDir, capturedDirs,
    *
    * @returns {{status: number, body: object}}
    */
-  function submit(target, filename, bytes, { evidence = null, source = "upload", acceptWarnings = false, defer = false, callouts = null, jobId = null, requireEvidence = false, requireRedaction = false, requireProof = false, productLabel = "", companionVersion = "", expect = null, expectedLabels = null, retake = false } = {}) {
+  function submit(target, filename, bytes, { evidence = null, source = "upload", acceptWarnings = false, defer = false, callouts = null, jobId = null, requireEvidence = false, requireRedaction = false, requireProof = false, productLabel = "", companionVersion = "", expect = null, expectedLabels = null, retake = false, screenExpectation = null, screenVerified = true } = {}) {
     const slot = target.slot(filename);
     if (!slot) return { status: 404, body: { error: "That file name is not a screenshot slot here.", filename } };
     // A slot whose module is not written for the lab's harness cannot get a picture in the lab's harness: it is a gap in the lab, not a picture to take.
@@ -648,14 +669,33 @@ export function createScreenshotStore({ generatedRoot, captureDir, capturedDirs,
       productLabel,
       expectHarness: slot.harness,
     });
+    // The strict screen standard (screen-match.mjs): the portal judges the names the page showed against ITS OWN plan, whatever the companion says it matched. A page that is not the screen the
+    // lab's step describes is never kept; a partial match, or one no list of names can prove, goes to review with the names said in words.
+    const screen = source === "companion" && screenExpectation ? judgeUploadedScreen({ expectation: screenExpectation, visibleText: verification.evidence?.visibleText, verified: screenVerified }) : null;
+    if (screen && screen.level !== "pass") {
+      verification.reasons.push({ code: screen.code, level: screen.level, message: screen.message });
+      if (screen.level === "fail") {
+        verification.level = "fail";
+        verification.ok = false;
+      } else if (verification.level === "pass") {
+        verification.level = "warn";
+      }
+    }
     if (verification.level === "fail") {
-      const failed = summarizeVerification(verification);
-      return { status: 422, body: { outcome: "rejected", filename, verification: failed, message: (verification.reasons.find((r) => r.level === "fail") || verification.reasons[0])?.message || "The image failed verification." } };
+      const failed = summarizeVerification(verification, screen?.record ? { screenMatch: screen.record } : {});
+      const code = screen?.level === "fail" ? screen.code : undefined;
+      return { status: 422, body: { outcome: "rejected", filename, ...(code ? { code } : {}), verification: failed, message: (verification.reasons.find((r) => r.level === "fail") || verification.reasons[0])?.message || "The image failed verification." } };
     }
     // What the picture looks like (kept with its check) and what it looks like to the other slots' pictures.
     const fingerprint = verification.format === "png" ? fingerprintPicture(bytes) : null;
-    const extras = { ...(fingerprint ? { fingerprint } : {}), ...(companionVersion ? { companionVersion: cleanText(companionVersion, 20) } : {}) };
+    const extras = { ...(fingerprint ? { fingerprint } : {}), ...(companionVersion ? { companionVersion: cleanText(companionVersion, 20) } : {}), ...(screen?.record ? { screenMatch: screen.record } : {}) };
     const problems = integrityReasons(target, filename, { sha256: verification.sha256, fingerprint, record: summarizeVerification(verification) });
+    // Two different steps of a lab never show the reader the same picture: the later one is not kept (the slot stays a placeholder, "needs you"). A person's own upload is only warned.
+    const duplicate = source === "companion" && target.kind === "lab" ? labDuplicate(target, filename, { sha256: verification.sha256, fingerprint }) : null;
+    if (duplicate) {
+      const failed = summarizeVerification({ ...verification, ok: false, level: "fail", reasons: [...verification.reasons, { code: "duplicate-picture", level: "fail", message: duplicate.message }] }, extras);
+      return { status: 422, body: { outcome: "rejected", filename, code: "duplicate-picture", verification: failed, message: duplicate.message } };
+    }
     for (const problem of problems) verification.reasons.push({ code: problem.code, level: "warn", message: problem.message });
     if (problems.length) {
       verification.level = "warn";

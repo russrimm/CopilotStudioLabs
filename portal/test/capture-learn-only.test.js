@@ -85,7 +85,7 @@ test("the plan carries the steps that reach the screen, and nothing for a screen
 test("what a plan says about a Learn-only slot is bounded: known fields only, and no address but the portal's own start page", () => {
   const shot = learnShot("Select **Create**.");
   const cleaned = sanitizeCaptureDescriptor({ ...classifyShot(shot), learn: { ...classifyShot(shot).learn, start: "https://make.powerapps.com/", secret: "x", extra: ["Start from design", "x".repeat(200), "", "d", "e", "f"] } });
-  assert.deepEqual(Object.keys(cleaned.learn).sort(), ["extra", "kind", "ok", "portal", "profile", "screen", "screenLabel", "start", "verified", "version", "via"].sort());
+  assert.deepEqual(Object.keys(cleaned.learn).sort(), ["expectation", "extra", "kind", "ok", "portal", "profile", "screen", "screenLabel", "start", "verified", "version", "via"].sort());
   assert.ok(cleaned.learn.extra.length <= 4);
   assert.ok(cleaned.learn.extra.every((l) => l.length <= 60));
   const refused = sanitizeCaptureDescriptor({ ...classifyShot(shot), learn: { ok: true, start: "http://evil.example/" } });

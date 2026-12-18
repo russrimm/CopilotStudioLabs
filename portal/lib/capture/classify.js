@@ -156,12 +156,12 @@ function hostOf(url) {
 function learnDescriptor(shot, { product, section }) {
   if (section !== "learn") return null;
   const kind = isResultSlot(shot) ? "result" : "start";
-  const plan = planLearnShot({ productId: product, kind, text: learnStepText(shot.instructions) });
+  const plan = planLearnShot({ productId: product, kind, text: learnStepText(shot.instructions), procedure: shot.procedure });
   const portal = plan.ok ? plan.portal : makerPortalFor(product) || MAKER_PORTALS[OWN_PRODUCT_PORTAL[product]] || null;
   const label = plan.ok ? plan.screen.label : "";
   const path = portal ? [portal.label, ...(plan.ok && plan.screen.id !== "home" ? [label] : [])] : [];
   const why = plan.ok
-    ? `The computer opens ${portal.label}, follows the lab's step to ${label} by its labels, and takes the picture. ${plan.verified ? "This screen was read in the real product, so the picture is accepted when its labels show." : "It was not seen in the real product, so the picture is saved for you to check."}`
+    ? `The computer opens ${portal.label}, goes to ${label} (the screen the lab's procedure needs at this step), and takes the picture only when every name that is only on that screen shows. ${plan.verified ? "This screen was read in the real product, so the picture is kept as a match when all of those names show." : "The computer cannot prove this one, so the picture is saved for you to check."}`
     : plan.detail;
   return {
     mode: plan.ok ? "auto" : "guided",
@@ -179,10 +179,10 @@ function learnDescriptor(shot, { product, section }) {
     landmarks: plan.ok ? plan.landmarks.slice(0, 8) : [],
     guide: guideLines(shot, path, portal ? `Open ${portal.label}${plan.ok && plan.screen.id !== "home" ? `, then ${label}` : ""}.` : null),
     learn: {
-      version: 1,
+      version: 2,
       ok: plan.ok,
       kind,
-      ...(plan.ok ? { portal: portal.id, profile: portal.profile, start: portal.start, screen: plan.screen.id, screenLabel: label, verified: plan.verified, via: plan.via, extra: plan.extra.slice(0, 4) } : { reason: plan.reason, ...(portal ? { portal: portal.id, profile: portal.profile, start: portal.start } : {}) }),
+      ...(plan.ok ? { portal: portal.id, profile: portal.profile, start: portal.start, screen: plan.screen.id, screenLabel: label, verified: plan.verified, via: plan.via, extra: plan.extra.slice(0, 4), expectation: plan.expectation } : { reason: plan.reason, ...(portal ? { portal: portal.id, profile: portal.profile, start: portal.start } : {}) }),
     },
   };
 }

@@ -1019,16 +1019,24 @@ export function clearOverlaysInPage() {
 export function collectVisibleLabelsInPage() {
   const seen = new Set();
   const out = [];
+  const add = (raw) => {
+    const key = raw.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(raw);
+  };
   const nodes = document.querySelectorAll("[role='tab'],[role='menuitem'],[role='treeitem'],[role='heading'],button,a,h1,h2,h3,label,[aria-label]");
   for (const node of nodes) {
     const rect = node.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) continue;
-    const raw = (node.innerText || node.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+    let raw = (node.innerText || node.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+    // A card or a tile (a template, a layout, a way to start) is named by its first line; the rest is its description.
+    if (raw.length > 80 && rect.width >= 120 && rect.height >= 70) {
+      const first = String(node.innerText || "").split(/\n+/).map((line) => line.replace(/\s+/g, " ").trim()).find(Boolean) || "";
+      if (first && first.length <= 80) raw = first;
+    }
     if (!raw || raw.length > 80) continue;
-    const key = raw.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(raw);
+    add(raw);
     if (out.length >= 250) break;
   }
   return out;
@@ -1138,16 +1146,24 @@ export async function clearOverlays(page) {
   return results.length ? sumRedaction(results) : null;
 }
 
-/** The visible labels on the page with any account detail scrubbed out. */
+/** The visible labels on the page, in every frame (the canvas app editor and other editors are drawn in a child frame), with any account detail scrubbed out. */
 export async function collectVisibleLabels(page, { terms = [] } = {}) {
-  const frames = typeof page.mainFrame === "function" ? [page.mainFrame()] : [page];
-  let labels = [];
+  const frames = typeof page.frames === "function" && page.frames().length ? page.frames() : typeof page.mainFrame === "function" ? [page.mainFrame()] : [page];
+  const seen = new Set();
+  const labels = [];
   for (const frame of frames) {
+    let found = [];
     try {
-      labels = await frame.evaluate(collectVisibleLabelsInPage);
+      found = await frame.evaluate(collectVisibleLabelsInPage);
     } catch {
-      labels = [];
+      found = [];
+    }
+    for (const label of Array.isArray(found) ? found : []) {
+      const key = String(label).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      labels.push(label);
     }
   }
-  return (Array.isArray(labels) ? labels : []).map((l) => scrubSensitiveText(l, terms)).filter(Boolean).slice(0, 250);
+  return labels.map((l) => scrubSensitiveText(l, terms)).filter(Boolean).slice(0, 250);
 }
