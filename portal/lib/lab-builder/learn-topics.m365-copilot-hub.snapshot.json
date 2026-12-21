@@ -1,16 +1,29 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-20T05:55:34.774Z",
+  "generatedAt": "2026-12-21T06:34:04.879Z",
   "source": "microsoft-learn-mcp",
   "product": "m365-copilot-hub",
   "catalogVersion": 1,
   "partial": false,
   "partialReason": null,
   "stats": {
-    "calls": 112,
+    "calls": 202,
     "errors": 0,
-    "pagesRead": 67,
-    "searches": 8
+    "pagesRead": 145,
+    "searches": 8,
+    "health": {
+      "checked": 182,
+      "moved": 1,
+      "dropped": 4,
+      "unverified": 0,
+      "listed": 136,
+      "moves": [
+        {
+          "from": "https://learn.microsoft.com/microsoft-365/admin/manage/manage/share-calendars-with-external-users",
+          "to": "https://learn.microsoft.com/microsoft-365/admin/manage/share-calendars-with-external-users"
+        }
+      ]
+    }
   },
   "topics": [
     {
@@ -36,7 +49,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "ca51f7fad0147110"
     },
@@ -44,7 +57,7 @@
       "id": "learn-copilot-implement-connect-to-ai-subprocessor",
       "title": "Claude models from Anthropic in Microsoft Online Services",
       "product": "m365-copilot-hub",
-      "summary": "Microsoft is introducing a new offering with Claude models from Anthropic as part of Microsoft Online Services, delivering enterprise-grade commitments and safeguards to ensure secure and responsible use of Claude models within your organization.",
+      "summary": "As of December 9, 2026, eligible EU Data Boundary customers can use Claude Opus 5.5 and Claude Sonnet 5.5 models from Anthropic with processing within the EU Data Boundary.",
       "urls": [
         "https://learn.microsoft.com/copilot/implement/connect-to-ai-subprocessor"
       ],
@@ -55,9 +68,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "b61037bc8bd9ed62"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "8d9258b519c7b676"
     },
     {
       "id": "learn-copilot-implement-copilot-controls-management",
@@ -78,7 +91,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "e23ffa8aa7454388"
     },
@@ -100,7 +113,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "c81c4663cf9a07d0"
     },
@@ -121,7 +134,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "e9029bd58186e77c"
     },
@@ -147,7 +160,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "ccf325e82b652d1f"
     },
@@ -166,7 +179,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "e535797a2a9fa7ab"
     },
@@ -185,7 +198,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "896e211c4f494760"
     },
@@ -208,7 +221,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "2b2ab6f654d4fa65"
     },
@@ -216,7 +229,7 @@
       "id": "learn-copilot-implement-request-access-usage-based-billing-experiences",
       "title": "Access requests to usage-based billing experiences",
       "product": "m365-copilot-hub",
-      "summary": "Use Copilot Settings in the Microsoft 365 admin center to control how users interact with Copilot usage-based billing experiences, such as Cowork, when they don't have a spending policy assigned.",
+      "summary": "Use the Access requests to usage-based billing experiences setting to control whether users can request a spending policy when one isn't assigned to them.",
       "urls": [
         "https://learn.microsoft.com/copilot/implement/request-access-usage-based-billing-experiences"
       ],
@@ -227,9 +240,30 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "f2a43cbaf832c36c"
+    },
+    {
+      "id": "learn-copilot-implement-setup-pay-as-you-go",
+      "title": "Set up Microsoft Copilot pay-as-you-go services",
+      "product": "m365-copilot-hub",
+      "summary": "The Microsoft Copilot pay-as-you-go service offers a usage-based option for organizations to access Copilot services, like Microsoft Copilot Chat. Use this article to configure pay-as-you-go services directly in the Microsoft 365 admin center.",
+      "urls": [
+        "https://learn.microsoft.com/copilot/implement/setup-pay-as-you-go"
+      ],
+      "harnesses": [],
+      "conceptId": "copilot-metering",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "m365h-pay-as-you-go-billing"
+      ],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
-      "contentHash": "687e882c27f0386a"
+      "contentHash": "2acb6eb702e65ad8"
     },
     {
       "id": "learn-copilot-implement-usage-based-billing-copilot-credits-monitor-spending",
@@ -246,7 +280,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "1fe54786212f1748"
     },
@@ -265,7 +299,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "73c716aa77668f17"
     },
@@ -284,7 +318,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "ddfa0802e3158925"
     },
@@ -303,7 +337,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "697c84d9406b6f78"
     },
@@ -322,9 +356,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "592b59086ad90c19"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "f4b2a8806ec95739"
     },
     {
       "id": "learn-copilot-plan-architecture-data-protection-auditing",
@@ -341,7 +375,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "8738d72d87499f57"
     },
@@ -360,15 +394,15 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "1a1ad918a0abf9dd"
     },
     {
       "id": "learn-copilot-plan-copilot-license-options",
-      "title": "License options for Microsoft Copilot",
+      "title": "What you need to use Microsoft Copilot",
       "product": "m365-copilot-hub",
-      "summary": "Microsoft Copilot is available with Microsoft 365 E7 or as an add-on for eligible commercial, US Government, and education subscription plans. Use this article to identify an eligible prerequisite license and find setup resources.",
+      "summary": "Microsoft Copilot is available with Microsoft 365 E7 or as an add-on for eligible commercial, US Government, and education Microsoft 365 subscription plans.",
       "urls": [
         "https://learn.microsoft.com/copilot/plan/copilot-license-options"
       ],
@@ -381,9 +415,9 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "c8aa89e323c82ab8"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "2e96c88626aff2e0"
     },
     {
       "id": "learn-copilot-plan-copilot-overview",
@@ -400,9 +434,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "0f251c04083bba1a"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "619d7940b379f1c6"
     },
     {
       "id": "learn-copilot-plan-copilot-prompt-defense-in-depth",
@@ -419,7 +453,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "7404a26521b7e000"
     },
@@ -438,9 +472,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "225fffccae92e93f"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "db1652308f34673d"
     },
     {
       "id": "learn-copilot-plan-gov-overview",
@@ -457,7 +491,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "a4156fde70244186"
     },
@@ -478,9 +512,9 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "d6211b3ebb92a758"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "a77092359acd7a31"
     },
     {
       "id": "learn-copilot-plan-microsoft-365-copilot-application-card",
@@ -497,7 +531,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "f13b85631276f876"
     },
@@ -516,9 +550,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "2ee5e6c08c1ba77d"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "98372b06678d70db"
     },
     {
       "id": "learn-copilot-plan-microsoft-copilot-requirements",
@@ -535,9 +569,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "15ad79bc9e033226"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "41eef33df6daa758"
     },
     {
       "id": "learn-copilot-plan-pay-as-you-go-meters",
@@ -554,7 +588,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "68d4f5eefd53f78e"
     },
@@ -575,7 +609,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "03b8bb6ff326e182"
     },
@@ -596,7 +630,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "2e12d9cf78b6be7e"
     },
@@ -615,7 +649,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "2b07360148c12e86"
     },
@@ -634,9 +668,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "119bf2dae489a47f"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "54a13dc5090f3eee"
     },
     {
       "id": "learn-microsoft-365-admin-activity-reports",
@@ -654,9 +688,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "09dbbbe74da0fbe5",
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "cc4d3c033d5d79b1",
       "subtopics": [
         {
           "id": "learn-microsoft-365-admin-activity-reports-activity-reports",
@@ -682,7 +716,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "6cb76ff67cec52b6"
     },
@@ -701,7 +735,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "beef52b1ad994fcf"
     },
@@ -720,9 +754,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "fc37195f71213457"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "f9b46c33c56933a9"
     },
     {
       "id": "learn-microsoft-365-admin-activity-reports-email-activity-ww",
@@ -739,7 +773,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "c9ff6d9c3aa912e8"
     },
@@ -758,7 +792,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "df83af5f93e44233"
     },
@@ -777,7 +811,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "183bab31cfad82d9"
     },
@@ -796,7 +830,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "e913c7e1fca77a51"
     },
@@ -815,7 +849,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "d5caf8f0ae8405c3"
     },
@@ -834,9 +868,28 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "79b7a766c79d66fd"
+    },
+    {
+      "id": "learn-microsoft-365-admin-activity-reports-microsoft-365-copilot-agents-new",
+      "title": "Microsoft Copilot Agents usage report",
+      "product": "m365-copilot-hub",
+      "summary": "The Microsoft Copilot Agent usage report helps you track how agents are used in Microsoft Copilot Chat and Microsoft 365 apps - Word, Excel, and PowerPoint. You can see which agents both licensed and unlicensed Microsoft Copilot users use across Declarative, SharePoint, and Custom engine agents.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-365-copilot-agents-new"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "b758a272d350c254"
     },
     {
       "id": "learn-microsoft-365-admin-activity-reports-microsoft-365-copilot-connect-e5a133",
@@ -853,7 +906,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "737ebec8519af9d5"
     },
@@ -872,9 +925,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "f923c559a0ca59bb"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "a8a39cf11e737807"
     },
     {
       "id": "learn-microsoft-365-admin-activity-reports-microsoft-365-copilot-readiness",
@@ -893,7 +946,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "c3d5555aedddaa68"
     },
@@ -912,7 +965,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "174226980bddf417"
     },
@@ -933,9 +986,9 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "0d621633df604b47"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "ca684a6693165706"
     },
     {
       "id": "learn-microsoft-365-admin-activity-reports-microsoft-copilot-usage",
@@ -952,9 +1005,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "217d24fcc44696c0"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "c94f51d9faaabc51"
     },
     {
       "id": "learn-microsoft-365-admin-activity-reports-microsoft-office-activations-ww",
@@ -971,7 +1024,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b8add8b4e99eda9c"
     },
@@ -990,7 +1043,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "08b2599a661019dc"
     },
@@ -1009,7 +1062,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b9806c68ee8687a5"
     },
@@ -1028,7 +1081,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "568b9116fb9bba3d"
     },
@@ -1047,7 +1100,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "66a73b54f1cc6738"
     },
@@ -1066,7 +1119,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "319ff4a5e53819fc"
     },
@@ -1085,7 +1138,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "e10fbc1dab3ffd6e"
     },
@@ -1104,7 +1157,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "beff4ab29c7af29c"
     },
@@ -1123,7 +1176,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "c9b5413fbe96d47d"
     },
@@ -1142,9 +1195,28 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "a1a36c4382d76a5d"
+    },
+    {
+      "id": "learn-microsoft-365-admin-activity-reports-resolve-site-urls",
+      "title": "Use PowerShell to resolve site URLs in reports",
+      "product": "m365-copilot-hub",
+      "summary": "Use this method when your report contains site IDs and you need human-readable URLs for analysis.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/admin/activity-reports/resolve-site-urls"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "f08aa5b7d0f662f5"
     },
     {
       "id": "learn-microsoft-365-admin-activity-reports-sharepoint-activity-ww",
@@ -1161,7 +1233,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "00cd780a10a77334"
     },
@@ -1180,7 +1252,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "a685e85f6db81bbf"
     },
@@ -1199,7 +1271,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b83d9a61038429b6"
     },
@@ -1218,7 +1290,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b3d5fe5451edd92e"
     },
@@ -1237,7 +1309,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "6e631f8d167e9ff9"
     },
@@ -1256,7 +1328,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "10a264ba0fc70c0e"
     },
@@ -1275,7 +1347,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "e6ff815de1cdf9d3"
     },
@@ -1294,7 +1366,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "66b6349c6aac7f7d"
     },
@@ -1313,7 +1385,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "507bf6d4707d4d28"
     },
@@ -1332,7 +1404,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "51a8fda5b6145236"
     },
@@ -1351,9 +1423,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "d0e3187302d8ec59"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "4458a030eafd5d4f"
     },
     {
       "id": "learn-microsoft-365-admin-manage-agent-map",
@@ -1370,13 +1442,13 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "fdde52f5b84168e7"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "def2991717dbcd8f"
     },
     {
       "id": "learn-microsoft-365-admin-manage-configure-release-options",
-      "title": "Configure new Standard and Deferred release options for Microsoft 365",
+      "title": "Configure Standard and Deferred release options for Microsoft 365",
       "product": "m365-copilot-hub",
       "summary": "Microsoft 365 delivers updates continuously, enabling organizations to adopt new capabilities without large, infrequent upgrades.",
       "urls": [
@@ -1389,9 +1461,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "1e7ce399f8888195"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "b93c50488f7a98d9"
     },
     {
       "id": "learn-microsoft-365-admin-manage-get-started-frontier",
@@ -1408,9 +1480,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "aca258984829961c"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "bdb9a31f01d1e585"
     },
     {
       "id": "learn-microsoft-365-admin-manage-message-center",
@@ -1427,9 +1499,9 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "b433aa65ca4b30ad"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "b9087d10971a1008"
     },
     {
       "id": "learn-microsoft-365-admin-manage-share-calendars-with-external-users",
@@ -1446,7 +1518,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "1c2f1002c2bb7590"
     },
@@ -1465,15 +1537,15 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ae2106c88772a9ac"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "4162beef441c0f47"
     },
     {
       "id": "learn-microsoft-agent-365",
       "title": "Microsoft Agent 365 documentation",
       "product": "m365-copilot-hub",
-      "summary": "Microsoft Agent 365 is the observability platform for AI. Manage every agent from one place, wherever it was built. Give each agent a clear owner and the right permissions, understand AI risk and keep agents protected, and turn your AI investment into business value.",
+      "summary": "Microsoft Agent 365 is the observability platform for AI, bringing together agent management, governance, security, and business value measurement to help organizations scale AI with confidence.",
       "urls": [
         "https://learn.microsoft.com/microsoft-agent-365"
       ],
@@ -1484,9 +1556,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "73e34cbb6f516ccb"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-agent-365-onboarding-cli",
+      "title": "Onboard a single agent with the Agent 365 CLI",
+      "product": "m365-copilot-hub",
+      "summary": "Use the Agent 365 CLI to create the Microsoft Entra identity objects for an agent and register the agent with Agent 365. Start with one nonproduction agent so you can validate the identity, permissions, consent, and registration before you onboard agents in bulk.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/agent-365-onboarding-cli"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
-      "contentHash": "396e1eee00d367fe"
+      "contentHash": "1b5a20a5a67da267"
     },
     {
       "id": "learn-microsoft-agent-365-admin-agent-365-overview",
@@ -1505,9 +1596,9 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "c48f612a041f0226"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "a0a52fcc6d14b731"
     },
     {
       "id": "learn-microsoft-agent-365-admin-agent-actions",
@@ -1529,7 +1620,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b41881e0ed241bd5"
     },
@@ -1537,7 +1628,7 @@
       "id": "learn-microsoft-agent-365-admin-agent-details",
       "title": "Understand agent details in Microsoft 365 admin center",
       "product": "m365-copilot-hub",
-      "summary": "You can view and manage agent details for each agent listed in the agent registry within Microsoft 365 admin center. When you select an agent from the list, you can view these details in a fly-out pane. The Details pane provides information and actions, as well as additional information provided within tabs.",
+      "summary": "You can view and manage agent details for each agent listed in the agent registry within the Microsoft 365 admin center. When you select an agent from the list, you can view these details in a fly-out pane. The Details pane provides information and actions, as well as additional information provided within tabs.",
       "urls": [
         "https://learn.microsoft.com/microsoft-agent-365/admin/agent-details"
       ],
@@ -1548,9 +1639,69 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "055ea76ac6f06b50"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-agent-local",
+      "title": "Local agents in Microsoft 365 admin center",
+      "product": "m365-copilot-hub",
+      "summary": "Local agents are known AI agents that run on your users' devices, such as coding agents, desktop assistants, and Visual Studio Code extensions.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/agent-local"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
-      "contentHash": "f5bc2e5158c45337"
+      "contentHash": "58cdd7f607c32d6e"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-agent-map",
+      "title": "Use Agent Map in the Microsoft 365 admin center",
+      "product": "m365-copilot-hub",
+      "summary": "This feature is available within Microsoft 365 admin center based on your licensed subscription. To view your licensed subscriptions in the Microsoft 365 admin center, select Billing Licenses Subscriptions . For more information, see Licensing for agent management.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/agent-map"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "def2991717dbcd8f"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-agent-registry-overview",
+      "title": "Manage agent registry in Microsoft 365 admin center",
+      "product": "m365-copilot-hub",
+      "summary": "The agent registry in Microsoft 365 admin center provides a centralized view of all agents available for your organization. This list helps you monitor, manage, and govern agents for your organization.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/agent-registry-overview"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "m365h-agent-lifecycle-actions",
+        "m365h-review-agent-inventory"
+      ],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "4b8d3d82d1737ab8"
     },
     {
       "id": "learn-microsoft-agent-365-admin-agent-roles-perms",
@@ -1569,9 +1720,240 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "545c2a7eb1078c5c"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-agent-settings",
+      "title": "Agent settings in Microsoft 365 admin center",
+      "product": "m365-copilot-hub",
+      "summary": "The Agent settings page in Microsoft 365 admin center provides centralized controls for managing AI agents across your organization. These settings help administrators enforce security, compliance, and governance standards while enabling flexibility for collaboration and productivity.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/agent-settings"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "m365h-agent-management-rules",
+        "m365h-control-agent-availability"
+      ],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "4fef91e70a541b02"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-agent-shadow-ai",
+      "title": "Shadow AI in Microsoft 365 admin center",
+      "product": "m365-copilot-hub",
+      "summary": "Shadow AI is agentic activity in your organization that you don't yet understand well enough to govern. The Shadow AI page in the Microsoft 365 admin center shows these unknown agents so you can see where they run, what they connect to, and how much data they send and receive.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/agent-shadow-ai"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "d41663750d6643b6"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-agent-tools-overview",
+      "title": "Overview of the Tools page in Microsoft 365 admin center",
+      "product": "m365-copilot-hub",
+      "summary": "The Tools page in the Microsoft 365 admin center provides a centralized view of the AI-powered tools available in your organization, including plugins, skills, Model Context Protocol (MCP) servers, and connectors.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/agent-tools-overview"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "7cbc453508f218e7"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-bulk-agent-365-onboarding",
+      "title": "Agent 365 bulk onboarding with PowerShell",
+      "product": "m365-copilot-hub",
+      "summary": "Use Agent 365 bulk onboarding to reduce repetitive setup when onboarding multiple agents. Define agent identities, sponsors, owners, and registrations in one reviewable CSV, validate their relationships before provisioning, and review the results in one consolidated report.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/bulk-agent-365-onboarding"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "4e5ff0fdc7403ea6"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-capabilities-entra",
+      "title": "Protect agent identities with Microsoft Entra",
+      "product": "m365-copilot-hub",
+      "summary": "Microsoft Entra Agent ID provides the identity platform capabilities for Microsoft Agent 365, enabling organizations to securely manage AI agents throughout their lifecycle.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/capabilities-entra"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "ebd8b09b35f69146"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-connect-azure-ai-gateway",
+      "title": "Connect Azure AI Gateway to Microsoft Agent 365 (preview)",
+      "product": "m365-copilot-hub",
+      "summary": "Connect Azure AI Gateway to discover and govern its registered Model Context Protocol (MCP) servers in the Microsoft 365 admin center. For other integrations, see Tools Gateway overview.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/connect-azure-ai-gateway"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": "preview",
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "47142defd3cdb57f"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-connect-lite-gateway",
+      "title": "Connect LiteLLM gateway to Microsoft Agent 365 (preview)",
+      "product": "m365-copilot-hub",
+      "summary": "Connect a LiteLLM gateway to Microsoft Agent 365 to discover and govern its registered Model Context Protocol (MCP) servers and protect MCP tool calls. LiteLLM is a third-party AI gateway and isn't built or supported by Microsoft.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/connect-lite-gateway"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": "preview",
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "62d2150823a618cd"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-connected-platforms",
+      "title": "Connected platforms in Microsoft Agent 365 (preview)",
+      "product": "m365-copilot-hub",
+      "summary": "Use the Connected platforms page to connect supported third-party agent platforms to Microsoft Agent 365. A connected platform , also called a source platform , is a non-Microsoft service where your teams build and run agents, such as Amazon Bedrock or Salesforce Agentforce.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/connected-platforms"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": "preview",
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "b64177134981a681"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-connected-platforms-databricks-unity-gateway",
+      "title": "Connect Databricks Unity Gateway to Microsoft Agent 365 (preview)",
+      "product": "m365-copilot-hub",
+      "summary": "Connect Databricks Unity Gateway to Microsoft Agent 365 so that your custom Databricks agents appear in the agent registry, along with their activity. Your MCP servers appear on the Tools page.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/connected-platforms-databricks-unity-gateway"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": "preview",
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "1564362e51045881"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-connected-platforms-github-enterprise",
+      "title": "Connect a GitHub Enterprise tool catalog (preview)",
+      "product": "m365-copilot-hub",
+      "summary": "Connect a GitHub Enterprise Cloud repository to Microsoft Agent 365 to bring developer-managed plugins, skills, and Model Context Protocol (MCP) assets into the Microsoft 365 admin center without rebuilding them.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/connected-platforms-github-enterprise"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": "preview",
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "3dc6012a80611ac6"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-data-residency-protection-compliance",
+      "title": "Data handling, data residency, and compliance in Agent 365 observability",
+      "product": "m365-copilot-hub",
+      "summary": "Agent 365 is Microsoft's unified platform for managing AI agents built across Microsoft Copilot, Copilot Studio, Foundry, SharePoint, and third-party runtimes. As organizations scale their use of autonomous agents, robust observability becomes essential for security, compliance, and auditability.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/data-residency-protection-compliance"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "3f7e0fb546ddfa7a"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-manage-byo-mcp-server",
+      "title": "Bring your own (BYO) MCP server",
+      "product": "m365-copilot-hub",
+      "summary": "By using the Bring Your Own (BYO) MCP server feature, your organization can register its own remote Model Context Protocol (MCP) servers with Microsoft Agent 365 for centralized governance and observability.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/manage-byo-mcp-server"
+      ],
+      "harnesses": [],
+      "conceptId": "mcp",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "66b3d9d974778700"
     },
     {
       "id": "learn-microsoft-agent-365-admin-manage-copilot-agents-integrated-apps",
@@ -1591,38 +1973,744 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "811fac926605d28b"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-manage-plugins-skills-mcp-servers",
+      "title": "Manage plugins, skills, and MCP servers",
+      "product": "m365-copilot-hub",
+      "summary": "Plugins are packaged integrations that extend agents with reusable capabilities, including skills, Model Context Protocol (MCP) servers, and connectors. Skills provide reusable instructions or workflows that help agents perform tasks consistently.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/manage-plugins-skills-mcp-servers"
+      ],
+      "harnesses": [],
+      "conceptId": "mcp",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "d1e61479a436f9d9"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-manage-tools-gateway",
+      "title": "Tools Gateway overview",
+      "product": "m365-copilot-hub",
+      "summary": "Connect a supported gateway to Microsoft Agent 365 to discover and govern Model Context Protocol (MCP) servers alongside your other tools in the Microsoft 365 admin center. Bring MCP servers from gateways you already use into a centralized inventory without rebuilding them.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/manage-tools-gateway"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "c2bc11538b4cfa2d"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-policy-template",
+      "title": "Policy templates",
+      "product": "m365-copilot-hub",
+      "summary": "Agent 365 policy templates provide a streamlined approach to governance and security management for agents in your organization.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/policy-template"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "m365h-agent-management-rules",
+        "m365h-approve-agent-requests"
+      ],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "7c31c1b1fc6b03ea"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-responsible-ai-faq",
+      "title": "Responsible AI FAQ for Microsoft Agent 365",
+      "product": "m365-copilot-hub",
+      "summary": "An AI system includes not only the technology, but also the people who use it, the people affected by it, and the environment in which it's deployed.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/responsible-ai-faq"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "e314dcb62cecc765"
+    },
+    {
+      "id": "learn-microsoft-agent-365-admin-sharepoint-integration",
+      "title": "Microsoft Agent 365 integration with SharePoint Online and OneDrive",
+      "product": "m365-copilot-hub",
+      "summary": "Learn about the Microsoft Agent 365 capabilities that SharePoint Online and OneDrive provide.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/admin/sharepoint-integration"
+      ],
+      "harnesses": [],
+      "conceptId": "knowledge",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "0031e8a296ac1940"
+    },
+    {
+      "id": "learn-microsoft-agent-365-builder-agent-registry",
+      "title": "Agent registry integration for Copilot Studio",
+      "product": "m365-copilot-hub",
+      "summary": "Microsoft Copilot Studio agents automatically appear in the agent registry when you create them—providing centralized visibility, governance, and management across your tenant. Administrators use the agent registry to discover, monitor, and control agents organization-wide.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/builder/agent-registry"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "8f803c5436155eb0"
+    },
+    {
+      "id": "learn-microsoft-agent-365-builder-observability",
+      "title": "Observability integration for Copilot Studio",
+      "product": "m365-copilot-hub",
+      "summary": "Microsoft Copilot Studio agents automatically emit telemetry to the Microsoft Agent 365 observability backend—no manual SDK instrumentation required.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/builder/observability"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "888a61692e992f5e"
+    },
+    {
+      "id": "learn-microsoft-agent-365-builder-overview",
+      "title": "Build agents with Copilot Studio and Agent 365",
+      "product": "m365-copilot-hub",
+      "summary": "Copilot Studio agents automatically integrate with Microsoft Agent 365. They appear in the agent registry and send telemetry to the Agent 365 observability backend without requiring manual SDK instrumentation.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/builder/overview"
+      ],
+      "harnesses": [],
+      "conceptId": "create-agent",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "05eb291191194ff4"
+    },
+    {
+      "id": "learn-microsoft-agent-365-connect-existing-agents",
+      "title": "Connect existing agents to Microsoft Agent 365",
+      "product": "m365-copilot-hub",
+      "summary": "As AI agents built on diverse platforms, frameworks, and runtimes proliferate across the enterprise, organizations need a unified way to govern, secure, and observe them all.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/connect-existing-agents"
+      ],
+      "harnesses": [],
+      "conceptId": "uncategorized",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "6c23883255f1969f"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-agent-365-cli",
+      "title": "Install and use the Agent 365 CLI",
+      "product": "m365-copilot-hub",
+      "summary": "The Agent 365 CLI is a cross-platform command-line tool for deploying and managing Agent 365 applications on Azure. This reference explains how to install, update, uninstall, and use the CLI for automation and troubleshooting.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/agent-365-cli"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "2a24d6881dc93b5a"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-agent-365-sdk",
+      "title": "Microsoft Agent 365 SDK overview",
+      "product": "m365-copilot-hub",
+      "summary": "The Microsoft Agent 365 SDK connects an agent you already own and run to Microsoft Agent 365. Use it for code-level access to capabilities such as agent identity, governed Work IQ tools, or notifications.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/agent-365-sdk"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "3e9c461e38027c6c"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-agent-365-skills",
+      "title": "Agent 365 Skills for guided agent setup",
+      "product": "m365-copilot-hub",
+      "summary": "Agent 365 Skills provide a guided setup path for connecting an existing agent to Agent 365 from a supported coding assistant. You state the outcome you want, such as add observability to this agent , and the skill identifies the project, gathers the required values, makes the integration changes, and checks the result.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/agent-365-skills"
+      ],
+      "harnesses": [],
+      "conceptId": "skills",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "6ce0bcafb17a3352"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-archive-observability-sdk",
+      "title": "Deprecated Agent 365 Observability SDK",
+      "product": "m365-copilot-hub",
+      "summary": "This article documents the deprecated Agent 365 Observability SDK. Agent 365 SDK version 3.0 no longer publishes these packages, and version 2.0 is the last that includes them. Existing integrations on version 2.0 or earlier continue to work, but don't use this SDK for new integrations.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/archive/observability-sdk"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "b4c7bc960f5d3f9c"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-choose-integration-option",
+      "title": "Choose an Agent 365 integration option",
+      "product": "m365-copilot-hub",
+      "summary": "Compare the three Agent 365 integration options and choose the right mechanism based on the capabilities your platform provides and what you need to configure in code.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/choose-integration-option"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "e859e6d06856c153"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-create-instance",
+      "title": "Create agent instances",
+      "product": "m365-copilot-hub",
+      "summary": "After you publish your agent and make it available in the Microsoft admin center, you can create agent instances and agent users. These instances and users use the agent blueprint and agent code you created.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/create-instance"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "72cc79ceffde9d76"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-custom-client-app-registration",
+      "title": "Custom client app registration for Agent 365 CLI",
+      "product": "m365-copilot-hub",
+      "summary": "Agent 365 CLI uses the Microsoft-managed Agent 365 CLI enterprise application by default when it's available in your tenant. This article explains how to complete a custom client app registration for Agent 365 CLI so you can authenticate and configure permissions for a tenant-owned app.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/custom-client-app-registration"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "a2e1214d38e48066"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-get-started",
+      "title": "Quickstart: Connect an existing agent to Agent 365",
+      "product": "m365-copilot-hub",
+      "summary": "In this quickstart, you connect an existing agent to Agent 365 by using Agent 365 Skills in your coding assistant. The path starts by registering the agent, then adds the capabilities you choose, and ends with validation.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/get-started"
+      ],
+      "harnesses": [],
+      "conceptId": "subagents",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "eeee72df06018cd9"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-identity",
+      "title": "Agent 365 identity",
+      "product": "m365-copilot-hub",
+      "summary": "Agent 365 uses Microsoft Entra Agent ID to represent each agent with a distinct agent identity. An agent identity is a Microsoft Entra service principal with servicePrincipalType set to ServiceIdentity and @odata.type set to microsoft.graph.agentIdentity .",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/identity"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "c08a1f016470a30b"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-microsoft-opentelemetry",
+      "title": "Microsoft OpenTelemetry Distro",
+      "product": "m365-copilot-hub",
+      "summary": "Microsoft OpenTelemetry Distro is a unified observability distribution that provides a single onboarding experience for collecting traces, metrics, and logs from agentic and nonagentic applications.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/microsoft-opentelemetry"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "d24d531e667760c3"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-observability-attribute-reference",
+      "title": "Agent 365 observability attribute reference",
+      "product": "m365-copilot-hub",
+      "summary": "This Agent 365 observability attribute reference is the canonical attribute-by-attribute spec used by the Agent 365 ingestion pipeline. Every span ingested by Agent 365 - whether emitted by the Microsoft OpenTelemetry Distro, the deprecated Agent 365 Observability SDK, or sent over direct OTel - must conform to it.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/observability-attribute-reference"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "6d612fd9598372b0"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-observability-authentication-setup",
+      "title": "Observability authentication setup",
+      "product": "m365-copilot-hub",
+      "summary": "The Agent 365 exporter requires a token resolver to authenticate when exporting telemetry. This guide covers setup for agents built with the Microsoft 365 Agents SDK, covering both Agent 365-enabled agents and custom engine agents across .NET, Python, and Node.js.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/observability-authentication-setup"
+      ],
+      "harnesses": [],
+      "conceptId": "security",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "85c0f156abb52c40"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-publish",
+      "title": "Publish agent to Microsoft admin center",
+      "product": "m365-copilot-hub",
+      "summary": "Use the a365 publish command to package your agent, and then upload the package to the Microsoft 365 admin center. After publishing, you can create agent instances within your organization and govern the agent.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/publish"
+      ],
+      "harnesses": [],
+      "conceptId": "publish",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "2f6aad1273363cf6"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-reference-cli-publish",
+      "title": "Agent 365 CLI publish command reference",
+      "product": "m365-copilot-hub",
+      "summary": "Update the ID values in manifest.json and create a manifest.zip package for uploading to the Microsoft 365 admin center. The publish command updates manifest IDs and creates a manifest.zip package. After running this command, follow the printed instructions to upload the package through the Microsoft 365 admin center.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/reference/cli/publish"
+      ],
+      "harnesses": [],
+      "conceptId": "publish",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "40e74d4ee42f49ab"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-reference-cli-setup",
+      "title": "Agent 365 CLI setup command reference",
+      "product": "m365-copilot-hub",
+      "summary": "Set up your Agent 365 environment with granular control over each step. Use the Agent 365 CLI setup command to create blueprints, configure permissions, and complete the initial Agent 365 setup workflow. For step-by-step setup details, follow the setup agent blueprint article.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/reference/cli/setup"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "2391512902c15148"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-registration",
+      "title": "Setup agent blueprint",
+      "product": "m365-copilot-hub",
+      "summary": "The agent blueprint defines your agent's identity, permissions, and infrastructure requirements. Create every agent instance from this agent blueprint.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/registration"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "1dcdd56f281a438a"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-sdk-3-0-migration",
+      "title": "Migrate to Microsoft Agent 365 SDK 3.0",
+      "product": "m365-copilot-hub",
+      "summary": "Use this guide to upgrade your Python, JavaScript, or .NET agent to Microsoft Agent 365 SDK 3.0 and update the Agent 365 CLI.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/sdk-3-0-migration"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "5123ebd4ae948a78"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-testing",
+      "title": "Test agents by using the Microsoft Agent 365 SDK",
+      "product": "m365-copilot-hub",
+      "summary": "Before deployment, test your agent locally by using Agents Playground. This guide covers setting up your development environment, configuring authentication, and validating your agent's functionality by using the Agents Playground testing tool.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/testing"
+      ],
+      "harnesses": [],
+      "conceptId": "testing",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "05bac3cbd0e1cbc8"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-tooling",
+      "title": "Add and manage tools",
+      "product": "m365-copilot-hub",
+      "summary": "The Tooling module helps developers discover, configure, and integrate Model Context Protocol (MCP) servers into AI agent workflows. MCP servers expose external capabilities as tools that AI agents can invoke. For an overview of the available server options, see Understand MCP server options in Agent 365.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/tooling"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "9ca6f28e8b1804d7"
+    },
+    {
+      "id": "learn-microsoft-agent-365-developer-validation-checklist",
+      "title": "Agent 365 SDK validation checklist",
+      "product": "m365-copilot-hub",
+      "summary": "Use this Agent 365 SDK validation checklist after you integrate an agent and before you deploy it. It's the last step in the onboarding path: Agent 365 Skills or manual setup applies the integration. These checks help you confirm each capability works so you can deploy with confidence.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/developer/validation-checklist"
+      ],
+      "harnesses": [],
+      "conceptId": "sdk",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "2222e845c3cd0d89"
+    },
+    {
+      "id": "learn-microsoft-agent-365-frontier",
+      "title": "Preview Microsoft Agent 365 features through the Frontier program",
+      "product": "m365-copilot-hub",
+      "summary": "The Microsoft Frontier Program allows you to opt in to experimental and emerging AI features before they’re generally available.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/frontier"
+      ],
+      "harnesses": [],
+      "conceptId": "testing",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "d17b57cc6a3e333c"
+    },
+    {
+      "id": "learn-microsoft-agent-365-get-started",
+      "title": "Get started with Microsoft Agent 365",
+      "product": "m365-copilot-hub",
+      "summary": "Agent 365 addresses the needs of a range of stakeholders. This article provides pointers for how to get started with Microsoft Agent 365, depending on your role in the organization.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/get-started"
+      ],
+      "harnesses": [],
+      "conceptId": "create-agent",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "00f86e6252aafc9e"
+    },
+    {
+      "id": "learn-microsoft-agent-365-observe",
+      "title": "Observe agent activity in Teams",
+      "product": "m365-copilot-hub",
+      "summary": "Human oversight ensures that agents operate reliably, ethically, and in line with your organization's goals. The agent manager oversees all agent activity across the environment. Regular users see only their own interactions with the agent, maintaining transparency and privacy.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/observe"
+      ],
+      "harnesses": [],
+      "conceptId": "publish",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "703e745f0ab7929f"
+    },
+    {
+      "id": "learn-microsoft-agent-365-observe-agents-microsoft-365-copilot",
+      "title": "View agent activity in Microsoft Copilot",
+      "product": "m365-copilot-hub",
+      "summary": "The all-agents activity view provides a single place to review agent activity, helping track progress, review outcomes, and identify issues. The all-agents activity view has these key capabilities:",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/observe-agents-microsoft-365-copilot"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "493fc833356b7f85"
+    },
+    {
+      "id": "learn-microsoft-agent-365-overview",
+      "title": "Overview of Microsoft Agent 365",
+      "product": "m365-copilot-hub",
+      "summary": "Microsoft Agent 365 is the observability platform for AI, bringing together agent management, governance, security, and business value measurement to help organizations scale AI with confidence.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/overview"
+      ],
+      "harnesses": [],
+      "conceptId": "create-agent",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "ce4ade384a042cf2"
+    },
+    {
+      "id": "learn-microsoft-agent-365-share",
+      "title": "Understand how content is shared with agents in Microsoft 365",
+      "product": "m365-copilot-hub",
+      "summary": "The May 2026 Frontier preview of Microsoft Agent 365 focuses on delivering a secure and transparent foundation for agents with their own user identities. This foundation includes adherence to existing enterprise security solutions such as Conditional Access, Information Barriers, and sensitivity labels.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/share"
+      ],
+      "harnesses": [],
+      "conceptId": "publish",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "f0476d828860d4b1"
+    },
+    {
+      "id": "learn-microsoft-agent-365-third-party-agents",
+      "title": "Ecosystem partner agents available in Agent 365",
+      "product": "m365-copilot-hub",
+      "summary": "Agent 365 launches with a set of preintegrated partner integrations. These integrations fall into two categories:",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/third-party-agents"
+      ],
+      "harnesses": [],
+      "conceptId": "uncategorized",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "ab958d61c5ecfa7a"
+    },
+    {
+      "id": "learn-microsoft-agent-365-tooling-servers-overview",
+      "title": "Understand MCP server options in Agent 365",
+      "product": "m365-copilot-hub",
+      "summary": "Microsoft Agent 365 supports MCP servers from different sources. You can surface and govern servers registered with Agent 365 through a common administrative experience.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-agent-365/tooling-servers-overview"
+      ],
+      "harnesses": [],
+      "conceptId": "mcp",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "72311f82b11c7f26"
     }
   ],
   "catalog": [
     {
       "featureId": "m365h-agent-lifecycle-actions",
-      "status": "current",
-      "contentHash": "a56e7258c46cb60f",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "bd7c1d20ac6a8bbd",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "m365h-agent-management-rules",
-      "status": "current",
-      "contentHash": "185aba4dfbb680a7",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "2d58f881a96a6d31",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "m365h-approve-agent-requests",
-      "status": "current",
-      "contentHash": "66619c921800ca44",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "361b0e31aaf2587b",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "m365h-assign-copilot-licenses",
-      "status": "current",
-      "contentHash": "124df9251ae2e957",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "a6b3dfcf59381f8c",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -1634,16 +2722,16 @@
     },
     {
       "featureId": "m365h-control-agent-availability",
-      "status": "current",
-      "contentHash": "96c5263a8370d839",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "5a718e0a48372f25",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "m365h-control-web-search",
-      "status": "current",
-      "contentHash": "76e4a3bb54c09b67",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "1caf078472307a9b",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -1662,23 +2750,23 @@
     },
     {
       "featureId": "m365h-dlp-for-copilot",
-      "status": "current",
-      "contentHash": "500e31dddd850587",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "9c918e592d42cff3",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "m365h-dspm-copilot-risk",
-      "status": "current",
-      "contentHash": "a923808c9256a07d",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "603eede07a47938c",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "m365h-measure-copilot-adoption",
-      "status": "current",
-      "contentHash": "a90937b56962e161",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "cec0c0429efdc0cd",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -1711,9 +2799,9 @@
     },
     {
       "featureId": "m365h-review-agent-inventory",
-      "status": "current",
-      "contentHash": "f2ab066728f84926",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "ab8edbd1c893d0f2",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -1740,9 +2828,8 @@
   ],
   "pageHashes": {
     "https://learn.microsoft.com/copilot/adopt/enable-users": "a3f7b438f03f1ffc",
-    "https://learn.microsoft.com/copilot/implement": "ceb089a2ae7c6811",
     "https://learn.microsoft.com/copilot/implement/configure-copilot-admin-center": "ca51f7fad0147110",
-    "https://learn.microsoft.com/copilot/implement/connect-to-ai-subprocessor": "b61037bc8bd9ed62",
+    "https://learn.microsoft.com/copilot/implement/connect-to-ai-subprocessor": "8d9258b519c7b676",
     "https://learn.microsoft.com/copilot/implement/copilot-controls-management": "e23ffa8aa7454388",
     "https://learn.microsoft.com/copilot/implement/copilot-controls-measurement-reporting": "c81c4663cf9a07d0",
     "https://learn.microsoft.com/copilot/implement/copilot-controls-overview": "e9029bd58186e77c",
@@ -1750,48 +2837,48 @@
     "https://learn.microsoft.com/copilot/implement/discovery-setting-ai-experiences": "e535797a2a9fa7ab",
     "https://learn.microsoft.com/copilot/implement/openai-subprocessor": "896e211c4f494760",
     "https://learn.microsoft.com/copilot/implement/pin-copilot-chat-navbar": "2b2ab6f654d4fa65",
-    "https://learn.microsoft.com/copilot/implement/request-access-usage-based-billing-experiences": "687e882c27f0386a",
+    "https://learn.microsoft.com/copilot/implement/request-access-usage-based-billing-experiences": "f2a43cbaf832c36c",
     "https://learn.microsoft.com/copilot/implement/setup-pay-as-you-go": "2acb6eb702e65ad8",
     "https://learn.microsoft.com/copilot/implement/usage-based-billing-copilot-credits-monitor-spending": "1fe54786212f1748",
     "https://learn.microsoft.com/copilot/implement/usage-based-billing-copilot-credits-setup": "73c716aa77668f17",
     "https://learn.microsoft.com/copilot/implement/usage-based-billing-manage-copilot-credits": "ddfa0802e3158925",
     "https://learn.microsoft.com/copilot/implement/usage-based-billing-manage-copilot-studio-costs": "697c84d9406b6f78",
     "https://learn.microsoft.com/copilot/manage/manage-copilot-chat": "be0eac7d053806ec",
-    "https://learn.microsoft.com/copilot/plan": "ceb089a2ae7c6811",
-    "https://learn.microsoft.com/copilot/plan/ai-models-overview": "592b59086ad90c19",
+    "https://learn.microsoft.com/copilot/plan/ai-models-overview": "f4b2a8806ec95739",
     "https://learn.microsoft.com/copilot/plan/architecture-data-protection-auditing": "8738d72d87499f57",
     "https://learn.microsoft.com/copilot/plan/compare-copilot-e3-e5-e7": "1a1ad918a0abf9dd",
-    "https://learn.microsoft.com/copilot/plan/copilot-license-options": "c8aa89e323c82ab8",
-    "https://learn.microsoft.com/copilot/plan/copilot-overview": "0f251c04083bba1a",
+    "https://learn.microsoft.com/copilot/plan/copilot-license-options": "2e96c88626aff2e0",
+    "https://learn.microsoft.com/copilot/plan/copilot-overview": "619d7940b379f1c6",
     "https://learn.microsoft.com/copilot/plan/copilot-prompt-defense-in-depth": "7404a26521b7e000",
-    "https://learn.microsoft.com/copilot/plan/enterprise-data-protection": "225fffccae92e93f",
+    "https://learn.microsoft.com/copilot/plan/enterprise-data-protection": "db1652308f34673d",
     "https://learn.microsoft.com/copilot/plan/gov-overview": "a4156fde70244186",
-    "https://learn.microsoft.com/copilot/plan/manage-public-web-access": "d6211b3ebb92a758",
+    "https://learn.microsoft.com/copilot/plan/manage-public-web-access": "a77092359acd7a31",
     "https://learn.microsoft.com/copilot/plan/microsoft-365-copilot-application-card": "f13b85631276f876",
-    "https://learn.microsoft.com/copilot/plan/microsoft-365-copilot-privacy": "2ee5e6c08c1ba77d",
-    "https://learn.microsoft.com/copilot/plan/microsoft-copilot-requirements": "15ad79bc9e033226",
+    "https://learn.microsoft.com/copilot/plan/microsoft-365-copilot-privacy": "98372b06678d70db",
+    "https://learn.microsoft.com/copilot/plan/microsoft-copilot-requirements": "41eef33df6daa758",
     "https://learn.microsoft.com/copilot/plan/pay-as-you-go-meters": "68d4f5eefd53f78e",
     "https://learn.microsoft.com/copilot/plan/pay-as-you-go-overview": "03b8bb6ff326e182",
     "https://learn.microsoft.com/copilot/plan/secure-govern-copilot-foundational-deployment-guidance": "2e12d9cf78b6be7e",
     "https://learn.microsoft.com/copilot/plan/security-microsoft-copilot": "2b07360148c12e86",
-    "https://learn.microsoft.com/copilot/plan/usage-based-billing-overview-copilot-credits": "119bf2dae489a47f",
-    "https://learn.microsoft.com/microsoft-365/admin/activity-reports": "57c3fdec8b414d39",
+    "https://learn.microsoft.com/copilot/plan/usage-based-billing-overview-copilot-credits": "54a13dc5090f3eee",
+    "https://learn.microsoft.com/microsoft-365/admin/activity-reports": "4b093e8b017e1efd",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/active-users-ww": "6cb76ff67cec52b6",
-    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/activity-reports": "57c3fdec8b414d39",
+    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/activity-reports": "4b093e8b017e1efd",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/browser-usage-report": "beef52b1ad994fcf",
-    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/cowork-usage-report": "fc37195f71213457",
+    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/cowork-usage-report": "f9b46c33c56933a9",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/email-activity-ww": "c9ff6d9c3aa912e8",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/email-apps-usage-ww": "df83af5f93e44233",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/forms-activity-ww": "183bab31cfad82d9",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/forms-pro-activity-ww": "e913c7e1fca77a51",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/mailbox-usage": "d5caf8f0ae8405c3",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-365-copilot-agents": "79b7a766c79d66fd",
+    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-365-copilot-agents-new": "b758a272d350c254",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-365-copilot-connectors-usage": "737ebec8519af9d5",
-    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-365-copilot-credits": "f923c559a0ca59bb",
+    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-365-copilot-credits": "a8a39cf11e737807",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-365-copilot-readiness": "c3d5555aedddaa68",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-365-copilot-search-usage": "174226980bddf417",
-    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-365-copilot-usage": "0d621633df604b47",
-    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-copilot-usage": "217d24fcc44696c0",
+    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-365-copilot-usage": "ca684a6693165706",
+    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-copilot-usage": "c94f51d9faaabc51",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-office-activations-ww": "b8add8b4e99eda9c",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-teams-device-usage-preview": "08b2599a661019dc",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/microsoft-teams-usage-activity": "b9806c68ee8687a5",
@@ -1802,6 +2889,7 @@
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/onedrive-for-business-usage-ww": "beff4ab29c7af29c",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/planner-activity": "c9b5413fbe96d47d",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/project-activity": "a1a36c4382d76a5d",
+    "https://learn.microsoft.com/microsoft-365/admin/activity-reports/resolve-site-urls": "f08aa5b7d0f662f5",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/sharepoint-activity-ww": "00cd780a10a77334",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/sharepoint-site-usage-ww": "a685e85f6db81bbf",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/sharepoint-storage-reports": "b83d9a61038429b6",
@@ -1812,33 +2900,83 @@
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/viva-goals-activity": "66b6349c6aac7f7d",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/viva-insights-activity": "507bf6d4707d4d28",
     "https://learn.microsoft.com/microsoft-365/admin/activity-reports/viva-learning-activity": "51a8fda5b6145236",
-    "https://learn.microsoft.com/microsoft-365/admin/manage": "d0e3187302d8ec59",
-    "https://learn.microsoft.com/microsoft-365/admin/manage/agent-map": "fdde52f5b84168e7",
-    "https://learn.microsoft.com/microsoft-365/admin/manage/assign-licenses-to-users": "4c7270f717aecf8c",
-    "https://learn.microsoft.com/microsoft-365/admin/manage/configure-release-options": "1e7ce399f8888195",
-    "https://learn.microsoft.com/microsoft-365/admin/manage/get-started-frontier": "aca258984829961c",
-    "https://learn.microsoft.com/microsoft-365/admin/manage/message-center": "b433aa65ca4b30ad",
+    "https://learn.microsoft.com/microsoft-365/admin/manage": "4458a030eafd5d4f",
+    "https://learn.microsoft.com/microsoft-365/admin/manage/agent-map": "def2991717dbcd8f",
+    "https://learn.microsoft.com/microsoft-365/admin/manage/assign-licenses-to-users": "3b8c36fdfadb5c2d",
+    "https://learn.microsoft.com/microsoft-365/admin/manage/configure-release-options": "b93c50488f7a98d9",
+    "https://learn.microsoft.com/microsoft-365/admin/manage/get-started-frontier": "bdb9a31f01d1e585",
+    "https://learn.microsoft.com/microsoft-365/admin/manage/message-center": "b9087d10971a1008",
     "https://learn.microsoft.com/microsoft-365/admin/manage/share-calendars-with-external-users": "1c2f1002c2bb7590",
-    "https://learn.microsoft.com/microsoft-365/admin/manage/stay-on-top-of-updates": "ae2106c88772a9ac",
-    "https://learn.microsoft.com/microsoft-agent-365": "396e1eee00d367fe",
-    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-365-overview": "c48f612a041f0226",
+    "https://learn.microsoft.com/microsoft-365/admin/manage/stay-on-top-of-updates": "4162beef441c0f47",
+    "https://learn.microsoft.com/microsoft-agent-365": "73e34cbb6f516ccb",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-365-onboarding-cli": "1b5a20a5a67da267",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-365-overview": "a0a52fcc6d14b731",
     "https://learn.microsoft.com/microsoft-agent-365/admin/agent-actions": "b41881e0ed241bd5",
-    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-details": "f5bc2e5158c45337",
-    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-registry-overview": "d22c0afe756d263b",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-details": "055ea76ac6f06b50",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-local": "58cdd7f607c32d6e",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-map": "def2991717dbcd8f",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-registry-overview": "4b8d3d82d1737ab8",
     "https://learn.microsoft.com/microsoft-agent-365/admin/agent-requests": "995df7fd4a66adb4",
     "https://learn.microsoft.com/microsoft-agent-365/admin/agent-roles-perms": "545c2a7eb1078c5c",
-    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-settings": "6e35325a8f073c97",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-settings": "4fef91e70a541b02",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-shadow-ai": "d41663750d6643b6",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/agent-tools-overview": "7cbc453508f218e7",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/bulk-agent-365-onboarding": "4e5ff0fdc7403ea6",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/capabilities-entra": "ebd8b09b35f69146",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/connect-azure-ai-gateway": "47142defd3cdb57f",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/connect-lite-gateway": "62d2150823a618cd",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/connected-platforms": "b64177134981a681",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/connected-platforms-databricks-unity-gateway": "1564362e51045881",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/connected-platforms-github-enterprise": "3dc6012a80611ac6",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/data-residency-protection-compliance": "3f7e0fb546ddfa7a",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/manage-byo-mcp-server": "66b3d9d974778700",
     "https://learn.microsoft.com/microsoft-agent-365/admin/manage-copilot-agents-integrated-apps": "811fac926605d28b",
-    "https://learn.microsoft.com/microsoft-agent-365/admin/policy-template": "6ae7408d5d87be0c",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/manage-plugins-skills-mcp-servers": "d1e61479a436f9d9",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/manage-tools-gateway": "c2bc11538b4cfa2d",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/policy-template": "7c31c1b1fc6b03ea",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/responsible-ai-faq": "e314dcb62cecc765",
+    "https://learn.microsoft.com/microsoft-agent-365/admin/sharepoint-integration": "0031e8a296ac1940",
+    "https://learn.microsoft.com/microsoft-agent-365/builder/agent-registry": "8f803c5436155eb0",
+    "https://learn.microsoft.com/microsoft-agent-365/builder/observability": "888a61692e992f5e",
+    "https://learn.microsoft.com/microsoft-agent-365/builder/overview": "05eb291191194ff4",
+    "https://learn.microsoft.com/microsoft-agent-365/connect-existing-agents": "6c23883255f1969f",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/agent-365-cli": "2a24d6881dc93b5a",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/agent-365-sdk": "3e9c461e38027c6c",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/agent-365-skills": "6ce0bcafb17a3352",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/archive/observability-sdk": "b4c7bc960f5d3f9c",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/choose-integration-option": "e859e6d06856c153",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/create-instance": "72cc79ceffde9d76",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/custom-client-app-registration": "a2e1214d38e48066",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/get-started": "eeee72df06018cd9",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/identity": "c08a1f016470a30b",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/microsoft-opentelemetry": "d24d531e667760c3",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/observability-attribute-reference": "6d612fd9598372b0",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/observability-authentication-setup": "85c0f156abb52c40",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/publish": "2f6aad1273363cf6",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/reference/cli/publish": "40e74d4ee42f49ab",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/reference/cli/setup": "2391512902c15148",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/registration": "1dcdd56f281a438a",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/sdk-3-0-migration": "5123ebd4ae948a78",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/testing": "05bac3cbd0e1cbc8",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/tooling": "9ca6f28e8b1804d7",
+    "https://learn.microsoft.com/microsoft-agent-365/developer/validation-checklist": "2222e845c3cd0d89",
+    "https://learn.microsoft.com/microsoft-agent-365/frontier": "d17b57cc6a3e333c",
+    "https://learn.microsoft.com/microsoft-agent-365/get-started": "00f86e6252aafc9e",
+    "https://learn.microsoft.com/microsoft-agent-365/observe": "703e745f0ab7929f",
+    "https://learn.microsoft.com/microsoft-agent-365/observe-agents-microsoft-365-copilot": "493fc833356b7f85",
+    "https://learn.microsoft.com/microsoft-agent-365/overview": "ce4ade384a042cf2",
+    "https://learn.microsoft.com/microsoft-agent-365/share": "f0476d828860d4b1",
+    "https://learn.microsoft.com/microsoft-agent-365/third-party-agents": "ab958d61c5ecfa7a",
+    "https://learn.microsoft.com/microsoft-agent-365/tooling-servers-overview": "72311f82b11c7f26",
     "https://learn.microsoft.com/purview/ai-m365-copilot": "d8ecb5971ab2b885",
     "https://learn.microsoft.com/purview/audit-copilot": "b37fc7dc91604173",
-    "https://learn.microsoft.com/purview/data-security-posture-management-learn-about": "bc3a50780ffb891c",
-    "https://learn.microsoft.com/purview/dlp-microsoft365-copilot-location-learn-about": "d6b84c48abedd71f",
+    "https://learn.microsoft.com/purview/data-security-posture-management-learn-about": "68289e846156d047",
+    "https://learn.microsoft.com/purview/dlp-microsoft365-copilot-location-learn-about": "46d586d5f94c5f41",
     "https://learn.microsoft.com/purview/dspm-for-ai": "b5a8088fb3ba3844",
     "https://learn.microsoft.com/sharepoint/data-access-governance-reports": "2f52b9b8c3036807",
     "https://learn.microsoft.com/sharepoint/restricted-content-discovery": "ff70069fab3b739b",
-    "https://learn.microsoft.com/viva/insights/org-team-insights/copilot-dashboard": "3fefb99fadf1a0e3"
+    "https://learn.microsoft.com/viva/insights/org-team-insights/copilot-dashboard": "af62bda20e155822"
   },
-  "listHash": "dc4a669613e38314",
+  "listHash": "98c63117f8d5bc99",
   "endpoint": "https://learn.microsoft.com/api/mcp"
 }

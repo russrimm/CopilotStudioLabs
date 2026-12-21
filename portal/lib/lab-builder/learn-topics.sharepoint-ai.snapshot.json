@@ -1,16 +1,24 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-20T05:59:44.097Z",
+  "generatedAt": "2026-12-21T06:33:28.409Z",
   "source": "microsoft-learn-mcp",
   "product": "sharepoint-ai",
   "catalogVersion": 1,
   "partial": false,
   "partialReason": null,
   "stats": {
-    "calls": 194,
+    "calls": 264,
     "errors": 0,
-    "pagesRead": 156,
-    "searches": 9
+    "pagesRead": 226,
+    "searches": 9,
+    "health": {
+      "checked": 255,
+      "moved": 0,
+      "dropped": 0,
+      "unverified": 0,
+      "listed": 61,
+      "moves": []
+    }
   },
   "topics": [
     {
@@ -28,9 +36,180 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "49300e1bd413bada"
+    },
+    {
+      "id": "learn-microsoft-365-copilot-extensibility-apps-agents-overview",
+      "title": "Build Copilot-powered apps",
+      "product": "sharepoint-ai",
+      "summary": "Use APIs when people interact with an application that you host and operate. This path gives you control over the user experience, runtime, deployment, and application lifecycle.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/apps-agents-overview"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
-      "contentHash": "3b60b43202fae2f5"
+      "contentHash": "501ab6bfdbff4497"
+    },
+    {
+      "id": "learn-microsoft-365-copilot-extensibility-overview",
+      "title": "Ways to extend Microsoft 365 Copilot",
+      "product": "sharepoint-ai",
+      "summary": "Choose the path that matches where people will use your solution. This article compares the two paths so you can select the right starting point before Prepare .",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "11388b7a5b42113f"
+    },
+    {
+      "id": "learn-microsoft-365-copilot-extensibility-work-iq-api-overview",
+      "title": "Work IQ API overview",
+      "product": "sharepoint-ai",
+      "summary": "The Work IQ API enables developers to build agentic and AI-powered applications that securely reason over Microsoft 365 data while preserving existing permissions, compliance, and governance controls.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/api-overview"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "a435da3da29b07e9"
+    },
+    {
+      "id": "learn-microsoft-365-copilot-extensibility-work-iq-cli",
+      "title": "Microsoft Work IQ CLI",
+      "product": "sharepoint-ai",
+      "summary": "Microsoft Work IQ is a command-line interface (CLI) and Model Context Protocol (MCP) server that connects AI assistants to your Microsoft 365 Copilot data. Work IQ enables you to query your emails, meetings, documents, Teams messages, workplace insights, people-related information, and more by using natural language.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/cli"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "08bb74752bb79891"
+    },
+    {
+      "id": "learn-microsoft-365-copilot-extensibility-work-iq-enable-work-iq",
+      "title": "Enable your tenant for Work IQ",
+      "product": "sharepoint-ai",
+      "summary": "Work IQ is a workplace intelligence layer that delivers a semantic understanding of everything happening across your business.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/enable-work-iq"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "cd1bd367664a7eb0"
+    },
+    {
+      "id": "learn-microsoft-365-copilot-extensibility-work-iq-mcp-entity-model",
+      "title": "Work IQ MCP entity model",
+      "product": "sharepoint-ai",
+      "summary": "Work IQ MCP uses a path-based entity model. Instead of exposing a separate tool for every Microsoft 365 entity or connector operation, Work IQ MCP exposes a small set of generic tools that operate on resource paths.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/mcp/entity-model"
+      ],
+      "harnesses": [],
+      "conceptId": "mcp",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "10a5a0e27d587459"
+    },
+    {
+      "id": "learn-microsoft-365-copilot-extensibility-work-iq-mcp-policy-governance-mcp",
+      "title": "Policy governance for Work IQ MCP",
+      "product": "sharepoint-ai",
+      "summary": "Work IQ uses a policy layer to help govern how agents access and act on Microsoft 365 resources. This policy layer can apply across Work IQ experiences. This article focuses on how policy governance applies to Work IQ MCP tool requests.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/mcp/policy-governance-mcp"
+      ],
+      "harnesses": [],
+      "conceptId": "mcp",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "6d5bd42d4a95d6f3"
+    },
+    {
+      "id": "learn-microsoft-365-copilot-extensibility-work-iq-permissions",
+      "title": "Work IQ API permissions reference",
+      "product": "sharepoint-ai",
+      "summary": "Work IQ APIs are protected by Microsoft Entra ID. Applications that access the Work IQ APIs must use Microsoft Entra ID OAuth 2.0 to authenticate and request authorization. This article lists the permissions exposed by Work IQ APIs.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/permissions"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "9d8c5612dd44fbc9"
+    },
+    {
+      "id": "learn-microsoft-365-copilot-extensibility-work-iq-sharepoint-iq",
+      "title": "SharePoint Tools for Work IQ",
+      "product": "sharepoint-ai",
+      "summary": "By using SharePoint Tools in Work IQ, agents can work with SharePoint content and workflows. These tools offer the same capabilities as Copilot in SharePoint.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/sharepoint-iq"
+      ],
+      "harnesses": [],
+      "conceptId": "knowledge",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "341b42fc3b2c7113"
     },
     {
       "id": "learn-microsoft-365-documentprocessing",
@@ -47,9 +226,30 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "160b170a318641e7"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-autofill",
+      "title": "Create an autofill column",
+      "product": "sharepoint-ai",
+      "summary": "Autofill columns is a new setting in the Create a column panel that lets you use natural language prompts to extract specific information or generate information from files within a SharePoint library. The information is then displayed in the columns of the library.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/autofill"
+      ],
+      "harnesses": [],
+      "conceptId": "content-ai",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "spai-autofill-columns"
+      ],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "c0a60afeccf17f40"
     },
     {
       "id": "learn-microsoft-365-documentprocessing-autofill-overview",
@@ -68,15 +268,74 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "2319b47401f6eb9d"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-autofill-setup",
+      "title": "Set up and manage autofill columns",
+      "product": "sharepoint-ai",
+      "summary": "Autofill columns is a pay-as-you-go service that is set up in the Microsoft 365 admin center.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/autofill-setup"
+      ],
+      "harnesses": [],
+      "conceptId": "content-ai",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "spai-autofill-columns"
+      ],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "d9256958f407b0f2"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-automate-document-generation",
+      "title": "Automate document generation with document processing and Power Automate",
+      "product": "sharepoint-ai",
+      "summary": "Using content assembly together with Power Automate, you can automate the generation of documents using modern templates.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/automate-document-generation"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "3bb5ec9fd2ed7377"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-content-processing-translate",
+      "title": "Create a rule to automatically translate a file in a document library",
+      "product": "sharepoint-ai",
+      "summary": "You can create a rule to automatically translate a document when a new file is added or when data in a column changes in a SharePoint document library with document processing for Microsoft 365.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/content-processing-translate"
+      ],
+      "harnesses": [],
+      "conceptId": "files-code",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "bc4b79967f64f8a8"
     },
     {
       "id": "learn-microsoft-365-documentprocessing-create-a-classifier",
       "title": "Train an unstructured document processing model",
       "product": "sharepoint-ai",
-      "summary": "^ Applies to: ✓ Unstructured document processing ^",
+      "summary": "^ Applies to: Unstructured document processing ^",
       "urls": [
         "https://learn.microsoft.com/microsoft-365/documentprocessing/create-a-classifier"
       ],
@@ -87,15 +346,34 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b523cca351ebe5e6"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-create-a-content-center",
+      "title": "Create a content center for document processing models",
+      "product": "sharepoint-ai",
+      "summary": "^ Applies to: All custom models All prebuilt models^",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/create-a-content-center"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "9552ae895777501d"
     },
     {
       "id": "learn-microsoft-365-documentprocessing-create-an-extractor",
       "title": "Create an extractor for document processing",
       "product": "sharepoint-ai",
-      "summary": "^ Applies to: ✓ Unstructured document processing ^",
+      "summary": "^ Applies to: Unstructured document processing ^",
       "urls": [
         "https://learn.microsoft.com/microsoft-365/documentprocessing/create-an-extractor"
       ],
@@ -106,7 +384,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "ba9e7a89194640a7"
     },
@@ -114,7 +392,7 @@
       "id": "learn-microsoft-365-documentprocessing-create-syntex-model",
       "title": "Create an enterprise model for document processing",
       "product": "sharepoint-ai",
-      "summary": "^ Applies to: ✓ All custom models ✓ All prebuilt models^",
+      "summary": "^ Applies to: All custom models All prebuilt models^",
       "urls": [
         "https://learn.microsoft.com/microsoft-365/documentprocessing/create-syntex-model"
       ],
@@ -125,7 +403,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "cf466f6e3ed61ef3"
     },
@@ -144,7 +422,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "75780baa1c28f581"
     },
@@ -163,9 +441,106 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "fd3808f3e948c673"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-model-types-overview",
+      "title": "Overview of document processing model types",
+      "product": "sharepoint-ai",
+      "summary": "^ Applies to: All custom models All prebuilt models^",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/model-types-overview"
+      ],
+      "harnesses": [],
+      "conceptId": "content-ai",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "spai-prebuilt-document-processing"
+      ],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "20f8e271a78cc941"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-prebuilt-model-simple",
+      "title": "Use a prebuilt model to extract information from simple documents",
+      "product": "sharepoint-ai",
+      "summary": "The simple document processing model offers a flexible, pretrained solution for extracting information from basic structured documents, including information such as:",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-model-simple"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "21beae74f5ddc3d9"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-prebuilt-overview",
+      "title": "Overview of prebuilt document processing",
+      "product": "sharepoint-ai",
+      "summary": "Through June 2026, you can try out a limited amount of prebuilt document processing and other selected content services at no cost if you have pay-as-you-go billing set up. For information and limitations, see Try out pay-as-you-go services.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-overview"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "353ef15a45f2582a"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-prebuilt-requirements",
+      "title": "Requirements and limitations for prebuilt document processing",
+      "product": "sharepoint-ai",
+      "summary": "The following sections outline key factors to consider when planning to use a prebuilt document processing model.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-requirements"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "c312f866ed330d0e"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-processing-status-ai",
+      "title": "Monitor the activity status of files processed for autofill and translation",
+      "product": "sharepoint-ai",
+      "summary": "^ Applies to: Autofill columns Document translation^",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/processing-status-ai"
+      ],
+      "harnesses": [],
+      "conceptId": "files-code",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "f92f1b28ac0715a3"
     },
     {
       "id": "learn-microsoft-365-documentprocessing-promo-syntex",
@@ -182,9 +557,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "efd3a44658c0e03c"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "74d8d7705f6c5b60"
     },
     {
       "id": "learn-microsoft-365-documentprocessing-requirements-and-limitations",
@@ -201,9 +576,47 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "537a2d74224c2d83"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-set-up-content-understanding",
+      "title": "Assign existing Microsoft Syntex per-user licenses",
+      "product": "sharepoint-ai",
+      "summary": "As of July 1, 2023, per-user licenses are no longer available for purchase. You'll need to set up pay-as-you-go billing. Per-user licenses purchased before July 1, 2023, can still be assigned to new users. After existing per-user licenses expire, you'll need to opt in to pay-as-you-go billing.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/set-up-content-understanding"
+      ],
+      "harnesses": [],
+      "conceptId": "billing",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
-      "contentHash": "487e09f5d86b136b"
+      "contentHash": "e467dff31859cfc4"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-site-templates",
+      "title": "Accelerate your solution using site templates for document processing in Microsoft 365",
+      "product": "sharepoint-ai",
+      "summary": "SharePoint site templates for document processing are prebuilt, ready-to-deploy, and customizable. Use these templates to jumpstart a professional site to manage, process, and track the status of business documents in your organization.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/site-templates"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "731e13032e579681"
     },
     {
       "id": "learn-microsoft-365-documentprocessing-structured-freeform-requirements",
@@ -220,9 +633,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "1ea3b39b64c6cbd4"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "91475d35b8af1493"
     },
     {
       "id": "learn-microsoft-365-documentprocessing-syntex-azure-billing",
@@ -239,9 +652,49 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "3b13a5b39f658c86"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-syntex-licensing",
+      "title": "Licensing for document processing for Microsoft 365",
+      "product": "sharepoint-ai",
+      "summary": "In October 2025, Microsoft announced a progressive end of AI Builder credits. Learn more in the End of AI Builder credits article.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/syntex-licensing"
+      ],
+      "harnesses": [],
+      "conceptId": "content-ai",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "spai-prebuilt-document-processing"
+      ],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
-      "contentHash": "1031408349ea768b"
+      "contentHash": "fb94099e78a9768e"
+    },
+    {
+      "id": "learn-microsoft-365-documentprocessing-syntex-pay-as-you-go-services",
+      "title": "Pay-as-you-go pricing for document processing for Microsoft 365",
+      "product": "sharepoint-ai",
+      "summary": "In October 2025, Microsoft announced a progressive end of AI Builder credits. Learn more in the End of AI Builder credits article.",
+      "urls": [
+        "https://learn.microsoft.com/microsoft-365/documentprocessing/syntex-pay-as-you-go-services"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "21338b79f8b0ed91"
     },
     {
       "id": "learn-sharepoint-advanced-management",
@@ -261,7 +714,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "5198dbd19b3e08e8"
     },
@@ -280,7 +733,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "79cb2e1088b6e4c2"
     },
@@ -301,9 +754,9 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "b5c2174ec98e4df1"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "9d4c675424812f40"
     },
     {
       "id": "learn-sharepoint-copilot-in-sharepoint-create-document-library",
@@ -320,7 +773,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "cea0a4d48763a93e"
     },
@@ -343,7 +796,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "99dde831e4a96cc0"
     },
@@ -362,7 +815,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "43fa774864e02830"
     },
@@ -381,7 +834,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b77584b2af93c504"
     },
@@ -400,9 +853,9 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "ea638e1f768e96b9"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "d98158f1df1c9d44"
     },
     {
       "id": "learn-sharepoint-dev-spfx-copilot-get-started-build-your-first-copilot-app",
@@ -419,9 +872,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "8342865dc9987ff5"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "9829b0c18c0400b7"
     },
     {
       "id": "learn-sharepoint-dev-spfx-copilot-overview-copilot-apps",
@@ -438,9 +891,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "3f5b03a7f2888adb"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "a8e3f20c0c49b044"
     },
     {
       "id": "learn-sharepoint-dev-spfx-copilot-provide-context-to-copilot",
@@ -457,9 +910,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "8473475969b3cc47"
+    },
+    {
+      "id": "learn-sharepoint-dev-spfx-enterprise-guidance",
+      "title": "SharePoint Framework enterprise guidance",
+      "product": "sharepoint-ai",
+      "summary": "The SharePoint Framework (SPFx) lets you extend SharePoint, Microsoft 365 Copilot, Microsoft Teams, and Outlook with a common set of development tools. SharePoint Online can host the client-side files in your tenant, and SPFx can use the signed-in user's identity to call Microsoft 365 APIs.",
+      "urls": [
+        "https://learn.microsoft.com/sharepoint/dev/spfx/enterprise-guidance"
+      ],
+      "harnesses": [],
+      "conceptId": "knowledge",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "273d68acd3bd441c"
     },
     {
       "id": "learn-sharepoint-dev-spfx-publish-to-marketplace-overview",
@@ -476,9 +948,9 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "1fb28142506548e5"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "3dd5be1b5fa13d90"
     },
     {
       "id": "learn-sharepoint-dev-spfx-release-1-24-0",
@@ -495,9 +967,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "21943515648a34c9"
+    },
+    {
+      "id": "learn-sharepoint-dev-spfx-sharepoint-framework-overview",
+      "title": "Overview of the SharePoint Framework",
+      "product": "sharepoint-ai",
+      "summary": "The SharePoint Framework (SPFx) is a client-side extensibility model for Microsoft 365 . Use familiar web technologies and a common set of development tools to build apps and interactive experiences for SharePoint, Microsoft 365 Copilot, Microsoft Teams, and Outlook.",
+      "urls": [
+        "https://learn.microsoft.com/sharepoint/dev/spfx/sharepoint-framework-overview"
+      ],
+      "harnesses": [],
+      "conceptId": "knowledge",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "e79b161a7e53075e"
     },
     {
       "id": "learn-sharepoint-enable-new-sharepoint-experience",
@@ -514,9 +1005,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "dad8440e61c49c4e"
+    },
+    {
+      "id": "learn-sharepoint-getting-started",
+      "title": "Getting started with SharePoint Server",
+      "product": "sharepoint-ai",
+      "summary": "SharePoint is a powerful collaboration platform that lets you share and manage content, knowledge, and applications to empower teamwork.",
+      "urls": [
+        "https://learn.microsoft.com/sharepoint/getting-started"
+      ],
+      "harnesses": [],
+      "conceptId": "knowledge",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "83404180abfc7f56"
     },
     {
       "id": "learn-sharepoint-insights-on-sharepoint-agents",
@@ -535,7 +1045,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "11d3aca8b2426583"
     },
@@ -554,7 +1064,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "0b305603db5c58d2"
     },
@@ -573,7 +1083,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "5df403efac751836"
     },
@@ -595,7 +1105,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "8950cdcccf511f82"
     },
@@ -616,7 +1126,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "1fc86becfef5f938"
     },
@@ -635,7 +1145,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b7a417a2ec9106cd"
     },
@@ -654,7 +1164,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "51a31e29256d9554"
     },
@@ -673,7 +1183,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "78159f9993a0238f"
     },
@@ -695,9 +1205,9 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-20",
-      "changedAt": null,
-      "contentHash": "bcc0e856e7f57b02"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "e52d0a559db85a96"
     }
   ],
   "catalog": [
@@ -710,23 +1220,23 @@
     },
     {
       "featureId": "spai-agent-sharepoint-knowledge-sources",
-      "status": "current",
-      "contentHash": "bdc29e70b807badb",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "a3e3786cf41cd5bb",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "spai-autofill-columns",
-      "status": "current",
-      "contentHash": "de3b663d68f44faa",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "14ad38b58e8dcc27",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "spai-build-agent-sharepoint-content",
-      "status": "current",
-      "contentHash": "dc8b2ff5a3b7bbe1",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "dfcc06476c8678cf",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -738,9 +1248,9 @@
     },
     {
       "featureId": "spai-control-agent-access",
-      "status": "current",
-      "contentHash": "2498b66bb06b4bfd",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "b5addd2119226eb0",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -766,23 +1276,23 @@
     },
     {
       "featureId": "spai-prebuilt-document-processing",
-      "status": "current",
-      "contentHash": "f14fefc71ddb3fca",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "38975b19f22258e1",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "spai-restricted-access-control",
-      "status": "current",
-      "contentHash": "2498b66bb06b4bfd",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "b5addd2119226eb0",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "spai-restricted-content-discovery",
-      "status": "current",
-      "contentHash": "d5fc058002d5b5a5",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "47eed7fed7a4fd0c",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -794,16 +1304,16 @@
     },
     {
       "featureId": "spai-share-agent-and-manage-access",
-      "status": "current",
-      "contentHash": "be3e7d0dd9bbf371",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "e436bb6ba9dac8d0",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "spai-sharepoint-admin-agent",
-      "status": "current",
-      "contentHash": "ba209355c14e638e",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "a64ed6029b074520",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -822,52 +1332,100 @@
     },
     {
       "featureId": "spai-upgrade-agent-files",
-      "status": "current",
-      "contentHash": "c64636262cc734c7",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "121c6742ebf1d2a6",
+      "changedAt": "2026-12-21",
       "missing": []
     }
   ],
   "pageHashes": {
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility": "3b60b43202fae2f5",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-add-knowledge": "29d0991b3fd9df52",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-build-agents": "7a41fb6ffd189d74",
-    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/agent-builder-share-manage-agents": "7d72f4ca4ad4eea9",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility": "49300e1bd413bada",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/apps-agents-overview": "501ab6bfdbff4497",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/overview": "11388b7a5b42113f",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/api-overview": "a435da3da29b07e9",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/cli": "08bb74752bb79891",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/enable-work-iq": "cd1bd367664a7eb0",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/mcp/entity-model": "10a5a0e27d587459",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/mcp/policy-governance-mcp": "6d5bd42d4a95d6f3",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/permissions": "9d8c5612dd44fbc9",
+    "https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/sharepoint-iq": "341b42fc3b2c7113",
     "https://learn.microsoft.com/microsoft-365/documentprocessing": "160b170a318641e7",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/annotations": "2c1783aac5ef5dac",
     "https://learn.microsoft.com/microsoft-365/documentprocessing/autofill": "c0a60afeccf17f40",
     "https://learn.microsoft.com/microsoft-365/documentprocessing/autofill-overview": "2319b47401f6eb9d",
-    "https://learn.microsoft.com/microsoft-365/documentprocessing/autofill-setup": "3699a2ab547d7a76",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/autofill-setup": "d9256958f407b0f2",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/automate-document-generation": "3bb5ec9fd2ed7377",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/content-assembly": "b7e3e821a581bb54",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/content-processing-content-type": "56e823045dc964b2",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/content-processing-create-rules": "b5434c97949436c7",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/content-processing-overview": "32e0bb6e1af7114c",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/content-processing-translate": "bc4b79967f64f8a8",
     "https://learn.microsoft.com/microsoft-365/documentprocessing/create-a-classifier": "b523cca351ebe5e6",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/create-a-content-center": "9552ae895777501d",
     "https://learn.microsoft.com/microsoft-365/documentprocessing/create-an-extractor": "ba9e7a89194640a7",
     "https://learn.microsoft.com/microsoft-365/documentprocessing/create-syntex-model": "cf466f6e3ed61ef3",
     "https://learn.microsoft.com/microsoft-365/documentprocessing/document-understanding-overview": "75780baa1c28f581",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/esignature-overview": "6943db5058da90d2",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/esignature-send-requests": "7eaf80ec244e50d2",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/esignature-setup": "bc6d374e9061985e",
     "https://learn.microsoft.com/microsoft-365/documentprocessing/form-processing-overview": "fd3808f3e948c673",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/image-tagging-overview": "d1b4cbd116d9e56e",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/import-term-set-skos": "613cbdafc7566577",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/metadata-search": "570d531980cd031b",
     "https://learn.microsoft.com/microsoft-365/documentprocessing/model-types-overview": "20f8e271a78cc941",
-    "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-setup": "37fd3a4610482cd3",
-    "https://learn.microsoft.com/microsoft-365/documentprocessing/promo-syntex": "efd3a44658c0e03c",
-    "https://learn.microsoft.com/microsoft-365/documentprocessing/requirements-and-limitations": "487e09f5d86b136b",
-    "https://learn.microsoft.com/microsoft-365/documentprocessing/structured-freeform-requirements": "1ea3b39b64c6cbd4",
-    "https://learn.microsoft.com/microsoft-365/documentprocessing/syntex-azure-billing": "1031408349ea768b",
-    "https://learn.microsoft.com/microsoft-365/documentprocessing/syntex-licensing": "ad0ac964a4db7ad0",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/ocr": "a09f1acd4eb88814",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/ocr-overview": "eef2389bc62120cb",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-model-contract": "93c8bf55685b35ca",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-model-invoice": "d36b7ae67d382185",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-model-receipt": "48650fabd204bce9",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-model-sensitive-info": "45f2786f30a27a76",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-model-sensitive-info-entities": "85f0f0dd78dceb61",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-model-simple": "21beae74f5ddc3d9",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-overview": "353ef15a45f2582a",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-requirements": "c312f866ed330d0e",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/prebuilt-setup": "fccbfd9dd689565d",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/processing-status-ai": "f92f1b28ac0715a3",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/promo-syntex": "74d8d7705f6c5b60",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/requirements-and-limitations": "537a2d74224c2d83",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/set-up-content-understanding": "e467dff31859cfc4",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/site-templates": "731e13032e579681",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/skos-format-reference": "490e113e3d904803",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/structured-freeform-requirements": "91475d35b8af1493",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/syntex-azure-billing": "3b13a5b39f658c86",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/syntex-licensing": "fb94099e78a9768e",
     "https://learn.microsoft.com/microsoft-365/documentprocessing/syntex-overview": "87a1a2df2fda5f62",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/syntex-pay-as-you-go-services": "21338b79f8b0ed91",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/taxonomy-tagging-overview": "2bbb67de7b4e52f1",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/translation": "5aa7f7d9354da03c",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/translation-glossary": "e3ac21e9cc15c1d6",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/translation-overview": "b9e679ff0704e4e3",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/translation-setup": "312a7aa288ceef38",
+    "https://learn.microsoft.com/microsoft-365/documentprocessing/use-content-center-site": "f71ef7d365b90d2b",
+    "https://learn.microsoft.com/plugins/agent-builder-add-knowledge": "63152bf581685d83",
+    "https://learn.microsoft.com/plugins/agent-builder-build-agents": "7a41fb6ffd189d74",
+    "https://learn.microsoft.com/plugins/agent-builder-share-manage-agents": "7d72f4ca4ad4eea9",
     "https://learn.microsoft.com/sharepoint": "2e974e592d6c429d",
+    "https://learn.microsoft.com/sharepoint/administration/backup-and-recovery-overview": "0f25dbc83296b491",
     "https://learn.microsoft.com/sharepoint/administration/change-web-application-bindings": "0ef63cc85a511a24",
     "https://learn.microsoft.com/sharepoint/administration/configure-cross-site-publishing": "04e2f417b45e7a11",
     "https://learn.microsoft.com/sharepoint/administration/configure-search-web-parts": "caaead62e1dc7e79",
     "https://learn.microsoft.com/sharepoint/administration/edit-general-settings-on-a-web-application": "c27d981121a2a98c",
     "https://learn.microsoft.com/sharepoint/administration/enhanced-people-picker-for-trusted-authentication-method": "6d999c0f0ecf5f74",
+    "https://learn.microsoft.com/sharepoint/administration/monitoring-overview": "9c7ed696debe4f3e",
     "https://learn.microsoft.com/sharepoint/administration/outgoing-email-planning": "17cc3f099f221775",
     "https://learn.microsoft.com/sharepoint/administration/overview-of-managed-navigation": "e539206ec67afd71",
+    "https://learn.microsoft.com/sharepoint/administration/server-management": "589c0d8e3907f746",
     "https://learn.microsoft.com/sharepoint/administration/share-service-applications-across-farms": "c74275b7c7b1a1fa",
     "https://learn.microsoft.com/sharepoint/administration/view-usage-reports": "1eac754f1d5fe9f8",
     "https://learn.microsoft.com/sharepoint/advanced-management": "5198dbd19b3e08e8",
     "https://learn.microsoft.com/sharepoint/ai-insights": "79cb2e1088b6e4c2",
     "https://learn.microsoft.com/sharepoint/authentication": "2ba704a8fe2cfcd9",
     "https://learn.microsoft.com/sharepoint/compliant-environment": "cf010a7a110015b0",
-    "https://learn.microsoft.com/sharepoint/content-governance-agent": "b5c2174ec98e4df1",
+    "https://learn.microsoft.com/sharepoint/content-governance-agent": "9d4c675424812f40",
     "https://learn.microsoft.com/sharepoint/content-management-assessment": "0cbc88b160cac7e0",
     "https://learn.microsoft.com/sharepoint/copilot-in-sharepoint-create-document-library": "cea0a4d48763a93e",
     "https://learn.microsoft.com/sharepoint/copilot-in-sharepoint-get-started": "99dde831e4a96cc0",
+    "https://learn.microsoft.com/sharepoint/create-b2b-extranet": "22d56b93de8df038",
     "https://learn.microsoft.com/sharepoint/create-sites-with-ai": "43fa774864e02830",
     "https://learn.microsoft.com/sharepoint/data-access-governance-reports": "2f52b9b8c3036807",
     "https://learn.microsoft.com/sharepoint/deploy-and-configure-on-macos": "cd5534ca1a7b654e",
@@ -929,41 +1487,52 @@
     "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/retirement-announcement-for-add-ins": "c424703f8b73abe0",
     "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/set-up-a-development-environment-for-sharepoint-add-ins-on-office-365": "002813ed2ef2d3fe",
     "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-net-server-csom-jsom-and-rest-api-index": "8014b69ea40278c1",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/copilot/development-and-deployment": "ea638e1f768e96b9",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/copilot/get-started/build-your-first-copilot-app": "8342865dc9987ff5",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/copilot/overview-copilot-apps": "3f5b03a7f2888adb",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/copilot/development-and-deployment": "d98158f1df1c9d44",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/copilot/get-started/build-your-first-copilot-app": "9829b0c18c0400b7",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/copilot/overview-copilot-apps": "a8e3f20c0c49b044",
     "https://learn.microsoft.com/sharepoint/dev/spfx/copilot/provide-context-to-copilot": "8473475969b3cc47",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/debug-toolbar": "27800ac6dc9e5a28",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/enterprise-guidance": "b037848f734258c7",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/debug-toolbar": "6ab5ee1afcb00ec4",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/enterprise-guidance": "273d68acd3bd441c",
     "https://learn.microsoft.com/sharepoint/dev/spfx/extensions/get-started/build-a-hello-world-extension": "06a8a19a2d39771a",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/publish-to-marketplace-overview": "1fb28142506548e5",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/publish-to-marketplace-overview": "3dd5be1b5fa13d90",
     "https://learn.microsoft.com/sharepoint/dev/spfx/release-1.24.0": "21943515648a34c9",
     "https://learn.microsoft.com/sharepoint/dev/spfx/release-1.24.1": "8857d9b4442691e9",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/roadmap": "7425dd7d89af87fe",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/set-up-your-developer-tenant": "f3a8302cf227638c",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/set-up-your-development-environment": "471ef48f9c8495ac",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/sharepoint-framework-overview": "089a2ab928a06ab5",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/team-based-development-on-sharepoint-framework": "66eee3d8ee53b7c4",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/viva/get-started/build-first-sharepoint-adaptive-card-extension": "98c23ff15c9ce090",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/web-parts/get-started/build-a-hello-world-web-part": "12c67aa61ed07f8c",
-    "https://learn.microsoft.com/sharepoint/dev/spfx/web-parts/get-started/using-microsoft-graph-apis": "93cd704e4b958b43",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/roadmap": "7b7151dc9794ea6c",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/set-up-your-developer-tenant": "33f1f52ac99fe139",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/set-up-your-development-environment": "9a512a98461c026a",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/sharepoint-framework-overview": "e79b161a7e53075e",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/team-based-development-on-sharepoint-framework": "e8e36375ea54460a",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/viva/get-started/build-first-sharepoint-adaptive-card-extension": "7d4115abea144519",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/web-parts/get-started/build-a-hello-world-web-part": "9d36c87a9c5a55e9",
+    "https://learn.microsoft.com/sharepoint/dev/spfx/web-parts/get-started/using-microsoft-graph-apis": "45c1ba86c0239e3c",
     "https://learn.microsoft.com/sharepoint/dev/spfx/web-parts/get-started/using-web-part-as-ms-teams-tab": "054c5a77ece3f8e4",
     "https://learn.microsoft.com/sharepoint/dev/transform/modernize-classic-sites": "f962148c717adcbb",
     "https://learn.microsoft.com/sharepoint/enable-new-sharepoint-experience": "dad8440e61c49c4e",
     "https://learn.microsoft.com/sharepoint/extend-and-develop": "adb299e18546bbf5",
     "https://learn.microsoft.com/sharepoint/external-sharing-overview": "ef67eb6fcdc4ccf9",
+    "https://learn.microsoft.com/sharepoint/getting-started": "83404180abfc7f56",
+    "https://learn.microsoft.com/sharepoint/hybrid/configuration-roadmaps": "993fe3125030ab20",
+    "https://learn.microsoft.com/sharepoint/hybrid/hybrid": "f017eeb4513edef4",
+    "https://learn.microsoft.com/sharepoint/hybrid/sharepoint-hybrid-sites-and-search": "3833a9286993cfd0",
     "https://learn.microsoft.com/sharepoint/hybrid/the-building-blocks-of-office-365-hybrid": "bed6ff7ddf585783",
     "https://learn.microsoft.com/sharepoint/inactive-site-policy": "f8067e02847df0f6",
     "https://learn.microsoft.com/sharepoint/insights-on-agent-access": "c043803f5ab8a1cc",
     "https://learn.microsoft.com/sharepoint/insights-on-sharepoint-agents": "11d3aca8b2426583",
+    "https://learn.microsoft.com/sharepoint/install/hardware-and-software-requirements-2019": "1c23ce563e0fccbd",
     "https://learn.microsoft.com/sharepoint/install/install-overview-spserver-se": "1da3845b4951e8b9",
+    "https://learn.microsoft.com/sharepoint/install/install-sharepoint-server-2016-across-multiple-servers": "07eed7e07abdb53a",
+    "https://learn.microsoft.com/sharepoint/install/install-sharepoint-server-2016-on-one-server": "07537011264dd63f",
     "https://learn.microsoft.com/sharepoint/install/installing-sharepoint-server-subscription-edition-on-windows-server-core": "a296a53f8b1b9603",
+    "https://learn.microsoft.com/sharepoint/install/multiple-servers-for-a-three-tier-farm": "1bdbaca820baf470",
+    "https://learn.microsoft.com/sharepoint/install/single-server-with-sql-server": "9d38fc28b2c8cd4a",
+    "https://learn.microsoft.com/sharepoint/install/system-requirements-for-sharepoint-subscription-edition": "d7aef257dfb2592b",
     "https://learn.microsoft.com/sharepoint/intro-to-file-collaboration": "c8fe9cd7cb046068",
     "https://learn.microsoft.com/sharepoint/introduction": "0b305603db5c58d2",
-    "https://learn.microsoft.com/sharepoint/manage-access-agents-in-sharepoint": "cad6eae0fcf9ede4",
+    "https://learn.microsoft.com/sharepoint/manage-access-agents-in-sharepoint": "e3a2e5be3897a462",
     "https://learn.microsoft.com/sharepoint/manage-site-creation": "9653958a27973c98",
     "https://learn.microsoft.com/sharepoint/manage-teams-sharepoint-experiences": "bf55a14044c3a577",
     "https://learn.microsoft.com/sharepoint/monitor-agent-usage": "5df403efac751836",
+    "https://learn.microsoft.com/sharepoint/onedrive-document-translation": "36993d30ace55ced",
     "https://learn.microsoft.com/sharepoint/plan-for-sharepoint-onedrive": "9dbb4276b68fdd20",
     "https://learn.microsoft.com/sharepoint/plan-intranet": "e5c2001e8d40feeb",
     "https://learn.microsoft.com/sharepoint/plan-rollout-migration": "0824c5eb5fe87507",
@@ -976,27 +1545,38 @@
     "https://learn.microsoft.com/sharepoint/search/configure-properties-of-the-refinement-web-part": "21a6fddf466bdb22",
     "https://learn.microsoft.com/sharepoint/search/overview-of-analytics-processing": "f692a3a5bc59df3d",
     "https://learn.microsoft.com/sharepoint/security-for-sharepoint-server/oidc-1-0-authentication": "86f78cdbab0d54f5",
+    "https://learn.microsoft.com/sharepoint/security-for-sharepoint-server/security-for-sharepoint-server": "130f649bd2d2b407",
     "https://learn.microsoft.com/sharepoint/security-for-sharepoint-server/strong-tls-encryption": "409442e599b73962",
     "https://learn.microsoft.com/sharepoint/security-for-sharepoint-server/tls-support-1.3": "d1103d893ce7574a",
     "https://learn.microsoft.com/sharepoint/set-default-storage-space": "4b203648b8fa454f",
     "https://learn.microsoft.com/sharepoint/sharepoint-advanced-management-features-copilot-license": "8950cdcccf511f82",
     "https://learn.microsoft.com/sharepoint/sharepoint-advanced-management-prerequisites": "1fc86becfef5f938",
     "https://learn.microsoft.com/sharepoint/sharepoint-agents-azure-billing": "b7a417a2ec9106cd",
+    "https://learn.microsoft.com/sharepoint/sharepoint-azureb2b-integration": "9ef2002902d1d788",
     "https://learn.microsoft.com/sharepoint/sharepoint-knowledge-base": "51a31e29256d9554",
+    "https://learn.microsoft.com/sharepoint/sharepoint-server": "c14c6602c406ffaa",
     "https://learn.microsoft.com/sharepoint/site-access-review": "b37f97cb9d240f15",
     "https://learn.microsoft.com/sharepoint/site-lifecycle-management": "68af39799781b5cb",
     "https://learn.microsoft.com/sharepoint/sites/document-intelligence": "78159f9993a0238f",
+    "https://learn.microsoft.com/sharepoint/sites/sites": "2ef24c43fd629526",
     "https://learn.microsoft.com/sharepoint/teams-connected-sites": "1ef2f4e20e4989e7",
     "https://learn.microsoft.com/sharepoint/technical-reference/display-template-reference-in-sharepoint-server": "b21787e229ad967d",
     "https://learn.microsoft.com/sharepoint/training-change-management": "d3e4bfc5cd8e62c5",
+    "https://learn.microsoft.com/sharepoint/upgrade-and-update/deploy-software-updates-for-sharepoint-2013": "2d44ef33a31154e1",
+    "https://learn.microsoft.com/sharepoint/upgrade-and-update/deploy-updates-for-sharepoint-server-2016": "81f4e91c61603138",
     "https://learn.microsoft.com/sharepoint/upgrade-and-update/migrate-from-classic-mode-to-claims-based-authentication-in-sharepoint-2013": "df7b62edd6a6f50b",
+    "https://learn.microsoft.com/sharepoint/upgrade-and-update/upgrade-from-sharepoint-2010-to-sharepoint-2013": "0e3edc78ff0904f8",
+    "https://learn.microsoft.com/sharepoint/upgrade-and-update/upgrade-to-sharepoint-server-2016": "72df564a6d9ac5d5",
+    "https://learn.microsoft.com/sharepoint/upgrade-and-update/upgrade-to-sharepoint-server-2019": "0d36c6b1dc9ea6bd",
     "https://learn.microsoft.com/sharepoint/upgrade-and-update/upgrade-to-sharepoint-server-subscription-edition": "5f8098c63f707f34",
-    "https://learn.microsoft.com/sharepoint/upgrade-sharepoint-agents": "bcc0e856e7f57b02",
+    "https://learn.microsoft.com/sharepoint/upgrade-sharepoint-agents": "e52d0a559db85a96",
     "https://learn.microsoft.com/sharepoint/use-group-policy": "12a48714eeba36e9",
+    "https://learn.microsoft.com/sharepoint/version-overview": "0af269ddd47136ea",
     "https://learn.microsoft.com/sharepoint/what-s-new/new-and-improved-features-in-sharepoint-server-subscription-edition": "68324a73f8f0aa00",
     "https://learn.microsoft.com/sharepoint/what-s-new/new-and-improved-features-in-sharepoint-server-subscription-edition-22h2-release": "0d08aea3687da849",
-    "https://learn.microsoft.com/sharepoint/what-s-new/new-and-improved-features-in-sharepoint-server-subscription-edition-23h1-release": "a07d770b4fb22752"
+    "https://learn.microsoft.com/sharepoint/what-s-new/new-and-improved-features-in-sharepoint-server-subscription-edition-23h1-release": "a07d770b4fb22752",
+    "https://learn.microsoft.com/sharepoint/what-s-new/what-s-new": "d8ec0b7eaf087db4"
   },
-  "listHash": "fe9ffdb68e4b98fd",
+  "listHash": "2e8ccf4bfdcbf930",
   "endpoint": "https://learn.microsoft.com/api/mcp"
 }

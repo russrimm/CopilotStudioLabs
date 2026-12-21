@@ -1,16 +1,24 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-24T07:43:40.201Z",
+  "generatedAt": "2026-12-21T06:34:14.506Z",
   "source": "microsoft-learn-mcp",
   "product": "power-platform-ai-hub",
   "catalogVersion": 1,
   "partial": false,
   "partialReason": null,
   "stats": {
-    "calls": 116,
+    "calls": 143,
     "errors": 0,
-    "pagesRead": 30,
-    "searches": 12
+    "pagesRead": 51,
+    "searches": 12,
+    "health": {
+      "checked": 125,
+      "moved": 0,
+      "dropped": 0,
+      "unverified": 0,
+      "listed": 78,
+      "moves": []
+    }
   },
   "topics": [
     {
@@ -28,7 +36,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "5ac69ae830edc9ea"
     },
@@ -49,9 +57,28 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "72adde431f6eb908"
+    },
+    {
+      "id": "learn-ai-builder-add-inputs-prompt",
+      "title": "Add inputs to your prompt",
+      "product": "power-platform-ai-hub",
+      "summary": "You can enhance your prompts by allowing users or systems to input text, images, or documents at prompt runtime, whether in an app, a flow, or an agent. By providing these input modalities, you enable the prompt to act on a diverse range of data types, which expands the usability of the prompt.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/add-inputs-prompt"
+      ],
+      "harnesses": [],
+      "conceptId": "create-agent",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
-      "contentHash": "49fa4e861256b9b1"
+      "contentHash": "cdac58864713c022"
     },
     {
       "id": "learn-ai-builder-administer",
@@ -71,7 +98,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "d0455d207accf675"
     },
@@ -92,7 +119,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "f2ca8d7346a1d27c"
     },
@@ -111,7 +138,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "fa2b5e6a3adf2792"
     },
@@ -135,9 +162,28 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "c78db0045d7a86f9"
+    },
+    {
+      "id": "learn-ai-builder-azure-openai-human-review",
+      "title": "Human review for automation with a prompt",
+      "product": "power-platform-ai-hub",
+      "summary": "This article explains the critical role of human review when running a prompt. Prompts use generative AI models powered by Azure OpenAI Service. Although these models are highly effective, they can sometimes generate misleading or fabricated information and are susceptible to prompt injection attacks.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/azure-openai-human-review"
+      ],
+      "harnesses": [],
+      "conceptId": "create-agent",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
-      "contentHash": "fc048c75de5a9e0b"
+      "contentHash": "0e47d4e7136c9964"
     },
     {
       "id": "learn-ai-builder-build-model",
@@ -156,7 +202,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "0f0108330f69d5ab"
     },
@@ -175,9 +221,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "3ab73734be9bee9c"
+    },
+    {
+      "id": "learn-ai-builder-create-a-custom-prompt",
+      "title": "Create a prompt",
+      "product": "power-platform-ai-hub",
+      "summary": "Prompts let you instruct the generative AI model to behave in a certain way or to perform a specific task. By carefully crafting a prompt, you can generate responses that suit your specific business needs. This approach transforms the model into a flexible tool to accomplish various tasks.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/create-a-custom-prompt"
+      ],
+      "harnesses": [],
+      "conceptId": "skills",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "63a89a9843fefbdb"
     },
     {
       "id": "learn-ai-builder-create-form-processing-model",
@@ -196,7 +261,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "5402a0d4d67fe0ae"
     },
@@ -217,7 +282,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b25315635f1c21b5"
     },
@@ -240,9 +305,30 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "3f817d9dfff704e8"
+    },
+    {
+      "id": "learn-ai-builder-distribute-model",
+      "title": "Distribute your model using a solution",
+      "product": "power-platform-ai-hub",
+      "summary": "You can distribute an AI model as a solution component . After you create a model in AI Builder, make it available for other environments to use. Do this by packaging it into a solution, and then exporting it into a zip file.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/distribute-model"
+      ],
+      "harnesses": [],
+      "conceptId": "governance",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "ppai-alm-distribute-models"
+      ],
+      "level": 300,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "7201ddff4f1b019c"
     },
     {
       "id": "learn-ai-builder-endofaibcredits",
@@ -261,7 +347,7 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b6be2950d679c783"
     },
@@ -280,7 +366,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "74ec453668adefb8"
     },
@@ -299,7 +385,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "1d42317d4d567b99"
     },
@@ -318,7 +404,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "70127e53b360a62f"
     },
@@ -337,7 +423,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "6f31ee06ba2786b2"
     },
@@ -356,7 +442,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": "2026-11-24",
       "contentHash": "21700e23f80ebcb9"
     },
@@ -380,7 +466,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "6cf20f34ff2232f8"
     },
@@ -401,7 +487,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "8b3aa3aead1cbefd"
     },
@@ -420,7 +506,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "52090c9dd8f1797d"
     },
@@ -439,7 +525,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "62e94ce987fcc59d"
     },
@@ -458,7 +544,7 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "e06d6c54457fad8a"
     },
@@ -477,7 +563,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "df51ec8525a1404e"
     },
@@ -496,9 +582,30 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "420078ca19a468a5"
+    },
+    {
+      "id": "learn-ai-builder-manage-model",
+      "title": "Manage your model in AI Builder",
+      "product": "power-platform-ai-hub",
+      "summary": "Creating the optimal model for your business can be a rather iterative process. Results can vary depending on the configurations you set and the training data you provide. Updating these factors can improve the performance of your model. In some cases, however, performance might be degraded.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/manage-model"
+      ],
+      "harnesses": [],
+      "conceptId": "custom-ai-models",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "ppai-evaluate-version-retrain-models"
+      ],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "37907efce566437d"
     },
     {
       "id": "learn-ai-builder-model-types",
@@ -519,7 +626,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "9cfcaab404e91b7b"
     },
@@ -538,7 +645,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "5a5e5d73aea8c78a"
     },
@@ -559,7 +666,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "7d9132be981c55c3"
     },
@@ -580,7 +687,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "77a5f1e941d22929"
     },
@@ -602,7 +709,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "a787e9f549908450"
     },
@@ -621,30 +728,30 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "9c1f4bff6b32fca2"
     },
     {
       "id": "learn-ai-builder-prebuilt-category-classification",
-      "title": "Category classification prebuilt model",
+      "title": "Category classification prebuilt model (preview)",
       "product": "power-platform-ai-hub",
-      "summary": "The prebuilt category classification model is a ready to use AI model that's configured to classify your text into categories that are useful for a specific business scenario. The first prebuilt category classification AI model is built around customer feedback uses.",
+      "summary": "[This topic is prerelease documentation and is subject to change.]",
       "urls": [
         "https://learn.microsoft.com/ai-builder/prebuilt-category-classification"
       ],
       "harnesses": [],
       "conceptId": "ai-consumption",
-      "availability": null,
+      "availability": "preview",
       "status": "covered",
       "featureIds": [
         "ppai-flow-classify-extract-route-text"
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
-      "changedAt": null,
-      "contentHash": "e6b628fd8cf7cda8"
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "82905b377c65ce22"
     },
     {
       "id": "learn-ai-builder-prebuilt-category-classification-pwr-automate",
@@ -663,7 +770,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "2ab8c49b9da10bfe"
     },
@@ -682,7 +789,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "6e830aeff67f7c92"
     },
@@ -701,7 +808,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "fab031d93b3c192e"
     },
@@ -722,9 +829,28 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "7ceed56d8ca62113"
+    },
+    {
+      "id": "learn-ai-builder-prebuilt-health-insurance-card",
+      "title": "Health insurance card processing prebuilt model (preview)",
+      "product": "power-platform-ai-hub",
+      "summary": "[This topic is prerelease documentation and is subject to change.]",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/prebuilt-health-insurance-card"
+      ],
+      "harnesses": [],
+      "conceptId": "model-orchestration",
+      "availability": "preview",
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "87d0050698eebba7"
     },
     {
       "id": "learn-ai-builder-prebuilt-id-reader",
@@ -741,7 +867,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "7f82e8a5f0bb6ce8"
     },
@@ -760,7 +886,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "4fb414df8525bf6e"
     },
@@ -781,7 +907,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b0029a0b2941c5e7"
     },
@@ -800,7 +926,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "aa72784993d2fbce"
     },
@@ -819,7 +945,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "36d247f9ea9ecd7e"
     },
@@ -838,9 +964,49 @@
       "featureIds": [],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
+      "changedAt": "2026-12-21",
+      "contentHash": "21e90decf9591c33"
+    },
+    {
+      "id": "learn-ai-builder-prebuilt-prompts",
+      "title": "Get started with prebuilt prompts",
+      "product": "power-platform-ai-hub",
+      "summary": "The Power Platform empowers makers with prebuilt prompts for common business scenarios such as summarizing, classifying, extracting entities, translating, assessing sentiment, or drafting a reply. These prompts allow you to generate AI-driven responses without the need to manually create a prompt.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/prebuilt-prompts"
+      ],
+      "harnesses": [],
+      "conceptId": "ai-consumption",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "ppai-use-prompt-in-flow-and-app"
+      ],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
-      "contentHash": "e54a71980be414cc"
+      "contentHash": "08aa2da901835200"
+    },
+    {
+      "id": "learn-ai-builder-prebuilt-prompts-in-dataverse-plug-in-powerapps",
+      "title": "Use a prebuilt prompt in a Dataverse low-code plug-in in Power Apps (preview)",
+      "product": "power-platform-ai-hub",
+      "summary": "[This topic is prerelease documentation and is subject to change.]",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/prebuilt-prompts-in-dataverse-plug-in-powerapps"
+      ],
+      "harnesses": [],
+      "conceptId": "integrations",
+      "availability": "preview",
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "b7fd7758bdc4fbc9"
     },
     {
       "id": "learn-ai-builder-prebuilt-receipt-processing",
@@ -859,7 +1025,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "b89a23326fbb48ab"
     },
@@ -880,7 +1046,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "fae8d6e7efb3ffdc"
     },
@@ -899,7 +1065,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "ec90392a0f4e7abf"
     },
@@ -918,7 +1084,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "3b8f0e930d3c2685"
     },
@@ -939,7 +1105,7 @@
       ],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "cc9e970020c50d46"
     },
@@ -958,9 +1124,66 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "df70177da77accc0"
+    },
+    {
+      "id": "learn-ai-builder-process-responses-json-output",
+      "title": "JSON output",
+      "product": "power-platform-ai-hub",
+      "summary": "By default, the prompt generates text as response. Text can be convenient for many uses cases; however, if the response has several elements that need to be identified individually, the text option can be limited.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/process-responses-json-output"
+      ],
+      "harnesses": [],
+      "conceptId": "create-agent",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "950e89b126d46ea4"
+    },
+    {
+      "id": "learn-ai-builder-prompt-library",
+      "title": "Get started with prompt library",
+      "product": "power-platform-ai-hub",
+      "summary": "The prompt library feature provides a collection of predesigned prompts, serving as templates to expedite the creation of AI prompts . This resource accelerates development, and ensures best practices are followed in prompt engineering.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/prompt-library"
+      ],
+      "harnesses": [],
+      "conceptId": "create-agent",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "78c68f5b1b9a77f8"
+    },
+    {
+      "id": "learn-ai-builder-prompt-modelsettings",
+      "title": "Change the model version and settings",
+      "product": "power-platform-ai-hub",
+      "summary": "This article explains how to change the model version and settings in the prompt builder. The model version and settings can affect the performance and behavior of the generative AI model.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/prompt-modelsettings"
+      ],
+      "harnesses": [],
+      "conceptId": "model-orchestration",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "96d4412f200e937d"
     },
     {
       "id": "learn-ai-builder-samples",
@@ -977,7 +1200,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "0258b73ed5e0ce1c"
     },
@@ -1001,9 +1224,104 @@
       ],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "6ecc82de2acd3b27"
+    },
+    {
+      "id": "learn-ai-builder-share-model",
+      "title": "Share your AI model",
+      "product": "power-platform-ai-hub",
+      "summary": "When you create and publish AI models in AI Builder, they're private—only you can run them. This allows you to test them and use them within apps or flows.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/share-model"
+      ],
+      "harnesses": [],
+      "conceptId": "publish",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "8bc0df744718f9f6"
+    },
+    {
+      "id": "learn-ai-builder-share-your-experience",
+      "title": "AI Builder community",
+      "product": "power-platform-ai-hub",
+      "summary": "The forums are a great resource where anyone can read and discuss topics with other AI Builder users.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/share-your-experience"
+      ],
+      "harnesses": [],
+      "conceptId": "publish",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "d9becc6e7303e25f"
+    },
+    {
+      "id": "learn-ai-builder-share-your-prompt",
+      "title": "Share your prompt",
+      "product": "power-platform-ai-hub",
+      "summary": "Newly created prompts are private by default. This default setting means that only the person who created the prompt can see and use it in Copilot Studio, Power Automate, Power Apps, and Microsoft.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/share-your-prompt"
+      ],
+      "harnesses": [],
+      "conceptId": "publish",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "990d151e37cd0ee4"
+    },
+    {
+      "id": "learn-ai-builder-sharepoint-overview",
+      "title": "AI Builder in SharePoint with document processing overview",
+      "product": "power-platform-ai-hub",
+      "summary": "By using document processing in Microsoft 365, you can create AI Builder models in SharePoint. Learn more in Overview of document processing.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/sharepoint-overview"
+      ],
+      "harnesses": [],
+      "conceptId": "knowledge",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 100,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "9526f92afe91b8da"
+    },
+    {
+      "id": "learn-ai-builder-support",
+      "title": "Get support for AI Builder",
+      "product": "power-platform-ai-hub",
+      "summary": "You can get support for AI Builder on the AI Builder community forums. Features that have been released for general availability are eligible for support through Microsoft Support.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/support"
+      ],
+      "harnesses": [],
+      "conceptId": "create-agent",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "38e693e7b390dd8d"
     },
     {
       "id": "learn-ai-builder-teams-templates",
@@ -1020,7 +1338,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "63630e2935855c8b"
     },
@@ -1041,7 +1359,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "3f92f44a2dc08954"
     },
@@ -1060,9 +1378,94 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "9dc71299cbdfc62c"
+    },
+    {
+      "id": "learn-ai-builder-train-model",
+      "title": "Train your model in AI Builder",
+      "product": "power-platform-ai-hub",
+      "summary": "Before you can use your AI model, you have to train it to perform the way you want. After you train your model, publish it to make it available to other people.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/train-model"
+      ],
+      "harnesses": [],
+      "conceptId": "content-ai",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "ppai-document-processing-model",
+        "ppai-evaluate-version-retrain-models"
+      ],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "1421b5dfe001046b"
+    },
+    {
+      "id": "learn-ai-builder-use-a-custom-prompt-in-app",
+      "title": "Use your prompt in Power Apps",
+      "product": "power-platform-ai-hub",
+      "summary": "A custom prompt in Power Apps empowers makers to incorporate custom generative AI capabilities into their apps, thus addressing their business needs with state of the art intelligence.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/use-a-custom-prompt-in-app"
+      ],
+      "harnesses": [],
+      "conceptId": "ai-consumption",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "ppai-use-prompt-in-flow-and-app"
+      ],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "0f9863275d16a11b"
+    },
+    {
+      "id": "learn-ai-builder-use-a-custom-prompt-in-flow",
+      "title": "Use your prompt in Power Automate",
+      "product": "power-platform-ai-hub",
+      "summary": "You can add a prompt as an action in a Power Automate flow so it's possible to generate text from it inside an automated process.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/use-a-custom-prompt-in-flow"
+      ],
+      "harnesses": [],
+      "conceptId": "ai-consumption",
+      "availability": null,
+      "status": "covered",
+      "featureIds": [
+        "ppai-human-review-prompt-output",
+        "ppai-migrate-from-text-generation",
+        "ppai-use-prompt-in-flow-and-app"
+      ],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "97eb3017b76d3309"
+    },
+    {
+      "id": "learn-ai-builder-use-a-custom-prompt-in-mcs",
+      "title": "Use your prompt actions in Microsoft Copilot Studio",
+      "product": "power-platform-ai-hub",
+      "summary": "Use prompt in Copilot Studio to natural language actions as copilot extensions. These actions use the generative AI models from AI Builder and natural language understanding to address specific scenarios for your copilots.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/use-a-custom-prompt-in-mcs"
+      ],
+      "harnesses": [],
+      "conceptId": "skills",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "d1606cf4ef182028"
     },
     {
       "id": "learn-ai-builder-use-a-prompt-to-read-document-identity",
@@ -1079,7 +1482,7 @@
       "featureIds": [],
       "level": 300,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "40ef8ea65750b719"
     },
@@ -1103,7 +1506,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "d39137601da361f0"
     },
@@ -1125,7 +1528,7 @@
       ],
       "level": 100,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "5e97d90486ed6768"
     },
@@ -1144,7 +1547,7 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "337babdcd0fd29fa"
     },
@@ -1163,9 +1566,28 @@
       "featureIds": [],
       "level": 200,
       "firstSeen": "2026-11-20",
-      "lastSeen": "2026-11-24",
+      "lastSeen": "2026-12-21",
       "changedAt": null,
       "contentHash": "baef7af72a746789"
+    },
+    {
+      "id": "learn-ai-builder-use-your-own-prompt-data",
+      "title": "Add knowledge to your prompt",
+      "product": "power-platform-ai-hub",
+      "summary": "Prompts enable you to use generative AI models addressing various types of content generation scenarios. These models use their default knowledge included in their training data to answer. However, this knowledge isn't sufficient to deal with use cases requiring business specific data context.",
+      "urls": [
+        "https://learn.microsoft.com/ai-builder/use-your-own-prompt-data"
+      ],
+      "harnesses": [],
+      "conceptId": "knowledge",
+      "availability": null,
+      "status": "new",
+      "featureIds": [],
+      "level": 200,
+      "firstSeen": "2026-12-21",
+      "lastSeen": "2026-12-21",
+      "changedAt": null,
+      "contentHash": "31dc9f8f48d7f53a"
     }
   ],
   "catalog": [
@@ -1178,9 +1600,9 @@
     },
     {
       "featureId": "ppai-agent-tools-prompt-and-flow",
-      "status": "current",
-      "contentHash": "5fc6b475121eda6e",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "5ec28282e5a3e935",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -1206,9 +1628,9 @@
     },
     {
       "featureId": "ppai-code-interpreter-prompts",
-      "status": "current",
-      "contentHash": "9a915ff9a83ef589",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "6534f078a812ab06",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -1220,9 +1642,9 @@
     },
     {
       "featureId": "ppai-document-processing-model",
-      "status": "current",
-      "contentHash": "254e576e0a7cd7f2",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "94933b96243c5c8f",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -1241,37 +1663,37 @@
     },
     {
       "featureId": "ppai-flow-add-ai-builder-actions",
-      "status": "current",
-      "contentHash": "edd44a0efd4cdb48",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "f25d98a526e7528e",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "ppai-flow-classify-extract-route-text",
-      "status": "current",
-      "contentHash": "1bb81bab72da94ac",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "e271884f6e19b63e",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "ppai-flow-monitor-troubleshoot-runs",
-      "status": "current",
-      "contentHash": "fa680977c31facc7",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "4dd210d74a1ee6ef",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "ppai-flow-process-documents-on-arrival",
-      "status": "current",
-      "contentHash": "ae322e682dc8f1df",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "c2776d43829deada",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
       "featureId": "ppai-flow-reliable-ai-actions",
-      "status": "current",
-      "contentHash": "4dc3fc36bf848f02",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "6bc04cfcbc15c048",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -1290,9 +1712,9 @@
     },
     {
       "featureId": "ppai-monitor-ai-activity",
-      "status": "current",
-      "contentHash": "1378c567fbb545e8",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "9d2f9aec6e3714f7",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -1311,9 +1733,9 @@
     },
     {
       "featureId": "ppai-prebuilt-sentiment-analysis",
-      "status": "current",
-      "contentHash": "ea18dfbd1865f124",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "9fc12b449dc0e053",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -1332,9 +1754,9 @@
     },
     {
       "featureId": "ppai-prompt-inputs-and-model-settings",
-      "status": "current",
-      "contentHash": "fcd257fc06a53522",
-      "changedAt": null,
+      "status": "updated",
+      "contentHash": "d334c77e55bf930e",
+      "changedAt": "2026-12-21",
       "missing": []
     },
     {
@@ -1347,14 +1769,17 @@
   ],
   "pageHashes": {
     "https://learn.microsoft.com/ai-builder": "5ac69ae830edc9ea",
-    "https://learn.microsoft.com/ai-builder/activity-monitoring": "49fa4e861256b9b1",
+    "https://learn.microsoft.com/ai-builder/activity-monitoring": "72adde431f6eb908",
+    "https://learn.microsoft.com/ai-builder/add-inputs-prompt": "cdac58864713c022",
     "https://learn.microsoft.com/ai-builder/administer": "d0455d207accf675",
     "https://learn.microsoft.com/ai-builder/administer-consumption-report": "75cafee612d91901",
     "https://learn.microsoft.com/ai-builder/administer-licensing": "f2ca8d7346a1d27c",
     "https://learn.microsoft.com/ai-builder/ai-builder-architecture": "fa2b5e6a3adf2792",
-    "https://learn.microsoft.com/ai-builder/availability-region": "fc048c75de5a9e0b",
+    "https://learn.microsoft.com/ai-builder/availability-region": "c78db0045d7a86f9",
+    "https://learn.microsoft.com/ai-builder/azure-openai-human-review": "0e47d4e7136c9964",
     "https://learn.microsoft.com/ai-builder/build-model": "0f0108330f69d5ab",
     "https://learn.microsoft.com/ai-builder/collect-images": "3ab73734be9bee9c",
+    "https://learn.microsoft.com/ai-builder/create-a-custom-prompt": "63a89a9843fefbdb",
     "https://learn.microsoft.com/ai-builder/create-form-processing-model": "5402a0d4d67fe0ae",
     "https://learn.microsoft.com/ai-builder/create-text-classification-model": "b25315635f1c21b5",
     "https://learn.microsoft.com/ai-builder/credit-management": "3f817d9dfff704e8",
@@ -1385,18 +1810,20 @@
     "https://learn.microsoft.com/ai-builder/powerfx-in-powerapps": "77a5f1e941d22929",
     "https://learn.microsoft.com/ai-builder/prebuilt-azure-openai": "a787e9f549908450",
     "https://learn.microsoft.com/ai-builder/prebuilt-business-card": "9c1f4bff6b32fca2",
-    "https://learn.microsoft.com/ai-builder/prebuilt-category-classification": "e6b628fd8cf7cda8",
+    "https://learn.microsoft.com/ai-builder/prebuilt-category-classification": "82905b377c65ce22",
     "https://learn.microsoft.com/ai-builder/prebuilt-category-classification-pwr-automate": "2ab8c49b9da10bfe",
     "https://learn.microsoft.com/ai-builder/prebuilt-contract-processing": "6e830aeff67f7c92",
     "https://learn.microsoft.com/ai-builder/prebuilt-entity-extraction": "fab031d93b3c192e",
     "https://learn.microsoft.com/ai-builder/prebuilt-entity-extraction-pwr-automate": "7ceed56d8ca62113",
+    "https://learn.microsoft.com/ai-builder/prebuilt-health-insurance-card": "87d0050698eebba7",
     "https://learn.microsoft.com/ai-builder/prebuilt-id-reader": "7f82e8a5f0bb6ce8",
     "https://learn.microsoft.com/ai-builder/prebuilt-image-description": "4fb414df8525bf6e",
     "https://learn.microsoft.com/ai-builder/prebuilt-invoice-processing": "b0029a0b2941c5e7",
     "https://learn.microsoft.com/ai-builder/prebuilt-key-phrase": "aa72784993d2fbce",
     "https://learn.microsoft.com/ai-builder/prebuilt-language-detection": "36d247f9ea9ecd7e",
-    "https://learn.microsoft.com/ai-builder/prebuilt-overview": "e54a71980be414cc",
+    "https://learn.microsoft.com/ai-builder/prebuilt-overview": "21e90decf9591c33",
     "https://learn.microsoft.com/ai-builder/prebuilt-prompts": "08aa2da901835200",
+    "https://learn.microsoft.com/ai-builder/prebuilt-prompts-in-dataverse-plug-in-powerapps": "b7fd7758bdc4fbc9",
     "https://learn.microsoft.com/ai-builder/prebuilt-receipt-processing": "b89a23326fbb48ab",
     "https://learn.microsoft.com/ai-builder/prebuilt-sentiment-analysis": "fae8d6e7efb3ffdc",
     "https://learn.microsoft.com/ai-builder/prebuilt-text-recognition": "ec90392a0f4e7abf",
@@ -1407,10 +1834,18 @@
     "https://learn.microsoft.com/ai-builder/prediction-prereq": "61cc18f043262a23",
     "https://learn.microsoft.com/ai-builder/prediction-sample-data": "df70177da77accc0",
     "https://learn.microsoft.com/ai-builder/prediction-train-model": "228a02ca0379ed4e",
+    "https://learn.microsoft.com/ai-builder/process-responses-json-output": "950e89b126d46ea4",
+    "https://learn.microsoft.com/ai-builder/prompt-library": "78c68f5b1b9a77f8",
+    "https://learn.microsoft.com/ai-builder/prompt-modelsettings": "96d4412f200e937d",
     "https://learn.microsoft.com/ai-builder/publish-model": "49ba86ed48767617",
     "https://learn.microsoft.com/ai-builder/publish-text-classification-model": "a4cc195cf77039f5",
     "https://learn.microsoft.com/ai-builder/samples": "0258b73ed5e0ce1c",
     "https://learn.microsoft.com/ai-builder/security": "6ecc82de2acd3b27",
+    "https://learn.microsoft.com/ai-builder/share-model": "8bc0df744718f9f6",
+    "https://learn.microsoft.com/ai-builder/share-your-experience": "d9becc6e7303e25f",
+    "https://learn.microsoft.com/ai-builder/share-your-prompt": "990d151e37cd0ee4",
+    "https://learn.microsoft.com/ai-builder/sharepoint-overview": "9526f92afe91b8da",
+    "https://learn.microsoft.com/ai-builder/support": "38e693e7b390dd8d",
     "https://learn.microsoft.com/ai-builder/teams-templates": "63630e2935855c8b",
     "https://learn.microsoft.com/ai-builder/text-classification-model-in-flow": "d8aa534630952644",
     "https://learn.microsoft.com/ai-builder/text-classification-overview": "3f92f44a2dc08954",
@@ -1419,38 +1854,40 @@
     "https://learn.microsoft.com/ai-builder/train-text-classification-model": "dc38549d5884f0d5",
     "https://learn.microsoft.com/ai-builder/use-a-custom-prompt-in-app": "0f9863275d16a11b",
     "https://learn.microsoft.com/ai-builder/use-a-custom-prompt-in-flow": "97eb3017b76d3309",
+    "https://learn.microsoft.com/ai-builder/use-a-custom-prompt-in-mcs": "d1606cf4ef182028",
     "https://learn.microsoft.com/ai-builder/use-a-prompt-to-read-document-identity": "40ef8ea65750b719",
     "https://learn.microsoft.com/ai-builder/use-in-flow-overview": "d39137601da361f0",
     "https://learn.microsoft.com/ai-builder/use-in-powerapps-overview": "5e97d90486ed6768",
     "https://learn.microsoft.com/ai-builder/use-model": "337babdcd0fd29fa",
     "https://learn.microsoft.com/ai-builder/use-prompt-to-read-a-receipt": "baef7af72a746789",
+    "https://learn.microsoft.com/ai-builder/use-your-own-prompt-data": "31dc9f8f48d7f53a",
     "https://learn.microsoft.com/connectors/office365": "ae80cb74e207758d",
-    "https://learn.microsoft.com/connectors/sharepointonline": "9bf086679aabe0fd",
+    "https://learn.microsoft.com/connectors/sharepointonline": "9800ec3c23c03dc8",
     "https://learn.microsoft.com/microsoft-copilot-studio/add-inputs-prompt": "cdac58864713c022",
-    "https://learn.microsoft.com/microsoft-copilot-studio/add-tools-custom-agent": "d14d9530e22d305d",
+    "https://learn.microsoft.com/microsoft-copilot-studio/add-tools-custom-agent": "aeb273f07b710db3",
     "https://learn.microsoft.com/microsoft-copilot-studio/advanced-flow-create": "8d8e7bf23031242e",
     "https://learn.microsoft.com/microsoft-copilot-studio/advanced-use-flow": "0e65cf22f68ea572",
     "https://learn.microsoft.com/microsoft-copilot-studio/azure-openai-human-review": "0e47d4e7136c9964",
-    "https://learn.microsoft.com/microsoft-copilot-studio/code-interpreter-for-prompts": "87c0d5379675d4cb",
+    "https://learn.microsoft.com/microsoft-copilot-studio/code-interpreter-for-prompts": "bc7f4308f28d1b29",
     "https://learn.microsoft.com/microsoft-copilot-studio/create-custom-prompt": "63a89a9843fefbdb",
     "https://learn.microsoft.com/microsoft-copilot-studio/nlu-prompt-node": "899ac46485874902",
-    "https://learn.microsoft.com/microsoft-copilot-studio/prompt-model-settings": "53550e30beb81a9c",
+    "https://learn.microsoft.com/microsoft-copilot-studio/prompt-model-settings": "96d4412f200e937d",
     "https://learn.microsoft.com/microsoft-copilot-studio/prompts-overview": "18fba6ae7bc5f717",
-    "https://learn.microsoft.com/power-automate/add-condition": "181ffa0e6e706067",
+    "https://learn.microsoft.com/power-automate/add-condition": "973c539a0d8c51c6",
     "https://learn.microsoft.com/power-automate/dataverse/create": "9c299a5f7929ac3f",
-    "https://learn.microsoft.com/power-automate/fix-flow-failures": "dc28e32ddc912d6e",
-    "https://learn.microsoft.com/power-automate/flows-designer": "482c4fa2f911004f",
-    "https://learn.microsoft.com/power-automate/get-started-logic-flow": "fac78d862bf86ceb",
-    "https://learn.microsoft.com/power-automate/get-started-with-cloud-flows": "f8388bb4d468628f",
-    "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/error-handling": "f3da87a33379881c",
-    "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/implement-parallel-execution": "eb2721f57cc69eb0",
+    "https://learn.microsoft.com/power-automate/fix-flow-failures": "0c382cf0053b2b9d",
+    "https://learn.microsoft.com/power-automate/flows-designer": "4a55860074e88475",
+    "https://learn.microsoft.com/power-automate/get-started-logic-flow": "e78279f182043ec7",
+    "https://learn.microsoft.com/power-automate/get-started-with-cloud-flows": "240130e0915d310c",
+    "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/error-handling": "d05d0741e0be9afe",
+    "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/implement-parallel-execution": "2c83acdee710c3c1",
     "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/monitoring-and-alerting": "436e38f24b2af3a2",
     "https://learn.microsoft.com/power-automate/guidance/coding-guidelines/test-cloud-flows": "502855d703bd144e",
-    "https://learn.microsoft.com/power-automate/limits-and-config": "ff03aa8815dff2c4",
-    "https://learn.microsoft.com/power-automate/modern-approvals": "1b2acf637fac791a",
+    "https://learn.microsoft.com/power-automate/limits-and-config": "759158f3a2c2de1e",
+    "https://learn.microsoft.com/power-automate/modern-approvals": "0d7863b1e7216598",
     "https://learn.microsoft.com/troubleshoot/power-platform/ai-builder/power-automate/dependency-timeout-error-when-using-a-form-processing-model-in-power-automate": "efeca2392d06ff33",
     "https://learn.microsoft.com/troubleshoot/power-platform/ai-builder/power-automate/too-many-requests-error-in-power-automate": "9d375d1a1a6963b8"
   },
-  "listHash": "b1f5aa463df3156b",
+  "listHash": "76a067ef910fe491",
   "endpoint": "https://learn.microsoft.com/api/mcp"
 }
