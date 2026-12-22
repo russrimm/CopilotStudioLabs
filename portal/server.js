@@ -2340,9 +2340,9 @@ app.post("/api/provision/destroy", async (req, res) => {
 });
 
 /** GET /api/provision/status/:baseName — Check provisioning status */
-app.get("/api/provision/status/:baseName", (req, res) => {
+app.get("/api/provision/status/:baseName", async (req, res) => {
   try {
-    const status = getProvisioningStatus(req.params.baseName);
+    const status = await getProvisioningStatus(req.params.baseName);
     res.json(status);
   } catch (err) {
     res.status(500).json({ error: err.message });

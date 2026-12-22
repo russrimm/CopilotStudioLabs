@@ -7,30 +7,18 @@
 
 import { readFileSync, existsSync } from "fs";
 import { resolve, join } from "path";
-import { execFileSync } from "child_process";
 import { assertId, assertRegion, assertLabNumbers } from "./validate-id.js";
+import { runAz } from "./az-cli.js";
 
 const INFRA_DIR = resolve(import.meta.dirname, "..", "infra");
 
-const AZ_BIN = process.platform === "win32" ? "az.cmd" : "az";
-
 /**
- * Run the `az` CLI safely. Arguments are passed as an array — NEVER as a
- * shell-interpolated string — so untrusted values in `args` cannot inject
- * additional commands or flags. On Windows we invoke `az.cmd` explicitly so
- * Node's execFile can resolve the batch wrapper without falling back to a
- * shell (CVE-2024-27980).
+ * Run the `az` CLI safely and without blocking the portal (see az-cli.js).
+ * Arguments are passed as an array — NEVER as a shell-interpolated string —
+ * so untrusted values in `args` cannot inject additional commands or flags.
  */
 function az(args, { timeout = 30000, parseJson = false } = {}) {
-  const stdout = execFileSync(AZ_BIN, args, {
-    encoding: "utf-8",
-    timeout,
-    shell: false,
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  return parseJson ? JSON.parse(stdout) : stdout;
+  return runAz(args, { timeout, parseJson, maxBuffer: 32 * 1024 * 1024 });
 }
 const MANIFEST_PATH = join(INFRA_DIR, "lab-resources.json");
 
@@ -95,10 +83,10 @@ function isProvisionable(type) {
 export async function checkPrerequisites() {
   const checks = [];
 
-  checks.push(runAzCheck("az", ["--version"], "Azure CLI"));
+  checks.push(await runAzCheck("az", ["--version"], "Azure CLI"));
   checks.push(await checkAzLogin());
-  checks.push(runAzCheck("subscription", ["account", "show", "--query", "id", "-o", "tsv"], "Azure Subscription"));
-  checks.push(runAzCheck("bicep", ["bicep", "version"], "Bicep CLI"));
+  checks.push(await runAzCheck("subscription", ["account", "show", "--query", "id", "-o", "tsv"], "Azure Subscription"));
+  checks.push(await runAzCheck("bicep", ["bicep", "version"], "Bicep CLI"));
 
   return {
     ready: checks.every((c) => c.ok),
@@ -106,9 +94,9 @@ export async function checkPrerequisites() {
   };
 }
 
-function runAzCheck(id, args, label) {
+async function runAzCheck(id, args, label) {
   try {
-    const result = az(args, { timeout: 15000 }).trim();
+    const result = (await az(args, { timeout: 15000 })).trim();
     return { id, label, ok: true, detail: result.split("\n")[0] };
   } catch {
     return { id, label, ok: false, detail: "Not found or not configured" };
@@ -117,7 +105,7 @@ function runAzCheck(id, args, label) {
 
 async function checkAzLogin() {
   try {
-    const account = az(
+    const account = await az(
       ["account", "show", "--query", "{name:name, id:id}", "-o", "json"],
       { timeout: 15000, parseJson: true },
     );
@@ -161,7 +149,7 @@ export async function provision({ labIds, location, baseName, subscriptionId, en
   if (safeSubscriptionId) {
     log({ step: "set-subscription", status: "running", detail: `Setting subscription ${safeSubscriptionId}` });
     try {
-      az(["account", "set", "--subscription", safeSubscriptionId], { timeout: 15000 });
+      await az(["account", "set", "--subscription", safeSubscriptionId], { timeout: 15000 });
       log({ step: "set-subscription", status: "done" });
     } catch (err) {
       log({ step: "set-subscription", status: "failed", detail: err.message });
@@ -174,7 +162,7 @@ export async function provision({ labIds, location, baseName, subscriptionId, en
   log({ step: "bicep-deploy", status: "running", detail: "Deploying Azure resources via Bicep..." });
   try {
     const bicepPath = join(INFRA_DIR, "main.bicep");
-    const deployment = az(
+    const deployment = await az(
       [
         "deployment", "sub", "create",
         "--location", safeLocation,
@@ -233,7 +221,7 @@ export async function deprovision({ baseName, onProgress }) {
 
   log({ step: "delete-rg", status: "running", detail: `Deleting resource group ${rgName}...` });
   try {
-    az(["group", "delete", "--name", rgName, "--yes", "--no-wait"], { timeout: 30000 });
+    await az(["group", "delete", "--name", rgName, "--yes", "--no-wait"], { timeout: 30000 });
     log({ step: "delete-rg", status: "done", detail: `Resource group ${rgName} deletion initiated` });
     return { success: true, detail: `Resource group ${rgName} deletion initiated (async)` };
   } catch (err) {
@@ -245,7 +233,7 @@ export async function deprovision({ baseName, onProgress }) {
 /**
  * Get provisioning status for a resource group.
  */
-export function getProvisioningStatus(baseName) {
+export async function getProvisioningStatus(baseName) {
   let rgName;
   try {
     rgName = `rg-${assertId(baseName, "baseName")}`;
@@ -253,7 +241,7 @@ export function getProvisioningStatus(baseName) {
     return { exists: false };
   }
   try {
-    const rg = az(
+    const rg = await az(
       [
         "group", "show",
         "--name", rgName,
@@ -263,7 +251,7 @@ export function getProvisioningStatus(baseName) {
       { timeout: 15000, parseJson: true },
     );
 
-    const resources = az(
+    const resources = await az(
       [
         "resource", "list",
         "--resource-group", rgName,

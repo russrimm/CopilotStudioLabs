@@ -14,24 +14,14 @@
  *   Authentication — Managed Identity (preferred) or AZURE_CLIENT_ID + AZURE_CLIENT_SECRET
  */
 
-import { execFileSync } from "child_process";
 import { assertId, assertRegion, assertSecretName, assertSecretValue } from "./validate-id.js";
+import { runAz } from "./az-cli.js";
 
 const VAULT_URL = process.env.AZURE_KEYVAULT_URL;
 
-const AZ_BIN = process.platform === "win32" ? "az.cmd" : "az";
-
-/** Safely run the `az` CLI. Args are passed as an array, never shell-interpolated. */
+/** Safely run the `az` CLI without blocking the portal (see az-cli.js). Args are passed as an array, never shell-interpolated. */
 function az(args, { timeout = 15000, parseJson = false } = {}) {
-  const stdout = execFileSync(AZ_BIN, args, {
-    encoding: "utf-8",
-    timeout,
-    shell: false,
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: 16 * 1024 * 1024,
-  });
-  return parseJson ? JSON.parse(stdout) : stdout;
+  return runAz(args, { timeout, parseJson, maxBuffer: 16 * 1024 * 1024 });
 }
 
 // Map of env var names to Key Vault secret names
@@ -84,7 +74,7 @@ async function getSecret(secretName) {
     const vaultName = extractVaultName();
     if (!vaultName) return null;
     const safeVault = assertId(vaultName, "vaultName");
-    const result = az(
+    const result = await az(
       ["keyvault", "secret", "show", "--vault-name", safeVault, "--name", safeSecret, "--query", "value", "-o", "tsv"],
       { timeout: 15000 },
     );
@@ -106,7 +96,7 @@ export async function setSecret(secretName, value) {
   const safeVault = assertId(vaultName || "", "vaultName");
 
   try {
-    az(
+    await az(
       [
         "keyvault", "secret", "set",
         "--vault-name", safeVault,
@@ -134,7 +124,7 @@ export async function provisionKeyVault({ baseName, resourceGroup, location }) {
   assertId(vaultName, "vaultName");
 
   try {
-    az(
+    await az(
       [
         "keyvault", "create",
         "--name", vaultName,

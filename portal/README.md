@@ -238,6 +238,7 @@ All configuration is provided through environment variables (see `.env.template`
 | **Feature Flags** | | |
 | `ENABLE_GRAPH_EMAIL` | Optional | `true` or `false`: whether `POST /api/email` exists (404 when off). Unset: on for a portal on your own computer (listening on a loopback address, not behind Container Apps sign-in), off for anything deployed. Any signed-in person may use it, to themselves or an allow-listed address |
 | `ENABLE_AZURE_DEPLOY` | Optional | `true` or `false`: whether the Azure provisioning (`/api/provision`) and Key Vault (`/api/keyvault`) routes exist (404 when off). Same default as above. They are administrator-only even when on |
+| `PORTAL_AZ_BIN` | Optional | The program the Azure provisioning and Key Vault routes run instead of `az` (for example a full path when `az` is not on the PATH). `PORTAL_AZ_BIN_ARGS`, a JSON array of strings, adds arguments before the `az` ones. The tests point these at a stand-in so nothing reaches Azure. The portal runs `az` without blocking, so other requests keep being answered during a long deployment |
 
 ## API Endpoints
 
