@@ -10,7 +10,7 @@ import { tmpdir } from "os";
 import multer from "multer";
 import { basename, dirname, extname, join, resolve } from "path";
 import { discoverLabs, getLabContent, isValidLabId, listLabs, refreshLabs } from "./lib/labs.js";
-import { validateLab, validateAllLabs, validateGeneratedLab } from "./lib/validator.js";
+import { validateLab, validateAllLabsCached, validateGeneratedLab } from "./lib/validator.js";
 import { scanLabDirectory } from "./lib/lab-builder/lab-gate.js";
 import { createStepValidationService, JobConflictError } from "./lib/step-validator/index.js";
 import {
@@ -1919,10 +1919,10 @@ app.delete("/api/branding/logo", (_req, res) => {
 // Brand profiles (/api/branding/profiles/*) and per-lab customization (/api/.../:labId/customization)
 registerBrandingRoutes(app, { generatedLabsDir: GENERATED_LABS_DIR });
 
-/** GET /api/validate — Run validation against all labs */
+/** GET /api/validate — Run validation against all labs (the answer is reused for 30 seconds; see validateAllLabsCached) */
 app.get("/api/validate", (_req, res) => {
   try {
-    res.json(validateAllLabs());
+    res.json(validateAllLabsCached());
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
