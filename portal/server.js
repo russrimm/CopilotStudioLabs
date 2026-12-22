@@ -1022,7 +1022,6 @@ app.post("/api/lab-builder/generate", async (req, res) => {
       // What happened to the original lab's pictures, or why the original lab was kept (it is never removed with a picture unsaved).
       replacedPictures: replacement.pictures || null,
       replaceError: replacement.error || null,
-      outputDir: result.outputDir,
       title: result.plan.title,
       difficulty: result.plan.difficulty,
       duration: result.plan.duration,

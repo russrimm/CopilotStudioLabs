@@ -1531,13 +1531,19 @@ test("a build without the capture choice starts no capture and still gives every
     });
   const jobsOf = async (labId) => (await call(base, "GET", `/api/capture/jobs?labId=${labId}`)).json.jobs;
   const slotFiles = (built) => {
-    const shots = JSON.parse(readFileSync(join(built.json.outputDir, "shots.json"), "utf8")).shots;
-    return shots.map((shot) => ({ filename: shot.filename, file: join(built.json.outputDir, "assets", shot.filename) }));
+    // The server's folder is not in the reply (the page never used it): the lab is in the generated-labs folder under its id.
+    const labDir = join(ctx.generatedRoot, built.json.labId);
+    const shots = JSON.parse(readFileSync(join(labDir, "shots.json"), "utf8")).shots;
+    return shots.map((shot) => ({ filename: shot.filename, file: join(labDir, "assets", shot.filename) }));
   };
 
   // Left off: the lab is built, nothing is queued, and each picture has its place (a neutral placeholder, drawn as a "Screenshot to add" note).
   const off = await generate(false);
   assert.equal(off.status, 200, off.text);
+  assert.equal("outputDir" in off.json, false, "the reply does not give the page the server's folder");
+  for (const folder of [ctx.generatedRoot, ctx.storageRoot]) {
+    assert.ok(!off.text.includes(folder) && !off.text.includes(JSON.stringify(folder).slice(1, -1)), `the reply holds no absolute server path (${folder})`);
+  }
   assert.equal(off.json.status, "complete");
   assert.equal(off.json.captureQueued, false);
   assert.equal(off.json.captureJobId, null);
