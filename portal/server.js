@@ -32,6 +32,7 @@ import {
   resolveSafeGeneratedLabDir,
 } from "./lib/exporter.js";
 import { sendMail } from "./lib/mailer.js";
+import { allowedRecipients, parseRecipientAllowlist, sanitizeReplacements } from "./lib/mail-guards.js";
 import {
   BRANDING_UPLOADS_DIR,
   deleteBrandingLogo,
@@ -2013,67 +2014,8 @@ app.post("/api/export", async (req, res) => {
   }
 });
 
-// ── Email recipient allowlist ───────────────────────────────────────────────
-// Signed-in users may always email themselves. Admins can optionally allow
-// additional recipients via EMAIL_RECIPIENT_ALLOWLIST (comma-separated), where
-// each entry is either an exact address (`alice@contoso.com`) or a domain
-// suffix (`@contoso.com`). This prevents /api/email from being abused as a
-// tenant-authenticated phishing relay.
-function parseRecipientAllowlist() {
-  return String(process.env.EMAIL_RECIPIENT_ALLOWLIST || "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-}
-
-function isRecipientAllowed(addr, selfAddress, allowlist) {
-  if (typeof addr !== "string") return false;
-  const normalized = addr.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) return false;
-  if (selfAddress && normalized === selfAddress.trim().toLowerCase()) return true;
-  return allowlist.some((entry) =>
-    entry.startsWith("@") ? normalized.endsWith(entry) : normalized === entry,
-  );
-}
-
-// ── Replacement sanitization ────────────────────────────────────────────────
-// `replacements` is applied to every markdown file in the exported ZIP as a
-// literal search/replace. Because that ZIP is delivered via tenant-authenticated
-// email, an unbounded or URL-bearing replacement value would let an authenticated
-// caller inject phishing links or blow up the attachment size. We cap counts and
-// lengths and reject values containing URL schemes or bare domains.
-const REPLACEMENT_MAX_ENTRIES = 32;
-const REPLACEMENT_MAX_KEY_LEN = 128;
-const REPLACEMENT_MAX_VALUE_LEN = 256;
-const REPLACEMENT_URLISH_RE = /(?:\bhttps?:\/\/|\bwww\.|\b[a-z0-9-]+\.[a-z]{2,}(?:\/|\b))/i;
-
-function sanitizeReplacements(raw) {
-  if (raw == null) return {};
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new Error("replacements must be an object of string key/value pairs.");
-  }
-  const entries = Object.entries(raw);
-  if (entries.length > REPLACEMENT_MAX_ENTRIES) {
-    throw new Error(`replacements may contain at most ${REPLACEMENT_MAX_ENTRIES} entries.`);
-  }
-  const clean = {};
-  for (const [key, value] of entries) {
-    if (typeof key !== "string" || typeof value !== "string") {
-      throw new Error("replacements keys and values must both be strings.");
-    }
-    if (key.length === 0 || key.length > REPLACEMENT_MAX_KEY_LEN) {
-      throw new Error(`replacements keys must be 1–${REPLACEMENT_MAX_KEY_LEN} characters.`);
-    }
-    if (value.length > REPLACEMENT_MAX_VALUE_LEN) {
-      throw new Error(`replacements values must be at most ${REPLACEMENT_MAX_VALUE_LEN} characters.`);
-    }
-    if (REPLACEMENT_URLISH_RE.test(value)) {
-      throw new Error("replacements values may not contain URLs or bare domains.");
-    }
-    clean[key] = value;
-  }
-  return clean;
-}
+// ── Email recipient allowlist and replacement sanitization ──────────────────
+// The two guards for /api/email and /api/export live in lib/mail-guards.js, where each rule has its own test.
 
 // ── Per-user rate limiter for /api/email ────────────────────────────────────
 // Small in-memory sliding window. Matches the single-instance model used by the
@@ -2143,8 +2085,7 @@ app.post("/api/email", async (req, res) => {
       ? [req.body.to]
       : [];
   const allowlist = parseRecipientAllowlist();
-  const recipients = (requestedTo.length ? requestedTo : [callerAddress])
-    .filter((addr) => isRecipientAllowed(addr, callerAddress, allowlist));
+  const recipients = allowedRecipients(requestedTo.length ? requestedTo : [callerAddress], callerAddress, allowlist);
 
   if (!recipients.length) {
     return res.status(403).json({
