@@ -446,7 +446,12 @@ app.use(
 );
 app.use(BRANDING_JSON_PATHS, express.json({ limit: BRANDING_JSON_BODY_LIMIT }));
 app.use(USE_CASE_JSON_PATHS, express.json({ limit: USE_CASE_JSON_BODY_LIMIT }));
-app.use(express.json({ limit: "10mb" }));
+// The default for every other JSON body. Order matters: this runs BEFORE requireAuth() below, so someone who is not signed in
+// can still make the server read and parse this many bytes before the 401. Keep it small. A route that needs more gets its own
+// larger parser above, mounted before this one (as the drafts, branding and use case routes do); never raise this one.
+// Every other /api route takes a handful of ids and short text (the largest, /api/export and /api/email, send lab ids and at
+// most 32 short replacements).
+app.use(express.json({ limit: "64kb" }));
 // Express 5 leaves req.body undefined when no body was parsed; handlers
 // destructure it, so keep the empty-object default Express 4 provided.
 app.use((req, _res, next) => {
