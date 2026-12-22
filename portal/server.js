@@ -628,6 +628,15 @@ const buildQueue = createBuildQueue({
 });
 // A build that runs longer than this is stopped, so a stuck one never holds a place for good.
 const LAB_BUILDER_BUILD_TIMEOUT_MS = positiveIntFromEnv(process.env.LAB_BUILDER_BUILD_TIMEOUT_MS, 10 * 60 * 1000);
+// Test hook, off unless LAB_BUILDER_TEST_HOLD_FILE names a file (only test/build-queue-server.test.js sets it): a build that has
+// its turn waits, before it starts, for as long as that file exists. A test can then keep a build running for exactly as long
+// as it needs instead of guessing how long a real build takes. Nothing reads the file when the variable is not set.
+const LAB_BUILDER_TEST_HOLD_FILE = process.env.LAB_BUILDER_TEST_HOLD_FILE || "";
+async function waitWhileTestHold(signal) {
+  while (LAB_BUILDER_TEST_HOLD_FILE && existsSync(LAB_BUILDER_TEST_HOLD_FILE) && !signal.aborted) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
 
 /** One bucket per visitor (their sign-in, else their browser id, else their address), plus a roomier bucket per address. */
 function createVisitorLimiter({ windowMs, max }) {
@@ -940,6 +949,7 @@ app.post("/api/lab-builder/generate", async (req, res) => {
   const wantsCapture = Boolean(body.captureScreenshots);
   let aiWriter = null;
   try {
+    await waitWhileTestHold(controller.signal);
     // Optional AI writing: check the mode, the visitor, the model and the daily limits before anything is built. A refusal
     // is a plain message, and the lab is not built, so nobody gets a lab they did not ask for.
     if (generateRequest.ai && generateRequest.ai.enabled === true) {
