@@ -135,7 +135,7 @@ test("the route returns the list and the Markdown for a lab, and refuses a bad l
   t.after(() => server.close());
   const base = `http://127.0.0.1:${server.address().port}`;
 
-  for (const prefix of ["/api/lab-builder/generated", "/api/generated-labs"]) {
+  for (const prefix of ["/api/lab-builder/generated"]) {
     const res = await fetch(`${base}${prefix}/${encodeURIComponent(ctx.labId)}/screenshots/checklist`);
     assert.equal(res.status, 200);
     const body = await res.json();

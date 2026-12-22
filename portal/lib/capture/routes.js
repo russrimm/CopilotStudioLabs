@@ -449,37 +449,37 @@ export function registerCaptureRoutes(app, deps = {}) {
     }
   });
 
-  for (const prefix of ["/api/lab-builder/generated/:labId", "/api/generated-labs/:labId"]) {
-    app.get(`${prefix}/capture-targets`, (req, res) => {
-      if (!SAFE_LAB_ID.test(req.params.labId)) return res.status(400).json({ error: "Invalid lab id." });
-      try {
-        return res.json(platform.targetsPayload({ labId: req.params.labId }));
-      } catch (err) {
-        return res.status(500).json({ error: err.message });
-      }
-    });
-    app.get(`${prefix}/screenshots/checklist`, (req, res) => {
-      if (!SAFE_LAB_ID.test(req.params.labId)) return res.status(400).json({ error: "Invalid lab id." });
-      try {
-        const list = platform.labChecklist(req.params.labId);
-        return list.status === 200 ? res.json(list) : res.status(list.status).json({ error: list.error });
-      } catch (err) {
-        return res.status(500).json({ error: err.message });
-      }
-    });
-    app.put(`${prefix}/capture-targets`, (req, res) => {
-      if (manageLimited(req, res)) return;
-      if (!SAFE_LAB_ID.test(req.params.labId)) return res.status(400).json({ error: "Invalid lab id." });
-      const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
-      syncAfter(res);
-      try {
-        const result = platform.saveLabTargets(req.params.labId, body.targets, { alsoProfile: body.alsoProfile === true, agentSource: typeof body.agentSource === "string" ? body.agentSource : undefined });
-        return res.status(result.status).json(result.body);
-      } catch (err) {
-        return res.status(500).json({ error: err.message });
-      }
-    });
-  }
+  const LAB_PREFIX = "/api/lab-builder/generated/:labId";
+
+  app.get(`${LAB_PREFIX}/capture-targets`, (req, res) => {
+    if (!SAFE_LAB_ID.test(req.params.labId)) return res.status(400).json({ error: "Invalid lab id." });
+    try {
+      return res.json(platform.targetsPayload({ labId: req.params.labId }));
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+  app.get(`${LAB_PREFIX}/screenshots/checklist`, (req, res) => {
+    if (!SAFE_LAB_ID.test(req.params.labId)) return res.status(400).json({ error: "Invalid lab id." });
+    try {
+      const list = platform.labChecklist(req.params.labId);
+      return list.status === 200 ? res.json(list) : res.status(list.status).json({ error: list.error });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+  app.put(`${LAB_PREFIX}/capture-targets`, (req, res) => {
+    if (manageLimited(req, res)) return;
+    if (!SAFE_LAB_ID.test(req.params.labId)) return res.status(400).json({ error: "Invalid lab id." });
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+    syncAfter(res);
+    try {
+      const result = platform.saveLabTargets(req.params.labId, body.targets, { alsoProfile: body.alsoProfile === true, agentSource: typeof body.agentSource === "string" ? body.agentSource : undefined });
+      return res.status(result.status).json(result.body);
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
 
   app.get("/api/capture/companion.zip", async (_req, res) => {
     try {
@@ -612,7 +612,7 @@ export function registerCaptureRoutes(app, deps = {}) {
     });
   }
 
-  targetHandlers(["/api/lab-builder/generated/:labId", "/api/generated-labs/:labId"], (req, res) => {
+  targetHandlers([LAB_PREFIX], (req, res) => {
     const target = screenshots.lab(req.params.labId);
     if (target.error) {
       res.status(target.error.status).json(target.error.body);
@@ -623,7 +623,6 @@ export function registerCaptureRoutes(app, deps = {}) {
   targetHandlers(["/api/capture/library"], () => screenshots.library());
 
   // Sharing a lab's own pictures with every lab: one picture ("Use this one for every lab"), or every eligible one.
-  const labPrefixes = ["/api/lab-builder/generated/:labId", "/api/generated-labs/:labId"];
   const resolveLab = (req, res) => {
     const target = screenshots.lab(req.params.labId);
     if (target.error) {
@@ -634,7 +633,7 @@ export function registerCaptureRoutes(app, deps = {}) {
   };
   const bodyOf = (req) => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
   app.post(
-    labPrefixes.map((p) => `${p}/screenshots/:filename/share`),
+    `${LAB_PREFIX}/screenshots/:filename/share`,
     (req, res) => {
       if (manageLimited(req, res)) return;
       const target = resolveLab(req, res);
@@ -650,7 +649,7 @@ export function registerCaptureRoutes(app, deps = {}) {
     },
   );
   app.post(
-    labPrefixes.map((p) => `${p}/screenshots/share`),
+    `${LAB_PREFIX}/screenshots/share`,
     (req, res) => {
       if (manageLimited(req, res)) return;
       syncAfter(res);
@@ -665,7 +664,7 @@ export function registerCaptureRoutes(app, deps = {}) {
 
   // What deleting or replacing a lab would do to its pictures (for the confirmation); it changes nothing.
   app.get(
-    labPrefixes.map((p) => `${p}/pictures`),
+    `${LAB_PREFIX}/pictures`,
     (req, res) => {
       if (!SAFE_LAB_ID.test(req.params.labId)) return res.status(400).json({ error: "Invalid lab id." });
       try {

@@ -618,10 +618,10 @@ test("HTTP export endpoints serve facilitator-docx/pdf/md/html, bundle Facilitat
       "Visible button labels must never expose raw download filenames",
     );
 
-    // 3b. Verify GET & POST HTTP export routes on both /api/lab-builder/generated and /api/generated-labs
+    // 3b. Verify GET & POST HTTP export routes on /api/lab-builder/generated
     server = await startPortalServer(dir);
 
-    for (const prefix of ["/api/lab-builder/generated", "/api/generated-labs"]) {
+    for (const prefix of ["/api/lab-builder/generated"]) {
       const docxRes = await fetch(
         `${server.baseUrl}${prefix}/${encodeURIComponent(built.labId)}/export?format=facilitator-docx`,
       );

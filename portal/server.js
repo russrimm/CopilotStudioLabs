@@ -442,7 +442,7 @@ app.use(compressResponses());
 // This parser must come first: the one below skips a request that is already parsed.
 app.use("/api/lab-builder/drafts", express.json({ limit: process.env.LAB_BUILDER_DRAFT_BODY_LIMIT || "320kb" }));
 app.use(
-  ["/api/lab-builder", "/api/generated-labs/learn-drift", "/api/capture"],
+  ["/api/lab-builder", "/api/capture"],
   express.json({ limit: process.env.LAB_BUILDER_BODY_LIMIT || "64kb" }),
 );
 app.use(BRANDING_JSON_PATHS, express.json({ limit: BRANDING_JSON_BODY_LIMIT }));
@@ -1547,7 +1547,6 @@ async function handleGeneratedLabTopicDocument(req, res) {
 
 /** GET /api/lab-builder/generated/:labId/topics/:order/:format — Download a per-topic Word (.docx) or PowerPoint (.pptx) file named per lab */
 app.get("/api/lab-builder/generated/:labId/topics/:order/:format", handleGeneratedLabTopicDocument);
-app.get("/api/generated-labs/:labId/topics/:order/:format", handleGeneratedLabTopicDocument);
 
 /** GET /api/lab-builder/generated/:labId/training[/:deck[/:format]] — The pre-lab training decks: list, download, or outline */
 registerTrainingDeckRoutes(app, { generatedLabsDir: GENERATED_LABS_DIR });
@@ -1573,7 +1572,6 @@ async function handleGeneratedLabPrerequisitesPreview(req, res) {
   }
 }
 app.get("/api/lab-builder/generated/:labId/prerequisites", handleGeneratedLabPrerequisitesPreview);
-app.get("/api/generated-labs/:labId/prerequisites", handleGeneratedLabPrerequisitesPreview);
 
 /** GET /api/lab-builder/generated/:labId/admin-guide — Preview of the Administrator setup guide (admin settings only, never in learner guides) */
 async function handleGeneratedLabAdminGuidePreview(req, res) {
@@ -1596,17 +1594,13 @@ async function handleGeneratedLabAdminGuidePreview(req, res) {
   }
 }
 app.get("/api/lab-builder/generated/:labId/admin-guide", handleGeneratedLabAdminGuidePreview);
-app.get("/api/generated-labs/:labId/admin-guide", handleGeneratedLabAdminGuidePreview);
 
 /** GET|POST /api/lab-builder/generated/:labId/export — Download a generated lab as ZIP or Markdown */
 app.get("/api/lab-builder/generated/:labId/export", handleGeneratedLabExport);
 app.post("/api/lab-builder/generated/:labId/export", handleGeneratedLabExport);
-app.get("/api/generated-labs/:labId/export", handleGeneratedLabExport);
-app.post("/api/generated-labs/:labId/export", handleGeneratedLabExport);
 
 /** GET /api/lab-builder/generated/:labId/validate — Run structural validation against a generated lab */
 app.get("/api/lab-builder/generated/:labId/validate", handleGeneratedLabValidate);
-app.get("/api/generated-labs/:labId/validate", handleGeneratedLabValidate);
 
 /** GET /api/lab-builder/generated/:labId/gate — Lab gate: gaps a teacher would hit (cut-off steps, pending pictures, generic checks) */
 function handleGeneratedLabGate(req, res) {
@@ -1619,7 +1613,6 @@ function handleGeneratedLabGate(req, res) {
   }
 }
 app.get("/api/lab-builder/generated/:labId/gate", handleGeneratedLabGate);
-app.get("/api/generated-labs/:labId/gate", handleGeneratedLabGate);
 
 /** PATCH /api/lab-builder/generated/:labId — Rename a generated lab or change its notes */
 app.patch("/api/lab-builder/generated/:labId", (req, res) => {
@@ -1641,7 +1634,6 @@ function handleGeneratedLabScreenshotsGet(req, res) {
   return res.status(status).json(body);
 }
 app.get("/api/lab-builder/generated/:labId/screenshots", handleGeneratedLabScreenshotsGet);
-app.get("/api/generated-labs/:labId/screenshots", handleGeneratedLabScreenshotsGet);
 
 /** POST /api/lab-builder/generated/:labId/screenshots/revalidate — Check live MS Learn for drift & optionally auto-update steps + screenshots */
 async function handleGeneratedLabScreenshotsRevalidate(req, res) {
@@ -1666,7 +1658,6 @@ async function handleGeneratedLabScreenshotsRevalidate(req, res) {
   }
 }
 app.post("/api/lab-builder/generated/:labId/screenshots/revalidate", handleGeneratedLabScreenshotsRevalidate);
-app.post("/api/generated-labs/:labId/screenshots/revalidate", handleGeneratedLabScreenshotsRevalidate);
 
 /** GET /api/lab-builder/learn-drift — Cached fleet-wide MS Learn drift status across all saved generated labs */
 function handleFleetLearnDriftGet(_req, res) {
@@ -1677,7 +1668,6 @@ function handleFleetLearnDriftGet(_req, res) {
   }
 }
 app.get("/api/lab-builder/learn-drift", handleFleetLearnDriftGet);
-app.get("/api/generated-labs/learn-drift", handleFleetLearnDriftGet);
 
 /** POST /api/lab-builder/learn-drift/scan — Bulk re-validate & optionally auto-update saved labs against MS Learn */
 async function handleFleetLearnDriftScan(req, res) {
@@ -1698,7 +1688,6 @@ async function handleFleetLearnDriftScan(req, res) {
   }
 }
 app.post("/api/lab-builder/learn-drift/scan", handleFleetLearnDriftScan);
-app.post("/api/generated-labs/learn-drift/scan", handleFleetLearnDriftScan);
 
 /** POST /api/lab-builder/generated/:labId/screenshots/capture — Run Playwright step-through screenshot capture for an individual lab */
 async function handleGeneratedLabScreenshotsCapture(req, res) {
@@ -1725,7 +1714,6 @@ async function handleGeneratedLabScreenshotsCapture(req, res) {
   }
 }
 app.post("/api/lab-builder/generated/:labId/screenshots/capture", handleGeneratedLabScreenshotsCapture);
-app.post("/api/generated-labs/:labId/screenshots/capture", handleGeneratedLabScreenshotsCapture);
 
 /** GET /api/lab-builder/generated/:labId/assets/:filename — An image from a generated lab's assets folder */
 function handleGeneratedLabAsset(req, res) {
@@ -1736,11 +1724,7 @@ function handleGeneratedLabAsset(req, res) {
   return res.sendFile(asset.path);
 }
 app.get("/api/lab-builder/generated/:labId/assets/:filename", handleGeneratedLabAsset);
-app.get("/api/generated-labs/:labId/assets/:filename", handleGeneratedLabAsset);
 app.get("/api/lab-builder/generated/:labId/assets/*extra", (_req, res) =>
-  res.status(400).json({ error: "Invalid asset" }),
-);
-app.get("/api/generated-labs/:labId/assets/*extra", (_req, res) =>
   res.status(400).json({ error: "Invalid asset" }),
 );
 /** GET /api/labs — List all available labs with metadata (answered from a short-lived list that is refreshed without blocking the server; see lib/labs.js) */

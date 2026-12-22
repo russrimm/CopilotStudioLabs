@@ -626,7 +626,7 @@ test("the export route serves each administrator guide format, validates the for
     "admin-guide-md": [/text\/markdown/, "md"],
     "admin-guide-markdown": [/text\/markdown/, "md"],
   };
-  for (const prefix of ["/api/lab-builder/generated", "/api/generated-labs"]) {
+  for (const prefix of ["/api/lab-builder/generated"]) {
     for (const [format, [type, ext]] of Object.entries(expected)) {
       const res = await fetch(url(format, prefix));
       assert.equal(res.status, 200, `${prefix} ${format}`);
@@ -671,7 +671,6 @@ test("the export route serves each administrator guide format, validates the for
   assert.ok(data.itemCount > 10 && data.roles.length > 2 && data.sections.length > 2);
   assert.deepEqual(Object.keys(data).sort(), ["baseName", "html", "itemCount", "roles", "sections", "title"], "no internal ids in the preview");
   assert.equal((await fetch(`${base}/api/lab-builder/generated/no-such-lab/admin-guide`)).status, 404);
-  assert.equal((await fetch(`${base}/api/generated-labs/${encodeURIComponent(labId)}/admin-guide`)).status, 200);
 });
 
 // ── The lab panel ───────────────────────────────────────────────────────────

@@ -35,11 +35,10 @@ import { createRateLimiter, positiveIntFromEnv } from "./rate-limit.js";
 import { visitorKey } from "./concurrency/visitor.js";
 import { resolveGeneratedLabsDir, resolvePortalUploadsDir } from "./storage-config.js";
 
-/** JSON bodies for these routes are small; `server.js` mounts a parser with this limit ahead of the global 10 MB one. */
+/** JSON bodies for these routes are small; `server.js` mounts a parser with this limit ahead of the global one. The per-lab customization routes are under /api/lab-builder, which has its own 64 KB parser. */
 export const BRANDING_JSON_BODY_LIMIT = process.env.BRANDING_BODY_LIMIT || "64kb";
 export const BRANDING_JSON_PATHS = Object.freeze([
   "/api/branding/profiles",
-  /^\/api\/generated-labs\/[^/]+\/customization\/?$/,
 ]);
 
 function rateKey(req) {
@@ -236,8 +235,6 @@ export function registerBrandingRoutes(app, deps = {}) {
     res.json(customization);
   });
 
-  for (const base of ["/api/lab-builder/generated", "/api/generated-labs"]) {
-    app.get(`${base}/:labId/customization`, getLabCustomization);
-    app.patch(`${base}/:labId/customization`, patchLabCustomization);
-  }
+  app.get("/api/lab-builder/generated/:labId/customization", getLabCustomization);
+  app.patch("/api/lab-builder/generated/:labId/customization", patchLabCustomization);
 }

@@ -1326,12 +1326,12 @@ test("a warning is staged for review and accepted by a person; DELETE resets to 
   assert.ok(statSync(join(labDir, "assets", a)).size > 5120);
   assert.equal((await call(base, "GET", url(a, "/staged"))).status, 404, "the staged copy is gone");
 
-  // Paste straight in through the alias route with multipart, and with "use anyway".
+  // Paste straight in with multipart.
   const form = new FormData();
   form.append("file", new Blob([makePng({ mode: "ui", seed: 12 })], { type: "image/png" }), b);
-  const viaAlias = await call(base, "PUT", `/api/generated-labs/${labId}/screenshots/${b}`, { form });
-  assert.equal(viaAlias.status, 200, viaAlias.text);
-  assert.equal(viaAlias.json.outcome, "accepted");
+  const viaForm = await call(base, "PUT", `/api/lab-builder/generated/${labId}/screenshots/${b}`, { form });
+  assert.equal(viaForm.status, 200, viaForm.text);
+  assert.equal(viaForm.json.outcome, "accepted");
   const html = readFileSync(join(labDir, "index.html"), "utf8");
   assert.match(html, /data:image\/png;base64,/);
   status = (await call(base, "GET", `/api/lab-builder/generated/${labId}/screenshots`)).json;
@@ -1442,7 +1442,6 @@ test("old capture endpoints keep working and point at the companion instead of o
   assert.equal(stateRes.status, 200);
   assert.match(stateRes.json.cliCommand, /capture\.js --generated-lab=/);
   assert.ok(stateRes.json.summary.learnSyncStatus);
-  assert.equal((await call(base, "GET", `/api/generated-labs/${labId}/screenshots`)).status, 200);
 
   const nothing = await call(base, "POST", `/api/lab-builder/generated/${labId}/screenshots/capture`, { json: { featureIds: ["no-such-feature"] } });
   assert.equal(nothing.status, 200);

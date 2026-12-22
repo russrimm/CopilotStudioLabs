@@ -130,8 +130,6 @@ test("the list route gives titles, minutes, and flags for every deck, under both
   assert.match(topics[0].stepLabel, /^Recap 1$/);
   assert.equal(topics[2].fileName, "Training deck - Module 03 - Generative orchestration.pptx");
   assert.doesNotMatch(JSON.stringify(data), /[A-Za-z]:\\|\\\\|training-labs-|storage/, "no server paths in the answer");
-  const alias = await (await fetch(url("level200", "/training", "/api/generated-labs"))).json();
-  assert.deepEqual(alias.decks, data.decks);
 
   const flagged = await (await fetch(url("learnOnly", "/training"))).json();
   const review = flagged.decks.filter((d) => d.unreviewed);
@@ -144,7 +142,7 @@ test("the list route gives titles, minutes, and flags for every deck, under both
 });
 
 test("a deck downloads as PowerPoint, the cached file is served unchanged, and bad requests get a plain JSON error", async () => {
-  for (const prefix of ["/api/lab-builder/generated", "/api/generated-labs"]) {
+  for (const prefix of ["/api/lab-builder/generated"]) {
     const res = await fetch(url("level200", "/training/3/pptx", prefix));
     assert.equal(res.status, 200, prefix);
     assert.equal(res.headers.get("content-type"), PPTX_TYPE);
