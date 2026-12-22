@@ -1,6 +1,10 @@
 # Node
 node_modules/
 
+# Developer-tool state (editor design hooks): local absolute paths and session ids that change every session
+.impeccable/
+.impeccable.md
+
 # Python
 __pycache__/
 *.py[cod]

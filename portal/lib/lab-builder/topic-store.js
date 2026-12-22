@@ -138,11 +138,6 @@ export function setUserTopicsSource(list) {
   loadedUser = null;
 }
 
-/** The saved topics, for the API and for tests. */
-export function getUserTopics() {
-  return currentUserTopics();
-}
-
 /** Every topic of every list: Copilot Studio first, then the other products, then the ones a person added. */
 function allTopics() {
   return [

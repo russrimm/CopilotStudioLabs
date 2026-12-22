@@ -221,7 +221,7 @@ test("HTTP generated-lab export and validate endpoints work on canonical and ali
 
     srv = await bootServer({ LAB_BUILDER_OUTPUT_DIR: genRoot });
 
-    for (const prefix of ["/api/lab-builder/generated", "/api/generated-labs"]) {
+    for (const prefix of ["/api/lab-builder/generated"]) {
       const val = await fetch(`${srv.base}${prefix}/${built.labId}/validate`);
       assert.equal(val.status, 200);
       const valBody = await val.json();

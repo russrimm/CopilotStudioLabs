@@ -139,8 +139,6 @@ export const BLOCKER_REASON = Object.freeze({
   unseen: "unseen",
 });
 
-export const reasonInfo = (code) => REASONS[code] || null;
-
 /** "3 admin screens, 2 other products": the counts of a list of reason codes, in the fixed order, as words. */
 export function describeReasonCounts(codes) {
   const counts = new Map();
@@ -167,8 +165,6 @@ export const FAMILIES = Object.freeze({
   locate: { id: "locate", label: "Check by landmarks", maxTier: 1, summary: "Opens the closest page and checks it by what it shows; a screen that does not match is saved for review." },
   navigate: { id: "navigate", label: "Move by labels", maxTier: 1, summary: "Moves through the product's own tabs and menus by their visible labels, then checks the screen by what it shows." },
 });
-
-export const FAMILY_IDS = Object.freeze(Object.keys(FAMILIES));
 
 /** The things the computer may add to the practice agent beyond the agent itself. The consent card lists each one; the practice report records each one. */
 export const OBJECTS = Object.freeze({

@@ -11,7 +11,6 @@
 //   Microsoft Foundry       the project address
 //   admin centers           the admin center address (optional: a public address is used)
 
-import { cleanExpectedLabels } from "./labels.mjs";
 import { CLASSIC_EXPERIENCE_HOST, DEFAULT_EXPERIENCE_HOST, experienceHostKind, experienceOriginFor } from "./harness.mjs";
 import { allowedHostsFor, checkAddress, isProductHost, SAVED_ADDRESS_NOT_ALLOWED } from "./host-allowlist.mjs";
 
@@ -40,11 +39,6 @@ const MAX_URL = 2048;
 
 export function targetField(id) {
   return FIELD_BY_ID.get(id) || null;
-}
-
-/** The environment variable a field's address travels in, or null for a name. */
-export function envNameForField(id) {
-  return targetField(id)?.env || null;
 }
 
 const COPILOT_STUDIO_HOST_TEXT = `${DEFAULT_EXPERIENCE_HOST} or ${CLASSIC_EXPERIENCE_HOST}`;
@@ -440,11 +434,6 @@ export function describePath(screenId) {
   const screen = COPILOT_STUDIO_SCREENS[screenId];
   if (!screen) return ["Copilot Studio"];
   return screen.scope === "agent" ? ["Copilot Studio", "your agent", screen.short] : ["Copilot Studio", screen.short];
-}
-
-/** Labels for a shot: cleaned and bounded. */
-export function landmarkLabels(list, max = 8) {
-  return cleanExpectedLabels(list, { max });
 }
 
 /**

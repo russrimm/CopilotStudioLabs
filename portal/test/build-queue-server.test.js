@@ -8,7 +8,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,6 +27,33 @@ after(() => {
     }
   }
 });
+
+// How long a real build takes depends on the computer, so a test must not guess it. The first portal below is started with
+// LAB_BUILDER_TEST_HOLD_FILE (a hook in server.js that does nothing when the variable is not set): while that file exists, a
+// build that has its turn waits before it starts. holdBuilds() creates the file, release() removes it, and the test looks at
+// the build queue itself (build-queue/:ticket says running, queued or unknown) instead of sleeping and hoping.
+function holdBuilds() {
+  writeFileSync(ctx.holdFile, "held");
+  let released = false;
+  return {
+    release() {
+      if (released) return;
+      released = true;
+      rmSync(ctx.holdFile, { force: true });
+    },
+  };
+}
+
+/** Poll until `check()` returns something truthy; say what was being waited for if it never happens. */
+async function until(check, what, ms = 60000) {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > deadline) throw new Error(`Gave up waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
 
 async function startPortal(env) {
   const root = mkdtempSync(path.join(tmpdir(), "lb-queue-server-"));
@@ -52,6 +79,7 @@ async function startPortal(env) {
       LAB_BUILDER_LLM: "off",
       LAB_BUILDER_VENDOR_DOCS: "off",
       LAB_BUILDER_TOPICS_DISABLED: "1",
+      LAB_BUILDER_TEST_HOLD_FILE: "",
       ...env,
     },
     stdio: ["ignore", "ignore", "pipe"],
@@ -86,7 +114,9 @@ function person(base, clientId, address = "10.2.0.1") {
 }
 
 before(async () => {
-  ctx.one = await startPortal({ LAB_BUILDER_MAX_ACTIVE: "1", LAB_BUILDER_MAX_PER_PERSON: "2", LAB_BUILDER_MAX_WAITING: "50", LAB_BUILDER_QUEUE_WAIT_MS: "120000" });
+  ctx.holdFile = path.join(mkdtempSync(path.join(tmpdir(), "lb-queue-hold-")), "hold");
+  cleanups.push(() => rmSync(path.dirname(ctx.holdFile), { recursive: true, force: true }));
+  ctx.one = await startPortal({ LAB_BUILDER_MAX_ACTIVE: "1", LAB_BUILDER_MAX_PER_PERSON: "2", LAB_BUILDER_MAX_WAITING: "50", LAB_BUILDER_QUEUE_WAIT_MS: "120000", LAB_BUILDER_TEST_HOLD_FILE: ctx.holdFile });
 });
 
 test("builds wait in a fair line instead of failing: the page sees its place, and everyone's lab is built in order", async () => {
@@ -94,47 +124,58 @@ test("builds wait in a fair line instead of failing: the page sees its place, an
   const ann = person(base, id("a"), "10.2.0.1");
   const ben = person(base, id("b"), "10.2.0.2");
   const cy = person(base, id("c"), "10.2.0.3");
+  const hold = holdBuilds();
+  try {
+    const first = ann.generate(BIG, { ticket: "ticket-ann-000001" });
+    // Ann's build has the one place and is held there, so everyone after her has to wait.
+    await until(async () => (await ann.queue("ticket-ann-000001")).state === "running", "Ann's build to start");
+    const second = ben.generate(BIG, { ticket: "ticket-ben-000002" });
+    const sawBen = await until(async () => {
+      const s = await ben.queue("ticket-ben-000002");
+      return s.state === "queued" && s;
+    }, "Ben to be shown as waiting");
+    const third = cy.generate(BIG, { ticket: "ticket-cy-0000003" });
+    const sawCy = await until(async () => {
+      const s = await cy.queue("ticket-cy-0000003");
+      return s.state === "queued" && s;
+    }, "Cy to be shown as waiting");
+    assert.equal(sawBen.position, 1);
+    assert.equal(sawBen.ahead, 0, "Ben is next in line");
+    assert.equal(sawCy.position, 2);
+    assert.equal(sawCy.running, 1);
+    assert.equal((await ann.queue("ticket-ann-000001")).state, "running", "Ann is still building, holding her place");
 
-  const first = ann.generate(BIG, { ticket: "ticket-ann-000001" });
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  const second = ben.generate(BIG, { ticket: "ticket-ben-000002" });
-  const third = cy.generate(BIG, { ticket: "ticket-cy-0000003" });
-
-  let sawBen = null;
-  let sawCy = null;
-  for (let i = 0; i < 20 && !(sawBen && sawCy); i += 1) {
-    const [b, c] = await Promise.all([ben.queue("ticket-ben-000002"), cy.queue("ticket-cy-0000003")]);
-    if (b.state === "queued") sawBen ||= b;
-    if (c.state === "queued") sawCy ||= c;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    hold.release();
+    const results = await Promise.all([first, second, third].map(async (p) => ({ status: (await p).status, body: await (await p).clone().json() })));
+    assert.deepEqual(results.map((r) => r.status), [200, 200, 200], "nobody was turned away");
+    assert.ok(results.every((r) => r.body.status === "complete"));
+    assert.equal(new Set(results.map((r) => r.body.labId)).size, 3, "three distinct labs");
+    const after = await ann.queue("ticket-cy-0000003");
+    assert.ok(["finished", "unknown"].includes(after.state));
+  } finally {
+    hold.release();
   }
-  assert.ok(sawBen, "Ben was shown as waiting");
-  assert.equal(sawBen.position, 1);
-  assert.equal(sawBen.ahead, 0, "Ben is next in line");
-  assert.ok(sawCy, "Cy was shown as waiting");
-  assert.equal(sawCy.position, 2);
-  assert.equal(sawCy.running, 1);
-
-  const results = await Promise.all([first, second, third].map(async (p) => ({ status: (await p).status, body: await (await p).clone().json() })));
-  assert.deepEqual(results.map((r) => r.status), [200, 200, 200], "nobody was turned away");
-  assert.ok(results.every((r) => r.body.status === "complete"));
-  assert.equal(new Set(results.map((r) => r.body.labId)).size, 3, "three distinct labs");
-  const after = await ann.queue("ticket-cy-0000003");
-  assert.ok(["finished", "unknown"].includes(after.state));
 });
 
 test("one person may hold two places; a third is refused at once with a plain message and a Retry-After", async () => {
   const { base } = ctx.one;
   const dan = person(base, id("d"), "10.2.0.4");
-  const slow = [dan.generate(BIG, { ticket: "ticket-dan-000001" }), dan.generate(BIG, { ticket: "ticket-dan-000002" })];
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  const refused = await dan.generate(BIG, { ticket: "ticket-dan-000003" });
-  assert.equal(refused.status, 429);
-  assert.ok(Number(refused.headers.get("retry-after")) > 0);
-  const body = await refused.json();
-  assert.equal(body.code, "owner-limit");
-  assert.match(body.error, /You already have 2 labs building or waiting/);
-  assert.deepEqual((await Promise.all(slow)).map((r) => r.status), [200, 200]);
+  const hold = holdBuilds();
+  try {
+    const slow = [dan.generate(BIG, { ticket: "ticket-dan-000001" }), dan.generate(BIG, { ticket: "ticket-dan-000002" })];
+    // Both of Dan's builds are in the line (one building, held; one waiting) before the third one is asked for.
+    await until(async () => (await Promise.all(["ticket-dan-000001", "ticket-dan-000002"].map((t) => dan.queue(t)))).every((s) => s.state === "running" || s.state === "queued"), "both of Dan's builds to be in the line");
+    const refused = await dan.generate(BIG, { ticket: "ticket-dan-000003" });
+    assert.equal(refused.status, 429);
+    assert.ok(Number(refused.headers.get("retry-after")) > 0);
+    const body = await refused.json();
+    assert.equal(body.code, "owner-limit");
+    assert.match(body.error, /You already have 2 labs building or waiting/);
+    hold.release();
+    assert.deepEqual((await Promise.all(slow)).map((r) => r.status), [200, 200]);
+  } finally {
+    hold.release();
+  }
 });
 
 test("a person who leaves the line frees their place and the next build starts", async () => {
@@ -142,30 +183,33 @@ test("a person who leaves the line frees their place and the next build starts",
   const eve = person(base, id("e"), "10.2.0.5");
   const fay = person(base, id("f"), "10.2.0.6");
   const gus = person(base, id("g"), "10.2.0.7");
-  const running = eve.generate(BIG, { ticket: "ticket-eve-000001" });
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  const controller = new AbortController();
-  const leaver = fay.generate(BIG, { ticket: "ticket-fay-000001", signal: controller.signal }).catch((err) => err);
-  const staying = gus.generate(BIG, { ticket: "ticket-gus-000001" });
-  let before = null;
-  for (let i = 0; i < 20 && before?.state !== "queued"; i += 1) {
-    before = await gus.queue("ticket-gus-000001");
-    await new Promise((resolve) => setTimeout(resolve, 50));
+  const hold = holdBuilds();
+  try {
+    const running = eve.generate(BIG, { ticket: "ticket-eve-000001" });
+    await until(async () => (await eve.queue("ticket-eve-000001")).state === "running", "Eve's build to start");
+    const controller = new AbortController();
+    const leaver = fay.generate(BIG, { ticket: "ticket-fay-000001", signal: controller.signal }).catch((err) => err);
+    await until(async () => (await fay.queue("ticket-fay-000001")).state === "queued", "Fay to be waiting");
+    const staying = gus.generate(BIG, { ticket: "ticket-gus-000001" });
+    const before = await until(async () => {
+      const s = await gus.queue("ticket-gus-000001");
+      return s.state === "queued" && s;
+    }, "Gus to be waiting");
+    assert.equal(before.position, 2, "Gus is behind Fay");
+    controller.abort();
+    const gone = await leaver;
+    assert.equal(gone.name, "AbortError");
+    const moved = await until(async () => {
+      const s = await gus.queue("ticket-gus-000001");
+      return s.state === "queued" && s.position === 1 && s;
+    }, "Gus to move up when Fay left");
+    assert.equal(moved.ahead, 0);
+    hold.release();
+    assert.equal((await running).status, 200);
+    assert.equal((await staying).status, 200);
+  } finally {
+    hold.release();
   }
-  assert.equal(before.state, "queued");
-  assert.equal(before.position, 2, "Gus is behind Fay");
-  controller.abort();
-  const gone = await leaver;
-  assert.equal(gone.name, "AbortError");
-  let moved = null;
-  for (let i = 0; i < 20; i += 1) {
-    moved = await gus.queue("ticket-gus-000001");
-    if (moved.state !== "queued" || moved.position === 1) break;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  assert.ok(moved.state === "running" || moved.position === 1, "Gus moved up when Fay left");
-  assert.equal((await running).status, 200);
-  assert.equal((await staying).status, 200);
 });
 
 test("limits count each visitor separately even when the ingress shows everyone from one address", async () => {

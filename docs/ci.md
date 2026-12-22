@@ -24,7 +24,7 @@ work is split into independent jobs, so one slow or red job never hides another,
 | `portal tests` | The portal's test suite except the files that drive a browser, three test files at a time, with live link checks off and every test process given its own empty user-data files. The log is kept for 7 days when the job fails | No | 45 minutes |
 | `browser tests` | The portal's tests that open the portal in headless Chromium (wizard, Screenshot Center, contrast), two files at a time, after installing Playwright and Chromium. It reports but does not fail the run (`continue-on-error`) until it has been green a few times | No | 45 minutes |
 | `tooling` | `node --check` on the tools and the portal's server, and the accuracy tool's tests | No | 15 minutes |
-| `reference links` | Every link the labs cite. A broken Microsoft Learn link fails the job; a broken third-party link is only a warning | Yes | 15 minutes |
+| `reference links` | Every link the labs cite. A broken Microsoft Learn link fails the job; a broken third-party link is only a warning. It does not check search drift (see below): that runs monthly | Yes | 15 minutes |
 | `dependency audit` | `npm audit --omit=dev --audit-level=high` for the packages the deployed portal ships | Yes | 10 minutes |
 
 A push to `main` and a pull request each start one run. A newer push to the same branch cancels a run that is still
@@ -116,15 +116,19 @@ the same.
 | `screenshot-center-pictures-browser`: "still a modal dialog" once in five runs | Not reproduced in six runs on one CPU. The test asked a locator that had found the old viewer dialog and evaluated after the panel replaced it, so it could read a dialog that was no longer in the page | The test waits for the redraw, then asks in the page itself |
 | `capture-keep-browser`: waits 30 s for a "Show kept pictures" button that never appears (4 of the 8 runs of the browser job finished on `main` on 8 December, always this one test; 6 of 10 runs on a busy PC) | Not load. The Screenshot Center drew its Kept pictures panel from the status the page already had ("0 kept") and, when the fresh status arrived, redrew only if the connection to the capture computer had changed, so the panel kept showing "Check for kept pictures" after a lab was deleted. Deleting a lab also did not make the status stale | The refresh redraws when the shared-library numbers changed, and deleting a lab (or replacing one with a rebuild) forgets the status (`screenshot-center.js`, `screenshot-center-jobs.js`, `generated-labs.js`, `app.js`). The test waits for the numbers before touching the panel. Two unit tests in `screenshot-center-ui.test.js` fail without the fix; 14 of 14 runs of the browser test pass |
 
-### When `reference links` reports new drift
+### When the monthly audit reports new drift
 
-The job searches Microsoft Learn with the lab's product and first three tags, three times, and warns when none of the pages
+Drift is checked once a month, by `.github/workflows/monthly-lab-accuracy.yml` (`check-accuracy.mjs --drift-baseline=drift-baseline.json`),
+not on every push. The `reference links` job runs `--strict` only, so a change in Learn's search ranking can no longer turn a
+push red (it did, twice in four pushes to `main`, for labs 20 and 08). The monthly run opens or updates one tracking issue.
+
+The audit searches Microsoft Learn with the lab's product and first three tags, three times, and warns when none of the pages
 the lab cites appears in the results. The warning is about search ranking, not about a broken link: look at what Learn
 ranks first, and open those pages. If a ranked page is relevant, the lab was missing it: cite it (lab 32 gained the
 Microsoft 365 Agents SDK page, which also states that the client library supports only the standard harness, and the
 mobile and custom app page; lab 10 gained the page that explains the reaction and comment drill-down). Only when the cited
 pages are the right ones and a broad search simply favors other pages, add the lab to `tools/lab-accuracy/drift-baseline.json`
-with a reason and set `verifiedAt`. Do not add a lab to the baseline to turn the job green.
+with a reason and set `verifiedAt`. Do not add a lab to the baseline to turn the report green.
 
 ## What changed in this repository to make it green
 

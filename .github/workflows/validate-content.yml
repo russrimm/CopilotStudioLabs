@@ -5,7 +5,7 @@ name: Validate content and tooling
 #   portal tests     the portal's test suite (the files that do not drive a browser)
 #   browser tests    the portal's tests that drive a real headless Chromium (reports, does not fail the run, until proven)
 #   tooling          syntax checks and the lab accuracy tool's tests
-#   reference links  every link the labs cite (network; Microsoft Learn breaks fail it)
+#   reference links  every link the labs cite (network; Microsoft Learn breaks fail it; Learn search drift is not checked here, the monthly audit does that)
 #   dependency audit npm audit of the portal's production packages
 on:
   pull_request:
@@ -260,6 +260,10 @@ jobs:
   # annotated as warnings only, so a vendor outage cannot block a pull request;
   # the monthly accuracy audit tracks them until the lab is fixed. It needs the
   # network, so it is its own job: a Microsoft Learn outage never hides a code failure.
+  # This job passes --strict only. The drift check (which labs Learn's search ranking
+  # no longer points to) is NOT run here: Learn's ranking changes on its own, and a
+  # push that did not touch a lab must not fail because of it. The monthly workflow
+  # (monthly-lab-accuracy.yml) runs the drift check with drift-baseline.json.
   reference-links:
     name: reference links
     runs-on: ubuntu-latest
@@ -281,4 +285,4 @@ jobs:
 
       - name: Validate external reference links
         working-directory: tools/lab-accuracy
-        run: node check-accuracy.mjs --strict --drift-baseline=drift-baseline.json
+        run: node check-accuracy.mjs --strict

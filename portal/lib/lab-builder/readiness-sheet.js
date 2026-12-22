@@ -19,7 +19,6 @@ import { AGENT_BUILDER_PRODUCT } from "./agent-builder-readiness.js";
 export const READINESS_SHEET_SCHEMA_VERSION = 1;
 export const READINESS_SHEET_TITLE = "Readiness sheet";
 export const READINESS_SHEET_BANNER = "Check every item before the workshop. Mark PASS, FIX, or NOT RUN.";
-export const READINESS_STATES = Object.freeze(["pass", "fix", "notrun"]);
 export const READINESS_STATE_LABELS = Object.freeze({ pass: "PASS", fix: "FIX", notrun: "NOT RUN" });
 
 /** The command that runs the local checks (layer 1) on a computer like a learner's. */

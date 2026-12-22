@@ -15,9 +15,6 @@ import { normalizeAgentSource } from "../../../tools/screenshot-capture/walkthro
 /** The first companion that hands the practice agent to every later screenshot, whatever level of automatic capture was allowed. */
 export const HANDOFF_MIN_COMPANION = "1.6.2";
 
-/** Why the agent cannot be created now, as short codes the plan carries; `fallbackReason` words them. */
-export const AGENT_FALLBACKS = Object.freeze(["consent", "companion"]);
-
 /** The choice a request makes: the field itself, or the older `agent` option ("existing" is the person's own agent, "scratch" is the created one). */
 export function requestedAgentSource(options) {
   const asked = normalizeAgentSource(options?.agentSource);

@@ -111,11 +111,6 @@ export function normalizeLearnUrl(raw, base) {
   return `https://${LEARN_HOST}${path}`;
 }
 
-/** True for a normalized URL inside the Copilot Studio documentation set. */
-export function isCopilotStudioDoc(url) {
-  return typeof url === "string" && url.startsWith(`https://${LEARN_HOST}${DOCS_PREFIX}`);
-}
-
 /** True for a normalized URL that is one of a product's Microsoft Learn roots or sits beneath one. */
 export function isProductDoc(url, roots) {
   if (typeof url !== "string") return false;

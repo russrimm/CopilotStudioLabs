@@ -651,11 +651,11 @@ test("HTTP GET/POST /api/lab-builder/learn-drift and /scan detect upstream MS Le
   const persistedFleet = JSON.parse(readFileSync(fleetFile, "utf8"));
   assert.equal(persistedFleet.lastBulkScanAt, scanBody.scannedAt);
 
-  const aliasGet = await fetch(`${base}/api/generated-labs/learn-drift`);
-  assert.equal(aliasGet.status, 200);
-  const aliasGetBody = await aliasGet.json();
-  assert.equal(aliasGetBody.lastBulkScanAt, scanBody.scannedAt);
-  assert.equal(aliasGetBody.counts.docsUpdated, 2);
+  const fleetGet = await fetch(`${base}/api/lab-builder/learn-drift`);
+  assert.equal(fleetGet.status, 200);
+  const fleetGetBody = await fleetGet.json();
+  assert.equal(fleetGetBody.lastBulkScanAt, scanBody.scannedAt);
+  assert.equal(fleetGetBody.counts.docsUpdated, 2);
 
   const genListRes = await fetch(`${base}/api/lab-builder/generated`);
   assert.equal(genListRes.status, 200);
@@ -666,8 +666,8 @@ test("HTTP GET/POST /api/lab-builder/learn-drift and /scan detect upstream MS Le
   assert.equal(genLabA.learnDrift.status, "docs-updated");
   assert.equal(genLabB.learnDrift.status, "up-to-date");
 
-  // Subset autoUpdate: update ONLY labA via /api/generated-labs/learn-drift/scan
-  const subsetUpdateRes = await fetch(`${base}/api/generated-labs/learn-drift/scan`, {
+  // Subset autoUpdate: update ONLY labA via /api/lab-builder/learn-drift/scan
+  const subsetUpdateRes = await fetch(`${base}/api/lab-builder/learn-drift/scan`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ labIds: [labA.labId], autoUpdate: true }),

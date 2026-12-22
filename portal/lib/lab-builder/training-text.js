@@ -135,12 +135,6 @@ export function unexpandedAcronyms(texts, { extraOk = [] } = {}) {
   return bad;
 }
 
-/** Uppercase the first letter. */
-export function upperFirst(text) {
-  const s = String(text || "");
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
-}
-
 /** Lowercase the first letter unless the first word is a name or acronym. */
 export function lowerFirst(text) {
   const s = String(text || "");

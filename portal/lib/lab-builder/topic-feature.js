@@ -11,7 +11,7 @@
 
 import { cleanText, tidySummary, MAX_TITLE, MAX_SUMMARY } from "./topic-sanitize.js";
 import { resolveTopicLevel } from "./levels.js";
-import { TOPIC_BASE_MINUTES, subtopicMinutes, topicMinutes } from "./subtopics.js";
+import { subtopicMinutes, topicMinutes } from "./subtopics.js";
 
 const CATEGORY_BY_CONCEPT = {
   "choose-harness": "foundations",
@@ -38,8 +38,6 @@ const CATEGORY_BY_CONCEPT = {
   governance: "governance",
   billing: "governance",
 };
-
-export const DEFAULT_MINUTES = TOPIC_BASE_MINUTES;
 
 const THIRD_PARTY_TITLE_RE =
   /\b(servicenow|service-now|salesforce|sap(?:\s+(?:erp|odata|hana|s\/4hana|bw))?|snowflake|jira|atlassian|confluence|epic\s+on\s+fhir|fhirlink|shopify|workday|zendesk|hubspot|netsuite|docusign|adobe\s+sign|pagerduty|splunk|coupa|ariba)\b|\b(box|dropbox|slack|asana|trello)\s+connector\b/i;

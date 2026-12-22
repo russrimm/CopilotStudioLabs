@@ -65,9 +65,9 @@ after(() => {
 
 const queue = (body) => call(ctx.base, "POST", "/api/capture/jobs", body);
 const labQueue = (labId, extra = {}) => queue({ target: { type: "lab", labId }, scope: { mode: "all" }, ...extra });
-const putLab = (labId, targets, extra = {}) => call(ctx.base, "PUT", `/api/generated-labs/${labId}/capture-targets`, { targets, ...extra });
+const putLab = (labId, targets, extra = {}) => call(ctx.base, "PUT", `/api/lab-builder/generated/${labId}/capture-targets`, { targets, ...extra });
 const putProfile = (targets) => call(ctx.base, "PUT", "/api/capture/targets", { targets });
-const getTargets = (labId) => call(ctx.base, "GET", labId ? `/api/generated-labs/${labId}/capture-targets` : "/api/capture/targets");
+const getTargets = (labId) => call(ctx.base, "GET", labId ? `/api/lab-builder/generated/${labId}/capture-targets` : "/api/capture/targets");
 const field = (payload, id) => payload.fields.find((f) => f.id === id);
 
 /** Finish and clear whatever the companion holds, so the next test starts with an empty queue. */
@@ -289,7 +289,7 @@ test("shots that wait for an address are held back and named; when nothing can r
 });
 
 test("the capture status of a lab says how each shot is captured and why", async () => {
-  const status = (await call(ctx.base, "GET", `/api/generated-labs/${ctx.cs.labId}/screenshots`)).body;
+  const status = (await call(ctx.base, "GET", `/api/lab-builder/generated/${ctx.cs.labId}/screenshots`)).body;
   const shotRow = status.shots.find((s) => s.filename === "agent-instructions.png");
   assert.equal(shotRow.capture.mode, "auto");
   assert.equal(shotRow.capture.ready, false);
@@ -360,9 +360,9 @@ test("an upload is checked against the screen the plan expects, not against what
   assert.equal(job.causes.find((c) => c.code === "wrong-screen").count, 1);
 
   // The person can still accept a needs-review shot, and the staged image is readable.
-  const staged = await fetch(`${ctx.base}/api/generated-labs/${ctx.cs.labId}/screenshots/agent-overview.png/staged`);
+  const staged = await fetch(`${ctx.base}/api/lab-builder/generated/${ctx.cs.labId}/screenshots/agent-overview.png/staged`);
   assert.equal(staged.status, 200);
-  const acceptedByPerson = await call(ctx.base, "POST", `/api/generated-labs/${ctx.cs.labId}/screenshots/agent-overview.png/accept`);
+  const acceptedByPerson = await call(ctx.base, "POST", `/api/lab-builder/generated/${ctx.cs.labId}/screenshots/agent-overview.png/accept`);
   assert.equal(acceptedByPerson.status, 200, acceptedByPerson.text);
   await ctx.client.complete(claimed.job.id, { message: "done" });
 });

@@ -55,12 +55,6 @@ export const REBUILD_FIXES = Object.freeze({
 /** The blockers that mean Microsoft Learn had a bad moment (not that a module has no usable page). A rebuild waits and tries again. */
 const TRANSIENT_BLOCKERS = new Set(["learn-mcp-unavailable", "steps-fetch-failed"]);
 
-/** Rules a rebuild cannot fix. They never flag a lab by themselves (a gap still does). */
-export const NEVER_FLAGS = Object.freeze({
-  "not-rehearsed": "Only a person's rehearsal on a real screen clears it.",
-  "catalog-steps-share": "A note: some modules use curated steps by nature.",
-});
-
 // ── Reading labs ─────────────────────────────────────────────────────────────
 
 /** The ids of the finished labs in a folder: a real folder with an index.md and a manifest.json and no build marker. */

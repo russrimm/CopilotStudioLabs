@@ -87,10 +87,6 @@ export function trainingLibraryHash() {
   return libraryHash;
 }
 
-export function resetTrainingPlanCaches() {
-  libraryHash = null;
-}
-
 /** The scenario profile (industry story) for a lab, with the lab's own agent name when it has one. */
 export function resolveScenario(manifest = {}) {
   const industryId = manifest?.industry || manifest?.request?.industry || "default";

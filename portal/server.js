@@ -2,7 +2,7 @@
  * Dynamic Microsoft Training and Lab Generator — Provisioning Portal Server
  */
 
-import "dotenv/config";
+import "./lib/load-env.js";
 import express from "express";
 import { randomUUID } from "crypto";
 import { existsSync, createReadStream, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "fs";
@@ -10,7 +10,7 @@ import { tmpdir } from "os";
 import multer from "multer";
 import { basename, dirname, extname, join, resolve } from "path";
 import { discoverLabs, getLabContent, isValidLabId, listLabs, refreshLabs } from "./lib/labs.js";
-import { validateLab, validateAllLabs, validateGeneratedLab } from "./lib/validator.js";
+import { validateLab, validateAllLabsCached, validateGeneratedLab } from "./lib/validator.js";
 import { scanLabDirectory } from "./lib/lab-builder/lab-gate.js";
 import { createStepValidationService, JobConflictError } from "./lib/step-validator/index.js";
 import {
@@ -32,6 +32,7 @@ import {
   resolveSafeGeneratedLabDir,
 } from "./lib/exporter.js";
 import { sendMail } from "./lib/mailer.js";
+import { allowedRecipients, parseRecipientAllowlist, sanitizeReplacements } from "./lib/mail-guards.js";
 import {
   BRANDING_UPLOADS_DIR,
   deleteBrandingLogo,
@@ -441,12 +442,17 @@ app.use(compressResponses());
 // This parser must come first: the one below skips a request that is already parsed.
 app.use("/api/lab-builder/drafts", express.json({ limit: process.env.LAB_BUILDER_DRAFT_BODY_LIMIT || "320kb" }));
 app.use(
-  ["/api/lab-builder", "/api/generated-labs/learn-drift", "/api/capture"],
+  ["/api/lab-builder", "/api/capture"],
   express.json({ limit: process.env.LAB_BUILDER_BODY_LIMIT || "64kb" }),
 );
 app.use(BRANDING_JSON_PATHS, express.json({ limit: BRANDING_JSON_BODY_LIMIT }));
 app.use(USE_CASE_JSON_PATHS, express.json({ limit: USE_CASE_JSON_BODY_LIMIT }));
-app.use(express.json({ limit: "10mb" }));
+// The default for every other JSON body. Order matters: this runs BEFORE requireAuth() below, so someone who is not signed in
+// can still make the server read and parse this many bytes before the 401. Keep it small. A route that needs more gets its own
+// larger parser above, mounted before this one (as the drafts, branding and use case routes do); never raise this one.
+// Every other /api route takes a handful of ids and short text (the largest, /api/export and /api/email, send lab ids and at
+// most 32 short replacements).
+app.use(express.json({ limit: "64kb" }));
 // Express 5 leaves req.body undefined when no body was parsed; handlers
 // destructure it, so keep the empty-object default Express 4 provided.
 app.use((req, _res, next) => {
@@ -622,6 +628,15 @@ const buildQueue = createBuildQueue({
 });
 // A build that runs longer than this is stopped, so a stuck one never holds a place for good.
 const LAB_BUILDER_BUILD_TIMEOUT_MS = positiveIntFromEnv(process.env.LAB_BUILDER_BUILD_TIMEOUT_MS, 10 * 60 * 1000);
+// Test hook, off unless LAB_BUILDER_TEST_HOLD_FILE names a file (only test/build-queue-server.test.js sets it): a build that has
+// its turn waits, before it starts, for as long as that file exists. A test can then keep a build running for exactly as long
+// as it needs instead of guessing how long a real build takes. Nothing reads the file when the variable is not set.
+const LAB_BUILDER_TEST_HOLD_FILE = process.env.LAB_BUILDER_TEST_HOLD_FILE || "";
+async function waitWhileTestHold(signal) {
+  while (LAB_BUILDER_TEST_HOLD_FILE && existsSync(LAB_BUILDER_TEST_HOLD_FILE) && !signal.aborted) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
 
 /** One bucket per visitor (their sign-in, else their browser id, else their address), plus a roomier bucket per address. */
 function createVisitorLimiter({ windowMs, max }) {
@@ -934,6 +949,7 @@ app.post("/api/lab-builder/generate", async (req, res) => {
   const wantsCapture = Boolean(body.captureScreenshots);
   let aiWriter = null;
   try {
+    await waitWhileTestHold(controller.signal);
     // Optional AI writing: check the mode, the visitor, the model and the daily limits before anything is built. A refusal
     // is a plain message, and the lab is not built, so nobody gets a lab they did not ask for.
     if (generateRequest.ai && generateRequest.ai.enabled === true) {
@@ -1006,7 +1022,6 @@ app.post("/api/lab-builder/generate", async (req, res) => {
       // What happened to the original lab's pictures, or why the original lab was kept (it is never removed with a picture unsaved).
       replacedPictures: replacement.pictures || null,
       replaceError: replacement.error || null,
-      outputDir: result.outputDir,
       title: result.plan.title,
       difficulty: result.plan.difficulty,
       duration: result.plan.duration,
@@ -1532,7 +1547,6 @@ async function handleGeneratedLabTopicDocument(req, res) {
 
 /** GET /api/lab-builder/generated/:labId/topics/:order/:format — Download a per-topic Word (.docx) or PowerPoint (.pptx) file named per lab */
 app.get("/api/lab-builder/generated/:labId/topics/:order/:format", handleGeneratedLabTopicDocument);
-app.get("/api/generated-labs/:labId/topics/:order/:format", handleGeneratedLabTopicDocument);
 
 /** GET /api/lab-builder/generated/:labId/training[/:deck[/:format]] — The pre-lab training decks: list, download, or outline */
 registerTrainingDeckRoutes(app, { generatedLabsDir: GENERATED_LABS_DIR });
@@ -1558,7 +1572,6 @@ async function handleGeneratedLabPrerequisitesPreview(req, res) {
   }
 }
 app.get("/api/lab-builder/generated/:labId/prerequisites", handleGeneratedLabPrerequisitesPreview);
-app.get("/api/generated-labs/:labId/prerequisites", handleGeneratedLabPrerequisitesPreview);
 
 /** GET /api/lab-builder/generated/:labId/admin-guide — Preview of the Administrator setup guide (admin settings only, never in learner guides) */
 async function handleGeneratedLabAdminGuidePreview(req, res) {
@@ -1581,17 +1594,13 @@ async function handleGeneratedLabAdminGuidePreview(req, res) {
   }
 }
 app.get("/api/lab-builder/generated/:labId/admin-guide", handleGeneratedLabAdminGuidePreview);
-app.get("/api/generated-labs/:labId/admin-guide", handleGeneratedLabAdminGuidePreview);
 
 /** GET|POST /api/lab-builder/generated/:labId/export — Download a generated lab as ZIP or Markdown */
 app.get("/api/lab-builder/generated/:labId/export", handleGeneratedLabExport);
 app.post("/api/lab-builder/generated/:labId/export", handleGeneratedLabExport);
-app.get("/api/generated-labs/:labId/export", handleGeneratedLabExport);
-app.post("/api/generated-labs/:labId/export", handleGeneratedLabExport);
 
 /** GET /api/lab-builder/generated/:labId/validate — Run structural validation against a generated lab */
 app.get("/api/lab-builder/generated/:labId/validate", handleGeneratedLabValidate);
-app.get("/api/generated-labs/:labId/validate", handleGeneratedLabValidate);
 
 /** GET /api/lab-builder/generated/:labId/gate — Lab gate: gaps a teacher would hit (cut-off steps, pending pictures, generic checks) */
 function handleGeneratedLabGate(req, res) {
@@ -1604,7 +1613,6 @@ function handleGeneratedLabGate(req, res) {
   }
 }
 app.get("/api/lab-builder/generated/:labId/gate", handleGeneratedLabGate);
-app.get("/api/generated-labs/:labId/gate", handleGeneratedLabGate);
 
 /** PATCH /api/lab-builder/generated/:labId — Rename a generated lab or change its notes */
 app.patch("/api/lab-builder/generated/:labId", (req, res) => {
@@ -1626,7 +1634,6 @@ function handleGeneratedLabScreenshotsGet(req, res) {
   return res.status(status).json(body);
 }
 app.get("/api/lab-builder/generated/:labId/screenshots", handleGeneratedLabScreenshotsGet);
-app.get("/api/generated-labs/:labId/screenshots", handleGeneratedLabScreenshotsGet);
 
 /** POST /api/lab-builder/generated/:labId/screenshots/revalidate — Check live MS Learn for drift & optionally auto-update steps + screenshots */
 async function handleGeneratedLabScreenshotsRevalidate(req, res) {
@@ -1651,7 +1658,6 @@ async function handleGeneratedLabScreenshotsRevalidate(req, res) {
   }
 }
 app.post("/api/lab-builder/generated/:labId/screenshots/revalidate", handleGeneratedLabScreenshotsRevalidate);
-app.post("/api/generated-labs/:labId/screenshots/revalidate", handleGeneratedLabScreenshotsRevalidate);
 
 /** GET /api/lab-builder/learn-drift — Cached fleet-wide MS Learn drift status across all saved generated labs */
 function handleFleetLearnDriftGet(_req, res) {
@@ -1662,7 +1668,6 @@ function handleFleetLearnDriftGet(_req, res) {
   }
 }
 app.get("/api/lab-builder/learn-drift", handleFleetLearnDriftGet);
-app.get("/api/generated-labs/learn-drift", handleFleetLearnDriftGet);
 
 /** POST /api/lab-builder/learn-drift/scan — Bulk re-validate & optionally auto-update saved labs against MS Learn */
 async function handleFleetLearnDriftScan(req, res) {
@@ -1683,7 +1688,6 @@ async function handleFleetLearnDriftScan(req, res) {
   }
 }
 app.post("/api/lab-builder/learn-drift/scan", handleFleetLearnDriftScan);
-app.post("/api/generated-labs/learn-drift/scan", handleFleetLearnDriftScan);
 
 /** POST /api/lab-builder/generated/:labId/screenshots/capture — Run Playwright step-through screenshot capture for an individual lab */
 async function handleGeneratedLabScreenshotsCapture(req, res) {
@@ -1710,7 +1714,6 @@ async function handleGeneratedLabScreenshotsCapture(req, res) {
   }
 }
 app.post("/api/lab-builder/generated/:labId/screenshots/capture", handleGeneratedLabScreenshotsCapture);
-app.post("/api/generated-labs/:labId/screenshots/capture", handleGeneratedLabScreenshotsCapture);
 
 /** GET /api/lab-builder/generated/:labId/assets/:filename — An image from a generated lab's assets folder */
 function handleGeneratedLabAsset(req, res) {
@@ -1721,11 +1724,7 @@ function handleGeneratedLabAsset(req, res) {
   return res.sendFile(asset.path);
 }
 app.get("/api/lab-builder/generated/:labId/assets/:filename", handleGeneratedLabAsset);
-app.get("/api/generated-labs/:labId/assets/:filename", handleGeneratedLabAsset);
 app.get("/api/lab-builder/generated/:labId/assets/*extra", (_req, res) =>
-  res.status(400).json({ error: "Invalid asset" }),
-);
-app.get("/api/generated-labs/:labId/assets/*extra", (_req, res) =>
   res.status(400).json({ error: "Invalid asset" }),
 );
 /** GET /api/labs — List all available labs with metadata (answered from a short-lived list that is refreshed without blocking the server; see lib/labs.js) */
@@ -1919,10 +1918,10 @@ app.delete("/api/branding/logo", (_req, res) => {
 // Brand profiles (/api/branding/profiles/*) and per-lab customization (/api/.../:labId/customization)
 registerBrandingRoutes(app, { generatedLabsDir: GENERATED_LABS_DIR });
 
-/** GET /api/validate — Run validation against all labs */
+/** GET /api/validate — Run validation against all labs (the answer is reused for 30 seconds; see validateAllLabsCached) */
 app.get("/api/validate", (_req, res) => {
   try {
-    res.json(validateAllLabs());
+    res.json(validateAllLabsCached());
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2008,101 +2007,16 @@ app.post("/api/export", async (req, res) => {
   }
 });
 
-// ── Email recipient allowlist ───────────────────────────────────────────────
-// Signed-in users may always email themselves. Admins can optionally allow
-// additional recipients via EMAIL_RECIPIENT_ALLOWLIST (comma-separated), where
-// each entry is either an exact address (`alice@contoso.com`) or a domain
-// suffix (`@contoso.com`). This prevents /api/email from being abused as a
-// tenant-authenticated phishing relay.
-function parseRecipientAllowlist() {
-  return String(process.env.EMAIL_RECIPIENT_ALLOWLIST || "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-}
-
-function isRecipientAllowed(addr, selfAddress, allowlist) {
-  if (typeof addr !== "string") return false;
-  const normalized = addr.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) return false;
-  if (selfAddress && normalized === selfAddress.trim().toLowerCase()) return true;
-  return allowlist.some((entry) =>
-    entry.startsWith("@") ? normalized.endsWith(entry) : normalized === entry,
-  );
-}
-
-// ── Replacement sanitization ────────────────────────────────────────────────
-// `replacements` is applied to every markdown file in the exported ZIP as a
-// literal search/replace. Because that ZIP is delivered via tenant-authenticated
-// email, an unbounded or URL-bearing replacement value would let an authenticated
-// caller inject phishing links or blow up the attachment size. We cap counts and
-// lengths and reject values containing URL schemes or bare domains.
-const REPLACEMENT_MAX_ENTRIES = 32;
-const REPLACEMENT_MAX_KEY_LEN = 128;
-const REPLACEMENT_MAX_VALUE_LEN = 256;
-const REPLACEMENT_URLISH_RE = /(?:\bhttps?:\/\/|\bwww\.|\b[a-z0-9-]+\.[a-z]{2,}(?:\/|\b))/i;
-
-function sanitizeReplacements(raw) {
-  if (raw == null) return {};
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new Error("replacements must be an object of string key/value pairs.");
-  }
-  const entries = Object.entries(raw);
-  if (entries.length > REPLACEMENT_MAX_ENTRIES) {
-    throw new Error(`replacements may contain at most ${REPLACEMENT_MAX_ENTRIES} entries.`);
-  }
-  const clean = {};
-  for (const [key, value] of entries) {
-    if (typeof key !== "string" || typeof value !== "string") {
-      throw new Error("replacements keys and values must both be strings.");
-    }
-    if (key.length === 0 || key.length > REPLACEMENT_MAX_KEY_LEN) {
-      throw new Error(`replacements keys must be 1–${REPLACEMENT_MAX_KEY_LEN} characters.`);
-    }
-    if (value.length > REPLACEMENT_MAX_VALUE_LEN) {
-      throw new Error(`replacements values must be at most ${REPLACEMENT_MAX_VALUE_LEN} characters.`);
-    }
-    if (REPLACEMENT_URLISH_RE.test(value)) {
-      throw new Error("replacements values may not contain URLs or bare domains.");
-    }
-    clean[key] = value;
-  }
-  return clean;
-}
+// ── Email recipient allowlist and replacement sanitization ──────────────────
+// The two guards for /api/email and /api/export live in lib/mail-guards.js, where each rule has its own test.
 
 // ── Per-user rate limiter for /api/email ────────────────────────────────────
-// Small in-memory sliding window. Matches the single-instance model used by the
-// in-memory MSAL token cache in lib/auth.js. Configurable via env.
-const EMAIL_RATE_WINDOW_MS = Math.max(
-  1000,
-  parseInt(process.env.EMAIL_RATE_WINDOW_MS || "3600000", 10),
-);
-const EMAIL_RATE_MAX = Math.max(
-  1,
-  parseInt(process.env.EMAIL_RATE_MAX || "10", 10),
-);
-const emailRateHits = new Map();
-
-function checkEmailRateLimit(userKey) {
-  const now = Date.now();
-  const cutoff = now - EMAIL_RATE_WINDOW_MS;
-  const timestamps = (emailRateHits.get(userKey) || []).filter((t) => t > cutoff);
-  if (timestamps.length >= EMAIL_RATE_MAX) {
-    const retryAfterMs = timestamps[0] + EMAIL_RATE_WINDOW_MS - now;
-    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(retryAfterMs / 1000)) };
-  }
-  timestamps.push(now);
-  emailRateHits.set(userKey, timestamps);
-  // Opportunistic cleanup so the map doesn't grow unbounded.
-  if (emailRateHits.size > 1024) {
-    for (const [k, v] of emailRateHits) {
-      const kept = v.filter((t) => t > cutoff);
-      if (kept.length === 0) emailRateHits.delete(k);
-      else emailRateHits.set(k, kept);
-    }
-  }
-  return { allowed: true };
-}
+// The same small in-memory sliding window the other routes use (lib/rate-limit.js), one bucket per caller address.
+// EMAIL_RATE_WINDOW_MS (default 1 hour, at least 1 second) and EMAIL_RATE_MAX (default 10 sends per window).
+const emailRateCheck = createRateLimiter({
+  windowMs: Math.max(1000, positiveIntFromEnv(process.env.EMAIL_RATE_WINDOW_MS, 3600000)),
+  max: positiveIntFromEnv(process.env.EMAIL_RATE_MAX, 10),
+});
 
 /** POST /api/email — Email lab package to allowlisted recipients */
 app.post("/api/email", async (req, res) => {
@@ -2115,7 +2029,7 @@ app.post("/api/email", async (req, res) => {
     return res.status(401).json({ error: "Authentication required." });
   }
 
-  const rate = checkEmailRateLimit(callerAddress.toLowerCase());
+  const rate = emailRateCheck(callerAddress.toLowerCase());
   if (!rate.allowed) {
     res.setHeader("Retry-After", String(rate.retryAfterSec));
     return res.status(429).json({
@@ -2138,8 +2052,7 @@ app.post("/api/email", async (req, res) => {
       ? [req.body.to]
       : [];
   const allowlist = parseRecipientAllowlist();
-  const recipients = (requestedTo.length ? requestedTo : [callerAddress])
-    .filter((addr) => isRecipientAllowed(addr, callerAddress, allowlist));
+  const recipients = allowedRecipients(requestedTo.length ? requestedTo : [callerAddress], callerAddress, allowlist);
 
   if (!recipients.length) {
     return res.status(403).json({
@@ -2340,9 +2253,9 @@ app.post("/api/provision/destroy", async (req, res) => {
 });
 
 /** GET /api/provision/status/:baseName — Check provisioning status */
-app.get("/api/provision/status/:baseName", (req, res) => {
+app.get("/api/provision/status/:baseName", async (req, res) => {
   try {
-    const status = getProvisioningStatus(req.params.baseName);
+    const status = await getProvisioningStatus(req.params.baseName);
     res.json(status);
   } catch (err) {
     res.status(500).json({ error: err.message });

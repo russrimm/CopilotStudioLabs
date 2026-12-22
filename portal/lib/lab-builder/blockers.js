@@ -234,11 +234,6 @@ export function getBlockerOptions(code) {
   }));
 }
 
-/** The recommended option id for a blocker code, or null. */
-export function recommendedOption(code) {
-  return getBlockerOptions(code).find((option) => option.recommended)?.id || null;
-}
-
 export function isKnownBlockerCode(code) {
   return ALL_CODES.includes(code);
 }

@@ -50,14 +50,6 @@ export const HARNESS_SHORT = Object.freeze({
   [EITHER]: "either harness",
 });
 
-/** What a person does to get to each harness, in one sentence (shown on cards and in the capture plan). */
-export const HARNESS_HOW = Object.freeze({
-  [STANDARD]: "Switch to the classic experience first: click the ellipsis in the lower left corner, click Open classic experience, then click Skip feedback. The classic experience opens in a new browser tab on copilotstudio.preview.microsoft.com, and Standard agents open there.",
-  [MICROSOFT_COPILOT]: "Go to copilotstudio.microsoft.com. A new agent there is a Microsoft Copilot harness agent by default (the Build, Preview, Evaluate, and Monitor tabs). Do not switch to the classic experience.",
-  [CUSTOMER_CONVERSATION]: "Create the agent on the Customer Conversation harness (preview). It has a Deploy tab and is not part of the classic switch.",
-  [EITHER]: "This screen is outside the agent, so it looks the same in every harness.",
-});
-
 export const HARNESS_SOURCES = Object.freeze({
   switch: "https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/switch-experiences",
   copilot: "https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/overview",
@@ -79,11 +71,6 @@ export const isSpecificHarness = (value) => SPECIFIC_HARNESSES.includes(normaliz
 export function harnessLabel(value) {
   const id = normalizeHarness(value);
   return id ? HARNESS_LABELS[id] : "";
-}
-
-export function harnessShort(value) {
-  const id = normalizeHarness(value);
-  return id ? HARNESS_SHORT[id] : "";
 }
 
 /** The label of a picture's stamp: its harness, or "Harness not recorded" when nothing was stamped. */
@@ -123,9 +110,6 @@ export function splitTaggedName(name) {
 
 /** The name a slot's picture has in the shared library: tagged for a harness-specific slot, plain for any other. */
 export const libraryName = (filename, slotHarness) => taggedName(filename, isSpecificHarness(slotHarness) ? slotHarness : null);
-
-/** The harness a name carries (null for an untagged name). */
-export const harnessOfName = (name) => splitTaggedName(name).harness;
 
 // ── Which harness a slot needs ─────────────────────────────────────────────
 
@@ -201,29 +185,6 @@ export function harnessGapMessage(gap) {
   const written = (Array.isArray(gap.feature) ? gap.feature : []).map((h) => HARNESS_LABELS[h]).filter(Boolean);
   const list = written.length > 1 ? `${written.slice(0, -1).join(", ")} and ${written.at(-1)}` : written[0] || "another harness";
   return `This module is written for the ${list}, but this lab is built for the ${HARNESS_LABELS[gap.lab]}, so its picture cannot be taken in the lab's harness. Change the lab's modules or its harness.`;
-}
-
-/**
- * The harness a Copilot Studio slot needs when no lab is involved, and why (kept for callers that only know the slot):
- *   1. the slot's own harness in the catalog, when it names one;
- *   2. otherwise the harness of its feature, when the feature is written for exactly one;
- *   3. otherwise, for a feature written for several, the lab's chosen harness when the feature covers it, else the feature's first harness;
- *   4. a Copilot Studio slot with no harness information at all is a Standard slot (what the lab builder has always assumed).
- * A slot of any other product has no harness (null).
- *
- * @param {{product?: string, slotHarness?: string|null, featureHarness?: string[]|string|null, labHarness?: string|null}} input
- * @returns {{id: string|null, source: "slot"|"feature"|"lab"|"default"|"none"}}
- */
-export function resolveSlotHarness({ product = "copilot-studio", slotHarness = null, featureHarness = null, labHarness = null } = {}) {
-  if (String(product || "copilot-studio") !== "copilot-studio") return { id: null, source: "none" };
-  const own = normalizeHarness(slotHarness);
-  if (own) return { id: own, source: "slot" };
-  const tags = [...new Set((Array.isArray(featureHarness) ? featureHarness : [featureHarness]).map(normalizeHarness).filter((h) => h && h !== EITHER))];
-  if (tags.length === 1) return { id: tags[0], source: "feature" };
-  const lab = normalizeHarness(labHarness);
-  if (tags.length > 1) return lab && tags.includes(lab) ? { id: lab, source: "lab" } : { id: tags[0], source: "feature" };
-  if (lab && lab !== EITHER) return { id: lab, source: "lab" };
-  return { id: STANDARD, source: "default" };
 }
 
 // ── Whether a picture may satisfy a slot (the "never mix" rule) ────────────
@@ -334,9 +295,8 @@ export const DEFAULT_EXPERIENCE_URL = "https://copilotstudio.microsoft.com/";
 export const DEFAULT_EXPERIENCE_HOST = "copilotstudio.microsoft.com";
 /**
  * Where the classic experience lives (observed 2026-11-24): "Open classic experience" opens it in a NEW browser tab on this host, and a Standard agent
- * opens here at /environments/<env>/bots/<agent>/overview (the default address redirects to it by itself). The address also loads directly with the same sign-in.
+ * opens here at /environments/<env>/bots/<agent>/overview (the default address redirects to it by itself).
  */
-export const CLASSIC_EXPERIENCE_URL = "https://copilotstudio.preview.microsoft.com/";
 export const CLASSIC_EXPERIENCE_HOST = "copilotstudio.preview.microsoft.com";
 /** The two hosts that are Copilot Studio, for every check that asks "is this the product". Neither is another tenant. */
 export const COPILOT_STUDIO_HOSTS = Object.freeze([DEFAULT_EXPERIENCE_HOST, CLASSIC_EXPERIENCE_HOST]);

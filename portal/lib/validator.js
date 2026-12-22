@@ -3,6 +3,7 @@ import { isAbsolute, join, relative, resolve } from "path";
 import { discoverLabs, getLabPath } from "./labs.js";
 import { altProblems } from "./lab-builder/slots.js";
 import { scanLabDirectory } from "./lab-builder/lab-gate.js";
+import { createTimedCache } from "./timed-cache.js";
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|avif)$/i;
 const TODO_RE = /\b(?:TODO|FIXME|TBD|XXX)\b/i;
 
@@ -674,4 +675,20 @@ export function validateAllLabs() {
     labs: results,
     timestamp: new Date().toISOString(),
   };
+}
+
+/** How long GET /api/validate reuses its answer, in milliseconds (PORTAL_VALIDATE_CACHE_MS; 0 validates every time). */
+function validateCacheMs() {
+  const raw = Number.parseInt(String(process.env.PORTAL_VALIDATE_CACHE_MS ?? ""), 10);
+  return Number.isInteger(raw) && raw >= 0 ? raw : 30_000;
+}
+
+// Validating the built-in labs reads every file of every lab on the one thread that answers every request (143 to 344 ms
+// each time), so the page and anyone calling the route share one result for a short time. The timestamp in it says when
+// it was made. The returned object is shared: read it, do not change it.
+const allLabsCache = createTimedCache(validateAllLabs, { ttlMs: validateCacheMs });
+
+/** validateAllLabs, reused for PORTAL_VALIDATE_CACHE_MS (default 30 seconds). */
+export function validateAllLabsCached() {
+  return allLabsCache.get();
 }

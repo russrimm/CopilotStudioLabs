@@ -434,11 +434,6 @@ export function shortReason(flags) {
   return [...new Set((flags || []).map((f) => FLAG_SHORT[f.code]).filter(Boolean))].slice(0, 2).join("; ");
 }
 
-/** The one sentence a person reads for a flagged picture: its first (most certain) reason. */
-export function plainReason(result) {
-  return result?.flags?.[0]?.message || "";
-}
-
 /** The counts the notice and the report use. */
 export function countFlags(results) {
   const counts = { total: 0, definite: 0, probable: 0, byFlag: {} };

@@ -125,8 +125,6 @@ export function setExtraHosts(value) {
   return parsed;
 }
 
-export const getExtraHosts = () => extraEntries;
-
 // ── Questions ───────────────────────────────────────────────────────────────
 
 /** Whether a host is on a Microsoft sign-in page. */

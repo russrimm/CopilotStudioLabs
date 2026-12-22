@@ -18,8 +18,6 @@ import { blockedLabelReason } from "./guard.mjs";
 import { cleanExpectedLabels, normalizeText } from "./labels.mjs";
 import { definingLabels, isGenericNavLabel, sanitizeExpectation } from "./screen-match.mjs";
 
-export const LEARN_PATH_VERSION = 2;
-
 const NAV_SUFFIX = ", press right arrow to navigate more options";
 
 /** The names on the start pages of the maker portals that are not on any deeper screen: a picture that shows them is still the start page. */

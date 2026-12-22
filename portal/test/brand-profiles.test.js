@@ -879,7 +879,7 @@ test("generate accepts brandProfileId and overrides, and the customization API m
   // The profile's default SharePoint site pre-fills the lab when the request has none.
   assert.equal(generated.json.manifest.options?.sharepointSiteUrl ?? generated.json.manifest.sharepointSite?.url ?? null, "https://contoso.sharepoint.com/sites/AIHub");
 
-  for (const base of ["/api/lab-builder/generated", "/api/generated-labs"]) {
+  for (const base of ["/api/lab-builder/generated"]) {
     const got = await call("GET", `${base}/${labId}/customization`);
     assert.equal(got.status, 200);
     assert.equal(got.json.profileId, "contoso");
@@ -887,7 +887,7 @@ test("generate accepts brandProfileId and overrides, and the customization API m
     assert.equal(got.json.effective.supportName, "Grace Hopper");
   }
   assert.equal((await call("GET", "/api/lab-builder/generated/missing-lab/customization")).status, 404);
-  assert.equal((await call("GET", "/api/generated-labs/..%2Fx/customization")).status, 400);
+  assert.equal((await call("GET", "/api/lab-builder/generated/..%2Fx/customization")).status, 400);
 
   // Profile edits do not change the lab until the explicit action.
   await call("PATCH", "/api/branding/profiles/contoso", { companyName: "Contoso Renamed" });
@@ -897,10 +897,11 @@ test("generate accepts brandProfileId and overrides, and the customization API m
   assert.match(md, /Lab-only tagline/);
   assert.match(md, /Grace Hopper/);
 
-  const patched = await call("PATCH", `/api/generated-labs/${labId}/customization`, { overrides: { tagline: "Second tagline" } });
+  const patched = await call("PATCH", `/api/lab-builder/generated/${labId}/customization`, { overrides: { tagline: "Second tagline" } });
   assert.equal(patched.status, 200);
   assert.equal(patched.json.effective.tagline, "Second tagline");
   assert.equal(patched.json.profileChangedSinceSnapshot, true);
+  assert.equal((await call("PATCH", `/api/generated-labs/${labId}/customization`, { overrides: { tagline: "Third" } })).status, 404, "the old /api/generated-labs alias of these routes is gone");
 
   const refreshed = await call("PATCH", `/api/lab-builder/generated/${labId}/customization`, { action: "update-from-profile" });
   assert.equal(refreshed.json.effective.companyName, "Contoso Renamed");

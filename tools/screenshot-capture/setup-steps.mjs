@@ -8,7 +8,7 @@
 // area it is in), so the same step works on a different language or layout, and a recorded recipe holds nothing
 // that identifies a tenant.
 
-import { ACTION_TIERS, TIER, checkPublicWebsite, checkTypedText, classifyControl, normalizeControlName } from "./guard.mjs";
+import { ACTION_TIERS, TIER, checkPublicWebsite, checkTypedText, classifyControl } from "./guard.mjs";
 
 export const SETUP_VERSION = 1;
 export const MAX_SETUP_STEPS = 24;
@@ -382,9 +382,4 @@ export function stepsFromReveal(reveal, product = "") {
     (Array.isArray(reveal) ? reveal : []).map((r, i) => ({ id: `reveal-${i + 1}`, action: "reveal", optional: !r.required, target: { name: r.label, within: "any" } })),
     { product },
   ).filter((step) => step.tier < TIER.PRACTICE);
-}
-
-/** Whether two names mean the same control for matching: case, accents, spacing, and trailing marks ignored. */
-export function sameName(a, b) {
-  return normalizeControlName(a) === normalizeControlName(b);
 }

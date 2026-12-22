@@ -526,7 +526,7 @@ test("generateLab writes per-topic .docx and .pptx named per lab in topics/ (inc
     const downloadedDocx = Buffer.from(await docxRes.arrayBuffer());
     assert.ok(parseZipArchive(downloadedDocx).has("word/document.xml"));
 
-    const pptxRes = await fetch(`${srv.base}/api/generated-labs/${built.labId}/topics/${firstDoc.order}/pptx`);
+    const pptxRes = await fetch(`${srv.base}/api/lab-builder/generated/${built.labId}/topics/${firstDoc.order}/pptx`);
     assert.equal(pptxRes.status, 200);
     assert.match(pptxRes.headers.get("content-type") || "", /presentationml\.presentation/);
     assert.equal(pptxRes.headers.get("x-content-type-options"), "nosniff");

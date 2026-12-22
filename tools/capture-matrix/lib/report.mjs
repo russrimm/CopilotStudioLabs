@@ -132,8 +132,3 @@ export function renderReport(results) {
   out.push("");
   return out.join("\n");
 }
-
-/** Slot titles for causes, used by the console summary. */
-export function causeTitle(code) {
-  return titleOfCause(code);
-}

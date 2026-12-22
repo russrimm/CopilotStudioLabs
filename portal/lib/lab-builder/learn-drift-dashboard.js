@@ -23,13 +23,6 @@ import { listGeneratedLabs } from "./generated-labs.js";
 import { revalidateLabAgainstLearn } from "./lab-screenshots.js";
 
 export const FLEET_METADATA_FILENAME = "learn-drift-fleet.json";
-export const DRIFT_STATUSES = Object.freeze([
-  "up-to-date",
-  "docs-updated",
-  "missing-screenshot",
-  "ungrounded",
-  "not-checked",
-]);
 
 const SAFE_LAB_ID = /^[a-z0-9][a-z0-9-]{0,99}$/i;
 const DEFAULT_SCAN_CONCURRENCY = 3;

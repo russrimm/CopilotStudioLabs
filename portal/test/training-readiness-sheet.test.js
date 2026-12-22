@@ -305,7 +305,7 @@ test("the export route serves each Readiness sheet format and validates the form
     "readiness-sheet-md": [/text\/markdown/, "md"],
     "readiness-sheet-markdown": [/text\/markdown/, "md"],
   };
-  for (const prefix of ["/api/lab-builder/generated", "/api/generated-labs"]) {
+  for (const prefix of ["/api/lab-builder/generated"]) {
     for (const [format, [type, ext]] of Object.entries(expected)) {
       const res = await fetch(url(format, labId, prefix));
       assert.equal(res.status, 200, `${prefix} ${format}`);

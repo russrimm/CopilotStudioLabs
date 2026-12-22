@@ -25,6 +25,3 @@ export function createKeyedMutex() {
 
   return { run, size: () => tails.size };
 }
-
-/** The portal-wide mutex, for stores that do not need one of their own. */
-export const sharedMutex = createKeyedMutex();

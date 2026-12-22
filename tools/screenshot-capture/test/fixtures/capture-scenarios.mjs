@@ -207,7 +207,7 @@ export async function startScenario({ repoDir, site: siteOptions = {}, siteInsta
         sleepFn: runOptions.sleepFn,
       });
       const finished = (await api("GET", `/api/capture/jobs/${queued.body.job.id}`)).body.job;
-      const status = (await api("GET", `/api/generated-labs/${lab.labId}/screenshots`)).body;
+      const status = (await api("GET", `/api/lab-builder/generated/${lab.labId}/screenshots`)).body;
       const rows = finished.shots.map((s) => ({ filename: s.filename, status: s.status, finalUrl: s.verification?.finalUrl || null, reason: s.error || s.message || s.verification?.reasons?.[0]?.message || null, verification: s.verification, cause: s.cause || null, raw: s }));
       return { job: finished, rows, result, lines, claimed, site: siteModel, launches: wrapped.launches, lab, labStatus: status, queued: queued.body, elapsedMs: Date.now() - started, uploads, home: companionHome };
     },

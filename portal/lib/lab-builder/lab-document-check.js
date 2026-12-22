@@ -22,21 +22,6 @@ const HEADING_MIN_PT = 11; // bold text this size or larger is a heading or a la
 const BODY_TOP = 745; // baselines above this are the running header
 const BODY_BOTTOM = 40; // baselines below this are the footer
 
-export const LAB_DOC_CHECK_CODES = Object.freeze([
-  "missing-section",
-  "missing-validation-summary",
-  "heading-at-page-foot",
-  "table-header-at-page-foot",
-  "heading-without-keep-with-next",
-  "picture-without-caption",
-  "picture-without-alt",
-  "table-without-header",
-  "text-too-small",
-  "missing-running-header",
-  "missing-footer",
-  "unreadable-document",
-]);
-
 const norm = (text) => String(text ?? "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
 function missingSections(headingTexts) {

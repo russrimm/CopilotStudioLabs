@@ -1,7 +1,7 @@
 /**
  * Routes for the pre-lab training decks, kept out of server.js so that file only registers them.
  *
- *   GET /api/lab-builder/generated/:labId/training                  list: titles, minutes, flags (and the same under /api/generated-labs/)
+ *   GET /api/lab-builder/generated/:labId/training                  list: titles, minutes, flags
  *   GET /api/lab-builder/generated/:labId/training/:deck            the deck as PowerPoint
  *   GET /api/lab-builder/generated/:labId/training/:deck/:format    `pptx` (a file) or `outline` (slide titles, minutes, notes as JSON)
  *
@@ -202,9 +202,7 @@ export function registerTrainingDeckRoutes(app, { generatedLabsDir }) {
     res.setHeader("Content-Disposition", result.contentDisposition);
     return res.send(result.buffer);
   };
-  for (const base of ["/api/lab-builder/generated", "/api/generated-labs"]) {
-    app.get(`${base}/:labId/training`, list);
-    app.get(`${base}/:labId/training/:deck`, read);
-    app.get(`${base}/:labId/training/:deck/:format`, read);
-  }
+  app.get("/api/lab-builder/generated/:labId/training", list);
+  app.get("/api/lab-builder/generated/:labId/training/:deck", read);
+  app.get("/api/lab-builder/generated/:labId/training/:deck/:format", read);
 }
