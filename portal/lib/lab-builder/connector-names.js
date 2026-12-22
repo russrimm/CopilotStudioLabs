@@ -352,11 +352,6 @@ export function collectUnknownConnectorIds(value, options = {}) {
   return [...ids].sort();
 }
 
-/** True when `text` has an id that is not shown as a display name (the lab gate and the output tests use this). */
-export function hasConnectorId(text) {
-  return findConnectorIds(text).length > 0;
-}
-
 /** Recorded in a lab's manifest once its saved topic documents were rebuilt from repaired text. */
 export const CONNECTOR_NAMES_VERSION = 1;
 

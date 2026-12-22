@@ -1607,12 +1607,3 @@ export function buildCombinedCompleteDeck(plan, { library = loadTrainingLibrary(
 function normalizeKey(text) {
   return String(text || "").toLowerCase().replace(/\s+/g, " ").trim();
 }
-
-/** Every piece of text a presenter would read or show in a deck: titles, body texts, strips, and notes. */
-export function deckTexts(deck) {
-  const out = [];
-  for (const slide of deck.slides) {
-    out.push(slide.title, ...(slide.texts || []), ...(slide.notes || []));
-  }
-  return out.filter(Boolean);
-}

@@ -1,7 +1,7 @@
 import { mkdirSync } from "fs";
 import { isAbsolute, relative, resolve } from "path";
 import { PRODUCT_NAME } from "./product-name.js";
-import { PORTAL_ROOT, resolvePortalDataDir, resolvePortalUploadsDir } from "./storage-config.js";
+import { resolvePortalDataDir, resolvePortalUploadsDir } from "./storage-config.js";
 import {
   applyBrandTokens,
   escapeHtmlText,
@@ -37,10 +37,7 @@ export const DEFAULT_BRANDING = Object.freeze({
   tagline: "Provisioning Portal",
 });
 
-export const BRANDING_PUBLIC_DIR = resolve(PORTAL_ROOT, "public");
-export const BRANDING_DATA_DIR = resolvePortalDataDir();
 export const BRANDING_UPLOADS_DIR = resolvePortalUploadsDir();
-export const BRANDING_FILE = resolve(BRANDING_DATA_DIR, "branding.json");
 
 export function getBrandingDataDir(env = process.env) {
   return resolvePortalDataDir(env);

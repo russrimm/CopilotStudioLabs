@@ -109,11 +109,6 @@ function isoDay(value) {
   return dayNumber(day) === null ? null : day;
 }
 
-/** Whether `value` is a calendar day written YYYY-MM-DD. */
-export function isRehearsalDay(value) {
-  return dayNumber(value) !== null;
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Reading the lab
 

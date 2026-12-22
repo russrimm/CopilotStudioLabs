@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { getProduct, productOf } from "./products.js";
 import { stepLeadSentence } from "./sub-steps.js";
-import { harnessGapFor, labSlotNeed, libraryVariants, normalizeHarness } from "../../../tools/screenshot-capture/harness.mjs";
+import { harnessGapFor, labSlotNeed, normalizeHarness } from "../../../tools/screenshot-capture/harness.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SLOTS_PATH = path.join(__dirname, "screenshot-slots.json");
@@ -65,11 +65,6 @@ export function slotNeedFor(feature, slot, { labHarness = null } = {}) {
   const product = productOf(feature);
   const need = labSlotNeed({ product, labHarness, slotHarness: slot?.harness });
   return { ...need, gap: harnessGapFor({ product, featureHarness: feature?.harness, need: need.id }) };
-}
-
-/** The harnesses the shared library keeps a picture for, for one slot of a feature (one per harness the feature is written for). */
-export function slotLibraryVariants(feature, slot) {
-  return libraryVariants({ product: productOf(feature), slotHarness: slot?.harness, featureHarness: feature?.harness });
 }
 
 /** Remove Markdown emphasis so instruction text reads as plain words. */

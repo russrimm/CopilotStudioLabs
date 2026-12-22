@@ -83,13 +83,6 @@ export function sanitizeExcerpt(text, max = 320) {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
-/** A window of text around the first occurrence of an index, trimmed to word edges. */
-export function excerptAround(text, index, length, max = 320) {
-  const start = Math.max(0, index - Math.floor((max - length) / 2));
-  const slice = String(text).slice(start, start + max);
-  return sanitizeExcerpt(`${start > 0 ? "…" : ""}${slice}`, max + 2);
-}
-
 /** Only Microsoft Learn pages count as documentation evidence. */
 export function isLearnUrl(url) {
   try {

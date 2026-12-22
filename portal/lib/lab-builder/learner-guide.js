@@ -14,9 +14,6 @@ import { currentProductName } from "../product-name.js";
 import { repairConnectorNames, rewriteConnectorValue } from "./connector-names.js";
 import { plainText, plainTextDeep } from "./plain-text.js";
 
-/** The heading the old generator wrote at the end of `index.md`. */
-export const ADMIN_SECTION_HEADING = "Connectors, Environment, and Tenant Prerequisites";
-
 export const ADMIN_GUIDE_TITLE = "Administrator setup guide";
 
 /** The folder at the top of an exported archive that holds everything meant for the administrator. */

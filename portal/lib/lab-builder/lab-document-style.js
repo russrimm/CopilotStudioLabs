@@ -91,9 +91,6 @@ export const LAB_DOC_SECTIONS = Object.freeze([
   { id: "references", label: "References", headings: ["references", "where to go next", "further reading"] },
 ]);
 
-/** Callout kinds: a bar color and a bold lead-in color. */
-export const LAB_DOC_CALLOUT_KINDS = Object.freeze(["validated", "note", "why", "docs", "scenario", "tip", "info"]);
-
 const LEAD_KIND = [
   [/^(what was validated|validated|validation)\b/i, "validated"],
   [/^(heads-up|important|warning|caution|run order|note|remember|before you)\b/i, "note"],

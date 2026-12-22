@@ -48,9 +48,3 @@ export function getTopicService() {
   if (!service) service = createTopicService({ discover: discoverFromLearn, config: topicConfig() });
   return service;
 }
-
-/** Replace the process-wide service. Tests use this to inject a mocked Learn server. */
-export function setTopicService(next) {
-  service?.stop?.();
-  service = next;
-}

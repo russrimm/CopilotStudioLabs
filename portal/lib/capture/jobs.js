@@ -25,7 +25,6 @@ import { REQUIREMENTS, checkEnvAddress, effectiveModeFor, missingRequirements, t
 import { BLOCKERS, STAGES, normalizeAgentSource } from "../../../tools/screenshot-capture/walkthrough.mjs";
 import { fallbackReason } from "./agent-source.js";
 
-export const JOB_STATUSES = Object.freeze(["queued", "claimed", "running", "done", "failed", "cancelled"]);
 export const TERMINAL_JOB_STATUSES = Object.freeze(["done", "failed", "cancelled"]);
 export const SHOT_STATUSES = Object.freeze([
   "pending",
