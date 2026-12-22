@@ -19,7 +19,6 @@ export const FINGERPRINT_VERSION = 1;
 
 const COLS = 17;
 const ROWS = 16;
-const BITS = 256;
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 const MAX_PIXELS = 25_000_000;
@@ -225,6 +224,3 @@ export const looksSame = (first, second, limit = NEAR_DISTANCE) => {
   const gap = distance(first, second);
   return gap !== null && gap <= limit;
 };
-
-/** The size of the grid and the hash, for the report. */
-export const FINGERPRINT_BITS = BITS;

@@ -5,9 +5,6 @@
 // who has access. Nothing here knows any real person. English headers only; a header in another language is not recognized, and the
 // picture is then saved for review when the page still looks like a column of people (see `unrecognized` in redact.mjs).
 
-/** Lower case, letters and digits only, one space between words: how a header's visible text is compared. */
-export const normalizeHeader = (text) => String(text ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-
 /** Headers that are never people, even when a looser rule would match (checked first). Matches the normalized header. */
 export const NON_PERSON_HEADER_SOURCE = "^(?:names?|agents?|agent names?|topics?|topic names?|descriptions?|triggers?|trigger phrases|phrases|status|state|type|kind|category|categories|environments?|environment names?|regions?|solutions?|versions?|counts?|size|sizes|languages?|channels?|connectors?|tools?|knowledge|sources?|products?|plans?|licenses?|urls?|ids?|titles?|subjects?|comments?|harness|agent harness|actions?|enabled|default|priority|score|rating|duration|total|percentage)$|\\b(?:types?|counts?|status|states?|ids?|versions?|sizes?|languages?|regions?|environments?|solutions?)$";
 

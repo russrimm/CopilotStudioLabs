@@ -195,9 +195,6 @@ export function workPageOf(session, fallback = null) {
   return page && !isClosed(page) ? page : fallback;
 }
 
-/** How the classic page of this session was reached: "click-path", "preview-address", or "" when there is none. */
-export const classicViaOf = (session) => (classicPageOf(session) ? session.harness.classicVia || "" : "");
-
 /** Forget the classic tab (it crashed, or a retry opens a new one). The tab itself is closed when it is not `keep`. */
 export async function forgetClassicPage(session, { keep = null } = {}) {
   harnessState(session, null);
@@ -205,12 +202,6 @@ export async function forgetClassicPage(session, { keep = null } = {}) {
   session.harness.classicPage = null;
   session.harness.classicVia = "";
   if (page && page !== keep && !isClosed(page)) await Promise.resolve(page.close?.()).catch(() => {});
-}
-
-/** The job is over: close the classic tab that is not the page the person works in. Best effort. */
-export async function releaseHarnessPages(session, { keep = null } = {}) {
-  if (!session?.harness) return;
-  await forgetClassicPage(session, { keep });
 }
 
 /** The default address's home page for the environment known so far (the start of the click path), never the preview host. */

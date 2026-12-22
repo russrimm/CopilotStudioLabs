@@ -56,20 +56,6 @@ function isInside(child, parent, platform) {
   return a === b || a.startsWith(`${b}${sep}`);
 }
 
-/** The folder and its parents, nearest first, up to the root. */
-export function ancestorChain(target, { platform = process.platform, max = 12 } = {}) {
-  const p = pathFor(platform);
-  const chain = [];
-  let current = p.resolve(String(target || ""));
-  for (let i = 0; i < max; i += 1) {
-    chain.push(current);
-    const parent = p.dirname(current);
-    if (!parent || parent === current) break;
-    current = parent;
-  }
-  return chain;
-}
-
 /**
  * The attributes Windows reports for a folder and its parents, in one PowerShell call (names only, no contents).
  * Returns `[{ path, attributes }]`; an empty list when it cannot be read. Only used on Windows.

@@ -81,8 +81,3 @@ export function currentAddress(page) {
     return "";
   }
 }
-
-/** True while the page is on a sign-in host or path: the moment the companion must only watch. */
-export function isOnSignIn(page) {
-  return classifyUrl(currentAddress(page)).kind === "sign-in";
-}
