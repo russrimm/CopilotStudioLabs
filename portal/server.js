@@ -2027,38 +2027,12 @@ app.post("/api/export", async (req, res) => {
 // The two guards for /api/email and /api/export live in lib/mail-guards.js, where each rule has its own test.
 
 // ── Per-user rate limiter for /api/email ────────────────────────────────────
-// Small in-memory sliding window. Matches the single-instance model used by the
-// in-memory MSAL token cache in lib/auth.js. Configurable via env.
-const EMAIL_RATE_WINDOW_MS = Math.max(
-  1000,
-  parseInt(process.env.EMAIL_RATE_WINDOW_MS || "3600000", 10),
-);
-const EMAIL_RATE_MAX = Math.max(
-  1,
-  parseInt(process.env.EMAIL_RATE_MAX || "10", 10),
-);
-const emailRateHits = new Map();
-
-function checkEmailRateLimit(userKey) {
-  const now = Date.now();
-  const cutoff = now - EMAIL_RATE_WINDOW_MS;
-  const timestamps = (emailRateHits.get(userKey) || []).filter((t) => t > cutoff);
-  if (timestamps.length >= EMAIL_RATE_MAX) {
-    const retryAfterMs = timestamps[0] + EMAIL_RATE_WINDOW_MS - now;
-    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(retryAfterMs / 1000)) };
-  }
-  timestamps.push(now);
-  emailRateHits.set(userKey, timestamps);
-  // Opportunistic cleanup so the map doesn't grow unbounded.
-  if (emailRateHits.size > 1024) {
-    for (const [k, v] of emailRateHits) {
-      const kept = v.filter((t) => t > cutoff);
-      if (kept.length === 0) emailRateHits.delete(k);
-      else emailRateHits.set(k, kept);
-    }
-  }
-  return { allowed: true };
-}
+// The same small in-memory sliding window the other routes use (lib/rate-limit.js), one bucket per caller address.
+// EMAIL_RATE_WINDOW_MS (default 1 hour, at least 1 second) and EMAIL_RATE_MAX (default 10 sends per window).
+const emailRateCheck = createRateLimiter({
+  windowMs: Math.max(1000, positiveIntFromEnv(process.env.EMAIL_RATE_WINDOW_MS, 3600000)),
+  max: positiveIntFromEnv(process.env.EMAIL_RATE_MAX, 10),
+});
 
 /** POST /api/email — Email lab package to allowlisted recipients */
 app.post("/api/email", async (req, res) => {
@@ -2071,7 +2045,7 @@ app.post("/api/email", async (req, res) => {
     return res.status(401).json({ error: "Authentication required." });
   }
 
-  const rate = checkEmailRateLimit(callerAddress.toLowerCase());
+  const rate = emailRateCheck(callerAddress.toLowerCase());
   if (!rate.allowed) {
     res.setHeader("Retry-After", String(rate.retryAfterSec));
     return res.status(429).json({

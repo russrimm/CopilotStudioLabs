@@ -5,7 +5,7 @@ import { FEATURES, createGates, featureEnabled } from "../lib/access.js";
 import { createAuth } from "../lib/require-auth.js";
 import { installServerErrorMask, sendServerError, serverErrorHandler } from "../lib/server-errors.js";
 import { adminEnvironmentUrl, getPendingDeviceCode, isValidEnvironmentId, recordDeviceCode, runForCaller } from "../lib/powerplatform.js";
-import { TENANT, principalHeaders } from "./fixtures/easy-auth.js";
+import { OID_B, TENANT, principalHeaders } from "./fixtures/easy-auth.js";
 import { launchPortal, rawRequest, stopAll } from "./fixtures/portal-process.js";
 
 const SIGN_IN = { PORTAL_AUTH_DISABLED: "", PORTAL_AUTH_MODE: "container-apps", AZURE_TENANT_ID: TENANT };
@@ -259,6 +259,18 @@ describe("the administrator gate on a real server", () => {
     assert.equal(other.status, 403);
     assert.match(other.json.error, /Recipients are restricted/);
     assert.equal((await call(portal, ["POST", "/api/email", { labs: [labId] }])).status, 401, "no identity, no email");
+  });
+
+  test("a caller who has sent EMAIL_RATE_MAX emails in the window is told to wait; another person is not", async () => {
+    const portal = await launchPortal({ ...SIGN_IN, HOST: "0.0.0.0", ENABLE_GRAPH_EMAIL: "true", EMAIL_RATE_MAX: "2" });
+    const GRACE = principalHeaders({ oid: OID_B, upn: "grace@example.test", name: "Grace Example" });
+    // An empty request still counts: the limit is checked before the request's own checks (400, no labs chosen).
+    for (let send = 1; send <= 2; send += 1) assert.equal((await call(portal, ["POST", "/api/email", {}], ADA)).status, 400, `send ${send} of 2`);
+    const limited = await call(portal, ["POST", "/api/email", {}], ADA);
+    assert.equal(limited.status, 429);
+    assert.match(limited.json.error, /^Email send rate limit exceeded\. Try again in \d+s\.$/);
+    assert.ok(Number(limited.headers["retry-after"]) >= 1, "Retry-After says when to come back");
+    assert.equal((await call(portal, ["POST", "/api/email", {}], GRACE)).status, 400, "each caller has their own window");
   });
 
   test("deployed with the defaults the Azure, Key Vault and email routes are off, whoever asks", async () => {
