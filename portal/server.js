@@ -2,7 +2,7 @@
  * Dynamic Microsoft Training and Lab Generator — Provisioning Portal Server
  */
 
-import "dotenv/config";
+import "./lib/load-env.js";
 import express from "express";
 import { randomUUID } from "crypto";
 import { existsSync, createReadStream, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "fs";
