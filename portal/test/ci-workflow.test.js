@@ -84,6 +84,13 @@ test("every network and audit check is its own job, so a failure there never hid
   assert.ok(!/npm audit|check-accuracy\.mjs --strict/.test(jobs.validate + jobs["portal-tests"] + jobs.tooling), "they run nowhere else");
 });
 
+test("Learn search drift is checked monthly, never on a push: a ranking change must not turn an unrelated push red", () => {
+  assert.match(jobs["reference-links"], /check-accuracy\.mjs --strict\s*$/m, "a broken Microsoft Learn link still fails the push job");
+  assert.ok(!/--drift-baseline/.test(validate), "the push workflow does not pass --drift-baseline (it exits 1 on new drift or when the Learn tool is down)");
+  const monthly = read("monthly-lab-accuracy.yml");
+  assert.match(monthly, /check-accuracy\.mjs --drift-baseline=drift-baseline\.json/, "the monthly workflow runs the drift check with the baseline");
+});
+
 test("every job has a time limit, and a newer push replaces a run that is still going", () => {
   for (const file of ["validate-content.yml", "codeql.yml", "smoke.yml"]) {
     for (const [id, job] of Object.entries(jobsOf(read(file)))) {

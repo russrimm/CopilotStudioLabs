@@ -482,7 +482,7 @@ Labs 01 and 06 (folder numbers) also keep a `screenshots/` folder of light and d
 
 ### Monthly accuracy audit
 
-On the 1st of each month, the [`monthly-lab-accuracy.yml`](./.github/workflows/monthly-lab-accuracy.yml) workflow checks every link the labs cite, audits screenshots, and smoke-tests start URLs. It then opens, updates, or closes a single tracking issue with the results. Pull requests run the same link check (`check-accuracy.mjs --strict`) as part of `validate`.
+On the 1st of each month, the [`monthly-lab-accuracy.yml`](./.github/workflows/monthly-lab-accuracy.yml) workflow checks every link the labs cite, audits screenshots, and smoke-tests start URLs. It then opens, updates, or closes a single tracking issue with the results. Pull requests run the same link check (`check-accuracy.mjs --strict`) as part of `validate`; the drift check below runs only in the monthly workflow, never on a push.
 
 Links are counted in two groups: Microsoft Learn (first-party) and everything else (third-party), such as vendor documentation, GitHub samples, and standards bodies. A broken Microsoft Learn link fails the pull request check. A broken third-party link is shown as a warning on the pull request, so a vendor's outage can't block unrelated work, and it makes the monthly issue ask for a maintainer. A site that answers the checker with HTTP 401, 403, or 429 is listed as unverifiable rather than broken. Hosts that a check can't say anything useful about, such as sign-in portals, API endpoints, and placeholders, are skipped. Each one is listed with its reason in [`tools/lab-accuracy/link-policy.json`](./tools/lab-accuracy/link-policy.json). Links inside code blocks are values to type, so they are never checked.
 

@@ -16,6 +16,9 @@
 // --drift-baseline=<file> tags each drift warning as `acknowledged` (already
 // triaged and listed in the baseline) or `unexpected`, lists baseline entries
 // that no longer drift, and exits 1 on unexpected drift or when MCP is down.
+// Only the monthly workflow (monthly-lab-accuracy.yml) passes it. The push and
+// pull request workflow runs --strict alone, so Learn's changing search ranking
+// never fails a push; drift is checked monthly.
 
 import { loadAllLabs, writeReport } from "./lib/labs.mjs";
 import {
